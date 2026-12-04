@@ -2,7 +2,7 @@
 // New goal -> goal post. Match finished -> full-time post.
 import type { Env } from "../env";
 import type { Match, MatchEvent } from "../types";
-import { liveMatches, matchEvents } from "../sources/football";
+import { liveMatches, matchById, matchEvents } from "../sources/football";
 import { enqueue } from "../queue";
 
 export async function watchLive(env: Env) {
@@ -12,14 +12,23 @@ export async function watchLive(env: Env) {
   ).bind(new Date(Date.now() + 15 * 60e3).toISOString(), new Date(Date.now() - 150 * 60e3).toISOString()).first<{ n: number }>();
   if (!active?.n) return;
 
-  for (const m of await liveMatches(env)) {
+  const live = await liveMatches(env);
+  // A match that was live before but is no longer in the live list has probably finished: fetch it once.
+  const { results: wasLive } = await env.DB.prepare("SELECT id FROM matches WHERE status IN ('live','halftime')").all<{ id: string }>();
+  for (const row of wasLive) {
+    if (!live.some((m) => m.id === row.id)) {
+      const m = await matchById(env, row.id);
+      if (m) live.push(m);
+    }
+  }
+  for (const m of live) {
     const prev = await env.DB.prepare("SELECT status, home_goals, away_goals FROM matches WHERE id = ?").bind(m.id)
       .first<{ status: string; home_goals: number; away_goals: number }>();
     const scoreChanged = !prev || prev.home_goals !== m.homeGoals || prev.away_goals !== m.awayGoals;
     const justFinished = m.status === "finished" && prev?.status !== "finished";
 
     if (scoreChanged || justFinished) {
-      const events = await matchEvents(env, m.id);
+      const events = await matchEvents(env, m);
       const goals = events.filter(isGoal).sort((a, b) => a.minute - b.minute);
       if (scoreChanged) await postNewGoals(env, m, goals);
       if (justFinished) {

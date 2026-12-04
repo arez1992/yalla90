@@ -1,29 +1,31 @@
-// Adapter for your football data API (on Cloudflare).
-// The paths and field names below are PLACEHOLDERS until we see your API's real responses.
-// Only the map* functions and PATHS should need to change; the rest of the system uses src/types.ts.
+// Football data from API-Football (v3.football.api-sports.io), the same provider and key
+// (API_FOOTBALL_KEY) your existing yalla90-automation Worker uses.
+// Watch the daily request quota: the live watcher makes 1 call per poll while matches are on,
+// plus 1 events call only when a score changes.
 import type { Env } from "../env";
-import type { LeaderRow, Match, MatchEvent, StandingRow } from "../types";
+import type { LeaderRow, Match, MatchEvent, MatchStatus, StandingRow, Team } from "../types";
 
-const PATHS = {
-  fixtures: (date: string) => `/fixtures?date=${date}`,
-  live: () => `/live`,
-  events: (matchId: string) => `/matches/${encodeURIComponent(matchId)}/events`,
-  standings: (league: string) => `/standings?league=${encodeURIComponent(league)}`,
-  scorers: (league: string) => `/scorers?league=${encodeURIComponent(league)}`,
-  assists: (league: string) => `/assists?league=${encodeURIComponent(league)}`,
-};
+const BASE = "https://v3.football.api-sports.io";
 
-async function get<T>(env: Env, path: string): Promise<T> {
-  if (!env.FOOTBALL_API_URL) throw new Error("FOOTBALL_API_URL is not set");
-  const res = await fetch(env.FOOTBALL_API_URL.replace(/\/$/, "") + path, {
-    headers: env.FOOTBALL_API_KEY ? { Authorization: `Bearer ${env.FOOTBALL_API_KEY}` } : {},
-  });
-  if (!res.ok) throw new Error(`football API ${path}: ${res.status}`);
-  return res.json<T>();
+async function get(env: Env, path: string, params: Record<string, string>): Promise<any[]> {
+  if (!env.API_FOOTBALL_KEY) throw new Error("API_FOOTBALL_KEY is not set");
+  const url = new URL(BASE + path);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  const res = await fetch(url, { headers: { "x-apisports-key": env.API_FOOTBALL_KEY } });
+  if (!res.ok) throw new Error(`API-Football ${path}: ${res.status}`);
+  const body = await res.json<any>();
+  const errs = body.errors && (Array.isArray(body.errors) ? body.errors : Object.values(body.errors));
+  if (errs?.length) throw new Error(`API-Football ${path}: ${JSON.stringify(body.errors)}`);
+  return body.response ?? [];
 }
 
 export function leagues(env: Env): string[] {
   return env.LEAGUES.split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+/** API-Football seasons are named by their starting year (2026 = 2026/27). */
+export function currentSeason(now = new Date()): string {
+  return String(now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1);
 }
 
 const inLeagues = (env: Env) => {
@@ -32,68 +34,99 @@ const inLeagues = (env: Env) => {
 };
 
 export async function fixturesOn(env: Env, date: string): Promise<Match[]> {
-  const raw = await get<unknown[]>(env, PATHS.fixtures(date));
-  return raw.map(mapMatch).filter(inLeagues(env));
+  const rows = await get(env, "/fixtures", { date, timezone: "UTC" });
+  return rows.map(mapMatch).filter(inLeagues(env));
 }
 
 export async function liveMatches(env: Env): Promise<Match[]> {
-  const raw = await get<unknown[]>(env, PATHS.live());
-  return raw.map(mapMatch).filter(inLeagues(env));
+  const ls = leagues(env);
+  const rows = await get(env, "/fixtures", { live: ls.length ? ls.join("-") : "all" });
+  return rows.map(mapMatch).filter(inLeagues(env));
 }
 
-export async function matchEvents(env: Env, matchId: string): Promise<MatchEvent[]> {
-  const raw = await get<unknown[]>(env, PATHS.events(matchId));
-  return raw.map((e) => mapEvent(matchId, e));
+/** Matches that were live last time but are no longer in the live list (to catch full time). */
+export async function matchById(env: Env, id: string): Promise<Match | null> {
+  const rows = await get(env, "/fixtures", { id });
+  return rows[0] ? mapMatch(rows[0]) : null;
 }
 
-export async function standings(env: Env, league: string): Promise<StandingRow[]> {
-  return (await get<unknown[]>(env, PATHS.standings(league))).map(mapStanding);
+export async function matchEvents(env: Env, m: Match): Promise<MatchEvent[]> {
+  const rows = await get(env, "/fixtures/events", { fixture: m.id });
+  return rows.map((r) => mapEvent(m, r)).filter((e): e is MatchEvent => e !== null);
 }
 
-export async function topScorers(env: Env, league: string): Promise<LeaderRow[]> {
-  return (await get<unknown[]>(env, PATHS.scorers(league))).map(mapLeader);
+export async function standings(env: Env, league: string): Promise<{ leagueName: string; rows: StandingRow[] }> {
+  const rows = await get(env, "/standings", { league, season: currentSeason() });
+  const lg = rows[0]?.league;
+  const table: any[] = lg?.standings?.[0] ?? [];
+  return {
+    leagueName: lg?.name ?? "",
+    rows: table.map((r) => ({ rank: r.rank, team: team(r.team), played: r.all?.played ?? 0, points: r.points, goalDiff: r.goalsDiff })),
+  };
 }
 
-export async function topAssists(env: Env, league: string): Promise<LeaderRow[]> {
-  return (await get<unknown[]>(env, PATHS.assists(league))).map(mapLeader);
+async function leaders(env: Env, league: string, path: string, pick: (s: any) => number) {
+  const rows = await get(env, path, { league, season: currentSeason() });
+  const leagueName = rows[0]?.statistics?.[0]?.league?.name ?? "";
+  const out: LeaderRow[] = rows.map((r, i) => ({
+    rank: i + 1,
+    player: { id: String(r.player.id), name: r.player.name, photo: r.player.photo },
+    team: team(r.statistics?.[0]?.team ?? {}),
+    value: pick(r.statistics?.[0]) ?? 0,
+  }));
+  return { leagueName, rows: out };
 }
 
-// ---- mapping: TODO adjust to your API's real JSON ----
-/* eslint-disable @typescript-eslint/no-explicit-any */
+export const topScorers = (env: Env, league: string) => leaders(env, league, "/players/topscorers", (s) => s?.goals?.total);
+export const topAssists = (env: Env, league: string) => leaders(env, league, "/players/topassists", (s) => s?.goals?.assists);
+
+// ---- mapping ----
+function team(t: any): Team {
+  const name: string = t?.name ?? "";
+  return { id: String(t?.id ?? ""), name, short: shortName(name), logo: t?.logo };
+}
+
+function shortName(name: string) {
+  const words = name.replace(/[^A-Za-z ]/g, "").split(" ").filter((w) => w.length > 2 && !/^(FC|CF|AFC|SC|AC|SSC)$/i.test(w));
+  return (words[0] ?? name).slice(0, 3).toUpperCase();
+}
+
+const STATUS: Record<string, MatchStatus> = {
+  TBD: "scheduled", NS: "scheduled",
+  "1H": "live", "2H": "live", ET: "live", BT: "live", P: "live", LIVE: "live", INT: "live",
+  HT: "halftime",
+  FT: "finished", AET: "finished", PEN: "finished",
+  PST: "postponed", CANC: "postponed", ABD: "postponed", SUSP: "postponed", AWD: "finished", WO: "finished",
+};
+
 function mapMatch(r: any): Match {
   return {
-    id: String(r.id),
-    league: String(r.league?.id ?? r.league),
-    leagueName: r.league?.name ?? "",
-    round: r.round,
-    venue: r.venue?.name ?? r.venue,
-    kickoff: r.kickoff ?? r.date,
-    status: r.status,
-    minute: r.minute,
-    home: { id: String(r.home.id), name: r.home.name, short: r.home.short ?? r.home.name.slice(0, 3).toUpperCase(), logo: r.home.logo },
-    away: { id: String(r.away.id), name: r.away.name, short: r.away.short ?? r.away.name.slice(0, 3).toUpperCase(), logo: r.away.logo },
-    homeGoals: Number(r.homeGoals ?? r.score?.home ?? 0),
-    awayGoals: Number(r.awayGoals ?? r.score?.away ?? 0),
+    id: String(r.fixture.id),
+    league: String(r.league.id),
+    leagueName: r.league.name,
+    round: r.league.round,
+    venue: r.fixture.venue?.name ?? undefined,
+    kickoff: new Date(r.fixture.date).toISOString(),
+    status: STATUS[r.fixture.status?.short] ?? "scheduled",
+    minute: r.fixture.status?.elapsed ?? undefined,
+    home: team(r.teams.home),
+    away: team(r.teams.away),
+    homeGoals: Number(r.goals.home ?? 0),
+    awayGoals: Number(r.goals.away ?? 0),
   };
 }
 
-function mapEvent(matchId: string, r: any): MatchEvent {
-  const type = r.type as MatchEvent["type"];
+function mapEvent(m: Match, r: any): MatchEvent | null {
+  if (r.type !== "Goal" || r.detail === "Missed Penalty") return null;
+  const type: MatchEvent["type"] = r.detail === "Own Goal" ? "own_goal" : r.detail === "Penalty" ? "penalty" : "goal";
+  const minute = Number(r.time?.elapsed ?? 0) + Number(r.time?.extra ?? 0);
   return {
-    id: `${matchId}:${r.minute}:${type}:${r.player?.name}`,
-    matchId,
+    id: `${m.id}:${r.time?.elapsed}:${r.time?.extra ?? 0}:${type}:${r.player?.id ?? r.player?.name}`,
+    matchId: m.id,
     type,
-    minute: Number(r.minute),
-    team: r.team,
-    player: { id: r.player?.id, name: r.player?.name, photo: r.player?.photo },
-    assist: r.assist?.name ? { id: r.assist.id, name: r.assist.name } : undefined,
+    minute,
+    team: String(r.team?.id) === m.home.id ? "home" : "away",
+    player: { id: r.player?.id ? String(r.player.id) : undefined, name: r.player?.name ?? "" },
+    assist: r.assist?.name ? { id: r.assist.id ? String(r.assist.id) : undefined, name: r.assist.name } : undefined,
   };
-}
-
-function mapStanding(r: any): StandingRow {
-  return { rank: r.rank, team: { id: String(r.team.id), name: r.team.name, short: r.team.short ?? "", logo: r.team.logo }, played: r.played, points: r.points, goalDiff: r.goalDiff };
-}
-
-function mapLeader(r: any): LeaderRow {
-  return { rank: r.rank, player: { name: r.player.name, photo: r.player.photo }, team: { id: String(r.team.id), name: r.team.name, short: r.team.short ?? "", logo: r.team.logo }, value: Number(r.value) };
 }

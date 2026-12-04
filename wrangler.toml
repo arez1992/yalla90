@@ -29,16 +29,17 @@ binding = "BROWSER"
 TIMEZONE = "Asia/Baghdad"
 GEMINI_MODEL = "gemini-flash-latest"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-# Your own APIs (Workers). Fill in once the endpoints are known.
-FOOTBALL_API_URL = ""
-POSTING_API_URL = ""
-NEWS_FEEDS = ""                       # comma separated RSS URLs
-LEAGUES = ""                          # comma separated league ids from your football API
+NEWS_FEEDS = ""                       # comma separated RSS URLs of official news sources
+# API-Football league ids: 39 Premier League, 140 La Liga, 135 Serie A, 78 Bundesliga, 61 Ligue 1, 2 Champions League
+LEAGUES = "39,140,135,78,61,2"
+PLATFORMS = "facebook,instagram"
+FACEBOOK_PAGE_ID = ""                 # empty = read it from the Page token
+INSTAGRAM_ACCOUNT_ID = "17841475730669870"   # from your yalla90-automation Worker
 AUTO_PUBLISH = "true"
 MIN_PHOTO_WIDTH = "1080"
 PUBLIC_URL = ""                        # e.g. https://yalla90.<you>.workers.dev (post images are served from /media/posts/...)
 
 # Secrets (never in this file):
 #   wrangler secret put GEMINI_API_KEY
-#   wrangler secret put FOOTBALL_API_KEY
-#   wrangler secret put POSTING_API_KEY
+#   wrangler secret put API_FOOTBALL_KEY
+#   wrangler secret put FACEBOOK_PAGE_ACCESS_TOKEN

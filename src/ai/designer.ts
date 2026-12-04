@@ -22,7 +22,7 @@ export async function checkImage(env: Env, png: ArrayBuffer, facts: string): Pro
   return geminiJson<QaResult>(
     env,
     QA_SYSTEM,
-    [{ inline_data: { mime_type: "image/png", data: toBase64(png) } }, { text: `Facts:\n${facts}` }],
+    [{ inline_data: { mime_type: "image/jpeg", data: toBase64(png) } }, { text: `Facts:\n${facts}` }],
     QA_SCHEMA,
   );
 }

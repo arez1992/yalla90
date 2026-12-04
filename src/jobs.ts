@@ -33,15 +33,15 @@ function describeFixtures(ms: Match[], tz: string) {
 export async function weeklyTables(env: Env) {
   const week = today(env.TIMEZONE);
   for (const league of leagues(env)) {
-    const table = await standings(env, league);
-    if (table.length) await enqueue(env, "standings", `standings:${league}:${week}`, { league, rows: table },
-      "League table top 10:\n" + table.slice(0, 10).map((r) => `${r.rank}. ${r.team.name} ${r.points} pts`).join("\n"));
+    const t = await standings(env, league);
+    if (t.rows.length) await enqueue(env, "standings", `standings:${league}:${week}`, { league, leagueName: t.leagueName, rows: t.rows },
+      `${t.leagueName} table, top 10:\n` + t.rows.slice(0, 10).map((r) => `${r.rank}. ${r.team.name} ${r.points} pts`).join("\n"));
     const sc = await topScorers(env, league);
-    if (sc.length) await enqueue(env, "scorers", `scorers:${league}:${week}`, { league, rows: sc },
-      "Top scorers:\n" + sc.slice(0, 8).map((r) => `${r.rank}. ${r.player.name} (${r.team.name}) ${r.value} goals`).join("\n"));
+    if (sc.rows.length) await enqueue(env, "scorers", `scorers:${league}:${week}`, { league, leagueName: sc.leagueName, rows: sc.rows },
+      `${sc.leagueName} top scorers:\n` + sc.rows.slice(0, 8).map((r) => `${r.rank}. ${r.player.name} (${r.team.name}) ${r.value} goals`).join("\n"));
     const as = await topAssists(env, league);
-    if (as.length) await enqueue(env, "assists", `assists:${league}:${week}`, { league, rows: as },
-      "Top assists:\n" + as.slice(0, 8).map((r) => `${r.rank}. ${r.player.name} (${r.team.name}) ${r.value} assists`).join("\n"));
+    if (as.rows.length) await enqueue(env, "assists", `assists:${league}:${week}`, { league, leagueName: as.leagueName, rows: as.rows },
+      `${as.leagueName} top assists:\n` + as.rows.slice(0, 8).map((r) => `${r.rank}. ${r.player.name} (${r.team.name}) ${r.value} assists`).join("\n"));
   }
 }
 
