@@ -6,6 +6,8 @@ export interface Assets {
   logo: string; crests: Record<string, string | undefined>; photo?: string;
   /** Videos: a free-licensed photo behind everything (player, club, stadium), its credit, and a pattern number for variety. */
   backdrop?: { src: string; credit: string }; variant?: number;
+  /** A huge outlined word in the background (GOAL, MATCHDAY, the club name...). */
+  word?: string;
 }
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -42,7 +44,16 @@ const crest = (a: Assets, id: string, short: string) =>
   `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : esc(short)}</div>`;
 const scoreBar = (m: Match, a: Assets) =>
   `<div class="bar"><div class="team">${crest(a, m.home.id, m.home.short)}${esc(m.home.name)}</div><div class="score">${m.homeGoals}<span>–</span>${m.awayGoals}</div><div class="team" style="justify-content:flex-end">${esc(m.away.name)}${crest(a, m.away.id, m.away.short)}</div></div>`;
-const background = (a: Assets) => (a.photo ? `<img class="photo" src="${a.photo}" alt=""><div class="shade"></div>` : `<div class="bg"></div>`);
+const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
+/** Background without a player photo: pattern, then (when found) a colour-graded club/stadium photo, a huge outlined word, vignette and grain. */
+const plainBack = (a: Assets) => `<div class="bg"></div>${a.backdrop ? `<img src="${a.backdrop.src}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;filter:saturate(1.15) contrast(1.1)">
+<div style="position:absolute;inset:0;background:linear-gradient(160deg,rgba(124,226,26,.35),rgba(10,13,10,.2) 55%);mix-blend-mode:color"></div>
+<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,10,.55) 0%,rgba(10,13,10,.8) 35%,rgba(10,13,10,.92) 65%,#0A0D0A 100%)"></div>` : ""}
+${a.word ? `<div class="c" style="position:absolute;left:-20px;top:${[820, 300, 620, 980, 460][(a.variant ?? 0) % 5]}px;white-space:nowrap;font-weight:900;font-style:italic;font-size:330px;line-height:1;color:transparent;-webkit-text-stroke:3px rgba(124,226,26,.2)">${esc(a.word.toUpperCase())}</div>` : ""}
+<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%)"></div>
+<style>.grain{position:absolute;inset:0;background-image:${GRAIN};opacity:.07;mix-blend-mode:overlay;z-index:4;pointer-events:none}</style><div class="grain"></div>
+${a.backdrop ? `<div style="position:absolute;right:64px;bottom:14px;font-size:16px;color:rgba(255,255,255,.5);z-index:5;white-space:nowrap">Photo: ${esc(a.backdrop.credit)}</div>` : ""}`;
+const background = (a: Assets) => (a.photo ? `<img class="photo" src="${a.photo}" alt=""><div class="shade"></div>` : plainBack(a));
 // No usable player photo: a large crest (or the Yalla 90 logo) on pitch stripes fills the upper area instead.
 const emblemFill = (a: Assets, emblem?: string) => a.photo ? "" : `<div style="position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(124,226,26,.06) 0 120px,transparent 120px 240px)"></div>
 <img src="${emblem ?? a.logo}" alt="" style="position:absolute;left:50%;top:180px;transform:translateX(-50%);width:420px;height:420px;object-fit:contain;filter:drop-shadow(0 0 60px rgba(124,226,26,.35))">
@@ -80,7 +91,7 @@ export function fixturesTemplate(dateLabel: string, matches: Match[], tz: string
   const fs = matches.length > 8 ? 36 : 46;
   const rows = [...byLeague].map(([lg, ms]) => `<div class="lg">${upper(lg)}</div>` + ms.map((m) =>
     `<div class="row"><div class="c" style="font-weight:700;font-size:${fs}px;text-align:right">${esc(m.home.name)}</div><div class="pill" style="text-align:center;font-size:36px">${time(m.kickoff)}</div><div class="c" style="font-weight:700;font-size:${fs}px">${esc(m.away.name)}</div></div>`).join("")).join("");
-  return page(`<div class="bg"></div><div class="content">${top(a, "MATCH DAY", dateLabel)}
+  return page(`${plainBack(a)}<div class="content">${top(a, "MATCH DAY", dateLabel)}
 <div class="c" style="margin-top:40px;font-style:italic;font-weight:900;font-size:112px;line-height:1">TODAY'S <span style="color:#7CE21A">MATCHES</span></div>
 <div style="margin-top:28px;display:flex;flex-direction:column;gap:12px">${rows}<div style="font-weight:600;font-size:22px;color:#C9D1C4;margin-top:4px">Kick-off times: Baghdad (UTC+3)</div></div>
 <div style="margin-top:auto"></div>${foot}</div>`);
@@ -89,7 +100,7 @@ export function fixturesTemplate(dateLabel: string, matches: Match[], tz: string
 export function standingsTemplate(leagueName: string, rows: StandingRow[], a: Assets): string {
   const r = rows.slice(0, 10).map((s) => `<div style="display:grid;grid-template-columns:60px 70px 1fr 90px 90px 100px;align-items:center;gap:12px;background:rgba(255,255,255,${s.rank <= 4 ? ".1" : ".05"});border-radius:10px;padding:10px 20px;font-size:34px;font-weight:600">
 <div class="c" style="font-weight:800;color:#7CE21A">${s.rank}</div>${crest(a, s.team.id, s.team.short).replace('class="crest"', 'class="crest" style="width:56px;height:56px;font-size:20px;border-width:2px"')}<div class="c" style="font-weight:700;font-size:38px">${esc(s.team.name)}</div><div style="text-align:center">${s.played}</div><div style="text-align:center">${s.goalDiff > 0 ? "+" : ""}${s.goalDiff}</div><div class="c" style="text-align:center;font-weight:800;font-size:40px">${s.points}</div></div>`).join("");
-  return page(`<div class="bg"></div><div class="content">${top(a, leagueName.toUpperCase(), "Top 10")}
+  return page(`${plainBack(a)}<div class="content">${top(a, leagueName.toUpperCase(), "Top 10")}
 <div class="c" style="margin-top:30px;font-style:italic;font-weight:900;font-size:104px;line-height:1">LEAGUE <span style="color:#7CE21A">TABLE</span></div>
 <div style="margin-top:24px;display:grid;grid-template-columns:60px 70px 1fr 90px 90px 100px;gap:12px;padding:0 20px;font-size:22px;font-weight:700;letter-spacing:2px;color:#C9D1C4"><div>#</div><div></div><div>TEAM</div><div style="text-align:center">P</div><div style="text-align:center">GD</div><div style="text-align:center">PTS</div></div>
 <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">${r}</div><div style="margin-top:auto"></div>${foot}</div>`);
@@ -116,7 +127,7 @@ export function lineupsTemplate(m: Match, lineups: Lineup[], tz: string, a: Asse
 <div style="display:flex;align-items:center;gap:14px">${crest(a, l.team.id, l.team.short).replace('class="crest"', 'class="crest" style="width:72px;height:72px;font-size:24px"')}<div><div class="c" style="font-weight:800;font-size:38px;line-height:1">${esc(l.team.name)}</div><div style="color:#7CE21A;font-weight:700;font-size:24px">${esc(l.formation ?? "")}</div></div></div>
 ${l.players.map((p) => `<div style="display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.06);border-radius:8px;padding:6px 12px;font-size:28px;font-weight:600"><span class="c" style="color:#7CE21A;font-weight:800;width:40px">${esc(p.number ?? "")}</span>${esc(p.name)}</div>`).join("")}
 ${l.coach ? `<div style="font-size:22px;color:#C9D1C4;margin-top:4px">Coach: ${esc(l.coach)}</div>` : ""}</div>`;
-  return page(`<div class="bg"></div><div class="content">${top(a, m.leagueName.toUpperCase(), time + " Baghdad")}
+  return page(`${plainBack(a)}<div class="content">${top(a, m.leagueName.toUpperCase(), time + " Baghdad")}
 <div class="c" style="margin-top:24px;font-style:italic;font-weight:900;font-size:96px;line-height:1">STARTING <span style="color:#7CE21A">LINEUPS</span></div>
 <div style="margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:28px">${lineups.slice(0, 2).map(col).join("")}</div>
 <div style="margin-top:auto"></div>${foot}</div>`);

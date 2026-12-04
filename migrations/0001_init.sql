@@ -86,3 +86,20 @@ CREATE TABLE IF NOT EXISTS templates (
 -- A post can be re-made with a chosen template.
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS template_id INTEGER;
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS video_key TEXT;
+
+-- Style learning: captions the owner edited or approved in the dashboard (good examples for the AI).
+CREATE TABLE IF NOT EXISTS style_examples (
+  id SERIAL PRIMARY KEY,
+  kind TEXT NOT NULL,
+  ku TEXT, ar TEXT, en TEXT, hashtags TEXT,
+  source TEXT NOT NULL DEFAULT 'approved',
+  post_id INTEGER,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- How the page writes names (players, clubs, words) in Kurdish and Arabic.
+CREATE TABLE IF NOT EXISTS glossary (
+  id SERIAL PRIMARY KEY,
+  en TEXT NOT NULL UNIQUE,
+  ku TEXT, ar TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

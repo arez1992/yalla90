@@ -25,7 +25,35 @@ const CAPTION_SCHEMA = {
 };
 
 export async function writeCaptions(env: Env, kind: string, context: string): Promise<Captions> {
-  return geminiJson<Captions>(env, CAPTION_SYSTEM, [{ text: `Post type: ${kind}\nFacts:\n${context}` }], CAPTION_SCHEMA);
+  const style = await styleGuide(env, kind, context).catch((e) => { console.warn("style guide skipped:", String(e)); return ""; });
+  return geminiJson<Captions>(env, CAPTION_SYSTEM + style, [{ text: `Post type: ${kind}\nFacts:\n${context}` }], CAPTION_SCHEMA);
+}
+
+/**
+ * The page's own style, learned in the dashboard: captions the owner edited (best) or approved, and the name list.
+ * Sent with every request, so Gemini or OpenAI write like the page. Nothing is trained; it works with any AI.
+ */
+async function styleGuide(env: Env, kind: string, context: string): Promise<string> {
+  const { results: ex } = await env.DB.prepare(
+    "SELECT ku, ar, en, hashtags FROM style_examples WHERE kind = ? ORDER BY (source = 'edited') DESC, id DESC LIMIT 4",
+  ).bind(kind).all<{ ku: string; ar: string; en: string; hashtags: string }>();
+  const { results: more } = ex.length >= 2 ? { results: [] as typeof ex } : await env.DB.prepare(
+    "SELECT ku, ar, en, hashtags FROM style_examples WHERE kind <> ? ORDER BY (source = 'edited') DESC, id DESC LIMIT 3",
+  ).bind(kind).all<{ ku: string; ar: string; en: string; hashtags: string }>();
+  // Only the names that appear in this post's facts (the list can grow large).
+  const { results: words } = await env.DB.prepare("SELECT en, ku, ar FROM glossary ORDER BY length(en) DESC LIMIT 2000").all<{ en: string; ku: string | null; ar: string | null }>();
+  const facts = context.toLowerCase();
+  const used = words.filter((w) => facts.includes(w.en.toLowerCase())).slice(0, 60);
+  let out = "";
+  const all = [...ex, ...more];
+  if (all.length) {
+    out += "\n\nThe page owner wrote or approved these captions. Copy their style, tone, length, emoji use and word choice closely (not their facts):\n"
+      + all.map((e, i) => `Example ${i + 1}:\nku: ${e.ku}\nar: ${e.ar}\nen: ${e.en}\nhashtags: ${e.hashtags}`).join("\n\n");
+  }
+  if (used.length) {
+    out += "\n\nAlways write these names exactly like this:\n" + used.map((w) => `${w.en} = ku: ${w.ku ?? "-"} | ar: ${w.ar ?? "-"}`).join("\n");
+  }
+  return out;
 }
 
 export function joinCaption(c: Captions): string {

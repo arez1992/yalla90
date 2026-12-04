@@ -73,7 +73,7 @@ async function processPost(env: Env, p: PostRow) {
     for (let round = 0; round < 2; round++) {
       await mark("images");
       const theme = await themeFor(env, p.kind, p.template_id);
-      const html = theme ? applyTheme(await buildHtml(env, p.kind, data, usePhoto), theme) : await buildHtml(env, p.kind, data, usePhoto);
+      const html = theme ? applyTheme(await buildHtml(env, p.kind, data, usePhoto, p.key), theme) : await buildHtml(env, p.kind, data, usePhoto, p.key);
       await mark("render");
       png = await renderPng(env, html);
       await mark("quality check (Gemini)");
@@ -149,48 +149,48 @@ async function dropVideo(env: Env, id: number, key: string | null) {
 /** The animated version of a post (same data and images as the picture). */
 async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, seed: string): Promise<VideoPage> {
   const logo = await brandLogo(env);
-  const base = async (crestTeams: Team[], bg: Parameters<typeof backdrop>[2]): Promise<Assets> => ({
-    logo, crests: await crests(env, crestTeams), variant: variantOf(seed),
+  const base = async (crestTeams: Team[], bg: Parameters<typeof backdrop>[2], word?: string): Promise<Assets> => ({
+    logo, crests: await crests(env, crestTeams), variant: variantOf(seed), word,
     backdrop: await backdrop(env, seed, bg).catch((e) => { console.warn("backdrop failed:", String(e)); return undefined; }),
   });
   switch (kind) {
     case "goal": {
       const m: Match = d.match, e: MatchEvent = d.event;
       const side = e.type === "own_goal" ? (e.team === "home" ? m.away : m.home) : e.team === "home" ? m.home : m.away;
-      const a = await base([m.home, m.away], { player: e.type === "own_goal" ? undefined : e.player, playerTeam: side.name, teams: [side.name] });
+      const a = await base([m.home, m.away], { player: e.type === "own_goal" ? undefined : e.player, playerTeam: side.name, teams: [side.name] }, side.name);
       return { html: goalVideoHtml(m, e, a), seconds: VIDEO_SECONDS };
     }
     case "fulltime": {
       const m: Match = d.match, goals: MatchEvent[] = d.goals;
       const star = topScorerOfWinner(m, goals);
       const winner = m.homeGoals > m.awayGoals ? m.home : m.awayGoals > m.homeGoals ? m.away : null;
-      const a = await base([m.home, m.away], { player: star?.player, playerTeam: star ? (star.team === "home" ? m.home.name : m.away.name) : undefined, teams: winner ? [winner.name] : [m.home.name, m.away.name] });
+      const a = await base([m.home, m.away], { player: star?.player, playerTeam: star ? (star.team === "home" ? m.home.name : m.away.name) : undefined, teams: winner ? [winner.name] : [m.home.name, m.away.name] }, winner?.name ?? "DRAW");
       return fulltimeVideo(m, goals, d.potm, a);
     }
     case "fixtures": {
       const ms: Match[] = d.matches;
       const label = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(d.date + "T12:00:00Z"));
-      return fixturesVideo(label, ms, env.TIMEZONE, await base(ms.flatMap((m) => [m.home, m.away]), { teams: ms.slice(0, 4).map((m) => m.home.name) }));
+      return fixturesVideo(label, ms, env.TIMEZONE, await base(ms.flatMap((m) => [m.home, m.away]), { teams: ms.slice(0, 4).map((m) => m.home.name) }, "MATCHDAY"));
     }
     case "standings": {
       const rows: StandingRow[] = d.rows;
-      return standingsVideo(d.leagueName ?? d.league, rows, await base(rows.slice(0, 10).map((r) => r.team), { teams: rows.slice(0, 3).map((r) => r.team.name) }));
+      return standingsVideo(d.leagueName ?? d.league, rows, await base(rows.slice(0, 10).map((r) => r.team), { teams: rows.slice(0, 3).map((r) => r.team.name) }, d.leagueName ?? "TABLE"));
     }
     case "scorers":
     case "assists": {
       const rows: LeaderRow[] = d.rows;
-      const a = await base([], { player: rows[0]?.player, playerTeam: rows[0]?.team.name, teams: rows[0] ? [rows[0].team.name] : [] });
+      const a = await base([], { player: rows[0]?.player, playerTeam: rows[0]?.team.name, teams: rows[0] ? [rows[0].team.name] : [] }, rows[0]?.player.name.split(" ").pop());
       if (usePhoto && rows[0]) a.photo = await playerPhoto(env, rows[0].player, rows[0].team.name);
       if (a.photo && a.backdrop?.src === a.photo) a.backdrop = undefined; // shown in the #1 card already
       return leadersVideo(d.leagueName ?? d.league, kind === "scorers" ? "TOP SCORERS" : "TOP ASSISTS", rows, a);
     }
     case "news": {
-      const a = await base([], { player: d.player ? { name: d.player } : undefined, playerTeam: d.club ?? "", teams: d.club ? [d.club] : [] });
+      const a = await base([], { player: d.player ? { name: d.player } : undefined, playerTeam: d.club ?? "", teams: d.club ? [d.club] : [] }, d.club || "NEWS");
       return newsVideo(d.headline, d.source, a);
     }
     case "lineups": {
       const m: Match = d.match, ls: Lineup[] = d.lineups;
-      return lineupsVideo(m, ls, env.TIMEZONE, await base(ls.map((l) => l.team), { teams: [m.home.name, m.away.name] }));
+      return lineupsVideo(m, ls, env.TIMEZONE, await base(ls.map((l) => l.team), { teams: [m.home.name, m.away.name] }, `${m.home.short} VS ${m.away.short}`));
     }
     default:
       throw new Error(`no video for ${kind}`);
@@ -203,13 +203,17 @@ async function crests(env: Env, teams: Team[]) {
   return out;
 }
 
-async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean): Promise<string> {
+async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed = ""): Promise<string> {
   const logo = await brandLogo(env);
+  // Club or stadium photo, pattern and big word behind posts that have no player photo (same choice as the video).
+  const back = async (teams: string[], word?: string) => ({ variant: variantOf(seed), word,
+    backdrop: await backdrop(env, seed, { teams }).catch(() => undefined) });
   switch (kind) {
     case "goal": {
       const m: Match = d.match, e: MatchEvent = d.event;
       const a: Assets = { logo, crests: await crests(env, [m.home, m.away]) };
       if (usePhoto) a.photo = await playerPhoto(env, e.player, e.team === "home" ? m.home.name : m.away.name);
+      if (!a.photo) Object.assign(a, await back([e.team === "home" ? m.home.name : m.away.name]));
       return goalTemplate(m, e, a);
     }
     case "fulltime": {
@@ -217,32 +221,35 @@ async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean): Pro
       const a: Assets = { logo, crests: await crests(env, [m.home, m.away]) };
       const star = topScorerOfWinner(m, goals);
       if (usePhoto && star) a.photo = await playerPhoto(env, star.player, star.team === "home" ? m.home.name : m.away.name);
+      if (!a.photo) Object.assign(a, await back([m.home.name, m.away.name]));
       return fulltimeTemplate(m, goals, d.potm, a);
     }
     case "fixtures": {
       const ms: Match[] = d.matches;
       const label = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(d.date + "T12:00:00Z"));
-      return fixturesTemplate(label, ms, env.TIMEZONE, { logo, crests: {} });
+      return fixturesTemplate(label, ms, env.TIMEZONE, { logo, crests: {}, ...(await back(ms.slice(0, 4).map((m) => m.home.name), "MATCHDAY")) });
     }
     case "standings": {
       const rows: StandingRow[] = d.rows;
-      return standingsTemplate(rows[0] ? d.leagueName ?? d.league : "", rows, { logo, crests: await crests(env, rows.slice(0, 10).map((r) => r.team)) });
+      return standingsTemplate(rows[0] ? d.leagueName ?? d.league : "", rows, { logo, crests: await crests(env, rows.slice(0, 10).map((r) => r.team)), ...(await back(rows.slice(0, 3).map((r) => r.team.name), d.leagueName)) });
     }
     case "scorers":
     case "assists": {
       const rows: LeaderRow[] = d.rows;
       const a: Assets = { logo, crests: {} };
       if (usePhoto && rows[0]) a.photo = await playerPhoto(env, rows[0].player, rows[0].team.name);
+      if (!a.photo) Object.assign(a, await back(rows[0] ? [rows[0].team.name] : [], rows[0]?.player.name.split(" ").pop()));
       return leadersTemplate(d.leagueName ?? d.league, kind === "scorers" ? "TOP SCORERS" : "TOP ASSISTS", rows, a);
     }
     case "news": {
       const a: Assets = { logo, crests: {} };
       if (usePhoto && d.player) a.photo = await playerPhoto(env, { name: d.player }, d.club ?? "");
+      if (!a.photo) Object.assign(a, await back(d.club ? [d.club] : [], d.club));
       return newsTemplate(d.headline, d.source, a);
     }
     case "lineups": {
       const m: Match = d.match, ls: Lineup[] = d.lineups;
-      return lineupsTemplate(m, ls, env.TIMEZONE, { logo, crests: await crests(env, ls.map((l) => l.team)) });
+      return lineupsTemplate(m, ls, env.TIMEZONE, { logo, crests: await crests(env, ls.map((l) => l.team)), ...(await back([m.home.name, m.away.name])) });
     }
     default:
       throw new Error(`unknown post kind ${kind}`);

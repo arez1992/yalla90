@@ -74,7 +74,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px;border-radius:10p
 <body>
 <header>
   <div class="brand"><h1>YALLA <b>90</b> · داشبۆرد</h1><span class="state" id="state">پەیوەست دەبێت بە Neon…</span></div>
-  <nav id="nav"><a href="#posts">پۆستەکان</a><a href="#templates">تێمپلەیتەکان</a><a href="#settings">ڕێکخستنەکان</a><a href="#keys">کلیلەکانی API</a></nav>
+  <nav id="nav"><a href="#posts">پۆستەکان</a><a href="#templates">تێمپلەیتەکان</a><a href="#learn">فێربوون</a><a href="#settings">ڕێکخستنەکان</a><a href="#keys">کلیلەکانی API</a></nav>
 </header>
 <main>
   <section id="v-posts">
@@ -82,6 +82,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px;border-radius:10p
     <div class="grid" id="grid"><div class="empty">بار دەبێت…</div></div>
   </section>
   <section id="v-templates" hidden><div id="tpl"></div></section>
+  <section id="v-learn" hidden><div class="form" id="learn" style="max-width:900px"></div></section>
   <section id="v-settings" hidden><div class="form" id="form"></div></section>
   <section id="v-keys" hidden><div class="form" id="keys"></div></section>
 </main>
@@ -201,7 +202,9 @@ async function act(id, a, btn) {
     regen: `UPDATE posts SET status = 'queued', attempts = 0, error = NULL, image_key = NULL, caption_ku = NULL, caption_ar = NULL, caption_en = NULL, hashtags = NULL, quality_note = NULL, results = NULL, template_id = ${tplId === null ? "NULL" : Number(tplId)}, publish_at = now(), updated_at = now() WHERE id = ${id}`,
   }[a];
   btn.disabled = true;
-  try { await sql(q); toast({ approve: "پەسەند کرا، لە run‌ـی داهاتوودا بڵاو دەبێتەوە.", stop: "ڕاگیرا.", regen: "خرایە ڕیز، لە run‌ـی داهاتوودا دووبارە دروست دەکرێت." }[a]); await loadPosts(); }
+  try { await sql(q);
+    if (a === "approve") await sql(`INSERT INTO style_examples (kind, ku, ar, en, hashtags, source, post_id) SELECT kind, caption_ku, caption_ar, caption_en, hashtags, 'approved', id FROM posts WHERE id = ${id} AND caption_ku IS NOT NULL AND NOT EXISTS (SELECT 1 FROM style_examples WHERE post_id = ${id})`).catch(() => {});
+    toast({ approve: "پەسەند کرا، لە run‌ـی داهاتوودا بڵاو دەبێتەوە.", stop: "ڕاگیرا.", regen: "خرایە ڕیز، لە run‌ـی داهاتوودا دووبارە دروست دەکرێت." }[a]); await loadPosts(); }
   catch (e) { toast("هەڵە: " + e.message); btn.disabled = false; }
 }
 function editCaption(p) {
@@ -210,7 +213,10 @@ function editCaption(p) {
   $("#ecancel").onclick = renderPosts;
   $("#esave").onclick = async (e) => {
     e.target.disabled = true;
-    try { await sql(`UPDATE posts SET caption_ku = ${lit($("#eku").value)}, caption_ar = ${lit($("#ear").value)}, caption_en = ${lit($("#een").value)}, hashtags = ${lit($("#eht").value)}, updated_at = now() WHERE id = ${Number(p.id)}`); toast("کاپشن پاشەکەوت کرا."); await loadPosts(); }
+    try { await sql(`UPDATE posts SET caption_ku = ${lit($("#eku").value)}, caption_ar = ${lit($("#ear").value)}, caption_en = ${lit($("#een").value)}, hashtags = ${lit($("#eht").value)}, updated_at = now() WHERE id = ${Number(p.id)}`); 
+      await sql(`DELETE FROM style_examples WHERE post_id = ${Number(p.id)}`).catch(() => {});
+      await sql(`INSERT INTO style_examples (kind, ku, ar, en, hashtags, source, post_id) VALUES (${lit(p.kind)}, ${lit($("#eku").value)}, ${lit($("#ear").value)}, ${lit($("#een").value)}, ${lit($("#eht").value)}, 'edited', ${Number(p.id)})`).catch(() => {});
+      toast("کاپشن پاشەکەوت کرا. AI لەمە فێر دەبێت."); await loadPosts(); }
     catch (err) { toast("هەڵە: " + err.message); e.target.disabled = false; }
   };
 }
@@ -338,6 +344,47 @@ Keep text readable: text vs bg contrast at least 7:1, and accent must stand out 
   } catch (e) { toast(e?.code === "not_granted" ? "ڕێگە نەدرا بە AI." : "AI نەیتوانی: " + (e?.message || e)); btn.disabled = false; btn.textContent = "دروستی بکە"; }
 }
 
+// ---------- learning ----------
+async function renderLearn() {
+  const box = $("#learn");
+  if (!neon) { box.innerHTML = `<div class="empty">Neon پەیوەست نییە.</div>`; return; }
+  let ex = [], gl = [];
+  try {
+    await sql("CREATE TABLE IF NOT EXISTS style_examples (id SERIAL PRIMARY KEY, kind TEXT NOT NULL, ku TEXT, ar TEXT, en TEXT, hashtags TEXT, source TEXT NOT NULL DEFAULT 'approved', post_id INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+    await sql("CREATE TABLE IF NOT EXISTS glossary (id SERIAL PRIMARY KEY, en TEXT NOT NULL UNIQUE, ku TEXT, ar TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+    ex = await sql("SELECT id, kind, ku, source FROM style_examples ORDER BY id DESC LIMIT 60");
+    gl = await sql("SELECT id, en, ku, ar FROM glossary ORDER BY en LIMIT 1000");
+  } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  box.innerHTML = `
+    <div><h2>AI چۆن فێر دەبێت</h2><p class="hint">هەر کاپشنێک کە دەستکاری دەکەیت یان پەسەندی دەکەیت، دەبێتە نموونە. لە کاتی نووسینی کاپشنی نوێدا، باشترین نموونەکانی هەمان جۆر و ناوەکانی خوارەوە دەدرێنە AI، بۆ ئەوەی وەک تۆ بنووسێت. ئەوانەی دەستکاریت کردوون لە پێشترن.</p></div>
+    <div><h2>ناوەکان (فەرهەنگ)</h2><p class="hint">ناوی یاریزان، یانە یان هەر وشەیەک بە ئینگلیزی، و چۆن دەتەوێت بە کوردی و عەرەبی بنووسرێت.</p>
+      <div class="addrow"><input type="text" id="gEn" dir="ltr" placeholder="English (e.g. Kylian Mbappé)"><input type="text" id="gKu" placeholder="کوردی"><input type="text" id="gAr" placeholder="عربي">${ai ? `<button id="gAi" title="AI پڕی بکاتەوە">✨ AI</button>` : ""}<button class="pri" id="gAdd">+ زیادکردن</button></div>
+      <table style="margin-top:10px"><tbody>${gl.map((g) => `<tr><td dir="ltr">${esc(g.en)}</td><td>${esc(g.ku)}</td><td>${esc(g.ar)}</td><td style="width:50px"><button class="warn" data-gdel="${Number(g.id)}" aria-label="سڕینەوە">×</button></td></tr>`).join("") || `<tr><td class="hint">هێشتا هیچ ناوێک نییە.</td></tr>`}</tbody></table></div>
+    <div><h2>نموونەکان (${ex.length})</h2>
+      <table><tbody>${ex.map((e) => `<tr><td style="width:120px"><span class="hint">${esc(KIND[e.kind] || e.kind)}</span><br><span class="${e.source === "edited" ? "ok" : "hint"}">${e.source === "edited" ? "✏️ دەستکاریکراو" : "✓ پەسەندکراو"}</span></td><td>${esc(e.ku)}</td><td style="width:50px"><button class="warn" data-xdel="${Number(e.id)}" aria-label="سڕینەوە">×</button></td></tr>`).join("") || `<tr><td class="hint">هێشتا هیچ نموونەیەک نییە. لە پەڕەی پۆستەکان کاپشنێک دەستکاری یان پەسەند بکە.</td></tr>`}</tbody></table></div>`;
+  $("#gAdd").onclick = async () => {
+    const en = $("#gEn").value.trim(); if (!en) return toast("ناوی ئینگلیزی بنووسە.");
+    try { await sql(`INSERT INTO glossary (en, ku, ar) VALUES (${lit(en)}, ${lit($("#gKu").value.trim())}, ${lit($("#gAr").value.trim())}) ON CONFLICT (en) DO UPDATE SET ku = EXCLUDED.ku, ar = EXCLUDED.ar`); toast("زیاد کرا."); renderLearn(); }
+    catch (e) { toast("هەڵە: " + e.message); }
+  };
+  if (ai) $("#gAi").onclick = async (ev) => {
+    const en = $("#gEn").value.trim(); if (!en) return toast("سەرەتا ناوی ئینگلیزی بنووسە.");
+    ev.target.disabled = true;
+    try {
+      const r = await ai.json(`How do football fans in Iraqi Kurdistan write "${en}" in Kurdish Sorani (Arabic script), and how do Arabic sports media write it? Return JSON {"ku": "...", "ar": "..."} only.`, { modelTier: "quick" });
+      if (r?.ku) $("#gKu").value = r.ku; if (r?.ar) $("#gAr").value = r.ar;
+    } catch (e) { toast("AI نەیتوانی."); }
+    ev.target.disabled = false;
+  };
+  box.onclick = async (e) => {
+    const g = e.target.closest("[data-gdel]"), x = e.target.closest("[data-xdel]");
+    try {
+      if (g) { await sql(`DELETE FROM glossary WHERE id = ${Number(g.dataset.gdel)}`); renderLearn(); }
+      if (x) { await sql(`DELETE FROM style_examples WHERE id = ${Number(x.dataset.xdel)}`); renderLearn(); }
+    } catch (err) { toast("هەڵە: " + err.message); }
+  };
+}
+
 // ---------- settings ----------
 function current() { try { return { ...DEFAULTS, ...JSON.parse(state.settings || "{}") }; } catch { return { ...DEFAULTS }; } }
 function afLine() {
@@ -438,11 +485,12 @@ function renderKeys() {
 
 // ---------- routing ----------
 function route() {
-  const v = ["posts", "templates", "settings", "keys"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "posts";
-  for (const s of ["posts", "templates", "settings", "keys"]) $("#v-" + s).hidden = s !== v;
+  const v = ["posts", "templates", "learn", "settings", "keys"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "posts";
+  for (const s of ["posts", "templates", "learn", "settings", "keys"]) $("#v-" + s).hidden = s !== v;
   for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + v);
   if (v === "settings") renderSettings();
   if (v === "templates") renderTemplates();
+  if (v === "learn") renderLearn();
   if (v === "keys") renderKeys();
 }
 window.addEventListener("hashchange", route);

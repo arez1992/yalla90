@@ -44,13 +44,44 @@ const PATTERNS = [
   "repeating-radial-gradient(circle at 50% 30%,rgba(124,226,26,.08) 0 3px,transparent 3px 70px)",
   "repeating-linear-gradient(90deg,rgba(124,226,26,.06) 0 120px,transparent 120px 240px)",
 ];
+const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
+
+/**
+ * Everything behind the content: pattern, colour-graded photo (or moving light orbs), a huge outlined word,
+ * floating particles, a light sweep, vignette and film grain. Deterministic, so every frame is reproducible.
+ */
 export function backLayer(a: Assets): string {
-  const pat = `<style>.bg{background:${PATTERNS[(a.variant ?? 0) % PATTERNS.length]}}</style>`;
-  if (!a.backdrop) return pat;
-  return `${pat}<img class="bgph" src="${a.backdrop.src}" alt=""><div class="bgsh"></div><div class="credit">Photo: ${esc(a.backdrop.credit)}</div>
-<style>.bgph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;filter:saturate(1.1) contrast(1.05);animation:zoom 14s linear both,fadeIn 1.2s .6s both}
-.bgsh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,10,.55) 0%,rgba(10,13,10,.72) 35%,rgba(10,13,10,.9) 65%,#0A0D0A 100%);animation:fadeIn .1s both}
-.credit{position:absolute;right:70px;bottom:28px;font-size:18px;color:rgba(255,255,255,.55);z-index:5;max-width:900px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>`;
+  const v = a.variant ?? 0;
+  const parts = Array.from({ length: 26 }, (_, i) => {
+    const x = (i * 37 + v * 13) % 100, size = 4 + ((i * 7) % 9), dur = 7 + (i % 5) * 1.5, delay = -((i * 1.3) % dur);
+    return `<i style="left:${x}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:${delay.toFixed(1)}s;opacity:${(0.25 + (i % 4) * 0.15).toFixed(2)}"></i>`;
+  }).join("");
+  const word = a.word ? `<div class="bigword c">${esc(a.word.toUpperCase())}</div>` : "";
+  const photo = a.backdrop
+    ? `<img class="bgph" src="${a.backdrop.src}" alt=""><div class="grade"></div><div class="bgsh"></div>`
+    : `<div class="orb o1"></div><div class="orb o2"></div>`;
+  return `<style>.bg{background:${PATTERNS[v % PATTERNS.length]}}
+.bgph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;filter:saturate(1.15) contrast(1.1);animation:zoom 14s linear both,fadeIn 1.2s .6s both}
+.grade{position:absolute;inset:0;background:linear-gradient(160deg,rgba(124,226,26,.35),rgba(10,13,10,.2) 55%);mix-blend-mode:color;animation:fadeIn 1.2s .6s both}
+.bgsh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,10,.45) 0%,rgba(10,13,10,.62) 30%,rgba(10,13,10,.88) 62%,#0A0D0A 100%)}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+.o1{width:820px;height:820px;left:-260px;top:120px;background:rgba(124,226,26,.55);animation:orb1 14s ease-in-out infinite alternate}
+.o2{width:700px;height:700px;right:-240px;top:1000px;background:rgba(124,226,26,.32);animation:orb2 12s ease-in-out infinite alternate}
+.bigword{position:absolute;left:0;top:${[1180, 260, 980, 1420, 640][v % 5]}px;white-space:nowrap;font-weight:900;font-style:italic;font-size:420px;line-height:1;color:transparent;-webkit-text-stroke:3px rgba(124,226,26,.22);animation:wordDrift 14s linear both}
+.parts i{position:absolute;bottom:-30px;border-radius:50%;background:#7CE21A;box-shadow:0 0 12px rgba(124,226,26,.9);animation-name:floatUp;animation-timing-function:linear;animation-iteration-count:infinite}
+.sweep{position:absolute;top:-20%;left:-60%;width:40%;height:140%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.13),transparent);transform:skewX(-20deg);animation:sweep 1.3s 1.1s ease-in-out both,sweep2 1.6s 5.5s ease-in-out both;z-index:4;pointer-events:none}
+.vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%);pointer-events:none}
+.grain{position:absolute;inset:0;background-image:${GRAIN};opacity:.07;mix-blend-mode:overlay;z-index:4;pointer-events:none}
+.credit{position:absolute;right:70px;bottom:28px;font-size:18px;color:rgba(255,255,255,.55);z-index:5;max-width:900px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes orb1{0%{transform:translate(0,0)}100%{transform:translate(240px,180px)}}
+@keyframes orb2{0%{transform:translate(0,0)}100%{transform:translate(-220px,-260px)}}
+@keyframes wordDrift{0%{transform:translateX(5%)}100%{transform:translateX(-35%)}}
+@keyframes floatUp{0%{transform:translateY(0)}100%{transform:translateY(-2000px)}}
+@keyframes sweep{0%{left:-60%}100%{left:130%}}
+@keyframes sweep2{0%{left:-60%}100%{left:130%}}
+@keyframes zoom{0%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes fadeIn{0%{opacity:0}100%{opacity:1}}</style>
+${photo}${word}<div class="parts">${parts}</div><div class="vig"></div><div class="grain"></div><div class="sweep"></div>${a.backdrop ? `<div class="credit">Photo: ${esc(a.backdrop.credit)}</div>` : ""}`;
 }
 
 function page(a: Assets, top1: string, top2: string, body: string, css = "", seconds = 10): VideoPage {
