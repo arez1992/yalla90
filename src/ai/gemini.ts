@@ -9,7 +9,8 @@ const outOfQuota = new Set<string>();
 export async function geminiJson<T>(env: Env, system: string, parts: Part[], schema: object, opts: { timeoutMs?: number; attempts?: number; lite?: boolean } = {}): Promise<T> {
   const [a, b] = opts.lite ? ["gemini-flash-lite-latest", env.GEMINI_MODEL] : [env.GEMINI_MODEL, "gemini-flash-lite-latest"];
   const all = [a, b, a, b].filter((m) => !outOfQuota.has(m));
-  const models = all.slice(0, opts.attempts ?? 4);
+  // With OpenAI as a backup, give up on a busy Gemini sooner.
+  const models = all.slice(0, opts.attempts ?? (process.env.OPENAI_API_KEY ? 2 : 4));
   if (!models.length) return openaiFallback<T>(env, system, parts, schema, new Error("Gemini: today's free quota is used up"));
   const timeoutMs = opts.timeoutMs ?? 60_000;
   let last: unknown;

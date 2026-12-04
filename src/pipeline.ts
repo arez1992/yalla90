@@ -89,6 +89,9 @@ async function processPost(env: Env, p: PostRow) {
       return;
     }
     const imageKey = await saveImage(env, p.key, png);
+    // Captions are written while the video is being recorded (saves 10-60 s per post).
+    const captions = writeCaptions(env, p.kind, p.context);
+    captions.catch(() => {}); // awaited below; this only stops an early failure from crashing the run
     // Every post also gets an animated video (Reels / TikTok). If it fails, the image is used.
     let video: Buffer | undefined, videoKey: string | null = null;
     {
@@ -102,7 +105,7 @@ async function processPost(env: Env, p: PostRow) {
       } catch (e) { console.warn(`post ${p.id}: video failed, image only:`, String(e)); video = undefined; videoKey = null; }
     }
     await mark("captions (Gemini)");
-    const cap = await writeCaptions(env, p.kind, p.context);
+    const cap = await captions;
     await mark("publish");
     await setStatus(env, p.id, "ready", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: note || null, error: null, video_key: videoKey });
 
