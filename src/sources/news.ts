@@ -8,8 +8,17 @@ export async function latestNews(env: Env): Promise<NewsItem[]> {
   for (const url of feeds) {
     try {
       const res = await fetch(url, { headers: { "User-Agent": "yalla90-bot/1.0" } });
-      if (!res.ok) continue;
-      out.push(...parseRss(await res.text(), new URL(url).hostname));
+      if (!res.ok) { console.warn(`feed ${url}: ${res.status}`); continue; }
+      let body = await res.text();
+      // A normal web page instead of a feed: use the RSS feed the page links to, if it has one.
+      if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(body)) {
+        const link = body.match(/<link[^>]+type="application\/(?:rss|atom)\+xml"[^>]*>/i)?.[0].match(/href="([^"]+)"/i)?.[1];
+        if (!link) { console.warn(`feed ${url}: not an RSS feed and links to none`); continue; }
+        const feed = await fetch(new URL(link.replace(/&amp;/g, "&"), url), { headers: { "User-Agent": "yalla90-bot/1.0" } });
+        if (!feed.ok) continue;
+        body = await feed.text();
+      }
+      out.push(...parseRss(body, new URL(url).hostname));
     } catch (e) {
       console.warn("feed failed", url, e);
     }
