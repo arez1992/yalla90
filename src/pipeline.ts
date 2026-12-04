@@ -380,9 +380,9 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
 }
 
 // TikTok blocks a channel for 24 hours when too many posts come through the API. TikTok only gets
-// the day's fixtures, the two long roundups (results, news) and goals of big matches (a club we follow plays),
-// at most TIKTOK_PER_DAY a day (default 8), 20 minutes apart. 3 places a day are kept for fixtures and the roundups.
-const TIKTOK_ALWAYS = new Set(["fixtures", "results_roundup", "news_roundup"]);
+// the daily quiz, the two long roundups (results, news) and goals of big matches (a club we follow plays),
+// at most TIKTOK_PER_DAY a day (default 8), 20 minutes apart. 3 places a day are kept for the quiz and the roundups.
+const TIKTOK_ALWAYS = new Set(["quiz", "results_roundup", "news_roundup"]);
 async function tiktokAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
   const pausedUntil = await env.DB.prepare("SELECT value FROM state WHERE name = 'tiktok_paused_until'").first<{ value: string }>();
   if (pausedUntil && Date.parse(pausedUntil.value) > Date.now()) return false;
