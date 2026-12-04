@@ -12,8 +12,15 @@ const started = Date.now();
 const budget = Number(process.env.TICK_MINUTES || 13) * 60e3;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const errors: string[] = [];
+/** Runs one job; returns false if it failed. Errors are kept (table "state", name "errors") and shown on the run page. */
 async function step(name: string, fn: () => Promise<unknown>) {
-  try { await fn(); } catch (err) { console.error(`${name} failed:`, err); process.exitCode = 1; }
+  try { await fn(); return true; } catch (err) {
+    console.error(`${name} failed:`, err);
+    errors.push(`${new Date().toISOString().slice(0, 16)} ${name}: ${String((err as Error)?.stack ?? err).slice(0, 600)}`);
+    process.exitCode = 1;
+    return false;
+  }
 }
 
 if ((await getState(env, "paused")) === "true") {
@@ -32,13 +39,11 @@ if ((await getState(env, "paused")) === "true") {
 
   // Today's matches: once a day from 06:00 UTC (09:00 Baghdad).
   if (now.getUTCHours() >= 6 && (await getState(env, "fixtures")) !== today) {
-    await step("fixtures", () => dailyFixtures(env));
-    await setState(env, "fixtures", today);
+    if (await step("fixtures", () => dailyFixtures(env))) await setState(env, "fixtures", today);
   }
   // Tables, top scorers, top assists: Mondays from 09:00 UTC (12:00 Baghdad).
   if (now.getUTCDay() === 1 && now.getUTCHours() >= 9 && (await getState(env, "tables")) !== today) {
-    await step("tables", () => weeklyTables(env));
-    await setState(env, "tables", today);
+    if (await step("tables", () => weeklyTables(env))) await setState(env, "tables", today);
   }
   // News: every 15 minutes.
   const lastNews = Number((await getState(env, "news")) ?? 0);
@@ -72,6 +77,14 @@ if ((await getState(env, "paused")) === "true") {
   }
 }
 
+if (errors.length) {
+  const old = (await getState(env, "errors")) ?? "";
+  await setState(env, "errors", [...errors, ...old.split("\n---\n")].filter(Boolean).slice(0, 20).join("\n---\n"));
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const { appendFile } = await import("node:fs/promises");
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, "## ❌ Errors\n\n```\n" + errors.join("\n\n") + "\n```\n\n");
+  }
+}
 await writeSummary(env);
 const { closeBrowser } = await import("./graphics/render");
 await closeBrowser();
