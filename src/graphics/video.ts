@@ -5,6 +5,10 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
+
+// ffmpeg comes with the npm package "ffmpeg-static" (no system install needed); a system ffmpeg is the fallback.
+const FFMPEG: string = (() => { try { return createRequire(import.meta.url)("ffmpeg-static") || "ffmpeg"; } catch { return "ffmpeg"; } })();
 import { chromium } from "playwright-core";
 import type { Match, MatchEvent } from "../types";
 import type { Assets } from "./templates";
@@ -103,7 +107,7 @@ export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 3
     await page.waitForTimeout(100); // let the name fit itself
     const dir = await mkdtemp(join(tmpdir(), "y90v-"));
     const file = join(dir, "out.mp4");
-    const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-",
+    const ff = spawn(FFMPEG, ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-",
       "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest",
       "-c:v", "libx264", "-preset", "medium", "-crf", "27", "-maxrate", "1500k", "-bufsize", "3000k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", file]);
     let err = "";
