@@ -83,7 +83,7 @@ async function watchApiFootball(env: Env) {
       if (goals.length < m.homeGoals + m.awayGoals && prev) stored = { home: prev.home_goals, away: prev.away_goals };
       // Goals already posted from the club accounts (they raise the stored score first).
       const already = linked ? linked.home_goals + linked.away_goals : prev ? prev.home_goals + prev.away_goals : 0;
-      if (scoreChanged) await postNewGoals(env, m, goals.slice(already));
+      if (scoreChanged) await postNewGoals(env, m, goals, already);
       if (justFinished && linked?.status !== "finished") {
         await enqueue(env, "fulltime", `fulltime:${linked?.id ?? m.id}`, { match: m, goals }, describeFulltime(m, goals));
       }
@@ -128,15 +128,38 @@ async function linkedRow(env: Env, m: Match): Promise<Row | null> {
 
 const isGoal = (e: MatchEvent) => e.type === "goal" || e.type === "penalty" || e.type === "own_goal";
 
-async function postNewGoals(env: Env, m: Match, goals: MatchEvent[]) {
-  for (const g of goals) {
+/**
+ * The score right after each goal (so a late check that finds several goals posts 0-1 then 0-2, not 0-2 twice).
+ * Own goals: API-Football's team field may name either side, so use whichever reading adds up to the real score.
+ */
+export function runningScores(m: Match, goals: MatchEvent[]): { home: number; away: number }[] {
+  const run = (flipOwn: boolean) => {
+    let home = 0, away = 0;
+    return goals.map((g) => {
+      const side = g.type === "own_goal" && flipOwn ? (g.team === "home" ? "away" : "home") : g.team;
+      if (side === "home") home++; else away++;
+      return { home, away };
+    });
+  };
+  const a = run(false), b = run(true);
+  const fits = (r: { home: number; away: number }[]) => r.length > 0 && r[r.length - 1].home === m.homeGoals && r[r.length - 1].away === m.awayGoals;
+  return fits(a) || !fits(b) ? a : b;
+}
+
+async function postNewGoals(env: Env, m: Match, all: MatchEvent[], from: number) {
+  const scores = runningScores(m, all);
+  for (const [i, g] of all.entries()) {
+    if (i < from) continue;
+    // Score after this goal (falls back to the current score if events and score disagree).
+    const sc = scores[i] && scores[i].home <= m.homeGoals && scores[i].away <= m.awayGoals ? scores[i] : { home: m.homeGoals, away: m.awayGoals };
+    const at: Match = { ...m, homeGoals: sc.home, awayGoals: sc.away, rawEvents: undefined };
     const seen = await env.DB.prepare("SELECT 1 FROM seen_events WHERE id = ?").bind(g.id).first();
     if (seen) continue;
     await env.DB.prepare("INSERT INTO seen_events (id, match_id) VALUES (?, ?) ON CONFLICT (id) DO NOTHING").bind(g.id, m.id).run();
     const ctx = `${g.type === "own_goal" ? "Own goal" : g.type === "penalty" ? "Penalty goal" : "Goal"} by ${g.player.name} (${g.team === "home" ? m.home.name : m.away.name}) in minute ${g.minute}.`
       + (g.assist ? ` Assist: ${g.assist.name}.` : "")
-      + ` Score now: ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name}. Competition: ${m.leagueName}.`;
-    await enqueue(env, "goal", `goal:${g.id}`, { match: { ...m, rawEvents: undefined }, event: g }, ctx);
+      + ` Score after this goal: ${m.home.name} ${sc.home}-${sc.away} ${m.away.name}. Competition: ${m.leagueName}.`;
+    await enqueue(env, "goal", `goal:${g.id}`, { match: at, event: g }, ctx);
   }
 }
 
