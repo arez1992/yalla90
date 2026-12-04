@@ -37,7 +37,8 @@ export interface Env {
   QUIZ_HOUR?: string;
   PREVIEW_BEFORE?: string;     // match preview N minutes before kick-off (default 180)
   PREVIEWS_PER_DAY?: string;
-  POTM_PER_DAY?: string;       // "player of the match" posts a day (default 4)   // at most N previews a day (default 4)          // daily "who am I?" quiz video
+  POTM_PER_DAY?: string;
+  TIKTOK_PER_DAY?: string;     // TikTok posts a day through Buffer (default 10)       // "player of the match" posts a day (default 4)   // at most N previews a day (default 4)          // daily "who am I?" quiz video
   NEWS_ROUNDUP_HOUR?: string;    // long video with the day's top news   // look again every N minutes until they are out
   LEAGUES: string;
   /** API-Football leagues that have no SportAPI id (their fixtures and tables come from API-Football). */

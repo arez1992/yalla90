@@ -28,6 +28,7 @@ const FIELDS = {
   preview_before: "PREVIEW_BEFORE",
   previews_per_day: "PREVIEWS_PER_DAY",
   potm_per_day: "POTM_PER_DAY",
+  tiktok_per_day: "TIKTOK_PER_DAY",
 } as const;
 
 /** Which keys this run has (true/false only, never the keys), for the dashboard's API page. */
