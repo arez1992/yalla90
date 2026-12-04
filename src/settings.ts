@@ -29,6 +29,10 @@ const FIELDS = {
   previews_per_day: "PREVIEWS_PER_DAY",
   potm_per_day: "POTM_PER_DAY",
   tiktok_per_day: "TIKTOK_PER_DAY",
+  tiktok2_channel: "TIKTOK2_CHANNEL",
+  tiktok2_per_day: "TIKTOK2_PER_DAY",
+  tiktok2_delay_hours: "TIKTOK2_DELAY_HOURS",
+  tiktok2_template: "TIKTOK2_TEMPLATE",
 } as const;
 
 /** Which keys this run has (true/false only, never the keys), for the dashboard's API page. */

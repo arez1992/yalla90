@@ -7,7 +7,7 @@ import type { Env } from "../env";
 import { postToTikTok } from "./buffer";
 import { COVER_MS, coverFrame } from "../graphics/video";
 
-export type Platform = "facebook" | "instagram" | "tiktok";
+export type Platform = "facebook" | "instagram" | "tiktok" | "tiktok2";
 export interface PublishResult { platform: Platform; ok: boolean; id?: string; error?: string; skipped?: boolean }
 
 const GRAPH = "https://graph.facebook.com/v27.0";
@@ -158,4 +158,30 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
     }
   }
   return out;
+}
+
+/**
+ * Second TikTok account: the video is uploaded to the Facebook Page as an unpublished video only to get a public
+ * link (Buffer fetches files from a link), then posted to that TikTok channel.
+ */
+export async function publishTikTok2(env: Env, video: Buffer, caption: string): Promise<PublishResult[]> {
+  if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off") return [{ platform: "tiktok2" as Platform, ok: false, error: "no second TikTok channel" }];
+  try {
+    const form = new FormData();
+    form.append("source", new Blob([new Uint8Array(video)], { type: "video/mp4" }), "video.mp4");
+    form.append("published", "false");
+    form.append("no_story", "true");
+    const r = await graph(env, `/${await pageId(env)}/videos`, form);
+    let url: string | undefined;
+    for (let i = 0; i < 24 && !url; i++) {
+      await sleep(5000);
+      const s = await graph(env, `/${r.id}`, { fields: "source,status" }, "GET");
+      if (s.status?.video_status === "error") throw new Error("Facebook could not process the video");
+      if (s.source && s.status?.video_status === "ready") url = s.source;
+    }
+    if (!url) throw new Error("no public video link in time");
+    return [{ platform: "tiktok2" as Platform, ok: true, id: `video:${await postToTikTok(env, { video: url }, caption, env.TIKTOK2_CHANNEL)}` }];
+  } catch (e) {
+    return [{ platform: "tiktok2" as Platform, ok: false, error: String(e).slice(0, 300) }];
+  }
 }

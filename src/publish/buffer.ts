@@ -17,7 +17,7 @@ async function gql(env: Env, query: string, variables: Record<string, unknown> =
 
 /** Fills BUFFER_ORG_ID / BUFFER_TIKTOK_CHANNEL_ID from the account when they are not set. */
 async function findTikTok(env: Env) {
-  if (env.BUFFER_ORG_ID && env.BUFFER_TIKTOK_CHANNEL_ID) return;
+  if (env.BUFFER_TIKTOK_CHANNEL_ID) return;
   for (const { organization, channels } of await bufferChannels(env)) {
     const tiktok = (channels as { id: string; service: string }[]).find((c) => c.service?.toLowerCase() === "tiktok");
     if (tiktok) { env.BUFFER_ORG_ID = organization.id; env.BUFFER_TIKTOK_CHANNEL_ID = tiktok.id; return; }
@@ -29,8 +29,8 @@ async function findTikTok(env: Env) {
  * Posts an image or a video to TikTok. Buffer has no upload for API users: it fetches the file from a public link
  * (https://developers.buffer.com/guides/hosting-media), here the copy Facebook already hosts. Posted right away.
  */
-export async function postToTikTok(env: Env, media: { image?: string; video?: string }, caption: string): Promise<string> {
-  await findTikTok(env);
+export async function postToTikTok(env: Env, media: { image?: string; video?: string }, caption: string, channelId?: string): Promise<string> {
+  if (!channelId) await findTikTok(env);
   const asset = media.video ? { video: { url: media.video, metadata: { thumbnailOffset: 5000 } } } : { image: { url: media.image } };
   const d = await gql(env, `mutation($input: CreatePostInput!) {
     createPost(input: $input) {
@@ -39,7 +39,7 @@ export async function postToTikTok(env: Env, media: { image?: string; video?: st
     }
   }`, {
     input: {
-      channelId: env.BUFFER_TIKTOK_CHANNEL_ID,
+      channelId: channelId ?? env.BUFFER_TIKTOK_CHANNEL_ID,
       text: caption.slice(0, 2200),
       schedulingType: "automatic",
       mode: "shareNow",
@@ -68,5 +68,14 @@ export async function bufferPostMetrics(env: Env, id: string): Promise<Record<st
   const out: Record<string, number> = {};
   if (d?.post?.metricsUpdatedAt) out.updated_at_ms = Date.parse(d.post.metricsUpdatedAt) || 0;
   for (const m of d?.post?.metrics ?? []) out[String(m.name).toLowerCase()] = Number(m.value) || 0;
+  return out;
+}
+
+/** All TikTok channels in the Buffer account. */
+export async function tiktokChannels(env: Env): Promise<{ id: string; name: string }[]> {
+  const out: { id: string; name: string }[] = [];
+  for (const { channels } of await bufferChannels(env)) {
+    for (const c of channels as { id: string; name: string; service: string }[]) if (c.service?.toLowerCase() === "tiktok") out.push({ id: c.id, name: c.name });
+  }
   return out;
 }

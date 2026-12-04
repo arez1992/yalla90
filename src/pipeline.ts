@@ -13,7 +13,9 @@ import { renderPng, saveImage } from "./graphics/render";
 import { goalVideoHtml, recordVideo, VIDEO_SECONDS } from "./graphics/video";
 import { checkImage } from "./ai/designer";
 import { joinCaption, writeCaptions } from "./ai/writer";
-import { publish } from "./publish/social";
+import { publish, publishTikTok2 } from "./publish/social";
+import { enqueue } from "./queue";
+import type { PostKind } from "./types";
 
 interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number; template_id: number | null }
 
@@ -31,12 +33,22 @@ export async function processQueue(env: Env) {
 async function publishReady(env: Env) {
   const statuses = env.AUTO_PUBLISH === "true" ? "('approved','ready')" : "('approved')";
   const { results } = await env.DB.prepare(
-    `SELECT id, kind, data, image_key, video_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status IN ${statuses} AND image_key IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id LIMIT ?`,
-  ).bind(MAX_PER_RUN).all<{ id: number; kind: string; data: string; image_key: string; video_key: string | null; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
+    `SELECT id, key, kind, data, context, image_key, video_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status IN ${statuses} AND image_key IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id LIMIT ?`,
+  ).bind(MAX_PER_RUN).all<{ id: number; key: string; kind: string; data: string; context: string; image_key: string; video_key: string | null; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
   for (const p of results) {
     const claim = await env.DB.prepare("UPDATE posts SET status = 'publishing', updated_at = now() WHERE id = ? AND status IN ('ready','approved')").bind(p.id).run();
     if (!claim.meta.changes) continue;
     try {
+      if (p.key?.startsWith("tt2:")) {
+        const v = p.video_key ? await env.MEDIA.get(p.video_key) : null;
+        if (!v) throw new Error("video no longer stored");
+        const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
+        const results = await publishTikTok2(env, v.body, caption);
+        const ok = results.some((r) => r.ok);
+        await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : results[0]?.error ?? "failed" });
+        if (ok) await dropVideo(env, p.id, p.video_key);
+        continue;
+      }
       const img = await env.MEDIA.get(p.image_key);
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
@@ -45,6 +57,7 @@ async function publishReady(env: Env) {
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, p.video_key);
+      if (ok) await copyToTikTok2(env, p);
     } catch (e) {
       await setStatus(env, p.id, "failed", { error: `publish: ${String(e)}`.slice(0, 500) });
     }
@@ -58,6 +71,12 @@ async function setStatus(env: Env, id: number, status: string, extra: Record<str
 }
 
 async function processPost(env: Env, p: PostRow) {
+  const tt2 = p.key.startsWith("tt2:");
+  // Second TikTok account: 20 minutes between its posts; try again a little later.
+  if (tt2 && !(await tt2Spaced(env))) {
+    await env.DB.prepare("UPDATE posts SET publish_at = now() + interval '10 minutes' WHERE id = ? AND status = 'queued'").bind(p.id).run();
+    return;
+  }
   // Claim it so a parallel run cannot take the same post.
   const claim = await env.DB.prepare("UPDATE posts SET status = 'rendering', updated_at = now(), attempts = attempts + 1 WHERE id = ? AND status = 'queued'").bind(p.id).run();
   if (!claim.meta.changes) return;
@@ -77,7 +96,7 @@ async function processPost(env: Env, p: PostRow) {
     let note = "";
     for (let round = 0; round < 2; round++) {
       await mark("images");
-      const theme = await themeFor(env, p.kind, p.template_id);
+      const theme = await (tt2 ? tt2Theme(env) : themeFor(env, p.kind, p.template_id));
       const html = theme ? applyTheme(await buildHtml(env, p.kind, data, usePhoto, p.key), theme) : await buildHtml(env, p.kind, data, usePhoto, p.key);
       await mark("render");
       png = await renderPng(env, html);
@@ -102,7 +121,7 @@ async function processPost(env: Env, p: PostRow) {
     {
       await mark("video");
       try {
-        const theme = await themeFor(env, p.kind, p.template_id);
+        const theme = await (tt2 ? tt2Theme(env) : themeFor(env, p.kind, p.template_id));
         const v = await buildVideo(env, p.kind, data, usePhoto, p.key);
         video = await recordVideo(theme ? applyTheme(v.html, theme) : v.html, Math.round(v.seconds), v.fps ?? 30);
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
@@ -114,7 +133,7 @@ async function processPost(env: Env, p: PostRow) {
     if (p.kind === "quiz") hideAnswer(cap, data.player?.name ?? "");
     await mark("publish");
     // Goal filter: a goal with a doubtful score, or found too late, is kept for the dashboard instead of auto-publishing.
-    const problem = p.kind === "goal" ? await goalProblem(env, p.id, p.key, data) : null;
+    const problem = p.kind === "goal" && !tt2 ? await goalProblem(env, p.id, p.key, data) : null;
     if (problem) {
       await setStatus(env, p.id, "held", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: problem, error: null, video_key: videoKey });
       return;
@@ -125,10 +144,19 @@ async function processPost(env: Env, p: PostRow) {
       // Re-read status: the dashboard may have stopped it meanwhile.
       const cur = await env.DB.prepare("SELECT status FROM posts WHERE id = ?").bind(p.id).first<{ status: string }>();
       if (cur?.status !== "ready") return;
+      if (tt2) {
+        if (!video) { await setStatus(env, p.id, "failed", { error: "second TikTok account needs the video, and the video failed" }); return; }
+        const results = await publishTikTok2(env, video, joinCaption(cap));
+        const ok = results.some((r) => r.ok);
+        await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : results[0]?.error ?? "failed" });
+        if (ok) await dropVideo(env, p.id, videoKey);
+        return;
+      }
       const results = await publish(env, Buffer.from(png), joinCaption(cap), (await reelAllowed(env)) ? video : undefined, { tiktok: await tiktokAllowed(env, p.kind, data) });
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, videoKey);
+      if (ok) await copyToTikTok2(env, p);
     }
   } catch (e) {
     const retry = p.attempts + 1 < 3;
@@ -401,4 +429,41 @@ function bigMatch(env: Env, m: any): boolean {
   if (!m?.home?.name) return false;
   const clubs = env.CLUB_ACCOUNTS.split(",").map((s) => s.trim()).filter(Boolean);
   return [m.home.name, m.away.name].some((t: string) => clubs.some((c) => accountFits(c, t)));
+}
+
+// ---------- second TikTok account ----------
+// Every post (also the kinds the main TikTok no longer gets) is made a second time with another design and a fresh
+// caption, up to TIKTOK2_PER_DAY a day (default 8, 3 kept for the quiz and the roundups), 20 minutes apart.
+// The roundups go there TIKTOK2_DELAY_HOURS later (default 4), so the two accounts do not post them at the same time.
+const ALT_THEME = {
+  accent: "#FFC21A", accent2: "#6B2BD9", bg: "#0C0A16", text: "#FFFFFF", muted: "#CFC9E0",
+  heading: "Oswald", body: "Inter", background: "diagonal", tagline: "Every Goal · Every Story", radius: 8,
+};
+const TT2_TOP = new Set(["quiz", "results_roundup", "news_roundup"]);
+
+async function tt2Theme(env: Env): Promise<unknown> {
+  const id = Number(env.TIKTOK2_TEMPLATE);
+  if (id) {
+    const row = await env.DB.prepare("SELECT theme FROM templates WHERE id = ?").bind(id).first<{ theme: string }>();
+    try { if (row) return JSON.parse(row.theme); } catch { /* fall back */ }
+  }
+  return ALT_THEME;
+}
+
+async function tt2Spaced(env: Env): Promise<boolean> {
+  const r = await env.DB.prepare("SELECT MAX(updated_at) AS last FROM posts WHERE key LIKE 'tt2:%' AND status = 'published'").first<{ last: string | null }>();
+  return !r?.last || Date.now() - Date.parse(r.last) >= 20 * 60e3;
+}
+
+async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: string; context: string }) {
+  try {
+    if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off" || p.key.startsWith("tt2:")) return;
+    const cap = Math.max(0, Number(env.TIKTOK2_PER_DAY || "8"));
+    const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE 'tt2:%' AND status NOT IN ('failed','stopped') AND created_at > now() - interval '24 hours'").first<{ n: number }>();
+    const n = r?.n ?? 0;
+    if (TT2_TOP.has(p.kind) ? n >= cap : n >= Math.max(0, cap - 3)) return;
+    const delay = p.kind.endsWith("_roundup") ? Math.max(0, Number(env.TIKTOK2_DELAY_HOURS || "4")) * 3600e3 : 0;
+    await enqueue(env, p.kind as PostKind, `tt2:${p.key}`, JSON.parse(p.data),
+      p.context + "\n(Second TikTok account: write a fresh caption with different wording from the main account.)", new Date(Date.now() + delay));
+  } catch (e) { console.warn("tiktok2 copy:", String(e).slice(0, 200)); }
 }

@@ -38,7 +38,11 @@ export interface Env {
   PREVIEW_BEFORE?: string;     // match preview N minutes before kick-off (default 180)
   PREVIEWS_PER_DAY?: string;
   POTM_PER_DAY?: string;
-  TIKTOK_PER_DAY?: string;     // TikTok posts a day through Buffer (default 10)       // "player of the match" posts a day (default 4)   // at most N previews a day (default 4)          // daily "who am I?" quiz video
+  TIKTOK_PER_DAY?: string;
+  TIKTOK2_CHANNEL?: string;     // Buffer channel id of the second TikTok account (auto-detected)
+  TIKTOK2_PER_DAY?: string;     // posts a day there (default 8)
+  TIKTOK2_DELAY_HOURS?: string; // roundups go there N hours after the main account (default 4)
+  TIKTOK2_TEMPLATE?: string;    // dashboard template id for its design (else a built-in second design)     // TikTok posts a day through Buffer (default 10)       // "player of the match" posts a day (default 4)   // at most N previews a day (default 4)          // daily "who am I?" quiz video
   NEWS_ROUNDUP_HOUR?: string;    // long video with the day's top news   // look again every N minutes until they are out
   LEAGUES: string;
   /** API-Football leagues that have no SportAPI id (their fixtures and tables come from API-Football). */

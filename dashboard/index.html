@@ -362,7 +362,7 @@ async function renderStats() {
     acc = await sql("SELECT day, platform, followers FROM account_stats WHERE day >= to_char(now() - interval '30 days', 'YYYY-MM-DD') ORDER BY day");
     posts = await sql("SELECT id, kind, metrics, to_char(created_at AT TIME ZONE 'Asia/Baghdad', 'MM-DD HH24:MI') AS at, created_at > now() - interval '7 days' AS week FROM posts WHERE metrics IS NOT NULL AND created_at > now() - interval '30 days' ORDER BY id DESC");
   } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
-  const P = { facebook: "فەیسبووک", instagram: "ئینستاگرام", tiktok: "تیک تۆک" };
+  const P = { facebook: "فەیسبووک", instagram: "ئینستاگرام", tiktok: "تیک تۆک", tiktok2: "تیک تۆک ٢" };
   for (const p of posts) { try { p.m = JSON.parse(p.metrics); } catch { p.m = {}; } }
   const sum = (pl, k, onlyWeek) => posts.filter((p) => !onlyWeek || p.week).reduce((a, p) => a + Number(p.m?.[pl]?.[k] ?? 0), 0);
   const spark = (vals) => {
@@ -376,23 +376,23 @@ async function renderStats() {
     const now = rows.at(-1)?.followers, wk = rows.find((r) => r.day >= new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10))?.followers;
     const diff = now != null && wk != null ? now - wk : null;
     return `<div class="kpi"><h3>${P[pl]}</h3>
-      <div class="big">${pl === "tiktok" ? fmt(sum(pl, "views", true)) : fmt(now)}</div>
-      <div class="hint">${pl === "tiktok" ? "بینین لە ٧ ڕۆژدا (ژمارەی فۆڵۆوەر لە Buffer نییە)" : "فۆڵۆوەر"}</div>
+      <div class="big">${pl.startsWith("tiktok") ? fmt(sum(pl, "views", true)) : fmt(now)}</div>
+      <div class="hint">${pl.startsWith("tiktok") ? "بینین لە ٧ ڕۆژدا (ژمارەی فۆڵۆوەر لە Buffer نییە)" : "فۆڵۆوەر"}</div>
       ${diff != null ? `<div class="d ${diff >= 0 ? "up" : "down"}">${diff >= 0 ? "+" : ""}${fmt(diff)} لە ٧ ڕۆژدا</div>` : ""}
-      ${pl === "tiktok" ? "" : spark(rows.map((r) => Number(r.followers)))}
+      ${pl.startsWith("tiktok") ? "" : spark(rows.map((r) => Number(r.followers)))}
       <div class="rows">٧ ڕۆژ: ${fmt(sum(pl, "views", true))} بینین · ${fmt(sum(pl, "likes", true))} لایک · ${fmt(sum(pl, "comments", true))} کۆمێنت · ${fmt(sum(pl, "shares", true))} شێر</div></div>`;
   };
-  const total = (p) => ["facebook", "instagram", "tiktok"].reduce((a, pl) => a + Number(p.m?.[pl]?.views ?? 0), 0);
+  const total = (p) => ["facebook", "instagram", "tiktok", "tiktok2"].reduce((a, pl) => a + Number(p.m?.[pl]?.views ?? 0), 0);
   const top = [...posts].filter((p) => p.week).sort((a, b) => total(b) - total(a)).slice(0, 10);
   const kinds = {};
   for (const p of posts) { (kinds[p.kind] ??= []).push(total(p)); }
   const byKind = Object.entries(kinds).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length, v.length]).sort((a, b) => b[1] - a[1]);
   const cell = (p, pl) => `<td class="n">${fmt(p.m?.[pl]?.views)}</td>`;
   box.innerHTML = `<div><h2>گەشەی ئەکاونتەکان</h2><p class="hint">هەر ٣ کاتژمێر جارێک نوێ دەبێتەوە.${acc.length ? "" : " هێشتا هیچ ئامارێک کۆ نەکراوەتەوە، دوای یەکەم ڕاکردن دەردەکەوێت."}</p></div>
-    <div class="kpis">${card("facebook")}${card("instagram")}${card("tiktok")}</div>
+    <div class="kpis">${card("facebook")}${card("instagram")}${card("tiktok")}${card("tiktok2")}</div>
     <div><h2>باشترین پۆستەکانی ئەم هەفتەیە</h2>
-    <table class="stbl"><thead><tr><th>#</th><th>جۆر</th><th>کات</th><th>فەیسبووک</th><th>ئینستاگرام</th><th>تیک تۆک</th><th>کۆ</th></tr></thead><tbody>
-    ${top.map((p) => `<tr><td>${Number(p.id)}</td><td>${esc(KIND[p.kind] || p.kind)}</td><td class="n">${esc(p.at)}</td>${cell(p, "facebook")}${cell(p, "instagram")}${cell(p, "tiktok")}<td class="n"><b>${fmt(total(p))}</b></td></tr>`).join("") || `<tr><td colspan="7" class="hint">هێشتا نییە.</td></tr>`}</tbody></table></div>
+    <table class="stbl"><thead><tr><th>#</th><th>جۆر</th><th>کات</th><th>فەیسبووک</th><th>ئینستاگرام</th><th>تیک تۆک</th><th>تیک تۆک ٢</th><th>کۆ</th></tr></thead><tbody>
+    ${top.map((p) => `<tr><td>${Number(p.id)}</td><td>${esc(KIND[p.kind] || p.kind)}</td><td class="n">${esc(p.at)}</td>${cell(p, "facebook")}${cell(p, "instagram")}${cell(p, "tiktok")}${cell(p, "tiktok2")}<td class="n"><b>${fmt(total(p))}</b></td></tr>`).join("") || `<tr><td colspan="8" class="hint">هێشتا نییە.</td></tr>`}</tbody></table></div>
     <div><h2>کام جۆری پۆست باشترە؟</h2><p class="hint">تێکڕای بینین بۆ هەر پۆستێک، لە ٣٠ ڕۆژی ڕابردوودا.</p>
     <table class="stbl"><thead><tr><th>جۆر</th><th>تێکڕای بینین</th><th>ژمارەی پۆست</th></tr></thead><tbody>
     ${byKind.map(([k, avg, n]) => `<tr><td>${esc(KIND[k] || k)}</td><td class="n">${fmt(Math.round(avg))}</td><td class="n">${n}</td></tr>`).join("") || `<tr><td colspan="3" class="hint">هێشتا نییە.</td></tr>`}</tbody></table></div>`;
@@ -469,6 +469,16 @@ function renderSettings() {
         <label>lineups، هەتا دەردەچێت هەر<span><input type="number" id="luEvery" min="3" max="30" value="${esc(s.lineups_every || 8)}"> خولەک</span></label>
         <label>ڤیدیۆی کۆکراوەی ئەنجامەکان (~٧٠ چرکە)، ڕۆژانە<span><input type="number" id="resHour" min="0" max="23" value="${esc(s.results_roundup_hour ?? 1)}">:00</span></label>
         <label>پێشبینیی یاری، پێش دەستپێکردن<span><input type="number" id="pvBefore" min="60" max="360" value="${esc(s.preview_before || 180)}"> خولەک · زۆرترین <input type="number" id="pvMax" min="0" max="10" value="${esc(s.previews_per_day ?? 4)}"> لە ڕۆژێکدا</span></label>
+        ${(() => {
+          let ch = []; try { ch = JSON.parse(state.buffer_tiktok_channels || "[]"); } catch {}
+          const main = state.tiktok_main || "", others = ch.filter((c) => c.id !== main);
+          const auto = others.length === 1 ? others[0] : null;
+          return `<div class="hint" style="margin-top:6px"><b>ئەکاونتی دووەمی تیک تۆک</b>: هەموو پۆستەکان بە دیزاینێکی تر و کاپشنێکی تازە. ${ch.length < 2 ? "هێشتا تەنها یەک ئەکاونتی تیک تۆک لە Buffer هەیە: ئەکاونتی دووەم لە Buffer زیاد بکە، سیستەم خۆی دەیدۆزێتەوە (لە ماوەی یەک کاتژمێردا)." : ""}</div>
+          <label>ئەکاونتی دووەم<span><select id="tt2Ch"><option value="">${auto ? "خۆکار: " + esc(auto.name) : "هیچ"}</option>${others.map((c) => `<option value="${esc(c.id)}" ${s.tiktok2_channel === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="off" ${s.tiktok2_channel === "off" ? "selected" : ""}>کوژاوە</option></select></span></label>
+          <label>ئەکاونتی دووەم، زۆرترین پۆست لە ڕۆژێکدا<span><input type="number" id="tt2Max" min="0" max="15" value="${esc(s.tiktok2_per_day || 8)}"></span></label>
+          <label>کۆکراوەکان لە ئەکاونتی دووەم، چەند کاتژمێر دواتر<span><input type="number" id="tt2Delay" min="0" max="12" value="${esc(s.tiktok2_delay_hours ?? 4)}"> کاتژمێر</span></label>
+          <label>دیزاینی ئەکاونتی دووەم<span><select id="tt2Tpl"><option value="">دیزاینی دووەمی ئامادە (زەرد و مۆر)</option>${templates.map((t) => `<option value="${Number(t.id)}" ${String(s.tiktok2_template) === String(t.id) ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></span></label>`;
+        })()}
         <label>تیک تۆک، زۆرترین پۆست لە ڕۆژێکدا (پرسیار، کۆکراوەکان، گۆڵی یارییە گەورەکان)<span><input type="number" id="ttMax" min="0" max="15" value="${esc(s.tiktok_per_day || 8)}"></span></label>
         <label>باشترین یاریزانی یاری، زۆرترین لە ڕۆژێکدا<span><input type="number" id="potmMax" min="0" max="10" value="${esc(s.potm_per_day ?? 4)}"></span></label>
         <label>ڤیدیۆی پرسیار (یاریزانەکە کێیە؟)، ڕۆژانە<span><input type="number" id="quizHour" min="0" max="23" value="${esc(s.quiz_hour ?? 19)}">:00</span></label>
@@ -529,6 +539,10 @@ async function saveSettings() {
     results_roundup_hour: String(Math.min(23, Math.max(0, Number($("#resHour").value) || 0))),
     preview_before: String(Math.min(360, Math.max(60, Number($("#pvBefore").value) || 180))),
     previews_per_day: String(Math.min(10, Math.max(0, Number($("#pvMax").value) || 0))),
+    tiktok2_channel: $("#tt2Ch").value,
+    tiktok2_per_day: String(Math.min(15, Math.max(0, Number($("#tt2Max").value) || 0))),
+    tiktok2_delay_hours: String(Math.min(12, Math.max(0, Number($("#tt2Delay").value) || 0))),
+    tiktok2_template: $("#tt2Tpl").value,
     tiktok_per_day: String(Math.min(15, Math.max(0, Number($("#ttMax").value) || 0))),
     potm_per_day: String(Math.min(10, Math.max(0, Number($("#potmMax").value) || 0))),
     quiz_hour: String(Math.min(23, Math.max(0, Number($("#quizHour").value) || 0))),
@@ -554,7 +568,7 @@ function route() {
   const v = ["posts", "templates", "stats", "learn", "settings", "keys"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "posts";
   for (const s of ["posts", "templates", "stats", "learn", "settings", "keys"]) $("#v-" + s).hidden = s !== v;
   for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + v);
-  if (v === "settings") renderSettings();
+  if (v === "settings") loadTemplates().catch(() => {}).then(renderSettings);
   if (v === "templates") renderTemplates();
   if (v === "learn") renderLearn();
   if (v === "stats") renderStats();

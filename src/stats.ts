@@ -33,12 +33,12 @@ export async function statsJob(env: Env) {
       try {
         if (r.platform === "facebook") out.facebook = await facebookMetrics(env, r.id);
         if (r.platform === "instagram") out.instagram = await instagramMetrics(env, r.id.replace(/^reel:/, ""));
-        if (r.platform === "tiktok") {
+        if (r.platform === "tiktok" || r.platform === "tiktok2") {
           const m = await bufferPostMetrics(env, r.id.replace(/^(video|image):/, ""));
           // Buffer's metric names vary by network: match by word.
           const pick = (...words: string[]) => { const k = Object.keys(m).find((n) => words.some((w) => n.includes(w))); return k ? m[k] : 0; };
-          out.tiktok = { views: pick("view", "play", "impression"), likes: pick("like", "reaction"), comments: pick("comment"), shares: pick("share") };
-          (out as any).tiktok_raw = m;
+          out[r.platform] = { views: pick("view", "play", "impression"), likes: pick("like", "reaction"), comments: pick("comment"), shares: pick("share") };
+          (out as any)[`${r.platform}_raw`] = m;
         }
       } catch (e) {
         console.warn(`stats post ${p.id} ${r.platform}:`, String(e).slice(0, 200));

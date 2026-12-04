@@ -9,6 +9,30 @@ const { lineupsJob, matchesNeedingLineups } = await import("./live/lineups");
 const { previewJob } = await import("./live/preview");
 const { potmJob } = await import("./live/potm");
 const { statsJob } = await import("./stats");
+const { tiktokChannels } = await import("./publish/buffer");
+
+// TikTok channels in Buffer (checked hourly). The account in use now is remembered as the main one, so adding a
+// second TikTok account later never changes where the main posts go; the other one becomes the second account.
+let tiktokChecked = 0, tiktokMain = "", tiktokOther = "";
+async function syncTikTok() {
+  if (env.BUFFER_API_KEY && Date.now() - tiktokChecked > 3600e3) {
+    tiktokChecked = Date.now();
+    try {
+      const list = await tiktokChannels(env);
+      await setState(env, "buffer_tiktok_channels", JSON.stringify(list));
+      let main = env.BUFFER_TIKTOK_CHANNEL_ID || (await getState(env, "tiktok_main")) || "";
+      if (!main) {
+        const pick = list.length === 1 ? list[0] : list.find((c) => /yalla.?90/i.test(c.name));
+        if (pick) { main = pick.id; await setState(env, "tiktok_main", main); }
+      }
+      tiktokMain = main;
+      const others = list.filter((c) => c.id !== main);
+      tiktokOther = others.length === 1 ? others[0].id : "";
+    } catch (e) { console.warn("buffer channels:", String(e).slice(0, 200)); }
+  }
+  if (tiktokMain) env.BUFFER_TIKTOK_CHANNEL_ID = tiktokMain;
+  if (!env.TIKTOK2_CHANNEL && tiktokOther) env.TIKTOK2_CHANNEL = tiktokOther;
+}
 const { quotaUsedUp } = await import("./sources/football");
 const { getState, setState, writeSummary } = await import("./state");
 const { applySettings } = await import("./settings");
@@ -161,6 +185,7 @@ async function cycle(full: boolean): Promise<{ live: boolean; soon: boolean }> {
   // Lineups: about an hour before kick-off.
   const soon = (await matchesNeedingLineups(env)).length > 0;
   if (soon && !(await quotaUsedUp(env))) await step("lineups", () => lineupsJob(env));
+  await syncTikTok();
   await step("queue", () => processQueue(env));
   return { live, soon };
 }
