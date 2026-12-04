@@ -1,7 +1,7 @@
 // Scheduled jobs that create posts.
 import type { Env } from "./env";
 import type { Match } from "./types";
-import { leagues, topAssists, topScorers } from "./sources/football";
+import { fixturesOn, leagues, topAssists, topScorers } from "./sources/football";
 import { sportFixturesOn, sportLeagues, sportStandings } from "./sources/sportapi";
 import { latestNews } from "./sources/news";
 import { clubPosts } from "./sources/clubs";
@@ -12,8 +12,14 @@ const today = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz })
 
 export async function dailyFixtures(env: Env) {
   const date = today(env.TIMEZONE);
-  // Today's matches come from SportAPI.
-  const matches = await sportFixturesOn(env, date);
+  // Today's matches come from SportAPI; if it fails, from API-Football (1 request).
+  let matches: Match[];
+  try {
+    matches = await sportFixturesOn(env, date);
+  } catch (e) {
+    console.warn("SportAPI failed, using API-Football for today's matches:", String(e));
+    matches = await fixturesOn(env, date);
+  }
   // Remember them so the live watcher knows when to look (scores already seen live are kept).
   for (const m of matches) {
     await env.DB.prepare("INSERT INTO matches (id, status, home_goals, away_goals, kickoff, json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET kickoff = EXCLUDED.kickoff, json = EXCLUDED.json, status = CASE WHEN matches.status IN ('live','halftime','finished') THEN matches.status ELSE EXCLUDED.status END, updated_at = now()")
@@ -60,11 +66,12 @@ export async function newsJob(env: Env) {
     if (!seen) fresh.push(n);
   }
   if (fresh.length === 0) return;
-  for (const n of fresh) await env.DB.prepare("INSERT INTO seen_news (id) VALUES (?) ON CONFLICT (id) DO NOTHING").bind(n.id).run();
   // Headlines posted in the last 2 days, so the same story from another account is not posted again.
   const { results: recent } = await env.DB.prepare("SELECT data FROM posts WHERE kind = 'news' AND created_at > now() - interval '2 days' ORDER BY id DESC LIMIT 60").all<{ data: string }>();
   const recentHeadlines = recent.map((r) => String(JSON.parse(r.data).headline ?? "")).filter(Boolean);
   const picks = await pickNews(env, fresh, recentHeadlines);
+  // Marked as seen only after Gemini answered, so a failed run looks at them again.
+  for (const n of fresh) await env.DB.prepare("INSERT INTO seen_news (id) VALUES (?) ON CONFLICT (id) DO NOTHING").bind(n.id).run();
   for (const p of picks) {
     const item = fresh.find((n) => n.id === p.id);
     if (!item) continue;
