@@ -3,13 +3,17 @@ import { handle } from "./dashboard/api";
 import { dailyFixtures, newsJob, weeklyTables } from "./jobs";
 import { watchLive } from "./live/watcher";
 import { processQueue } from "./pipeline";
+import { ensureSchema } from "./schema";
 
 export default {
-  fetch: (req: Request, env: Env) => handle(req, env),
+  async fetch(req: Request, env: Env) {
+    await ensureSchema(env);
+    return handle(req, env);
+  },
 
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
     const run = (name: string, fn: () => Promise<unknown>) =>
-      ctx.waitUntil(fn().catch((e) => console.error(`job ${name} failed`, e)));
+      ctx.waitUntil(ensureSchema(env).then(fn).catch((e) => console.error(`job ${name} failed`, e)));
     switch (event.cron) {
       case "* * * * *":
         run("live", async () => { await watchLive(env); await processQueue(env); });

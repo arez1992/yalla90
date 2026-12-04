@@ -49,3 +49,14 @@ PUBLIC_URL = ""                        # e.g. https://yalla90.<you>.workers.dev 
 #   wrangler secret put API_FOOTBALL_KEY
 #   wrangler secret put FACEBOOK_PAGE_ACCESS_TOKEN
 #   wrangler secret put BUFFER_API_KEY
+
+# The Yalla 90 logo is bundled into the Worker.
+[[rules]]
+type = "Data"
+globs = ["**/*.png"]
+fallthrough = true
+
+[[rules]]
+type = "Text"
+globs = ["**/*.sql"]
+fallthrough = true

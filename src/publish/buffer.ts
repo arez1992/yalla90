@@ -62,3 +62,14 @@ export async function postToTikTok(env: Env, imageUrl: string, caption: string):
   if (!r?.post?.id) throw new Error(`Buffer createPost: ${r?.message ?? "unknown error"}`);
   return r.post.id;
 }
+
+/** Lists the Buffer organizations and their channels, to find BUFFER_ORG_ID and BUFFER_TIKTOK_CHANNEL_ID. */
+export async function bufferChannels(env: Env) {
+  const orgs = await gql(env, `query { account { organizations { id name } } }`);
+  const out = [];
+  for (const o of orgs?.account?.organizations ?? []) {
+    const ch = await gql(env, `query($input: ChannelsInput!) { channels(input: $input) { id name service } }`, { input: { organizationId: o.id } });
+    out.push({ organization: o, channels: ch?.channels ?? [] });
+  }
+  return out;
+}

@@ -1,5 +1,6 @@
 import type { Env } from "../env";
 import { DASHBOARD_HTML } from "./page";
+import { bufferChannels } from "../publish/buffer";
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "Content-Type": "application/json" } });
 
@@ -36,6 +37,11 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     if (action === "stop") await env.DB.prepare("UPDATE posts SET status = 'stopped', updated_at = datetime('now') WHERE id = ? AND status IN ('queued','ready')").bind(id).run();
     else await env.DB.prepare("UPDATE posts SET status = 'queued', attempts = 0, error = NULL, updated_at = datetime('now') WHERE id = ? AND status IN ('failed','stopped')").bind(id).run();
     return json({ ok: true });
+  }
+
+  // Setup helper: shows Buffer organization and channel ids.
+  if (url.pathname === "/api/buffer/channels" && req.method === "GET") {
+    try { return json(await bufferChannels(env)); } catch (e) { return json({ error: String(e) }, 502); }
   }
 
   return new Response("not found", { status: 404 });

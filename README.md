@@ -41,23 +41,19 @@ src/dashboard/          dashboard page + API
 migrations/             D1 schema
 ```
 
-## Setup (needs a Cloudflare Workers Paid plan for Browser Rendering)
+## Setup
 
-```sh
-npm install
-npx wrangler d1 create yalla90            # put the id in wrangler.toml
-npx wrangler r2 bucket create yalla90-media
-npm run db:migrate:remote
-npx wrangler r2 object put yalla90-media/brand/yalla90-logo.png --file assets/yalla90-logo.png --remote
-npx wrangler secret put GEMINI_API_KEY
-npx wrangler secret put API_FOOTBALL_KEY
-npx wrangler secret put FACEBOOK_PAGE_ACCESS_TOKEN
-npx wrangler secret put BUFFER_API_KEY
-# fill NEWS_FEEDS, LEAGUES, PUBLIC_URL in wrangler.toml
-npm run deploy
-```
+This repo deploys as the existing **yalla90-automation** Worker, so its secrets (`API_FOOTBALL_KEY`, `FACEBOOK_PAGE_ACCESS_TOKEN`, `GEMINI_API_KEY`) are reused.
+Browser Rendering needs the Workers Paid plan.
 
-Then protect the Worker with **Cloudflare Access** (Zero Trust → Access → Applications → add the Worker's hostname, allow your email). Everything except `/media/posts/*` requires an Access login.
+1. Create a D1 database `yalla90` and put its id in `wrangler.toml` (`database_id`). Tables are created automatically on first run.
+2. Create an R2 bucket `yalla90-media`.
+3. Add the secret `BUFFER_API_KEY` to the Worker (Settings → Variables and Secrets).
+4. Set `PUBLIC_URL` in `wrangler.toml` to the Worker's URL.
+5. Connect this repo in the Worker (Settings → Build → Connect repository); every push to `main` deploys.
+6. Open `/api/buffer/channels` (after Access login) to find `BUFFER_ORG_ID` and the TikTok `BUFFER_TIKTOK_CHANNEL_ID`, then set them in `wrangler.toml`.
+7. Protect the Worker with Cloudflare Access. Everything except `/media/posts/*` requires the Access login.
+
 For local testing: `DEV_NO_AUTH=true` in `.dev.vars`, then `npm run dev`.
 
 ## Still to do

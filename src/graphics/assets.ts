@@ -4,6 +4,7 @@
 import type { Env } from "../env";
 import type { Player, Team } from "../types";
 import { toBase64 } from "../ai/gemini";
+import LOGO from "./logo.png";
 
 const UA = { "User-Agent": "yalla90-bot/1.0 (football news graphics)" };
 const ALLOWED_LICENSES = /^(cc0|cc by(-sa)?( \d\.\d)?|public domain|pd)/i;
@@ -44,7 +45,8 @@ export async function teamLogo(env: Env, team: Team): Promise<string | undefined
 }
 
 export async function brandLogo(env: Env): Promise<string> {
-  return (await dataUri(env, "brand/yalla90-logo.png")) ?? "";
+  // A logo uploaded to R2 (brand/yalla90-logo.png) wins; otherwise the bundled one.
+  return (await dataUri(env, "brand/yalla90-logo.png")) ?? `data:image/png;base64,${toBase64(LOGO)}`;
 }
 
 /** Largest licensed photo of the player, or undefined if none is big enough (then the template uses no photo). */
