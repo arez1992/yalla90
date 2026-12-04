@@ -32,9 +32,11 @@ function introOutro(total: number, title: string, accent: string, sub: string, e
 /** All of the day's results: intro, one scene per match (score, scorers), a summary list, outro. */
 export function resultsRoundupVideo(dateLabel: string, items: RoundupMatch[], a: Assets): VideoPage {
   const n = items.length;
-  const per = Math.max(5.5, Math.min(9, 50 / Math.max(1, n))); // 60-90 s in total
+  const listLen0 = Math.min(12, 4 + n * 0.5);
+  // Always over 1 minute (TikTok rewards videos over 60 s): 64 s or more in total, at most ~90 s.
+  const per = Math.max(5.5, Math.min(16, (64 - 4.2 - listLen0 - 4) / Math.max(1, n)));
   const start = 4.2;
-  const listAt = start + n * per, listLen = Math.min(12, 4 + n * 0.5), end = listAt + listLen, total = end + 4;
+  const listAt = start + n * per, listLen = listLen0, end = listAt + listLen, total = end + 4;
   const scenes = items.map(({ match: m, goals }, i) => {
     const t0 = start + i * per, t1 = t0 + per;
     const sc = (side: "home" | "away") => goals.filter((g) => g.team === side).slice(0, 6).map((g, k) =>
@@ -72,7 +74,7 @@ export function resultsRoundupVideo(dateLabel: string, items: RoundupMatch[], a:
 /** The day's top stories: intro, one scene per story with its own photo, outro. */
 export function newsRoundupVideo(dateLabel: string, stories: RoundupStory[], a: Assets): VideoPage {
   const n = stories.length;
-  const per = Math.max(8, Math.min(12, 60 / Math.max(1, n)));
+  const per = Math.max(8, Math.min(19, (64 - 4.2 - 4) / Math.max(1, n))); // always over 1 minute
   const start = 4.2, end = start + n * per, total = end + 4;
   const scenes = stories.map((s, i) => {
     const t0 = start + i * per, t1 = t0 + per;
