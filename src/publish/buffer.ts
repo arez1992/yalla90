@@ -79,3 +79,9 @@ export async function tiktokChannels(env: Env): Promise<{ id: string; name: stri
   }
   return out;
 }
+
+/** Buffer's status of a post ("sending", "sent", "error", ...) and the error TikTok gave, if any. */
+export async function bufferPostStatus(env: Env, id: string): Promise<{ status: string; error?: string }> {
+  const d = await gql(env, `query { post(input: { id: ${JSON.stringify(id)} }) { status error { message } } }`);
+  return { status: String(d?.post?.status ?? "").toLowerCase(), error: d?.post?.error?.message ?? undefined };
+}

@@ -107,3 +107,6 @@ CREATE TABLE IF NOT EXISTS glossary (
 -- Analytics: daily follower counts per platform, and per-post views/likes/comments/shares (JSON in posts.metrics).
 CREATE TABLE IF NOT EXISTS account_stats (day text NOT NULL, platform text NOT NULL, followers integer, media integer, updated_at timestamptz DEFAULT now(), PRIMARY KEY (day, platform));
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS metrics text, ADD COLUMN IF NOT EXISTS metrics_at timestamptz;
+
+-- Every post sent to a TikTok account (main / tt2): daily limits, spacing, and Buffer's send result.
+CREATE TABLE IF NOT EXISTS tiktok_sent (id SERIAL PRIMARY KEY, account TEXT NOT NULL, post_id INTEGER, buffer_id TEXT, status TEXT NOT NULL DEFAULT 'sending', error TEXT, sent_at TIMESTAMPTZ NOT NULL DEFAULT now());

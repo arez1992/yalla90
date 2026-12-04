@@ -10,6 +10,7 @@ const { previewJob } = await import("./live/preview");
 const { potmJob } = await import("./live/potm");
 const { statsJob } = await import("./stats");
 const { tiktokChannels } = await import("./publish/buffer");
+const { checkTikTok } = await import("./publish/tiktok-guard");
 
 // TikTok channels in Buffer (checked hourly). The account in use now is remembered as the main one, so adding a
 // second TikTok account later never changes where the main posts go; the other one becomes the second account.
@@ -186,6 +187,7 @@ async function cycle(full: boolean): Promise<{ live: boolean; soon: boolean }> {
   const soon = (await matchesNeedingLineups(env)).length > 0;
   if (soon && !(await quotaUsedUp(env))) await step("lineups", () => lineupsJob(env));
   await syncTikTok();
+  if (env.BUFFER_API_KEY) await step("tiktok check", () => checkTikTok(env));
   await step("queue", () => processQueue(env));
   return { live, soon };
 }

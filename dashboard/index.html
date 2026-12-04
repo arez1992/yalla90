@@ -475,11 +475,16 @@ function renderSettings() {
           const auto = others.length === 1 ? others[0] : null;
           return `<div class="hint" style="margin-top:6px"><b>ئەکاونتی دووەمی تیک تۆک</b>: یارییەکانی ڕۆژ، هەردوو کۆکراوەکە، پێشبینی، باشترین یاریزان و کۆتایی یاری، بە دیزاینێکی تر و کاپشنێکی تازە. ${ch.length < 2 ? "هێشتا تەنها یەک ئەکاونتی تیک تۆک لە Buffer هەیە: ئەکاونتی دووەم لە Buffer زیاد بکە، سیستەم خۆی دەیدۆزێتەوە (لە ماوەی یەک کاتژمێردا)." : ""}</div>
           <label>ئەکاونتی دووەم<span><select id="tt2Ch"><option value="">${auto ? "خۆکار: " + esc(auto.name) : "هیچ"}</option>${others.map((c) => `<option value="${esc(c.id)}" ${s.tiktok2_channel === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="off" ${s.tiktok2_channel === "off" ? "selected" : ""}>کوژاوە</option></select></span></label>
-          <label>ئەکاونتی دووەم، زۆرترین پۆست لە ڕۆژێکدا<span><input type="number" id="tt2Max" min="0" max="15" value="${esc(s.tiktok2_per_day || 9)}"></span></label>
+          <label>ئەکاونتی دووەم، زۆرترین پۆست لە ڕۆژێکدا<span><input type="number" id="tt2Max" min="0" max="10" value="${esc(s.tiktok2_per_day || 9)}"></span></label>
           <label>کۆکراوەکان لە ئەکاونتی دووەم، چەند کاتژمێر دواتر<span><input type="number" id="tt2Delay" min="0" max="12" value="${esc(s.tiktok2_delay_hours ?? 4)}"> کاتژمێر</span></label>
           <label>دیزاینی ئەکاونتی دووەم<span><select id="tt2Tpl"><option value="">دیزاینی دووەمی ئامادە (زەرد و مۆر)</option>${templates.map((t) => `<option value="${Number(t.id)}" ${String(s.tiktok2_template) === String(t.id) ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></span></label>`;
         })()}
-        <label>تیک تۆک، زۆرترین پۆست لە ڕۆژێکدا (پرسیار، کۆکراوەکان، گۆڵی یارییە گەورەکان)<span><input type="number" id="ttMax" min="0" max="15" value="${esc(s.tiktok_per_day || 8)}"></span></label>
+        ${(() => {
+          const until = (k) => { const t = Date.parse(state[k] || ""); return t > Date.now() ? new Date(t).toLocaleString("en-GB", { timeZone: "Asia/Baghdad", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
+          const a = until("tiktok_paused_until"), b = until("tiktok2_paused_until");
+          return `<div class="hint">🛡️ پاراستنی تیک تۆک: هەر ئەکاونتێک زۆرترین ١٠ پۆست لە ڕۆژێکدا، ٢٠ خولەک لە نێوان پۆستەکان، پۆستی کۆن نانێردرێت، و ئەگەر تیک تۆک پۆستێکی ڕەت کردەوە ئەکاونتەکە خۆکار ڕادەگیرێت.${a ? `<br><b class="no">تیک تۆکی یەکەم ڕاگیراوە تا ${esc(a)}</b>` : ""}${b ? `<br><b class="no">تیک تۆکی دووەم ڕاگیراوە تا ${esc(b)}</b>` : ""}</div>`;
+        })()}
+        <label>تیک تۆک، زۆرترین پۆست لە ڕۆژێکدا (پرسیار، کۆکراوەکان، گۆڵی یارییە گەورەکان)<span><input type="number" id="ttMax" min="0" max="10" value="${esc(s.tiktok_per_day || 8)}"></span></label>
         <label>باشترین یاریزانی یاری، زۆرترین لە ڕۆژێکدا<span><input type="number" id="potmMax" min="0" max="10" value="${esc(s.potm_per_day ?? 4)}"></span></label>
         <label>ڤیدیۆی پرسیار (یاریزانەکە کێیە؟)، ڕۆژانە<span><input type="number" id="quizHour" min="0" max="23" value="${esc(s.quiz_hour ?? 19)}">:00</span></label>
         <label>ڤیدیۆی کۆکراوەی هەواڵەکان (~٧٠ چرکە)، ڕۆژانە<span><input type="number" id="newsRHour" min="0" max="23" value="${esc(s.news_roundup_hour ?? 14)}">:00</span></label>
@@ -540,10 +545,10 @@ async function saveSettings() {
     preview_before: String(Math.min(360, Math.max(60, Number($("#pvBefore").value) || 180))),
     previews_per_day: String(Math.min(10, Math.max(0, Number($("#pvMax").value) || 0))),
     tiktok2_channel: $("#tt2Ch").value,
-    tiktok2_per_day: String(Math.min(15, Math.max(0, Number($("#tt2Max").value) || 0))),
+    tiktok2_per_day: String(Math.min(10, Math.max(0, Number($("#tt2Max").value) || 0))),
     tiktok2_delay_hours: String(Math.min(12, Math.max(0, Number($("#tt2Delay").value) || 0))),
     tiktok2_template: $("#tt2Tpl").value,
-    tiktok_per_day: String(Math.min(15, Math.max(0, Number($("#ttMax").value) || 0))),
+    tiktok_per_day: String(Math.min(10, Math.max(0, Number($("#ttMax").value) || 0))),
     potm_per_day: String(Math.min(10, Math.max(0, Number($("#potmMax").value) || 0))),
     quiz_hour: String(Math.min(23, Math.max(0, Number($("#quizHour").value) || 0))),
     news_roundup_hour: String(Math.min(23, Math.max(0, Number($("#newsRHour").value) || 0))),

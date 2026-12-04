@@ -15,15 +15,16 @@ import { checkImage } from "./ai/designer";
 import { joinCaption, writeCaptions } from "./ai/writer";
 import { publish, publishTikTok2 } from "./publish/social";
 import { enqueue } from "./queue";
+import { dailyCap, pausedUntil, recordSent, usage } from "./publish/tiktok-guard";
 import type { PostKind } from "./types";
 
-interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number; template_id: number | null }
+interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number; template_id: number | null; publish_at?: string }
 
 const MAX_PER_RUN = 3; // posts finished per minute
 
 export async function processQueue(env: Env) {
   const { results } = await env.DB.prepare(
-    "SELECT id, key, kind, data, context, attempts, template_id FROM posts WHERE status = 'queued' AND publish_at <= now() ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
+    "SELECT id, key, kind, data, context, attempts, template_id, publish_at::text AS publish_at FROM posts WHERE status = 'queued' AND publish_at <= now() ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
   ).bind(MAX_PER_RUN).all<PostRow>();
   for (const p of results) await processPost(env, p);
   await publishReady(env);
@@ -33,8 +34,8 @@ export async function processQueue(env: Env) {
 async function publishReady(env: Env) {
   const statuses = env.AUTO_PUBLISH === "true" ? "('approved','ready')" : "('approved')";
   const { results } = await env.DB.prepare(
-    `SELECT id, key, kind, data, context, image_key, video_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status IN ${statuses} AND image_key IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id LIMIT ?`,
-  ).bind(MAX_PER_RUN).all<{ id: number; key: string; kind: string; data: string; context: string; image_key: string; video_key: string | null; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
+    `SELECT id, key, kind, data, context, created_at::text AS created_at, image_key, video_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status IN ${statuses} AND image_key IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id LIMIT ?`,
+  ).bind(MAX_PER_RUN).all<{ id: number; key: string; kind: string; data: string; context: string; created_at: string; image_key: string; video_key: string | null; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
   for (const p of results) {
     const claim = await env.DB.prepare("UPDATE posts SET status = 'publishing', updated_at = now() WHERE id = ? AND status IN ('ready','approved')").bind(p.id).run();
     if (!claim.meta.changes) continue;
@@ -43,8 +44,13 @@ async function publishReady(env: Env) {
         const v = p.video_key ? await env.MEDIA.get(p.video_key) : null;
         if (!v) throw new Error("video no longer stored");
         const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
+        if (Date.now() - Date.parse(p.created_at) > 8 * 3600e3) { await setStatus(env, p.id, "stopped", { error: "second TikTok: too old" }); continue; }
+        const gate = await tt2Gate(env, null);
+        if (gate === "later") { await setStatus(env, p.id, "ready"); continue; }
+        if (gate !== "ok") { await setStatus(env, p.id, "stopped", { error: `second TikTok: ${gate}` }); continue; }
         const results = await publishTikTok2(env, v.body, caption);
         const ok = results.some((r) => r.ok);
+        if (ok) await recordSent(env, "tt2", p.id, results[0].id ?? "");
         await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : results[0]?.error ?? "failed" });
         if (ok) await dropVideo(env, p.id, p.video_key);
         continue;
@@ -53,8 +59,9 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      const results = await publish(env, img.body, caption, (await reelAllowed(env)) ? vid?.body : undefined, { tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data)) });
+      const results = await publish(env, img.body, caption, (await reelAllowed(env)) ? vid?.body : undefined, { tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at) });
       const ok = results.some((r) => r.ok);
+      await recordMain(env, p.id, results);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, p.video_key);
       if (ok) await copyToTikTok2(env, p, results);
@@ -73,9 +80,10 @@ async function setStatus(env: Env, id: number, status: string, extra: Record<str
 async function processPost(env: Env, p: PostRow) {
   const tt2 = p.key.startsWith("tt2:");
   // Second TikTok account: 20 minutes between its posts; try again a little later.
-  if (tt2 && !(await tt2Spaced(env))) {
-    await env.DB.prepare("UPDATE posts SET publish_at = now() + interval '10 minutes' WHERE id = ? AND status = 'queued'").bind(p.id).run();
-    return;
+  if (tt2) {
+    const gate = await tt2Gate(env, p.publish_at);
+    if (gate === "later") { await env.DB.prepare("UPDATE posts SET publish_at = now() + interval '10 minutes' WHERE id = ? AND status = 'queued'").bind(p.id).run(); return; }
+    if (gate !== "ok") { await setStatus(env, p.id, "stopped", { error: `second TikTok: ${gate}` }); return; }
   }
   // Claim it so a parallel run cannot take the same post.
   const claim = await env.DB.prepare("UPDATE posts SET status = 'rendering', updated_at = now(), attempts = attempts + 1 WHERE id = ? AND status = 'queued'").bind(p.id).run();
@@ -146,14 +154,17 @@ async function processPost(env: Env, p: PostRow) {
       if (cur?.status !== "ready") return;
       if (tt2) {
         if (!video) { await setStatus(env, p.id, "failed", { error: "second TikTok account needs the video, and the video failed" }); return; }
+        if ((await tt2Gate(env, p.publish_at)) !== "ok") { await setStatus(env, p.id, "ready", { error: "waiting for the second TikTok's limits" }); return; }
         const results = await publishTikTok2(env, video, joinCaption(cap));
         const ok = results.some((r) => r.ok);
+        if (ok) await recordSent(env, "tt2", p.id, results[0].id ?? "");
         await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : results[0]?.error ?? "failed" });
         if (ok) await dropVideo(env, p.id, videoKey);
         return;
       }
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), (await reelAllowed(env)) ? video : undefined, { tiktok: await tiktokAllowed(env, p.kind, data) });
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), (await reelAllowed(env)) ? video : undefined, { tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()) });
       const ok = results.some((r) => r.ok);
+      await recordMain(env, p.id, results);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, videoKey);
       if (ok) await copyToTikTok2(env, p, results);
@@ -411,17 +422,19 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
 // the daily quiz, the two long roundups (results, news) and goals of big matches (a club we follow plays),
 // at most TIKTOK_PER_DAY a day (default 8), 20 minutes apart. 3 places a day are kept for the quiz and the roundups.
 const TIKTOK_ALWAYS = new Set(["quiz", "results_roundup", "news_roundup"]);
-async function tiktokAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
-  const pausedUntil = await env.DB.prepare("SELECT value FROM state WHERE name = 'tiktok_paused_until'").first<{ value: string }>();
-  if (pausedUntil && Date.parse(pausedUntil.value) > Date.now()) return false;
+async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
+  if (await pausedUntil(env, "main")) return false;
   if (!TIKTOK_ALWAYS.has(kind) && !(kind === "goal" && bigMatch(env, data?.match))) return false;
-  const cap = Math.max(0, Number(env.TIKTOK_PER_DAY || "8"));
-  const r = await env.DB.prepare(
-    "SELECT COUNT(*)::int AS n, MAX(updated_at) AS last FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"tiktok\",\"ok\":true%'",
-  ).first<{ n: number; last: string | null }>();
-  const n = r?.n ?? 0;
-  if (r?.last && Date.now() - Date.parse(r.last) < 20 * 60e3) return false;
-  return TIKTOK_ALWAYS.has(kind) ? n < cap : n < Math.max(0, cap - 3);
+  if (Date.now() - Date.parse(createdAt) > 2 * 3600e3) return false; // never a backlog of old posts
+  const cap = dailyCap(env, "main");
+  const u = await usage(env, "main");
+  if (!u.spaced) return false;
+  return TIKTOK_ALWAYS.has(kind) ? u.n < cap : u.n < Math.max(0, cap - 3);
+}
+
+async function recordMain(env: Env, postId: number, results: { platform: string; ok: boolean; id?: string }[]) {
+  const t = results.find((r) => r.platform === "tiktok" && r.ok);
+  if (t) await recordSent(env, "main", postId, t.id ?? "");
 }
 
 /** A big match: one of the clubs whose official accounts we follow is playing. */
@@ -453,9 +466,14 @@ async function tt2Theme(env: Env): Promise<unknown> {
   return ALT_THEME;
 }
 
-async function tt2Spaced(env: Env): Promise<boolean> {
-  const r = await env.DB.prepare("SELECT MAX(updated_at) AS last FROM posts WHERE key LIKE 'tt2:%' AND status = 'published'").first<{ last: string | null }>();
-  return !r?.last || Date.now() - Date.parse(r.last) >= 20 * 60e3;
+/** "ok", "later" (spacing), or why the post must not go to the second TikTok at all. */
+async function tt2Gate(env: Env, publishAt: string | null | undefined): Promise<string> {
+  if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off") return "switched off";
+  if (await pausedUntil(env, "tt2")) return "paused (TikTok refused posts)";
+  if (publishAt && Date.now() - Date.parse(publishAt) > 3 * 3600e3) return "too old";
+  const u = await usage(env, "tt2");
+  if (u.n >= dailyCap(env, "tt2")) return "daily limit reached";
+  return u.spaced ? "ok" : "later";
 }
 
 async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string; ok: boolean }[]) {
@@ -463,7 +481,8 @@ async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: str
     if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off" || p.key.startsWith("tt2:")) return;
     if (!TT2_KINDS.has(p.kind)) return;
     const onMain = results.some((r) => r.platform === "tiktok" && r.ok);
-    const cap = Math.max(0, Number(env.TIKTOK2_PER_DAY || "9"));
+    if (await pausedUntil(env, "tt2")) return;
+    const cap = dailyCap(env, "tt2");
     const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE 'tt2:%' AND status NOT IN ('failed','stopped') AND created_at > now() - interval '24 hours'").first<{ n: number }>();
     const n = r?.n ?? 0;
     if (TT2_TOP.has(p.kind) ? n >= cap : n >= Math.max(0, cap - 3)) return;

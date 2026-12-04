@@ -1,0 +1,61 @@
+// Safety rules for both TikTok accounts, so TikTok never blocks them for posting too much through the API:
+//  - a hard ceiling of 10 posts a day per account, whatever the dashboard says;
+//  - 20 minutes between two posts on the same account, and 5 minutes between the two accounts;
+//  - only fresh posts (a backlog after a stop is never sent in one go);
+//  - Buffer's result of every post is checked: when TikTok refuses posts ("too many", "wait 24 hours", ...)
+//    that account is paused for 24 hours automatically; 2 other errors in 6 hours pause it for 6 hours.
+import type { Env } from "../env";
+import { bufferPostStatus } from "./buffer";
+
+export type TikTokAccount = "main" | "tt2";
+const HARD_MAX = 10;
+const pauseKey = (a: TikTokAccount) => (a === "main" ? "tiktok_paused_until" : "tiktok2_paused_until");
+
+export function dailyCap(env: Env, a: TikTokAccount): number {
+  const set = Number((a === "main" ? env.TIKTOK_PER_DAY : env.TIKTOK2_PER_DAY) || (a === "main" ? "8" : "9"));
+  return Math.max(0, Math.min(HARD_MAX, Number.isFinite(set) ? set : 8));
+}
+
+export async function pausedUntil(env: Env, a: TikTokAccount): Promise<number> {
+  const r = await env.DB.prepare("SELECT value FROM state WHERE name = ?").bind(pauseKey(a)).first<{ value: string }>();
+  const t = r ? Date.parse(r.value) : 0;
+  return t > Date.now() ? t : 0;
+}
+
+/** How many posts this account got in the last 24 hours, and whether the spacing rules allow one now. */
+export async function usage(env: Env, a: TikTokAccount): Promise<{ n: number; spaced: boolean }> {
+  const r = await env.DB.prepare(
+    "SELECT COUNT(*) FILTER (WHERE account = ? AND status <> 'error')::int AS n, MAX(sent_at) FILTER (WHERE account = ?) AS mine, MAX(sent_at) AS any FROM tiktok_sent WHERE sent_at > now() - interval '24 hours'",
+  ).bind(a, a).first<{ n: number; mine: string | null; any: string | null }>();
+  const since = (t: string | null) => (t ? Date.now() - Date.parse(t) : Infinity);
+  return { n: r?.n ?? 0, spaced: since(r?.mine ?? null) >= 20 * 60e3 && since(r?.any ?? null) >= 5 * 60e3 };
+}
+
+export async function recordSent(env: Env, a: TikTokAccount, postId: number, bufferId: string) {
+  await env.DB.prepare("INSERT INTO tiktok_sent (account, post_id, buffer_id) VALUES (?, ?, ?)").bind(a, postId, bufferId.replace(/^(video|image):/, "")).run();
+}
+
+/** Checks Buffer's result of the posts sent in the last 3 hours and pauses an account TikTok is refusing. */
+export async function checkTikTok(env: Env) {
+  const { results } = await env.DB.prepare(
+    "SELECT id, account, buffer_id FROM tiktok_sent WHERE status = 'sending' AND buffer_id IS NOT NULL AND sent_at > now() - interval '3 hours' AND sent_at < now() - interval '2 minutes' ORDER BY id LIMIT 10",
+  ).all<{ id: number; account: TikTokAccount; buffer_id: string }>();
+  for (const row of results) {
+    let st: { status: string; error?: string };
+    try { st = await bufferPostStatus(env, row.buffer_id); } catch (e) { console.warn("buffer status:", String(e).slice(0, 150)); continue; }
+    if (st.status === "sending") continue;
+    const failed = st.status === "error";
+    await env.DB.prepare("UPDATE tiktok_sent SET status = ?, error = ? WHERE id = ?").bind(failed ? "error" : "sent", st.error ?? null, row.id).run();
+    if (!failed) continue;
+    console.warn(`TikTok (${row.account}) refused a post: ${st.error}`);
+    const limitHit = /large number|24 hours|too many|limit|frequen|spam|restrict/i.test(st.error ?? "");
+    const recent = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM tiktok_sent WHERE account = ? AND status = 'error' AND sent_at > now() - interval '6 hours'").bind(row.account).first<{ n: number }>();
+    const hours = limitHit ? 24 : (recent?.n ?? 0) >= 2 ? 6 : 0;
+    if (hours) {
+      const until = new Date(Date.now() + hours * 3600e3).toISOString();
+      await env.DB.prepare("INSERT INTO state (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()").bind(pauseKey(row.account), until).run();
+      await env.DB.prepare("INSERT INTO state (name, value) VALUES ('errors', ?) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()")
+        .bind(`${new Date().toISOString().slice(0, 16)} TikTok ${row.account === "main" ? "1" : "2"} paused ${hours} h: ${st.error}`).run();
+    }
+  }
+}
