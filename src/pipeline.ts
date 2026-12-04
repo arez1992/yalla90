@@ -29,14 +29,18 @@ async function processPost(env: Env, p: PostRow) {
   // Claim it so a parallel run cannot take the same post.
   const claim = await env.DB.prepare("UPDATE posts SET status = 'rendering', updated_at = now(), attempts = attempts + 1 WHERE id = ? AND status = 'queued'").bind(p.id).run();
   if (!claim.meta.changes) return;
+  let stage = "start";
   try {
     const data = JSON.parse(p.data);
     let usePhoto = true;
     let png: ArrayBuffer | null = null;
     let note = "";
     for (let round = 0; round < 2; round++) {
+      stage = "images";
       const html = await buildHtml(env, p.kind, data, usePhoto);
+      stage = "render";
       png = await renderPng(env, html);
+      stage = "quality check (Gemini)";
       const qa = await checkImage(env, png, p.context);
       if (qa.ok) break;
       note = qa.problems.join("; ");
@@ -49,7 +53,9 @@ async function processPost(env: Env, p: PostRow) {
       return;
     }
     const imageKey = await saveImage(env, p.key, png);
+    stage = "captions (Gemini)";
     const cap = await writeCaptions(env, p.kind, p.context);
+    stage = "publish";
     await setStatus(env, p.id, "ready", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: note || null });
 
     if (env.AUTO_PUBLISH === "true") {
@@ -62,7 +68,7 @@ async function processPost(env: Env, p: PostRow) {
     }
   } catch (e) {
     const retry = p.attempts + 1 < 3;
-    await setStatus(env, p.id, retry ? "queued" : "failed", { error: String(e).slice(0, 500) });
+    await setStatus(env, p.id, retry ? "queued" : "failed", { error: `${stage}: ${String(e)}`.slice(0, 500) });
   }
 }
 

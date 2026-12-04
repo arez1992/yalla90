@@ -9,7 +9,8 @@ export async function geminiJson<T>(env: Env, system: string, parts: Part[], sch
   for (let i = 0; i < models.length; i++) {
     try { return await geminiOnce<T>(env, models[i], system, parts, schema); } catch (e) {
       last = e;
-      if (!(e instanceof Busy)) throw e;
+      const slow = (e as Error)?.name === "TimeoutError";
+      if (!(e instanceof Busy) && !slow) throw e;
       await new Promise((r) => setTimeout(r, 5000 * (i + 1)));
     }
   }
@@ -22,6 +23,7 @@ async function geminiOnce<T>(env: Env, model: string, system: string, parts: Par
   const url = `${env.GEMINI_BASE_URL.replace(/\/$/, "")}/models/${model}:generateContent`;
   const res = await fetch(url, {
     method: "POST",
+    signal: AbortSignal.timeout(120_000),
     headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
