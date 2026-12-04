@@ -76,7 +76,7 @@ export async function publish(env: Env, image: Buffer, caption: string): Promise
   if (platforms.includes("tiktok")) {
     if (!env.BUFFER_API_KEY) out.push({ platform: "tiktok", ok: false, skipped: true, error: "Buffer is not configured" });
     else {
-      try { out.push({ platform: "tiktok", ok: true, id: await postToTikTok(env, url, caption) }); }
+      try { out.push({ platform: "tiktok", ok: true, id: await postToTikTok(env, image, caption) }); }
       catch (e) { out.push({ platform: "tiktok", ok: false, error: String(e).slice(0, 300) }); }
     }
   }
