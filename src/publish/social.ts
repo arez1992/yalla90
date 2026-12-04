@@ -5,6 +5,7 @@
 //   2. Instagram and Buffer (TikTok) get the public link of that Facebook photo (or reel).
 import type { Env } from "../env";
 import { postToTikTok } from "./buffer";
+import { COVER_MS, coverFrame } from "../graphics/video";
 
 export type Platform = "facebook" | "instagram" | "tiktok";
 export interface PublishResult { platform: Platform; ok: boolean; id?: string; error?: string; skipped?: boolean }
@@ -66,6 +67,13 @@ async function facebookReel(env: Env, video: Buffer, caption: string): Promise<{
     body: new Uint8Array(video),
   });
   if (!up.ok) throw new Error(`Facebook reel upload: ${up.status} ${(await up.text()).slice(0, 200)}`);
+  // Cover: a frame with everything on screen, not the green opening frame.
+  try {
+    const form = new FormData();
+    form.append("source", new Blob([new Uint8Array(await coverFrame(video))], { type: "image/jpeg" }), "cover.jpg");
+    form.append("is_preferred", "true");
+    await graph(env, `/${start.video_id}/thumbnails`, form);
+  } catch (e) { console.warn("facebook reel cover skipped:", String(e).slice(0, 200)); }
   await graph(env, `/${page}/video_reels`, { video_id: start.video_id, upload_phase: "finish", video_state: "PUBLISHED", description: caption });
   let url: string | undefined;
   for (let i = 0; i < 24; i++) { // up to 2 minutes
@@ -82,7 +90,7 @@ async function facebookReel(env: Env, video: Buffer, caption: string): Promise<{
 /** Instagram Reel by direct (resumable) upload: no public link needed. */
 async function instagramReel(env: Env, video: Buffer, caption: string): Promise<string> {
   const ig = env.INSTAGRAM_ACCOUNT_ID;
-  const c = await graph(env, `/${ig}/media`, { media_type: "REELS", upload_type: "resumable", caption, share_to_feed: "true" });
+  const c = await graph(env, `/${ig}/media`, { media_type: "REELS", upload_type: "resumable", caption, share_to_feed: "true", thumb_offset: String(COVER_MS) });
   const up = await fetch(c.uri ?? `https://rupload.facebook.com/ig-api-upload/v27.0/${c.id}`, {
     method: "POST",
     headers: { Authorization: `OAuth ${env.FACEBOOK_PAGE_ACCESS_TOKEN}`, offset: "0", file_size: String(video.length) },

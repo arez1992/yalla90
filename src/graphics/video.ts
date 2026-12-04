@@ -136,3 +136,22 @@ export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 3
     await browser.close();
   }
 }
+
+/** Cover picture for a video: the frame at `atMs` (when everything is on screen), as a 1080x1920 JPEG. */
+export const COVER_MS = 5000;
+export async function coverFrame(mp4: Buffer, atMs = COVER_MS): Promise<Buffer> {
+  const dir = await mkdtemp(join(tmpdir(), "y90c-"));
+  try {
+    const inFile = join(dir, "v.mp4"), outFile = join(dir, "c.jpg");
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(inFile, mp4);
+    await new Promise<void>((ok, bad) => {
+      const ff = spawn(FFMPEG, ["-y", "-loglevel", "error", "-ss", (atMs / 1000).toFixed(2), "-i", inFile, "-frames:v", "1", "-q:v", "2", outFile]);
+      ff.on("error", bad);
+      ff.on("close", (code) => (code === 0 ? ok() : bad(new Error(`ffmpeg cover ${code}`))));
+    });
+    return await readFile(outFile);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

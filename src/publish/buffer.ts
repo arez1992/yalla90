@@ -31,7 +31,7 @@ async function findTikTok(env: Env) {
  */
 export async function postToTikTok(env: Env, media: { image?: string; video?: string }, caption: string): Promise<string> {
   await findTikTok(env);
-  const asset = media.video ? { video: { url: media.video, metadata: { thumbnailOffset: 2500 } } } : { image: { url: media.image } };
+  const asset = media.video ? { video: { url: media.video, metadata: { thumbnailOffset: 5000 } } } : { image: { url: media.image } };
   const d = await gql(env, `mutation($input: CreatePostInput!) {
     createPost(input: $input) {
       ... on PostActionSuccess { post { id } }
