@@ -1,0 +1,118 @@
+// Animated goal video (1080x1920, for Reels and TikTok): our own motion graphic, no broadcast footage.
+// The page is animated with CSS; the recorder pauses every animation and steps time frame by frame,
+// so the video is smooth whatever the machine's speed. Frames go to ffmpeg (preinstalled on GitHub runners).
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+import type { Match, MatchEvent } from "../types";
+import type { Assets } from "./templates";
+
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+export const VIDEO_SECONDS = 9;
+
+export function goalVideoHtml(m: Match, e: MatchEvent, a: Assets): string {
+  const label = e.type === "own_goal" ? "OWN GOAL" : e.type === "penalty" ? "PENALTY" : "GOAL!";
+  const scorerSide = e.type === "own_goal" ? (e.team === "home" ? "away" : "home") : e.team;
+  const before = { h: m.homeGoals - (scorerSide === "home" ? 1 : 0), a: m.awayGoals - (scorerSide === "away" ? 1 : 0) };
+  const team = scorerSide === "home" ? m.home : m.away;
+  const emblem = a.crests[team.id] ?? a.logo;
+  const crest = (id: string, short: string) => `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : esc(short)}</div>`;
+  const name = e.player.name.toUpperCase();
+  return `<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,900&family=Barlow:wght@600;700&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;font-family:Barlow,sans-serif}
+.c{font-family:'Barlow Condensed',sans-serif}
+.stage{position:absolute;inset:0;overflow:hidden;animation:shake .5s 1.05s both}
+.bg{position:absolute;inset:-200px;background:repeating-linear-gradient(115deg,rgba(124,226,26,.07) 0 90px,transparent 90px 200px);animation:drift 9s linear both}
+.glow{position:absolute;left:50%;top:640px;width:1500px;height:1500px;margin:-750px 0 0 -750px;border-radius:50%;background:radial-gradient(circle,rgba(124,226,26,.45),transparent 60%);animation:pulse 9s ease-out both}
+.rays{position:absolute;left:50%;top:640px;width:2400px;height:2400px;margin:-1200px 0 0 -1200px;background:repeating-conic-gradient(rgba(124,226,26,.10) 0 6deg,transparent 6deg 18deg);animation:spin 9s linear both, fadeIn .6s .9s both;mask:radial-gradient(circle,#000 20%,transparent 60%)}
+.flash{position:absolute;inset:0;background:#7CE21A;animation:flash .55s .95s both}
+.wipe{position:absolute;inset:0;background:#7CE21A;transform-origin:left;animation:wipe .9s cubic-bezier(.7,0,.3,1) both}
+.top{position:absolute;top:70px;left:70px;right:70px;display:flex;justify-content:space-between;align-items:center;animation:down .6s 1.3s both}
+.top img{width:150px;height:150px;object-fit:contain}
+.league{text-align:right}.league .a{font-family:'Barlow Condensed';font-weight:800;font-size:38px;letter-spacing:4px;color:#7CE21A}.league .b{font-weight:600;font-size:30px;color:#d5dccf}
+.emblem{position:absolute;left:50%;top:330px;width:560px;height:560px;margin-left:-280px;object-fit:contain;filter:drop-shadow(0 0 80px rgba(124,226,26,.5));animation:emblem 1s 1.1s cubic-bezier(.2,1.4,.4,1) both}
+.goal{position:absolute;left:0;right:0;top:880px;text-align:center;font-family:'Barlow Condensed';font-style:italic;font-weight:900;font-size:${label === "GOAL!" ? 330 : 230}px;line-height:.85;color:#7CE21A;letter-spacing:-6px;text-shadow:0 12px 0 rgba(0,0,0,.35);animation:slam .7s .85s cubic-bezier(.2,1.6,.4,1) both}
+.name{position:absolute;left:60px;right:60px;top:1180px;text-align:center;font-family:'Barlow Condensed';font-weight:800;font-size:${name.length > 18 ? 104 : 132}px;line-height:.95;overflow:hidden}
+.name span{display:inline-block;animation:rise .6s 1.9s cubic-bezier(.2,.9,.3,1) both}
+.meta{position:absolute;left:0;right:0;top:1340px;display:flex;justify-content:center;align-items:center;gap:22px;animation:fadeUp .5s 2.4s both}
+.pill{background:#7CE21A;color:#0A0D0A;font-family:'Barlow Condensed';font-weight:800;font-size:54px;padding:4px 28px;border-radius:12px}
+.assist{font-weight:600;font-size:38px;color:#d5dccf}
+.bar{position:absolute;left:60px;right:60px;top:1470px;display:flex;align-items:center;justify-content:space-between;background:rgba(10,13,10,.92);border:3px solid rgba(124,226,26,.75);border-radius:22px;padding:24px 34px;animation:barIn .7s 2.9s cubic-bezier(.2,1,.3,1) both}
+.team{display:flex;align-items:center;gap:20px;font-family:'Barlow Condensed';font-weight:700;font-size:46px;width:330px;line-height:1}
+.team.r{justify-content:flex-end;text-align:right}
+.crest{flex:none;width:100px;height:100px;border-radius:50%;border:3px solid #7CE21A;background:#151A14;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed';font-weight:800;font-size:36px;overflow:hidden}
+.crest img{width:76px;height:76px;object-fit:contain}
+.score{position:relative;font-family:'Barlow Condensed';font-weight:800;font-size:120px;line-height:1;white-space:nowrap;width:260px;height:120px;text-align:center}
+.score div{position:absolute;inset:0}.score span{color:#7CE21A;padding:0 12px}
+.old{animation:out .35s 3.9s both}.new{animation:in .45s 3.95s cubic-bezier(.2,1.6,.4,1) both}
+.foot{position:absolute;left:70px;right:70px;bottom:80px;display:flex;justify-content:space-between;align-items:center;border-top:3px solid rgba(124,226,26,.5);padding-top:26px;animation:fadeUp .5s 3.3s both}
+.foot .l{font-family:'Barlow Condensed';font-weight:800;font-size:48px;letter-spacing:3px}.foot .l span{color:#7CE21A}.foot .r{font-weight:600;font-size:32px;color:#C9D1C4;font-style:italic}
+.spark{position:absolute;width:14px;height:14px;border-radius:50%;background:#7CE21A;animation:spark 1.6s ease-out both}
+@keyframes wipe{0%{transform:scaleX(0)}45%{transform:scaleX(1);transform-origin:left}55%{transform:scaleX(1);transform-origin:right}100%{transform:scaleX(0);transform-origin:right}}
+@keyframes flash{0%{opacity:.85}100%{opacity:0}}
+@keyframes slam{0%{transform:scale(3.2);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-14px,8px)}40%{transform:translate(12px,-10px)}60%{transform:translate(-8px,6px)}80%{transform:translate(5px,-3px)}}
+@keyframes emblem{0%{transform:scale(.2) rotate(-25deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes rise{0%{transform:translateY(110%)}100%{transform:none}}
+@keyframes fadeUp{0%{transform:translateY(40px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes down{0%{transform:translateY(-60px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes barIn{0%{transform:translateY(200px) scale(.9);opacity:0}100%{transform:none;opacity:1}}
+@keyframes out{0%{transform:none;opacity:1}100%{transform:translateY(-60px);opacity:0}}
+@keyframes in{0%{transform:translateY(60px) scale(1.4);opacity:0}100%{transform:none;opacity:1}}
+@keyframes drift{0%{transform:translateX(0)}100%{transform:translateX(220px)}}
+@keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(40deg)}}
+@keyframes fadeIn{0%{opacity:0}100%{opacity:1}}
+@keyframes pulse{0%{opacity:0;transform:scale(.4)}12%{opacity:0}16%{opacity:1;transform:scale(1.1)}30%{transform:scale(1)}100%{opacity:.8;transform:scale(1)}}
+@keyframes spark{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
+</style></head><body><div class="stage">
+<div class="bg"></div><div class="rays"></div><div class="glow"></div>
+${Array.from({ length: 28 }, (_, i) => { const ang = (i / 28) * Math.PI * 2, d = 380 + (i % 5) * 90; return `<div class="spark" style="left:540px;top:1000px;--x:${Math.round(Math.cos(ang) * d)}px;--y:${Math.round(Math.sin(ang) * d)}px;animation-delay:${(0.95 + (i % 4) * 0.04).toFixed(2)}s"></div>`; }).join("")}
+<div class="top"><img src="${a.logo}" alt=""><div class="league"><div class="a">${esc(m.leagueName.toUpperCase())}</div><div class="b">${esc(m.round ?? "")}</div></div></div>
+<img class="emblem" src="${emblem}" alt="">
+<div class="goal">${label}</div>
+<div class="name"><span>${esc(name)}</span></div>
+<div class="meta"><div class="pill">${e.minute}'</div>${e.assist ? `<div class="assist">Assist: ${esc(e.assist.name)}</div>` : ""}</div>
+<div class="bar"><div class="team">${crest(m.home.id, m.home.short)}${esc(m.home.name)}</div>
+<div class="score"><div class="old">${before.h}<span>–</span>${before.a}</div><div class="new">${m.homeGoals}<span>–</span>${m.awayGoals}</div></div>
+<div class="team r">${esc(m.away.name)}${crest(m.away.id, m.away.short)}</div></div>
+<div class="foot"><div class="l">YALLA<span>90</span></div><div class="r">Football Never Stops</div></div>
+<div class="flash"></div>
+</div><div class="wipe"></div></body></html>`;
+}
+
+/** Records an animated page to MP4 (H.264, 30 fps, with a silent audio track so every platform accepts it). */
+export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 30, width = 1080, height = 1920): Promise<Buffer> {
+  const browser = await chromium.launch({ args: ["--no-sandbox"], executablePath: process.env.CHROME_PATH || undefined });
+  try {
+    const page = await browser.newPage({ viewport: { width, height } });
+    await page.setContent(html, { waitUntil: "networkidle", timeout: 30000 });
+    await page.evaluate(() => document.fonts.ready);
+    const dir = await mkdtemp(join(tmpdir(), "y90v-"));
+    const file = join(dir, "out.mp4");
+    const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-",
+      "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest",
+      "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", file]);
+    let err = "";
+    ff.stderr.on("data", (d) => { err += d; });
+    const done = new Promise<void>((ok, bad) => ff.on("close", (code) => (code === 0 ? ok() : bad(new Error(`ffmpeg ${code}: ${err}`)))));
+    for (let f = 0; f < seconds * fps; f++) {
+      const t = (f / fps) * 1000;
+      await page.evaluate((ms) => { for (const an of document.getAnimations()) { an.pause(); an.currentTime = ms; } }, t);
+      const jpg = await page.screenshot({ type: "jpeg", quality: 92 });
+      if (!ff.stdin.write(jpg)) await new Promise((r) => ff.stdin.once("drain", r));
+    }
+    ff.stdin.end();
+    await done;
+    const mp4 = await readFile(file);
+    await rm(dir, { recursive: true, force: true });
+    return mp4;
+  } finally {
+    await browser.close();
+  }
+}
