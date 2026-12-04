@@ -81,11 +81,19 @@ async function findWikimediaPhoto(name: string, team: string) {
 
   // Check the licence on Commons before using it.
   const info = new URL("https://commons.wikimedia.org/w/api.php");
-  info.search = new URLSearchParams({ action: "query", format: "json", titles: `File:${page.pageimage}`, prop: "imageinfo", iiprop: "extmetadata" }).toString();
+  info.search = new URLSearchParams({ action: "query", format: "json", titles: `File:${page.pageimage}`, prop: "imageinfo", iiprop: "extmetadata|url", iiurlwidth: "1350" }).toString();
   const meta: any = Object.values(((await (await fetch(info, { headers: UA })).json()) as any)?.query?.pages ?? {})[0];
   const ext = meta?.imageinfo?.[0]?.extmetadata ?? {};
   const licence: string = ext.LicenseShortName?.value ?? "";
   if (!ALLOWED_LICENSES.test(licence)) return null;
   const artist = String(ext.Artist?.value ?? "").replace(/<[^>]+>/g, "").trim();
-  return { url: page.original.source as string, width: page.original.width as number, height: page.original.height as number, credit: `${artist} / ${licence}` };
+  // Use a 1350 px wide copy (enough for the 1080 px post), not the multi-megabyte original.
+  const ii = meta?.imageinfo?.[0] ?? {};
+  const small = ii.thumburl && ii.thumbwidth && ii.thumbwidth < page.original.width;
+  return {
+    url: (small ? ii.thumburl : page.original.source) as string,
+    width: (small ? ii.thumbwidth : page.original.width) as number,
+    height: (small ? ii.thumbheight : page.original.height) as number,
+    credit: `${artist} / ${licence}`,
+  };
 }

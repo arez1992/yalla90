@@ -49,6 +49,9 @@ if ((await getState(env, "paused")) === "true") {
   // Old post images are not needed after a week (keeps the free database small).
   if ((await getState(env, "cleanup")) !== today) {
     await env.DB.prepare("DELETE FROM files WHERE key LIKE 'posts/%' AND created_at < now() - interval '7 days'").run();
+    // Player photos and logos are fetched again when needed after 60 days.
+    await env.DB.prepare("DELETE FROM files WHERE (key LIKE 'player/%' OR key LIKE 'logo/%') AND created_at < now() - interval '60 days'").run();
+    await env.DB.prepare("DELETE FROM assets WHERE checked_at < now() - interval '60 days'").run();
     await setState(env, "cleanup", today);
   }
 
