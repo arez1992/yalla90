@@ -22,6 +22,13 @@ export interface Env {
   CLUB_ACCOUNTS: string;
   LIVE_POLL_MINUTES: string;
   NEWS_FEEDS: string;
+  /** Schedule (dashboard "Schedule"): times are Baghdad time (TIMEZONE). */
+  NEWS_MINUTES?: string;    // check news sources every N minutes
+  FIXTURES_HOUR?: string;   // post today's matches at this hour
+  TABLES_DAY?: string;      // 0 Sunday ... 6 Saturday
+  TABLES_HOUR?: string;
+  LINEUPS_BEFORE?: string;  // start looking for lineups N minutes before kick-off
+  LINEUPS_EVERY?: string;   // look again every N minutes until they are out
   LEAGUES: string;
   /** API-Football leagues that have no SportAPI id (their fixtures and tables come from API-Football). */
   AF_ONLY_LEAGUES?: string;

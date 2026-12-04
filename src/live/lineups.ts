@@ -6,14 +6,16 @@ import { getState, setState } from "../state";
 import { enqueue } from "../queue";
 import { nameScore } from "./watcher";
 
-const TRY_EVERY = 8 * 60e3; // per match, while the lineup is not out yet (1 API-Football request each)
+// Per match, while the lineup is not out yet (1 API-Football request each). Both set in the dashboard's schedule.
+const tryEvery = (env: Env) => Math.max(3, Number(env.LINEUPS_EVERY) || 8) * 60e3;
+const before = (env: Env) => Math.min(120, Math.max(20, Number(env.LINEUPS_BEFORE) || 60)) * 60e3;
 
 /** Matches that kick off within the next 70 minutes and have no lineup post yet. */
 export async function matchesNeedingLineups(env: Env): Promise<{ id: string; json: string }[]> {
   const now = Date.now();
   const { results } = await env.DB.prepare(
     "SELECT m.id, m.json FROM matches m WHERE m.status = 'scheduled' AND m.kickoff > ? AND m.kickoff <= ? AND NOT EXISTS (SELECT 1 FROM posts p WHERE p.key = 'lineups:' || m.id)",
-  ).bind(new Date(now + 5 * 60e3).toISOString(), new Date(now + 70 * 60e3).toISOString()).all<{ id: string; json: string }>();
+  ).bind(new Date(now + 5 * 60e3).toISOString(), new Date(now + before(env) + 5 * 60e3).toISOString()).all<{ id: string; json: string }>();
   return results;
 }
 
@@ -22,7 +24,7 @@ export async function lineupsJob(env: Env) {
   if (!due.length) return;
   const tries: Record<string, number> = JSON.parse((await getState(env, "lineup_tries")) ?? "{}");
   for (const row of due) {
-    if (Date.now() - (tries[row.id] ?? 0) < TRY_EVERY) continue;
+    if (Date.now() - (tries[row.id] ?? 0) < tryEvery(env)) continue;
     tries[row.id] = Date.now();
     const m = JSON.parse(row.json) as Match;
     const fixture = await apiFootballId(env, m);

@@ -65,6 +65,8 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
 .colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.colors label{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px}
 .colors input{width:40px;height:32px;border:0;background:none;padding:0}
 select{font:inherit;font-size:16px;min-height:44px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.sched{display:flex;flex-direction:column;gap:8px}.sched label{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.sched span{display:flex;align-items:center;gap:6px}.sched input{width:90px}.sched select{width:auto}
 .badge{font-size:13px;font-weight:700;color:var(--gd)}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -338,6 +340,10 @@ Keep text readable: text vs bg contrast at least 7:1, and accent must stand out 
 
 // ---------- settings ----------
 function current() { try { return { ...DEFAULTS, ...JSON.parse(state.settings || "{}") }; } catch { return { ...DEFAULTS }; } }
+function afLine() {
+  const [day, n] = String(state.af_remaining || "").split(":");
+  return day === new Date().toISOString().slice(0, 10) ? `API-Football ئەمڕۆ: ${esc(n)} داواکاری ماوە.` : "";
+}
 function renderSettings() {
   const s = current(), on = new Set(String(s.leagues).split(",").map((x) => x.trim())), pl = new Set(String(s.platforms).split(","));
   $("#form").innerHTML = `
@@ -352,7 +358,16 @@ function renderSettings() {
     <div><h2>یانەکان (ئەکاونتی فەرمی ئینستاگرام)</h2><p class="hint">هەواڵ و گۆڵی یەدەک لەم ئەکاونتانەوە وەردەگیرێت.</p><div class="chips" id="clubChips"></div>
       <div class="addrow"><input type="text" id="clubName" dir="ltr" placeholder="instagram.com/… یان ناوی ئەکاونت، بۆ نموونە: alnassr"><button id="clubAdd">+ زیادکردنی یانە</button></div></div>
     <div><h2>سەرچاوەی هەواڵ (RSS)</h2><p class="hint">لینکەکان بە کۆما جیا بکەرەوە، یان بەتاڵی بهێڵەوە.</p><textarea id="feeds" dir="ltr">${esc(s.news_feeds)}</textarea></div>
-    <div><h2>خێرایی پشکنینی یاری ڕاستەوخۆ</h2><p class="hint">کەمترین خولەک لە نێوان دوو پشکنیندا (سیستەمەکە خۆی هێواشی دەکات تا داواکارییەکانی API-Football بەشی ڕۆژەکە بکات).</p><input type="number" id="poll" min="1" max="15" value="${esc(s.live_poll_minutes)}"></div>
+    <div><h2>کات و خشتە</h2><p class="hint">هەموو کاتەکان بە کاتی بەغدایە. ${afLine()}</p>
+      <div class="sched">
+        <label>پشکنینی هەواڵ لە سەرچاوە فەرمییەکان، هەر<span><input type="number" id="newsMin" min="5" max="60" value="${esc(s.news_minutes || 10)}"> خولەک</span></label>
+        <label>پۆستی یارییەکانی ئەمڕۆ، کاتژمێر<span><input type="number" id="fixHour" min="0" max="23" value="${esc(s.fixtures_hour || 9)}">:00</span></label>
+        <label>ڕیزبەندی و گۆڵکەران، هەفتانە<span><select id="tabDay">${["یەکشەممە", "دووشەممە", "سێشەممە", "چوارشەممە", "پێنجشەممە", "هەینی", "شەممە"].map((n, i) => `<option value="${i}" ${String(s.tables_day ?? 1) === String(i) ? "selected" : ""}>${n}</option>`).join("")}</select><input type="number" id="tabHour" min="0" max="23" value="${esc(s.tables_hour || 12)}">:00</span></label>
+        <label>پشکنینی یاری ڕاستەوخۆ (گۆڵ)، کەمترین<span><input type="number" id="poll" min="1" max="15" value="${esc(s.live_poll_minutes)}"> خولەک</span></label>
+        <label>lineups، دەست پێبکات پێش یاری بە<span><input type="number" id="luBefore" min="20" max="120" value="${esc(s.lineups_before || 60)}"> خولەک</span></label>
+        <label>lineups، هەتا دەردەچێت هەر<span><input type="number" id="luEvery" min="3" max="30" value="${esc(s.lineups_every || 8)}"> خولەک</span></label>
+      </div>
+      <p class="hint" style="margin-top:8px">API-Football ڕۆژانە ١٠٠ داواکاری بێبەرامبەری هەیە. سیستەمەکە خۆی پشکنینی یاری ڕاستەوخۆ هێواش دەکات بۆ ئەوەی تا کۆتایی ڕۆژ بەش بکات. ئەگەر تەواو بوو، گۆڵەکان لە ئەکاونتی فەرمی یانەکانەوە وەردەگیرێن. هەواڵ کەمتر لە ١٠ خولەک کاتی زیاتری Neon بەکار دەهێنێت.</p></div>
     <div><h2>شوێنی هەڵگرتن</h2><p class="hint">${state.storage ? `داتابەیس: ${(Number(state.storage) / 1048576).toFixed(0)} MB لە 512 MB ` : ""}هەموو ڕۆژێک خۆکار پاک دەکرێتەوە: ڤیدیۆ دوای بڵاوکردنەوە یان ٢٤ کاتژمێر، وێنەی پۆست دوای ٣ ڕۆژ، پۆستە کۆنەکان دوای ٣٠ ڕۆژ.</p></div>
     <div><button class="pri" id="save">پاشەکەوتکردنی ڕێکخستنەکان</button> <span class="hint">لە run‌ـی داهاتوودا کار دەکات.</span></div>`;
   $("#tPub").onclick = () => toggle("auto_publish", state.auto_publish === "true" ? "false" : "true");
@@ -397,6 +412,12 @@ async function saveSettings() {
     club_accounts: clubList.join(","),
     news_feeds: $("#feeds").value.split(/[\s,]+/).filter(Boolean).join(","),
     live_poll_minutes: String(Math.min(15, Math.max(1, Number($("#poll").value) || 3))),
+    news_minutes: String(Math.min(60, Math.max(5, Number($("#newsMin").value) || 10))),
+    fixtures_hour: String(Math.min(23, Math.max(0, Number($("#fixHour").value) || 0))),
+    tables_day: $("#tabDay").value,
+    tables_hour: String(Math.min(23, Math.max(0, Number($("#tabHour").value) || 0))),
+    lineups_before: String(Math.min(120, Math.max(20, Number($("#luBefore").value) || 60))),
+    lineups_every: String(Math.min(30, Math.max(3, Number($("#luEvery").value) || 8))),
   };
   if (!leagueList.length) return toast("لانیکەم یەک خول دابنێ.");
   try { await sql(`INSERT INTO state (name, value) VALUES ('settings', ${lit(JSON.stringify(s))}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`); await loadState(); toast("پاشەکەوت کرا."); }

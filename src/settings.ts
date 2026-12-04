@@ -15,6 +15,12 @@ const FIELDS = {
   news_feeds: "NEWS_FEEDS",
   gemini_model: "GEMINI_MODEL",
   min_photo_width: "MIN_PHOTO_WIDTH",
+  news_minutes: "NEWS_MINUTES",
+  fixtures_hour: "FIXTURES_HOUR",
+  tables_day: "TABLES_DAY",
+  tables_hour: "TABLES_HOUR",
+  lineups_before: "LINEUPS_BEFORE",
+  lineups_every: "LINEUPS_EVERY",
 } as const;
 
 /** Which keys this run has (true/false only, never the keys), for the dashboard's API page. */

@@ -54,18 +54,23 @@ async function newCodeOnMain(): Promise<boolean> {
   } catch { return false; }
 }
 
+/** News sources are checked every NEWS_MINUTES (dashboard), 5 to 60. */
+const newsEvery = () => Math.min(60, Math.max(5, Number(env.NEWS_MINUTES) || 10)) * 60e3;
+
 /** Jobs that run on a clock: fixtures daily, tables on Mondays, news every 14 minutes, cleanup daily. */
 async function scheduled() {
-  const now = new Date();
-  const today = now.toISOString().slice(0, 10);
-  if (now.getUTCHours() >= 6 && (await getState(env, "fixtures")) !== today) {
+  // Clock in Baghdad time (TIMEZONE); hours and days come from the dashboard's schedule.
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: env.TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short" }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  const today = `${parts.year}-${parts.month}-${parts.day}`, hour = Number(parts.hour);
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday);
+  if (hour >= (Number(env.FIXTURES_HOUR) || 9) && (await getState(env, "fixtures")) !== today) {
     if (await step("fixtures", () => dailyFixtures(env))) await setState(env, "fixtures", today);
   }
-  if (now.getUTCDay() === 1 && now.getUTCHours() >= 9 && (await getState(env, "tables")) !== today) {
+  if (weekday === (env.TABLES_DAY ? Number(env.TABLES_DAY) : 1) && hour >= (Number(env.TABLES_HOUR) || 12) && (await getState(env, "tables")) !== today) {
     if (await step("tables", () => weeklyTables(env))) await setState(env, "tables", today);
   }
   const lastNews = Number((await getState(env, "news")) ?? 0);
-  if (Date.now() - lastNews >= 14 * 60e3) {
+  if (Date.now() - lastNews >= newsEvery() - 30e3) {
     await setState(env, "news", String(Date.now()));
     await step("news", () => newsJob(env));
   }
@@ -141,11 +146,11 @@ async function cycle(full: boolean): Promise<{ live: boolean; soon: boolean }> {
 // The database (Neon free plan) sleeps after 5 idle minutes and only awake time counts against the free hours,
 // so the loop touches it only when something is due, a match is on, or the dashboard is open.
 let lastFull = 0, live = false, soon = false, lastTouch = 0, userHere = false;
-const FULL_EVERY = 14 * 60e3; // clock jobs (news, fixtures, ...)
+const FULL_EVERY = () => Math.min(14 * 60e3, newsEvery()); // clock jobs (news, fixtures, ...)
 const OWN_WAKE = 5.5 * 60e3;   // after our own query the database stays awake this long
 for (;;) {
-  const due = Date.now() - lastFull >= FULL_EVERY;
-  let look = due || live || userHere || (soon && Date.now() - lastTouch >= 8 * 60e3);
+  const due = Date.now() - lastFull >= FULL_EVERY();
+  let look = due || live || userHere || (soon && Date.now() - lastTouch >= Math.max(3, Number(env.LINEUPS_EVERY) || 8) * 60e3);
   // Awake although we have not touched it lately: someone opened the dashboard.
   if (!look && Date.now() - lastTouch > OWN_WAKE) look = (await databaseAwake()) === true;
   if (look) {
