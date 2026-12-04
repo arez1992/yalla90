@@ -1,7 +1,7 @@
 # Yalla 90
 
 Automatic football news posting for the Yalla 90 Facebook Page, Instagram and TikTok.
-Runs free on **GitHub Actions** (every 5 minutes) with a free **Neon** Postgres database. Nothing to keep running at home. Images are uploaded straight to Facebook, and the Facebook copy is reused for Instagram and TikTok.
+Runs free on **GitHub Actions** (every 15 minutes, continuous while a match is on) with a free **Neon** Postgres database. Nothing to keep running at home. Images are uploaded straight to Facebook, and the Facebook copy is reused for Instagram and TikTok.
 
 - **Data**: daily fixtures, live goals and results, standings, top scorers and assists from API-Football; news from official sources' RSS feeds and the official club Instagram accounts (captions only, never their photos).
 - **AI writer (Gemini)**: captions in Kurdish (Sorani), Arabic and English from the facts only; picks which news is worth posting.
@@ -11,12 +11,12 @@ Runs free on **GitHub Actions** (every 5 minutes) with a free **Neon** Postgres 
 
 ## Schedule (Baghdad time)
 
-GitHub starts a run every 5 minutes (GitHub can be a few minutes late). Each run does what is due:
+GitHub starts a run every 15 minutes (GitHub can be a few minutes late). Each run does what is due. Every 15 minutes (not 5) keeps the free Neon database under its 100 CU-hours a month, because Neon sleeps after 5 idle minutes.
 
 | When | Job |
 | --- | --- |
 | every run | finish queued posts |
-| while a match is on | check live scores every `LIVE_POLL_MINUTES`; the run keeps watching for up to 12 minutes |
+| while a match is on | check live scores every `LIVE_POLL_MINUTES`; each run keeps watching for up to 13 minutes, so there is no gap |
 | daily from 09:00 | today's matches post |
 | Monday from 12:00 | league table, top scorers, top assists |
 | every 15 min | news feeds + official club accounts |
@@ -33,7 +33,7 @@ Player photos come only from Wikipedia/Wikimedia Commons with a free licence (CC
 ## Code map
 
 ```
-.github/workflows/      tick.yml (every 5 min), control.yml (by hand)
+.github/workflows/      tick.yml (every 15 min), control.yml (by hand)
 src/tick.ts             one scheduled run
 src/cli.ts              control commands: status, pause, resume, stop, retry, fixtures, tables, news, buffer-channels
 src/state.ts            last-run times, pause switch, status table
@@ -55,7 +55,7 @@ src/server.ts           optional local dashboard (npm run dashboard)
    - *Secrets* tab: `DATABASE_URL`, `API_FOOTBALL_KEY`, `GEMINI_API_KEY`, `FACEBOOK_PAGE_ACCESS_TOKEN`, `BUFFER_API_KEY`.
    - *Variables* tab (all optional, defaults in `.env.example`): `AUTO_PUBLISH`, `PLATFORMS`, `LEAGUES`, `LIVE_POLL_MINUTES`, `NEWS_FEEDS`, `CLUB_ACCOUNTS`, `FACEBOOK_PAGE_ID`, `INSTAGRAM_ACCOUNT_ID`, `BUFFER_ORG_ID`, `BUFFER_TIKTOK_CHANNEL_ID`, `GEMINI_MODEL`, `MIN_PHOTO_WIDTH`.
 3. **Actions** tab: enable workflows if asked. Run **Control → buffer-channels** and put the ids it prints into the `BUFFER_ORG_ID` and `BUFFER_TIKTOK_CHANNEL_ID` variables.
-4. The **Yalla 90** workflow then runs by itself every 5 minutes.
+4. The **Yalla 90** workflow then runs by itself every 15 minutes.
 
 ## Control
 

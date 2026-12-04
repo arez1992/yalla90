@@ -1,4 +1,4 @@
-// One scheduled run, started by GitHub Actions every 5 minutes (.github/workflows/tick.yml).
+// One scheduled run, started by GitHub Actions every 15 minutes (.github/workflows/tick.yml).
 // Does whatever is due, and while a match is on keeps watching it for up to TICK_MINUTES.
 export {};
 if (!process.env.DATABASE_URL) { console.log("Not set up yet: add the DATABASE_URL secret (Neon)."); process.exit(0); }
@@ -9,7 +9,7 @@ const { processQueue } = await import("./pipeline");
 const { getState, setState, writeSummary } = await import("./state");
 
 const started = Date.now();
-const budget = Number(process.env.TICK_MINUTES || 12) * 60e3;
+const budget = Number(process.env.TICK_MINUTES || 13) * 60e3;
 const every = Math.max(1, Number(env.LIVE_POLL_MINUTES)) * 60e3;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

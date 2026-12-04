@@ -2,7 +2,7 @@ name: Yalla 90
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 # One run at a time; the next one waits instead of overlapping.
