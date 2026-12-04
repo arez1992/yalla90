@@ -1,6 +1,6 @@
 // Control commands (GitHub "Control" workflow, or `npm run job -- <command> [post id]` locally):
 // status | pause | resume | stop <id> | retry <id> | fixtures | tables | news | live | queue | buffer-channels
-export {};
+import { appendFile } from "node:fs/promises";
 const { env } = await import("./server-env");
 const { dailyFixtures, newsJob, weeklyTables } = await import("./jobs");
 const { watchLive } = await import("./live/watcher");
@@ -22,7 +22,11 @@ const commands: Record<string, () => Promise<unknown>> = {
   news: () => newsJob(env),
   live: () => watchLive(env),
   queue: () => processQueue(env),
-  "buffer-channels": async () => console.log(JSON.stringify(await bufferChannels(env), null, 2)),
+  "buffer-channels": async () => {
+    const text = JSON.stringify(await bufferChannels(env), null, 2);
+    console.log(text);
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, "## Buffer\n\n```json\n" + text + "\n```\n\n");
+  },
 };
 
 if (!commands[command]) {
@@ -33,6 +37,7 @@ try {
   await commands[command]();
 } catch (err) {
   console.error(err);
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `## ❌ ${command} failed\n\n\`\`\`\n${String(err)}\n\`\`\`\n\n`);
   process.exitCode = 1;
 }
 await writeSummary(env);
