@@ -42,10 +42,13 @@ export async function watchLive(env: Env) {
   // Official club accounts first (dashboard: goal source). API-Football every other check, for goals the clubs
   // did not post, scorer details and full time; the score guard stops the same goal being posted twice.
   if ((env.GOAL_SOURCE ?? "clubs") === "clubs") {
-    await clubFallback(env).catch((e) => console.warn("club accounts failed:", String(e)));
     const turn = (Number(await getState(env, "af_turn")) || 0) + 1;
     await setState(env, "af_turn", String(turn));
-    if (turn % 2 === 1) return;
+    // Paid plan (plenty of requests): API-Football every check, club accounts every other check
+    // (keeps Instagram's hourly limit safe). Free plan: clubs every check, API-Football every other.
+    const plenty = ((await requestsLeft(env)) ?? 0) > 1000;
+    if (!plenty || turn % 2 === 0) await clubFallback(env).catch((e) => console.warn("club accounts failed:", String(e)));
+    if (!plenty && turn % 2 === 1) return;
   }
   try {
     await watchApiFootball(env);
