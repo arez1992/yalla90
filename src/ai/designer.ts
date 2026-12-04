@@ -6,9 +6,10 @@ const QA_SYSTEM = `You are the quality checker for "Yalla 90" social media graph
 Look at the image and the facts. Reject it if ANY of these is true:
 - text is cut off, overlapping, or unreadable
 - a logo or player photo is blurry, pixelated, stretched or badly cropped (face cut off)
-- score, names or minutes in the image differ from the facts
+- score, names or minutes written in the image differ from the facts given below
 - the image looks unprofessional
-Be strict: the page must never post an ugly graphic.`;
+Judge only the image against the facts given. Do NOT use your own football knowledge (which clubs players play for,
+transfers, results): it is out of date, and the facts given are correct. Never reject because of that.`;
 
 const QA_SCHEMA = {
   type: "OBJECT",
@@ -26,7 +27,7 @@ export async function checkImage(env: Env, png: ArrayBuffer, facts: string): Pro
       QA_SYSTEM,
       [{ inline_data: { mime_type: "image/jpeg", data: toBase64(png) } }, { text: `Facts:\n${facts}` }],
       QA_SCHEMA,
-      { timeoutMs: 45_000, attempts: 2 },
+      { timeoutMs: 45_000, attempts: 2, lite: true }, // the light model, to keep the main model's free quota for captions
     );
   } catch (e) {
     console.warn("image check skipped:", String(e).slice(0, 200));

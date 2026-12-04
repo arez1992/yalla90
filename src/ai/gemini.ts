@@ -3,15 +3,21 @@ import type { Env } from "../env";
 type Part = { text: string } | { inline_data: { mime_type: string; data: string } };
 
 /** Asks Gemini for JSON. Busy (429/5xx): waits and retries, then tries a lighter model. */
-export async function geminiJson<T>(env: Env, system: string, parts: Part[], schema: object, opts: { timeoutMs?: number; attempts?: number } = {}): Promise<T> {
-  const all = [env.GEMINI_MODEL, "gemini-flash-lite-latest", env.GEMINI_MODEL, "gemini-flash-lite-latest"];
+// A model whose daily free quota is used up (429 "exceeded your current quota") is skipped for the rest of the run.
+const outOfQuota = new Set<string>();
+
+export async function geminiJson<T>(env: Env, system: string, parts: Part[], schema: object, opts: { timeoutMs?: number; attempts?: number; lite?: boolean } = {}): Promise<T> {
+  const [a, b] = opts.lite ? ["gemini-flash-lite-latest", env.GEMINI_MODEL] : [env.GEMINI_MODEL, "gemini-flash-lite-latest"];
+  const all = [a, b, a, b].filter((m) => !outOfQuota.has(m));
   const models = all.slice(0, opts.attempts ?? 4);
+  if (!models.length) throw new Error("Gemini: today's free quota is used up");
   const timeoutMs = opts.timeoutMs ?? 60_000;
   let last: unknown;
   for (let i = 0; i < models.length; i++) {
     try { return await geminiOnce<T>(env, models[i], system, parts, schema, timeoutMs); } catch (e) {
       last = e;
       console.warn(`Gemini ${models[i]} attempt ${i + 1}: ${String(e).slice(0, 200)}`);
+      if (/exceeded your current quota/i.test(String(e))) outOfQuota.add(models[i]);
       const slow = (e as Error)?.name === "TimeoutError";
       if (!(e instanceof Busy) && !slow) throw e;
       if (i < models.length - 1) await new Promise((r) => setTimeout(r, 3000 * (i + 1)));
