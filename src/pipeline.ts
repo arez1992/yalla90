@@ -64,7 +64,7 @@ async function processPost(env: Env, p: PostRow) {
     await mark("captions (Gemini)");
     const cap = await writeCaptions(env, p.kind, p.context);
     await mark("publish");
-    await setStatus(env, p.id, "ready", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: note || null });
+    await setStatus(env, p.id, "ready", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: note || null, error: null });
 
     if (env.AUTO_PUBLISH === "true") {
       // Re-read status: the dashboard may have stopped it meanwhile.
