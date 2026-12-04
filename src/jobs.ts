@@ -1,7 +1,7 @@
 // Scheduled jobs that create posts.
 import type { Env } from "./env";
 import type { Match } from "./types";
-import { fixturesOn, leagues, topAssists, topScorers } from "./sources/football";
+import { fixturesOn, leagues, standings, topAssists, topScorers } from "./sources/football";
 import { sportFixturesOn, sportLeagues, sportStandings } from "./sources/sportapi";
 import { latestNews } from "./sources/news";
 import { clubPosts } from "./sources/clubs";
@@ -16,6 +16,9 @@ export async function dailyFixtures(env: Env) {
   let matches: Match[];
   try {
     matches = await sportFixturesOn(env, date);
+    // Leagues added in the dashboard that SportAPI does not know: their matches come from API-Football.
+    const afOnly = (env.AF_ONLY_LEAGUES ?? "").split(",").filter(Boolean);
+    if (afOnly.length) matches.push(...(await fixturesOn(env, date)).filter((m) => afOnly.includes(m.league)));
   } catch (e) {
     console.warn("SportAPI failed, using API-Football for today's matches:", String(e));
     matches = await fixturesOn(env, date);
@@ -45,6 +48,12 @@ export async function weeklyTables(env: Env) {
   for (const league of sportLeagues(env)) {
     const t = await sportStandings(env, league);
     if (t.rows.length) await enqueue(env, "standings", `standings:${league}:${week}`, { league, leagueName: t.leagueName, rows: t.rows },
+      `${t.leagueName} table, top 10:\n` + t.rows.slice(0, 10).map((r) => `${r.rank}. ${r.team.name} ${r.points} pts`).join("\n"));
+  }
+  // Tables of leagues that have no SportAPI id come from API-Football.
+  for (const league of (env.AF_ONLY_LEAGUES ?? "").split(",").filter(Boolean)) {
+    const t = await standings(env, league);
+    if (t.rows.length) await enqueue(env, "standings", `standings:af${league}:${week}`, { league, leagueName: t.leagueName, rows: t.rows },
       `${t.leagueName} table, top 10:\n` + t.rows.slice(0, 10).map((r) => `${r.rank}. ${r.team.name} ${r.points} pts`).join("\n"));
   }
   // Top scorers and assists from API-Football (2 requests per league, once a week).

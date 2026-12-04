@@ -1,6 +1,9 @@
 // Settings changed in the admin dashboard (table "state", name "settings", JSON) override the GitHub variables.
 import type { Env } from "./env";
 import { getState, setState } from "./state";
+import { findLeague } from "./sources/football";
+
+interface LeagueItem { name: string; af?: string; sp?: string; note?: string }
 
 /** Dashboard name -> Env field. Only these can be changed from the dashboard. */
 const FIELDS = {
@@ -26,8 +29,29 @@ export async function applySettings(env: Env) {
         const v = s[k];
         if (typeof v === "string" || typeof v === "number") (env as unknown as Record<string, string>)[field] = String(v).trim();
       }
+      if (Array.isArray(s.league_list)) await applyLeagues(env, s, s.league_list as LeagueItem[]);
     } catch (e) { console.warn("settings ignored:", String(e)); }
   }
   const keys = Object.fromEntries(KEYS.map((k) => [k, Boolean(process.env[k])]));
   await setState(env, "keys", JSON.stringify({ ...keys, checked: new Date().toISOString() }));
+}
+
+/** Leagues chosen in the dashboard. A league added by name only gets its API-Football id looked up once and saved back. */
+async function applyLeagues(env: Env, s: Record<string, unknown>, list: LeagueItem[]) {
+  let changed = false;
+  for (const l of list) {
+    if (l.af || l.note) continue;
+    try {
+      const found = await findLeague(env, l.name);
+      if (found) { l.af = found.id; l.note = `${found.name}${found.country ? " (" + found.country + ")" : ""}`; }
+      else l.note = "not found";
+    } catch (e) { console.warn(`league lookup "${l.name}" failed:`, String(e)); continue; }
+    changed = true;
+  }
+  if (changed) await setState(env, "settings", JSON.stringify({ ...s, league_list: list }));
+  const ok = list.filter((l) => l.af || l.sp);
+  if (!ok.length) return;
+  env.LEAGUES = ok.filter((l) => l.af).map((l) => String(l.af)).join(",");
+  env.SPORTAPI_LEAGUES = ok.filter((l) => l.sp).map((l) => String(l.sp)).join(",");
+  env.AF_ONLY_LEAGUES = ok.filter((l) => l.af && !l.sp).map((l) => String(l.af)).join(",");
 }

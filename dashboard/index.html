@@ -52,24 +52,41 @@ table{width:100%;border-collapse:collapse;background:var(--card);border-radius:1
 .toast.show{opacity:1;transform:none}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:460px}
 .empty{padding:40px;text-align:center;color:var(--mute)}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 14px;min-height:40px}
+.chip small{color:var(--mute);direction:ltr}.chip small.bad{color:var(--red)}.chip button{min-height:32px;width:32px;padding:0;border-radius:50%;border:0;background:transparent;color:var(--red);font-size:18px}
+.addrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.addrow input{flex:1 1 140px;width:auto}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:18px}
+.frame{position:relative;aspect-ratio:4/5;overflow:hidden;background:#0a0d0a;border-radius:10px}
+.frame iframe{position:absolute;top:0;left:0;width:1080px;height:1350px;border:0;transform-origin:0 0;pointer-events:none}
+.editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:24px;align-items:start}
+@media(max-width:820px){.editor{grid-template-columns:1fr}}
+.editor .side{position:sticky;top:12px;display:flex;flex-direction:column;gap:8px}
+.colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.colors label{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px}
+.colors input{width:40px;height:32px;border:0;background:none;padding:0}
+select{font:inherit;font-size:16px;min-height:44px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.badge{font-size:13px;font-weight:700;color:var(--gd)}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><h1>YALLA <b>90</b> · داشبۆرد</h1><span class="state" id="state">پەیوەست دەبێت بە Neon…</span></div>
-  <nav id="nav"><a href="#posts">پۆستەکان</a><a href="#settings">ڕێکخستنەکان</a><a href="#keys">کلیلەکانی API</a></nav>
+  <nav id="nav"><a href="#posts">پۆستەکان</a><a href="#templates">تێمپلەیتەکان</a><a href="#settings">ڕێکخستنەکان</a><a href="#keys">کلیلەکانی API</a></nav>
 </header>
 <main>
   <section id="v-posts">
     <div class="bar" id="filters"></div>
     <div class="grid" id="grid"><div class="empty">بار دەبێت…</div></div>
   </section>
+  <section id="v-templates" hidden><div id="tpl"></div></section>
   <section id="v-settings" hidden><div class="form" id="form"></div></section>
   <section id="v-keys" hidden><div class="form" id="keys"></div></section>
 </main>
+<dialog id="regen"><p>دیزاینی نوێ بە کام تێمپلەیت دروست بکرێت؟</p><select id="regenTpl"></select><div class="acts" style="margin-top:12px"><button class="pri" id="regenYes">دروستی بکەرەوە</button><button id="regenNo">پاشگەزبوونەوە</button></div></dialog>
 <dialog id="dlg"><p id="dlgText"></p><div class="acts"><button class="pri" id="dlgYes">بەڵێ</button><button id="dlgNo">نەخێر</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
+<script src="preview.js"></script>
 <script>
 {
 const PROJECT = "dark-hat-00375724";
@@ -88,7 +105,7 @@ const DEFAULTS = { leagues: "39,140,78,135,61,2,3,848", sportapi_leagues: "17,8,
 const STATUS = { queued: "لە ڕیزدایە", rendering: "دروست دەکرێت", ready: "ئامادەیە", approved: "پەسەندکراوە", publishing: "بڵاو دەکرێتەوە", published: "بڵاوکراوە", failed: "شکستی هێنا", stopped: "ڕاگیراوە" };
 const KIND = { fixtures: "یارییەکانی ڕۆژ", goal: "گۆڵ", fulltime: "کۆتایی یاری", standings: "ڕیزبەندی", scorers: "گۆڵکەران", assists: "دروستکەرانی گۆڵ", news: "هەواڵ" };
 
-let neon = null, filter = "all", posts = [], state = {};
+let neon = null, filter = "all", posts = [], state = {}, templates = [], logoUrl = "", ai = null;
 
 async function sql(q) {
   if (!neon) throw new Error("Neon پەیوەست نییە");
@@ -152,12 +169,14 @@ async function loadImage(el) {
 async function act(id, a, btn) {
   const p = posts.find((x) => Number(x.id) === id); if (!p) return;
   if (a === "edit") return editCaption(p);
+  let tplId = null;
+  if (a === "regen") { tplId = await pickTemplate(); if (tplId === false) return; }
   if (a === "regen" && p.status === "published" && !(await ask("ئەم پۆستە پێشتر بڵاوکراوەتەوە. دروستکردنەوەی دەبێتە هۆی بڵاوکردنەوەیەکی تر ئەگەر بڵاوکردنەوە هەڵکرابێت. بەردەوام بم؟"))) return;
   if (a === "approve" && !(await ask("ئەم پۆستە لە فەیسبووک، ئینستاگرام و تیکتۆک بڵاو دەکرێتەوە (لە run‌ـی داهاتوودا). دڵنیایت؟"))) return;
   const q = {
     approve: `UPDATE posts SET status = 'approved', updated_at = now() WHERE id = ${id} AND status = 'ready'`,
     stop: `UPDATE posts SET status = 'stopped', updated_at = now() WHERE id = ${id} AND status IN ('queued','ready','approved')`,
-    regen: `UPDATE posts SET status = 'queued', attempts = 0, error = NULL, image_key = NULL, caption_ku = NULL, caption_ar = NULL, caption_en = NULL, hashtags = NULL, quality_note = NULL, results = NULL, publish_at = now(), updated_at = now() WHERE id = ${id}`,
+    regen: `UPDATE posts SET status = 'queued', attempts = 0, error = NULL, image_key = NULL, caption_ku = NULL, caption_ar = NULL, caption_en = NULL, hashtags = NULL, quality_note = NULL, results = NULL, template_id = ${tplId === null ? "NULL" : Number(tplId)}, publish_at = now(), updated_at = now() WHERE id = ${id}`,
   }[a];
   btn.disabled = true;
   try { await sql(q); toast({ approve: "پەسەند کرا، لە run‌ـی داهاتوودا بڵاو دەبێتەوە.", stop: "ڕاگیرا.", regen: "خرایە ڕیز، لە run‌ـی داهاتوودا دووبارە دروست دەکرێت." }[a]); await loadPosts(); }
@@ -174,6 +193,129 @@ function editCaption(p) {
   };
 }
 
+async function pickTemplate() {
+  await loadTemplates().catch(() => {});
+  $("#regenTpl").innerHTML = `<option value="">تێمپلەیتی ئێستا (خۆکار)</option>` + templates.map((t) => `<option value="${Number(t.id)}">${esc(t.name)}</option>`).join("");
+  const d = $("#regen"); d.showModal();
+  return new Promise((ok) => { $("#regenYes").onclick = () => { d.close(); ok($("#regenTpl").value || null); }; $("#regenNo").onclick = () => { d.close(); ok(false); }; });
+}
+
+// ---------- templates ----------
+const KINDS_KU = { fixtures: "یارییەکانی ڕۆژ", goal: "گۆڵ", fulltime: "کۆتایی یاری", standings: "ڕیزبەندی", scorers: "گۆڵکەران", news: "هەواڵ" };
+const BGS = { glow: "ڕووناکی سەرەوە", stripes: "هێڵی ستوونی (یاریگا)", diagonal: "هێڵی لار", grid: "تۆڕ", duotone: "دوو ڕەنگ", solid: "ڕەنگی تاک" };
+const HEAD_FONTS = ["Barlow Condensed", "Oswald", "Bebas Neue", "Anton", "Teko", "Russo One", "Archivo Black", "Saira Condensed", "Big Shoulders Display"];
+const BODY_FONTS = ["Barlow", "Inter", "Roboto Condensed", "Cairo", "Oswald"];
+let editing = null, previewKind = "goal";
+
+async function ensureTemplatesTable() {
+  await sql("CREATE TABLE IF NOT EXISTS templates (id SERIAL PRIMARY KEY, name TEXT NOT NULL, kinds TEXT NOT NULL DEFAULT 'all', theme TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+  await sql("ALTER TABLE posts ADD COLUMN IF NOT EXISTS template_id INTEGER");
+}
+async function loadTemplates() { templates = await sql("SELECT id, name, kinds, theme, active FROM templates ORDER BY active DESC, updated_at DESC"); }
+const themeOf = (t) => { try { return JSON.parse(t.theme); } catch { return {}; } };
+function frame(html, el) {
+  const f = document.createElement("iframe"); f.setAttribute("sandbox", ""); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1; f.srcdoc = html;
+  el.replaceChildren(f);
+  const fit = () => { f.style.transform = `scale(${el.clientWidth / 1080})`; };
+  fit(); new ResizeObserver(fit).observe(el);
+}
+async function getLogo() {
+  if (logoUrl) return logoUrl;
+  try { const b = await (await fetch("logo.png")).blob(); logoUrl = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); } catch { logoUrl = ""; }
+  return logoUrl;
+}
+async function renderTemplates() {
+  if (editing) return renderEditor();
+  const box = $("#tpl");
+  if (!neon) { box.innerHTML = `<div class="empty">Neon پەیوەست نییە.</div>`; return; }
+  try { await ensureTemplatesTable(); await loadTemplates(); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const logo = await getLogo();
+  box.innerHTML = `<div class="bar"><button class="pri" id="newTpl">+ تێمپلەیتی نوێ</button><span class="hint">تێمپلەیتی چالاک بۆ پۆستە نوێیەکان بەکار دێت. ئەگەر هیچ چالاک نەبێت، دیزاینی بنەڕەت بەکار دێت.</span></div>
+  <div class="tpls">${[{ id: 0, name: "دیزاینی بنەڕەت (Yalla 90)", kinds: "all", theme: "{}", active: !templates.some((t) => t.active) }, ...templates].map((t) => `
+    <article class="post" data-t="${Number(t.id)}"><div class="frame"></div><div class="body">
+      <div class="meta"><strong style="color:var(--ink)">${esc(t.name)}</strong>${t.active ? '<span class="badge">● چالاکە</span>' : ""}</div>
+      <div class="hint">${t.kinds === "all" ? "هەموو جۆرەکان" : esc(String(t.kinds).split(",").map((k) => KINDS_KU[k] || k).join("، "))}</div>
+      ${t.id ? `<div class="acts"><button data-ta="${t.active ? "off" : "on"}" class="${t.active ? "" : "pri"}">${t.active ? "ناچالاککردن" : "چالاککردن"}</button><button data-ta="edit">دەستکاری</button><button data-ta="copy">کۆپی</button><button class="warn" data-ta="del">سڕینەوە</button></div>` : `<div class="acts"><button data-ta="copy">کۆپی بکە بۆ تێمپلەیتی نوێ</button></div>`}
+    </div></article>`).join("")}</div>`;
+  for (const el of box.querySelectorAll("[data-t]")) {
+    const id = Number(el.dataset.t), t = templates.find((x) => Number(x.id) === id);
+    frame(Y90.sample("goal", logo, t ? themeOf(t) : {}), el.querySelector(".frame"));
+  }
+  $("#newTpl").onclick = () => { editing = { id: 0, name: "تێمپلەیتی نوێ", kinds: "all", theme: { ...Y90.DEFAULT_THEME } }; renderEditor(); };
+}
+async function tplAction(id, a) {
+  const t = templates.find((x) => Number(x.id) === id);
+  try {
+    if (a === "copy") { editing = { id: 0, name: (t ? t.name : "Yalla 90") + " (کۆپی)", kinds: t ? t.kinds : "all", theme: { ...Y90.DEFAULT_THEME, ...(t ? themeOf(t) : {}) } }; return renderEditor(); }
+    if (a === "edit") { editing = { id, name: t.name, kinds: t.kinds, theme: { ...Y90.DEFAULT_THEME, ...themeOf(t) } }; return renderEditor(); }
+    if (a === "del") { if (!(await ask(`تێمپلەیتی "${t.name}" بسڕدرێتەوە؟ پۆستەکانی پێشوو ناگۆڕێن.`))) return; await sql(`DELETE FROM templates WHERE id = ${id}`); toast("سڕایەوە."); }
+    if (a === "on") await sql(`UPDATE templates SET active = true, updated_at = now() WHERE id = ${id}`);
+    if (a === "off") await sql(`UPDATE templates SET active = false WHERE id = ${id}`);
+    if (a === "on") toast("چالاک کرا. پۆستە نوێیەکان بەم دیزاینە دروست دەبن.");
+    renderTemplates();
+  } catch (e) { toast("هەڵە: " + e.message); }
+}
+function renderEditor() {
+  const e = editing, th = e.theme, kinds = e.kinds === "all" ? null : new Set(String(e.kinds).split(","));
+  const color = (k, label) => `<label><input type="color" data-c="${k}" value="${esc(th[k])}">${label}</label>`;
+  $("#tpl").innerHTML = `<div class="editor"><div class="form" style="max-width:none">
+    <div class="bar"><button id="back">→ گەڕانەوە</button></div>
+    ${ai ? `<div><h2>دیزاین بە AI</h2><p class="hint">بە کوردی بنووسە چ شێوەیەکت دەوێت، بۆ نموونە: "ڕەنگی شین و زێڕی، فۆنتی گەورە و ئەستوور، وەک ڕیال مەدرید". دواتر خۆت دەتوانیت دەستکاری بکەیت.</p>
+      <textarea id="aiText" placeholder="وەسفی دیزاینەکە…"></textarea><div class="addrow"><button class="pri" id="aiGo">دروستی بکە</button></div></div>` : ""}
+    <div><h2>ناو</h2><input type="text" id="tName" value="${esc(e.name)}"></div>
+    <div><h2>بۆ کام پۆستانە</h2><div class="checks"><label><input type="checkbox" id="kAll" ${kinds ? "" : "checked"}>هەمووی</label>${Object.entries(KINDS_KU).map(([k, n]) => `<label><input type="checkbox" name="kind" value="${k}" ${kinds && kinds.has(k) ? "checked" : ""} ${kinds ? "" : "disabled"}>${n}</label>`).join("")}</div></div>
+    <div><h2>ڕەنگەکان</h2><div class="colors">${color("accent", "ڕەنگی سەرەکی")}${color("accent2", "ڕەنگی دووەم")}${color("bg", "باکگراوند")}${color("text", "نووسین")}${color("muted", "نووسینی بچووک")}</div></div>
+    <div><h2>فۆنت</h2><div class="addrow"><label style="flex:1">ناونیشان<select id="fHead">${HEAD_FONTS.map((f) => `<option ${f === th.heading ? "selected" : ""}>${f}</option>`).join("")}</select></label><label style="flex:1">نووسین<select id="fBody">${BODY_FONTS.map((f) => `<option ${f === th.body ? "selected" : ""}>${f}</option>`).join("")}</select></label></div></div>
+    <div><h2>باکگراوند</h2><select id="bgStyle">${Object.entries(BGS).map(([k, n]) => `<option value="${k}" ${k === th.background ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+    <div><h2>گۆشەکان</h2><input type="range" id="radius" min="0" max="40" value="${Number(th.radius)}" style="width:100%;accent-color:var(--g)"></div>
+    <div><h2>دەقی خوارەوە</h2><input type="text" id="tagline" dir="ltr" maxlength="40" value="${esc(th.tagline)}"></div>
+    <div class="addrow"><button class="pri" id="tSave">پاشەکەوت</button><button id="tSaveOn">پاشەکەوت و چالاککردن</button></div>
+  </div>
+  <div class="side"><select id="pKind">${Object.entries(KINDS_KU).map(([k, n]) => `<option value="${k}" ${k === previewKind ? "selected" : ""}>${n}</option>`).join("")}</select><div class="frame" id="pv"></div><p class="hint">ئەمە نموونەیە بە زانیاری تاقیکاری. ڕەنگە فۆنتەکان لێرە کەمێک جیاواز بن، وێنەی ڕاستەقینە فۆنتی دروستی هەیە.</p></div></div>`;
+  const read = () => {
+    for (const i of document.querySelectorAll("[data-c]")) th[i.dataset.c] = i.value;
+    th.heading = $("#fHead").value; th.body = $("#fBody").value; th.background = $("#bgStyle").value; th.radius = Number($("#radius").value); th.tagline = $("#tagline").value;
+    e.name = $("#tName").value;
+    e.kinds = $("#kAll").checked ? "all" : [...document.querySelectorAll("input[name=kind]:checked")].map((i) => i.value).join(",") || "all";
+  };
+  const draw = async () => frame(Y90.sample(previewKind, await getLogo(), th), $("#pv"));
+  $("#tpl").oninput = (ev) => { if (ev.target.id === "aiText") return; read(); if (ev.target.id === "kAll") for (const i of document.querySelectorAll("input[name=kind]")) i.disabled = ev.target.checked; draw(); };
+  $("#pKind").onchange = (ev) => { previewKind = ev.target.value; draw(); };
+  $("#back").onclick = () => { editing = null; renderTemplates(); };
+  $("#tSave").onclick = () => { read(); saveTemplate(false); };
+  $("#tSaveOn").onclick = () => { read(); saveTemplate(true); };
+  if (ai) $("#aiGo").onclick = aiDesign;
+  draw();
+}
+async function saveTemplate(activate) {
+  const e = editing;
+  if (!e.name.trim()) return toast("ناوێک بنووسە.");
+  try {
+    const theme = lit(JSON.stringify(e.theme));
+    if (e.id) await sql(`UPDATE templates SET name = ${lit(e.name)}, kinds = ${lit(e.kinds)}, theme = ${theme}${activate ? ", active = true" : ""}, updated_at = now() WHERE id = ${Number(e.id)}`);
+    else await sql(`INSERT INTO templates (name, kinds, theme, active) VALUES (${lit(e.name)}, ${lit(e.kinds)}, ${theme}, ${activate ? "true" : "false"})`);
+    toast(activate ? "پاشەکەوت و چالاک کرا. پۆستە نوێیەکان بەم دیزاینە دروست دەبن." : "پاشەکەوت کرا.");
+    editing = null; renderTemplates();
+  } catch (err) { toast("هەڵە: " + err.message); }
+}
+async function aiDesign(ev) {
+  const want = $("#aiText").value.trim(); if (!want) return toast("سەرەتا وەسفێک بنووسە.");
+  const btn = ev.target; btn.disabled = true; btn.textContent = "دروست دەکرێت…";
+  try {
+    const out = await ai.json(`You design colour themes for a football social media page called Yalla 90 (1080x1350 post images, dark sports look).
+The user describes the look they want (in Kurdish, Arabic or English): """${want}"""
+Return ONLY a JSON object with these keys:
+accent (hex #RRGGBB, the strong highlight colour), accent2 (hex, a second colour), bg (hex, background, must contrast strongly with text), text (hex), muted (hex, secondary text, readable on bg),
+heading (one of: ${HEAD_FONTS.join(", ")}), body (one of: ${BODY_FONTS.join(", ")}),
+background (one of: glow, stripes, diagonal, grid, duotone, solid), radius (0-40), tagline (short English footer slogan, max 30 chars), name (short template name in Kurdish Sorani).
+Keep text readable: text vs bg contrast at least 7:1, and accent must stand out on bg.`, { modelTier: "quick" });
+    const name = typeof out?.name === "string" ? out.name : "";
+    Object.assign(editing.theme, Object.fromEntries(Object.entries(out || {}).filter(([k]) => k in Y90.DEFAULT_THEME)));
+    if (name) editing.name = name;
+    renderEditor(); toast("دیزاین ئامادەیە. سەیری بکە و ئەگەر بەدڵت بوو پاشەکەوتی بکە.");
+  } catch (e) { toast(e?.code === "not_granted" ? "ڕێگە نەدرا بە AI." : "AI نەیتوانی: " + (e?.message || e)); btn.disabled = false; btn.textContent = "دروستی بکە"; }
+}
+
 // ---------- settings ----------
 function current() { try { return { ...DEFAULTS, ...JSON.parse(state.settings || "{}") }; } catch { return { ...DEFAULTS }; } }
 function renderSettings() {
@@ -183,15 +325,41 @@ function renderSettings() {
       <div class="switch"><span>بڵاوکردنەوەی خۆکار<br><span class="hint">کوژاوە: پۆستەکان دروست دەکرێن، بەڵام تەنها ئەوانەی تۆ پەسەندیان دەکەیت بڵاو دەبنەوە.</span></span><button id="tPub" class="${state.auto_publish === "true" ? "on" : ""}">${state.auto_publish === "true" ? "هەڵکراوە" : "کوژاوە"}</button></div>
       <div class="switch" style="margin-top:8px"><span>ڕاگرتنی هەموو سیستەمەکە</span><button id="tPause" class="${state.paused === "true" ? "on" : ""}">${state.paused === "true" ? "ڕاگیراوە" : "کار دەکات"}</button></div>
     </div>
-    <div><h2>خولەکان</h2><div class="checks">${LEAGUES.map(([n, af]) => `<label><input type="checkbox" name="lg" value="${af}" ${on.has(af) ? "checked" : ""}>${n}</label>`).join("")}</div></div>
+    <div><h2>خولەکان</h2><div class="chips" id="lgChips"></div>
+      <p class="hint" style="margin-top:10px">خولی نوێ زیاد بکە: ناوەکەی بە ئینگلیزی بنووسە (بۆ نموونە Saudi Pro League). سیستەمەکە لە run‌ـی داهاتوودا خۆی ژمارەکەی دەدۆزێتەوە. ئەگەر ژمارەی API-Football یان SportAPI ـت دەزانی، دەتوانیت بینووسیت.</p>
+      <div class="addrow"><input type="text" id="lgName" dir="ltr" placeholder="League name"><input type="text" id="lgAf" dir="ltr" placeholder="API-Football id (optional)" style="flex-basis:90px"><input type="text" id="lgSp" dir="ltr" placeholder="SportAPI id (optional)" style="flex-basis:90px"><button id="lgAdd">+ زیادکردن</button></div></div>
     <div><h2>پلاتفۆرمەکان</h2><div class="checks">${["facebook", "instagram", "tiktok"].map((p) => `<label><input type="checkbox" name="pl" value="${p}" ${pl.has(p) ? "checked" : ""}>${p}</label>`).join("")}</div></div>
-    <div><h2>ئەکاونتی فەرمی یانەکان (ئینستاگرام)</h2><p class="hint">ناوی ئەکاونتەکان، بە کۆما جیا بکەرەوە.</p><textarea id="clubs" dir="ltr">${esc(s.club_accounts)}</textarea></div>
+    <div><h2>یانەکان (ئەکاونتی فەرمی ئینستاگرام)</h2><p class="hint">هەواڵ و گۆڵی یەدەک لەم ئەکاونتانەوە وەردەگیرێت.</p><div class="chips" id="clubChips"></div>
+      <div class="addrow"><input type="text" id="clubName" dir="ltr" placeholder="instagram.com/… یان ناوی ئەکاونت، بۆ نموونە: alnassr"><button id="clubAdd">+ زیادکردنی یانە</button></div></div>
     <div><h2>سەرچاوەی هەواڵ (RSS)</h2><p class="hint">لینکەکان بە کۆما جیا بکەرەوە، یان بەتاڵی بهێڵەوە.</p><textarea id="feeds" dir="ltr">${esc(s.news_feeds)}</textarea></div>
     <div><h2>خێرایی پشکنینی یاری ڕاستەوخۆ</h2><p class="hint">کەمترین خولەک لە نێوان دوو پشکنیندا (سیستەمەکە خۆی هێواشی دەکات تا داواکارییەکانی API-Football بەشی ڕۆژەکە بکات).</p><input type="number" id="poll" min="1" max="15" value="${esc(s.live_poll_minutes)}"></div>
     <div><button class="pri" id="save">پاشەکەوتکردنی ڕێکخستنەکان</button> <span class="hint">لە run‌ـی داهاتوودا کار دەکات.</span></div>`;
   $("#tPub").onclick = () => toggle("auto_publish", state.auto_publish === "true" ? "false" : "true");
   $("#tPause").onclick = () => toggle("paused", state.paused === "true" ? "false" : "true");
   $("#save").onclick = saveSettings;
+  leagueList = Array.isArray(s.league_list) ? s.league_list.map((l) => ({ ...l })) : LEAGUES.filter(([, af]) => on.has(af)).map(([name, af, sp]) => ({ name, af, sp }));
+  clubList = String(s.club_accounts).split(",").map((x) => x.trim()).filter(Boolean);
+  drawChips();
+  $("#lgAdd").onclick = () => {
+    const name = $("#lgName").value.trim(), af = $("#lgAf").value.trim(), sp = $("#lgSp").value.trim();
+    if (!name) return toast("ناوی خولەکە بنووسە.");
+    if ((af && !/^\d+$/.test(af)) || (sp && !/^\d+$/.test(sp))) return toast("ژمارەکان تەنها ژمارە بن.");
+    leagueList.push({ name, ...(af ? { af } : {}), ...(sp ? { sp } : {}) });
+    $("#lgName").value = $("#lgAf").value = $("#lgSp").value = ""; drawChips(); toast("زیاد کرا. بۆ کارپێکردن «پاشەکەوت» دابگرە.");
+  };
+  $("#clubAdd").onclick = () => {
+    const v = $("#clubName").value.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "").toLowerCase();
+    if (!/^[a-z0-9._]{2,30}$/.test(v)) return toast("ناوی ئەکاونتەکە دروست نییە.");
+    if (!clubList.includes(v)) clubList.push(v);
+    $("#clubName").value = ""; drawChips(); toast("زیاد کرا. بۆ کارپێکردن «پاشەکەوت» دابگرە.");
+  };
+}
+let leagueList = [], clubList = [];
+function drawChips() {
+  $("#lgChips").innerHTML = leagueList.map((l, i) => `<span class="chip">${esc(l.name)} <small class="${l.note === "not found" ? "bad" : ""}">${l.note === "not found" ? "نەدۆزرایەوە" : l.af || l.sp ? esc([l.af && "AF " + l.af, l.sp && "SA " + l.sp].filter(Boolean).join(" · ")) : "لە run‌ـی داهاتوو دەدۆزرێتەوە"}</small><button data-rm-lg="${i}" aria-label="لابردنی ${esc(l.name)}">×</button></span>`).join("") || '<span class="hint">هیچ خولێک نییە.</span>';
+  $("#clubChips").innerHTML = clubList.map((c, i) => `<span class="chip" dir="ltr">${esc(c)}<button data-rm-club="${i}" aria-label="remove ${esc(c)}">×</button></span>`).join("");
+  $("#lgChips").onclick = (e) => { const b = e.target.closest("[data-rm-lg]"); if (b) { leagueList.splice(Number(b.dataset.rmLg), 1); drawChips(); } };
+  $("#clubChips").onclick = (e) => { const b = e.target.closest("[data-rm-club]"); if (b) { clubList.splice(Number(b.dataset.rmClub), 1); drawChips(); } };
 }
 async function toggle(name, value) {
   if (name === "auto_publish" && value === "true" && !(await ask("لە ئێستاوە هەموو پۆستە نوێیەکان بێ پێداچوونەوە بڵاو دەبنەوە. دڵنیایت؟"))) return;
@@ -199,16 +367,17 @@ async function toggle(name, value) {
   catch (e) { toast("هەڵە: " + e.message); }
 }
 async function saveSettings() {
-  const lg = [...document.querySelectorAll('input[name=lg]:checked')].map((i) => i.value);
   const s = {
-    leagues: lg.join(","),
-    sportapi_leagues: LEAGUES.filter(([, af]) => lg.includes(af)).map(([, , sp]) => sp).join(","),
+    ...current(),
+    league_list: leagueList,
+    leagues: leagueList.filter((l) => l.af).map((l) => l.af).join(","),
+    sportapi_leagues: leagueList.filter((l) => l.sp).map((l) => l.sp).join(","),
     platforms: [...document.querySelectorAll('input[name=pl]:checked')].map((i) => i.value).join(","),
-    club_accounts: $("#clubs").value.split(/[\s,]+/).filter(Boolean).join(","),
+    club_accounts: clubList.join(","),
     news_feeds: $("#feeds").value.split(/[\s,]+/).filter(Boolean).join(","),
     live_poll_minutes: String(Math.min(15, Math.max(1, Number($("#poll").value) || 3))),
   };
-  if (!s.leagues) return toast("لانیکەم یەک خول هەڵبژێرە.");
+  if (!leagueList.length) return toast("لانیکەم یەک خول دابنێ.");
   try { await sql(`INSERT INTO state (name, value) VALUES ('settings', ${lit(JSON.stringify(s))}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`); await loadState(); toast("پاشەکەوت کرا."); }
   catch (e) { toast("هەڵە: " + e.message); }
 }
@@ -225,18 +394,21 @@ function renderKeys() {
 
 // ---------- routing ----------
 function route() {
-  const v = ["posts", "settings", "keys"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "posts";
-  for (const s of ["posts", "settings", "keys"]) $("#v-" + s).hidden = s !== v;
+  const v = ["posts", "templates", "settings", "keys"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "posts";
+  for (const s of ["posts", "templates", "settings", "keys"]) $("#v-" + s).hidden = s !== v;
   for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + v);
   if (v === "settings") renderSettings();
+  if (v === "templates") renderTemplates();
   if (v === "keys") renderKeys();
 }
 window.addEventListener("hashchange", route);
 $("#filters").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.id === "reload") { loadState(); loadPosts(); return; } filter = b.dataset.f; renderFilters(); loadPosts(); });
+$("#tpl").addEventListener("click", (e) => { const b = e.target.closest("button[data-ta]"); if (!b) return; tplAction(Number(b.closest("[data-t]").dataset.t), b.dataset.ta); });
 $("#grid").addEventListener("click", (e) => { const b = e.target.closest("button[data-a]"); if (!b) return; act(Number(b.closest(".post").dataset.id), b.dataset.a, b); });
 
 (async () => {
   renderFilters(); route();
+  claude.use("sample").then((x) => { ai = x; if (editing) renderEditor(); });
   const mcp = await claude.use("mcp");
   if (!mcp) { $("#state").textContent = "Neon پەیوەست نییە: ئەم پەڕەیە لە claude.ai بکەرەوە."; $("#grid").innerHTML = `<div class="empty">بۆ بینینی پۆستەکان، ئەم پەڕەیە لە claude.ai بکەرەوە و ڕێگە بدە بە Neon.</div>`; return; }
   try {

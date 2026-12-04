@@ -72,3 +72,16 @@ CREATE TABLE IF NOT EXISTS state (
   value TEXT NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Design templates made in the admin dashboard. kinds: "all" or a comma list (goal,fulltime,fixtures,standings,scorers,assists,news).
+CREATE TABLE IF NOT EXISTS templates (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  kinds TEXT NOT NULL DEFAULT 'all',
+  theme TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- A post can be re-made with a chosen template.
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS template_id INTEGER;

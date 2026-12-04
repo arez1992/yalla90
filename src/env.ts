@@ -23,6 +23,8 @@ export interface Env {
   LIVE_POLL_MINUTES: string;
   NEWS_FEEDS: string;
   LEAGUES: string;
+  /** API-Football leagues that have no SportAPI id (their fixtures and tables come from API-Football). */
+  AF_ONLY_LEAGUES?: string;
   AUTO_PUBLISH: string;
   MIN_PHOTO_WIDTH: string;
   ADMIN_PASSWORD: string;

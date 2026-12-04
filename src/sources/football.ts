@@ -65,6 +65,13 @@ export async function fixturesOn(env: Env, date: string): Promise<Match[]> {
   return rows.map(mapMatch).filter(inLeagues(env));
 }
 
+/** Finds a league by name (one request); used when a league is added in the dashboard without its id. */
+export async function findLeague(env: Env, name: string): Promise<{ id: string; name: string; country: string } | null> {
+  const rows = await get(env, "/leagues", { search: name, current: "true" });
+  const r = rows.find((x) => x.league?.type === "League") ?? rows[0];
+  return r ? { id: String(r.league.id), name: r.league.name, country: r.country?.name ?? "" } : null;
+}
+
 export async function liveMatches(env: Env): Promise<Match[]> {
   const ls = leagues(env);
   const rows = await get(env, "/fixtures", { live: ls.length ? ls.join("-") : "all" });

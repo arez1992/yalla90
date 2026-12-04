@@ -2,19 +2,19 @@
 import type { Env } from "./env";
 import type { LeaderRow, Match, MatchEvent, StandingRow, Team } from "./types";
 import { brandLogo, playerPhoto, teamLogo } from "./graphics/assets";
-import { fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, newsTemplate, standingsTemplate, type Assets } from "./graphics/templates";
+import { fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
 import { renderPng, saveImage } from "./graphics/render";
 import { checkImage } from "./ai/designer";
 import { joinCaption, writeCaptions } from "./ai/writer";
 import { publish } from "./publish/social";
 
-interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number }
+interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number; template_id: number | null }
 
 const MAX_PER_RUN = 3; // posts finished per minute
 
 export async function processQueue(env: Env) {
   const { results } = await env.DB.prepare(
-    "SELECT id, key, kind, data, context, attempts FROM posts WHERE status = 'queued' AND publish_at <= now() ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
+    "SELECT id, key, kind, data, context, attempts, template_id FROM posts WHERE status = 'queued' AND publish_at <= now() ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
   ).bind(MAX_PER_RUN).all<PostRow>();
   for (const p of results) await processPost(env, p);
   await publishReady(env);
@@ -68,7 +68,8 @@ async function processPost(env: Env, p: PostRow) {
     let note = "";
     for (let round = 0; round < 2; round++) {
       await mark("images");
-      const html = await buildHtml(env, p.kind, data, usePhoto);
+      const theme = await themeFor(env, p.kind, p.template_id);
+      const html = theme ? applyTheme(await buildHtml(env, p.kind, data, usePhoto), theme) : await buildHtml(env, p.kind, data, usePhoto);
       await mark("render");
       png = await renderPng(env, html);
       await mark("quality check (Gemini)");
@@ -101,6 +102,15 @@ async function processPost(env: Env, p: PostRow) {
     const retry = p.attempts + 1 < 3;
     await setStatus(env, p.id, retry ? "queued" : "failed", { error: `${stage}: ${String(e)}`.slice(0, 500) });
   }
+}
+
+/** The template chosen for this post, else the newest active template for its kind, else the built-in design. */
+async function themeFor(env: Env, kind: string, templateId: number | null): Promise<unknown | null> {
+  const row = templateId
+    ? await env.DB.prepare("SELECT theme FROM templates WHERE id = ?").bind(templateId).first<{ theme: string }>()
+    : await env.DB.prepare("SELECT theme FROM templates WHERE active AND (kinds = 'all' OR ',' || kinds || ',' LIKE ?) ORDER BY updated_at DESC LIMIT 1").bind(`%,${kind},%`).first<{ theme: string }>();
+  if (!row) return null;
+  try { return JSON.parse(row.theme); } catch { return null; }
 }
 
 async function crests(env: Env, teams: Team[]) {

@@ -105,3 +105,81 @@ export function newsTemplate(headline: string, source: string, a: Assets, emblem
 <div style="margin-top:auto"><div class="pill" style="display:inline-block;font-size:34px">NEWS</div>
 <div class="c" style="margin-top:24px;margin-bottom:36px;font-weight:800;font-size:${headline.length > 40 ? 88 : 110}px;line-height:.98">${upper(headline)}</div></div>${foot}</div>`);
 }
+
+// ---------- themes (templates made in the admin dashboard) ----------
+// A theme recolours and restyles every template above; the layouts stay the same, so data always fits.
+export interface Theme {
+  accent: string;      // main colour (headlines, pills, borders)
+  accent2: string;     // second colour (used by the "duotone" background)
+  bg: string;          // background colour
+  text: string;        // main text colour
+  muted: string;       // small text colour
+  heading: string;     // heading font (Google Fonts name)
+  body: string;        // body font
+  background: "glow" | "stripes" | "diagonal" | "solid" | "duotone" | "grid";
+  tagline: string;     // footer text on the right
+  radius: number;      // corner roundness in px
+}
+
+export const DEFAULT_THEME: Theme = {
+  accent: "#7CE21A", accent2: "#1E7A3C", bg: "#0A0D0A", text: "#FFFFFF", muted: "#C9D1C4",
+  heading: "Barlow Condensed", body: "Barlow", background: "glow", tagline: "Football Never Stops", radius: 16,
+};
+
+/** Fonts the dashboard offers, with the weights to load from Google Fonts. */
+export const FONTS: Record<string, string> = {
+  "Barlow Condensed": ":ital,wght@0,600;0,700;0,800;1,900",
+  "Oswald": ":wght@500;600;700",
+  "Bebas Neue": "",
+  "Anton": "",
+  "Teko": ":wght@500;600;700",
+  "Russo One": "",
+  "Archivo Black": "",
+  "Saira Condensed": ":wght@600;700;800;900",
+  "Big Shoulders Display": ":wght@700;800;900",
+  "Barlow": ":wght@500;600;700",
+  "Inter": ":wght@500;600;700",
+  "Roboto Condensed": ":wght@500;700",
+  "Cairo": ":wght@600;700",
+};
+
+const hex = (c: string, fallback: string) => (/^#[0-9a-f]{6}$/i.test(c ?? "") ? c : fallback);
+const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(",");
+const fontName = (f: string, fallback: string) => (typeof f === "string" && /^[A-Za-z0-9 ]{2,40}$/.test(f) ? f : fallback);
+
+export function normalTheme(raw: unknown): Theme {
+  const t = { ...DEFAULT_THEME, ...(raw && typeof raw === "object" ? raw as Partial<Theme> : {}) };
+  return {
+    accent: hex(t.accent, DEFAULT_THEME.accent), accent2: hex(t.accent2, DEFAULT_THEME.accent2), bg: hex(t.bg, DEFAULT_THEME.bg),
+    text: hex(t.text, DEFAULT_THEME.text), muted: hex(t.muted, DEFAULT_THEME.muted),
+    heading: fontName(t.heading, DEFAULT_THEME.heading), body: fontName(t.body, DEFAULT_THEME.body),
+    background: ["glow", "stripes", "diagonal", "solid", "duotone", "grid"].includes(t.background) ? t.background : "glow",
+    tagline: String(t.tagline ?? "").slice(0, 40), radius: Math.max(0, Math.min(40, Number(t.radius) || 0)),
+  };
+}
+
+export function applyTheme(html: string, raw: unknown): string {
+  const t = normalTheme(raw);
+  const a = rgb(t.accent), b = rgb(t.bg), a2 = rgb(t.accent2);
+  const fam = (f: string) => `family=${f.replace(/ /g, "+")}${FONTS[f] ?? ""}`;
+  const link = `<link href="https://fonts.googleapis.com/css2?${fam(t.heading)}${t.body !== t.heading ? "&" + fam(t.body) : ""}&display=block" rel="stylesheet">`;
+  const bgCss = {
+    glow: `radial-gradient(ellipse 70% 45% at 50% 0%,rgba(${a},.25),transparent 70%),${t.bg}`,
+    stripes: `repeating-linear-gradient(90deg,rgba(${a},.07) 0 120px,transparent 120px 240px),${t.bg}`,
+    diagonal: `repeating-linear-gradient(135deg,rgba(${a},.08) 0 60px,transparent 60px 140px),${t.bg}`,
+    solid: t.bg,
+    duotone: `linear-gradient(160deg,rgba(${a2},1) 0%,${t.bg} 55%)`,
+    grid: `linear-gradient(rgba(${a},.08) 2px,transparent 2px) 0 0/90px 90px,linear-gradient(90deg,rgba(${a},.08) 2px,transparent 2px) 0 0/90px 90px,${t.bg}`,
+  }[t.background];
+  const extra = `<style>.bg{background:${bgCss}!important}.bar{border-radius:${t.radius}px}.row,.pill{border-radius:${Math.round(t.radius * 0.7)}px}</style></head>`;
+  return html
+    .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]+>/, link)
+    .replace(/#7CE21A/gi, t.accent).replace(/124,226,26/g, a)
+    .replace(/#0A0D0A/gi, t.bg).replace(/10,13,10/g, b)
+    .replace(/#d5dccf|#C9D1C4/gi, t.muted)
+    .replace(/color:#fff\b/g, `color:${t.text}`)
+    .replace(/'Barlow Condensed'/g, `'${t.heading}'`)
+    .replace(/font-family:Barlow,sans-serif/, `font-family:'${t.body}',sans-serif`)
+    .replace("Football Never Stops", esc(t.tagline))
+    .replace("</head>", extra);
+}
