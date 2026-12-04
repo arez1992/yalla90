@@ -4,7 +4,7 @@ Automatic football news posting for the Yalla 90 Facebook Page, Instagram and Ti
 Runs free on **GitHub Actions** (every 15 minutes, continuous while a match is on) with a free **Neon** Postgres database. Nothing to keep running at home. Images are uploaded straight to Facebook, and the Facebook copy is reused for Instagram and TikTok.
 
 - **Data**:
-  - today's matches and league tables: SportAPI (RapidAPI), Premier League, La Liga, Bundesliga, Serie A, Ligue 1;
+  - today's matches and league tables: SportAPI (RapidAPI), Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Champions League, Europa League, Conference League;
   - live goals and full-time results: API-Football. Checks are spread out so the daily requests last the whole match day; when they run out, goals and results are read from the official club Instagram accounts instead;
   - top scorers and assists: API-Football (weekly);
   - news about clubs, players and transfers: the official club Instagram accounts (captions only, never their photos).

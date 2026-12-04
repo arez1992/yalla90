@@ -19,8 +19,8 @@ export const env: Env = {
   API_FOOTBALL_KEY: e.API_FOOTBALL_KEY || "",
   SPORTAPI_KEY: e.SPORTAPI_KEY || "",
   SPORTAPI_HOST: e.SPORTAPI_HOST || "",
-  // SportAPI ids: 17 Premier League, 8 La Liga, 35 Bundesliga, 23 Serie A, 34 Ligue 1
-  SPORTAPI_LEAGUES: e.SPORTAPI_LEAGUES || "17,8,35,23,34",
+  // SportAPI ids: 17 Premier League, 8 La Liga, 35 Bundesliga, 23 Serie A, 34 Ligue 1, 7 Champions League, 679 Europa League, 17015 Conference League
+  SPORTAPI_LEAGUES: e.SPORTAPI_LEAGUES || "17,8,35,23,34,7,679,17015",
   FACEBOOK_PAGE_ACCESS_TOKEN: e.FACEBOOK_PAGE_ACCESS_TOKEN || "",
   FACEBOOK_PAGE_ID: e.FACEBOOK_PAGE_ID || "",
   INSTAGRAM_ACCOUNT_ID: e.INSTAGRAM_ACCOUNT_ID || "17841475730669870",
@@ -31,7 +31,7 @@ export const env: Env = {
   CLUB_ACCOUNTS: e.CLUB_ACCOUNTS || "fcbarcelona,realmadrid,atleticodemadrid,manchesterunited,liverpoolfc,chelseafc,arsenal,mancity,spursofficial,fcbayern,bvb09,juventus,acmilan,inter,officialsscnapoli,psg",
   LIVE_POLL_MINUTES: e.LIVE_POLL_MINUTES || "3",
   NEWS_FEEDS: e.NEWS_FEEDS || "",
-  LEAGUES: e.LEAGUES || "39,140,78,135,61",
+  LEAGUES: e.LEAGUES || "39,140,78,135,61,2,3,848",
   AUTO_PUBLISH: e.AUTO_PUBLISH || "true",
   MIN_PHOTO_WIDTH: e.MIN_PHOTO_WIDTH || "1080",
   ADMIN_PASSWORD: e.ADMIN_PASSWORD || "",
