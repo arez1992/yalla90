@@ -35,9 +35,15 @@ export async function statsJob(env: Env) {
         if (r.platform === "instagram") out.instagram = await instagramMetrics(env, r.id.replace(/^reel:/, ""));
         if (r.platform === "tiktok") {
           const m = await bufferPostMetrics(env, r.id.replace(/^(video|image):/, ""));
-          out.tiktok = { views: m.views ?? m.plays ?? m.impressions ?? 0, likes: m.likes ?? m.reactions ?? 0, comments: m.comments ?? 0, shares: m.shares ?? 0 };
+          // Buffer's metric names vary by network: match by word.
+          const pick = (...words: string[]) => { const k = Object.keys(m).find((n) => words.some((w) => n.includes(w))); return k ? m[k] : 0; };
+          out.tiktok = { views: pick("view", "play", "impression"), likes: pick("like", "reaction"), comments: pick("comment"), shares: pick("share") };
+          (out as any).tiktok_raw = m;
         }
-      } catch (e) { console.warn(`stats post ${p.id} ${r.platform}:`, String(e).slice(0, 200)); }
+      } catch (e) {
+        console.warn(`stats post ${p.id} ${r.platform}:`, String(e).slice(0, 200));
+        ((out as any).errors ??= {})[r.platform] = String(e).slice(0, 200);
+      }
     }
     await env.DB.prepare("UPDATE posts SET metrics = ?, metrics_at = now() WHERE id = ?").bind(JSON.stringify(out), p.id).run();
   }
