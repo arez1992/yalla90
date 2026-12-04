@@ -9,7 +9,8 @@ Look at the image and the facts. Reject it if ANY of these is true:
 - score, names or minutes written in the image differ from the facts given below
 - the image looks unprofessional
 Judge only the image against the facts given. Do NOT use your own football knowledge (which clubs players play for,
-transfers, results): it is out of date, and the facts given are correct. Never reject because of that.`;
+transfers, results): it is out of date, and the facts given are correct. Never reject because of that.
+Quiz posts ("WHO AM I?") show the player photo blurred with a big question mark and must NOT show the answer: that is intended.`;
 
 const QA_SCHEMA = {
   type: "OBJECT",

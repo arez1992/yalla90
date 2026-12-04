@@ -120,3 +120,28 @@ export async function newsRoundup(env: Env) {
   await enqueue(env, "news_roundup", `news_roundup:${day}`, { date: day, stories },
     `Today's top football news (long video):\n` + stories.map((s) => `- ${s.headline}: ${s.summary}`).join("\n"));
 }
+
+/**
+ * Daily "WHO AM I?" quiz: a player from a followed league's top scorers (1 API-Football request),
+ * not one used in the last 60 days. Clues first, a countdown, then the answer.
+ */
+export async function quizJob(env: Env) {
+  const ls = leagues(env);
+  if (!ls.length) return;
+  const day = localDay(env.TIMEZONE, new Date());
+  const n = Math.floor(Date.now() / 86400e3);
+  const league = ls[n % ls.length];
+  const sc = await topScorers(env, league);
+  const used: Record<string, string> = JSON.parse((await env.DB.prepare("SELECT value FROM state WHERE name = 'quiz_used'").first<{ value: string }>())?.value ?? "{}");
+  const cutoff = Date.now() - 60 * 86400e3;
+  const pool = sc.rows.slice(0, 20).filter((r) => r.info?.nationality && !(used[r.player.id ?? r.player.name] && Date.parse(used[r.player.id ?? r.player.name]) > cutoff));
+  if (!pool.length) { console.log("quiz: no player left for league", league); return; }
+  const pick = pool[n % pool.length];
+  used[pick.player.id ?? pick.player.name] = new Date().toISOString();
+  await env.DB.prepare("INSERT INTO state (name, value) VALUES ('quiz_used', ?) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()").bind(JSON.stringify(used)).run();
+  const i = pick.info!;
+  await enqueue(env, "quiz", `quiz:${day}`, { leagueName: sc.leagueName, player: pick.player, team: pick.team, info: i },
+    `QUIZ POST "Who am I?" about a ${sc.leagueName} player. Clues shown: nationality ${i.nationality}, age ${i.age ?? "?"}, position ${i.position ?? "?"}, `
+    + `this season ${i.goals ?? 0} goals, ${i.assists ?? 0} assists in ${i.apps ?? "?"} games. The answer (revealed at the end of the video only): ${pick.player.name} (${pick.team.name}). `
+    + `IMPORTANT for captions: do NOT write the player's name or club in the caption or hashtags; ask people to guess in the comments.`);
+}

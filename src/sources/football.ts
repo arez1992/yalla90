@@ -129,6 +129,11 @@ async function leaders(env: Env, league: string, path: string, pick: (s: any) =>
     player: { id: String(r.player.id), name: r.player.name, photo: r.player.photo },
     team: team(r.statistics?.[0]?.team ?? {}),
     value: pick(r.statistics?.[0]) ?? 0,
+    info: {
+      nationality: r.player.nationality ?? undefined, age: r.player.age ?? undefined,
+      position: r.statistics?.[0]?.games?.position ?? undefined, apps: r.statistics?.[0]?.games?.appearences ?? undefined,
+      goals: r.statistics?.[0]?.goals?.total ?? undefined, assists: r.statistics?.[0]?.goals?.assists ?? undefined,
+    },
   }));
   return { leagueName, rows: out };
 }

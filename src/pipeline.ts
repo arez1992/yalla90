@@ -4,6 +4,7 @@ import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./
 import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphics/assets";
 import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
 import { newsRoundupVideo, resultsRoundupVideo, type RoundupMatch } from "./graphics/roundups";
+import { quizVideo, type QuizData } from "./graphics/quiz";
 import { fixturesVideo, fulltimeVideo, leadersVideo, lineupsVideo, newsVideo, standingsVideo, type VideoPage } from "./graphics/videos";
 import { renderPng, saveImage } from "./graphics/render";
 import { goalVideoHtml, recordVideo, VIDEO_SECONDS } from "./graphics/video";
@@ -229,6 +230,13 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
       if (a.photo && a.backdrop?.src === a.photo) a.backdrop = undefined; // shown in the #1 card already
       return leadersVideo(d.leagueName ?? d.league, kind === "scorers" ? "TOP SCORERS" : "TOP ASSISTS", rows, a);
     }
+    case "quiz": {
+      const q: QuizData = d;
+      const a = await base([q.team], { teams: [q.leagueName] }, "QUIZ");
+      a.photo = await playerPhoto(env, q.player, q.team.name);
+      a.backdrop = undefined; // the photo is the silhouette: no background photo that could give the answer away
+      return quizVideo(q, a);
+    }
     case "news": {
       const a = await base([], { player: d.player ? { name: d.player } : undefined, playerTeam: d.club ?? "", teams: d.club ? [d.club] : [] }, d.club || "NEWS");
       return newsVideo(d.headline, d.source, a);
@@ -300,6 +308,12 @@ async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed
       if (usePhoto && rows[0]) a.photo = await playerPhoto(env, rows[0].player, rows[0].team.name);
       if (!a.photo) Object.assign(a, await back(rows[0] ? [rows[0].team.name] : [], rows[0]?.player.name.split(" ").pop()));
       return leadersTemplate(d.leagueName ?? d.league, kind === "scorers" ? "TOP SCORERS" : "TOP ASSISTS", rows, a);
+    }
+    case "quiz": {
+      const q: QuizData = d;
+      const a: Assets = { logo, crests: await crests(env, [q.team]), variant: variantOf(seed) };
+      a.photo = await playerPhoto(env, q.player, q.team.name);
+      return quizVideo(q, a, true).html;
     }
     case "news": {
       const a: Assets = { logo, crests: {} };

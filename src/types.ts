@@ -31,11 +31,12 @@ export interface MatchEvent {
 }
 
 export interface StandingRow { rank: number; team: Team; played: number; points: number; goalDiff: number }
-export interface LeaderRow { rank: number; player: Player; team: Team; value: number }
+export interface PlayerInfo { nationality?: string; age?: number; position?: string; apps?: number; goals?: number; assists?: number }
+export interface LeaderRow { rank: number; player: Player; team: Team; value: number; info?: PlayerInfo }
 
 export interface NewsItem { id: string; source: string; title: string; summary: string; url: string; publishedAt: string }
 
-export type PostKind = "goal" | "fulltime" | "fixtures" | "standings" | "scorers" | "assists" | "news" | "lineups" | "results_roundup" | "news_roundup";
+export type PostKind = "goal" | "fulltime" | "fixtures" | "standings" | "scorers" | "assists" | "news" | "lineups" | "results_roundup" | "news_roundup" | "quiz";
 
 export interface LineupPlayer { name: string; number?: number; pos?: string; grid?: string } // grid "row:col", row 1 = goalkeeper
 export interface Lineup { team: Team; formation?: string; coach?: string; players: LineupPlayer[] }

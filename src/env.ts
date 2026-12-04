@@ -34,6 +34,7 @@ export interface Env {
   LINEUPS_BEFORE?: string;  // start looking for lineups N minutes before kick-off
   LINEUPS_EVERY?: string;
   RESULTS_ROUNDUP_HOUR?: string; // long video with all of the day's results
+  QUIZ_HOUR?: string;          // daily "who am I?" quiz video
   NEWS_ROUNDUP_HOUR?: string;    // long video with the day's top news   // look again every N minutes until they are out
   LEAGUES: string;
   /** API-Football leagues that have no SportAPI id (their fixtures and tables come from API-Football). */
