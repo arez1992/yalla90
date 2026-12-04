@@ -30,6 +30,8 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          API_FOOTBALL_PROXY: ${{ secrets.API_FOOTBALL_PROXY }}
+          PROXY_SECRET: ${{ secrets.PROXY_SECRET }}
           SPORTAPI_KEY: ${{ secrets.SPORTAPI_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}

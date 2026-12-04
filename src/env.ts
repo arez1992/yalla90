@@ -9,6 +9,9 @@ export interface Env {
   GEMINI_BASE_URL: string;
   GEMINI_API_KEY: string;
   API_FOOTBALL_KEY: string;
+  /** Optional: our own proxy with a fixed IP (see proxy/af-proxy.mjs), e.g. http://1.2.3.4:8080 */
+  API_FOOTBALL_PROXY?: string;
+  PROXY_SECRET?: string;
   SPORTAPI_KEY: string;
   SPORTAPI_HOST: string;
   SPORTAPI_LEAGUES: string;

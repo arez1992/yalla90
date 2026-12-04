@@ -9,10 +9,12 @@ const BASE = "https://v3.football.api-sports.io";
 
 async function get(env: Env, path: string, params: Record<string, string>): Promise<any[]> {
   if (!env.API_FOOTBALL_KEY) throw new Error("API_FOOTBALL_KEY is not set");
-  const url = new URL(BASE + path);
+  const url = new URL((env.API_FOOTBALL_PROXY?.replace(/\/$/, "") || BASE) + path);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   if (await quotaUsedUp(env)) throw new QuotaError();
-  const res = await fetch(url, { headers: { "x-apisports-key": env.API_FOOTBALL_KEY } });
+  const headers: Record<string, string> = { "x-apisports-key": env.API_FOOTBALL_KEY };
+  if (env.PROXY_SECRET) headers["x-proxy-secret"] = env.PROXY_SECRET;
+  const res = await fetch(url, { headers });
   const left = res.headers.get("x-ratelimit-requests-remaining");
   if (left !== null) await setState(env, "af_remaining", `${utcDay()}:${left}`);
   if (res.status === 429) throw new Error(`API-Football ${path}: too many requests per minute`);
@@ -22,6 +24,13 @@ async function get(env: Env, path: string, params: Record<string, string>): Prom
   if (errs?.length) {
     if (JSON.stringify(body.errors).toLowerCase().includes("request limit")) {
       await setState(env, "af_remaining", `${utcDay()}:0`);
+      throw new QuotaError();
+    }
+    if (JSON.stringify(body.errors).toLowerCase().includes("suspended")) {
+      // Stop calling a suspended account for the rest of the day (more calls only make it worse);
+      // goals then come from the club accounts.
+      await setState(env, "af_remaining", `${utcDay()}:0`);
+      await setState(env, "af_suspended", new Date().toISOString());
       throw new QuotaError();
     }
     throw new Error(`API-Football ${path}: ${JSON.stringify(body.errors)}`);
