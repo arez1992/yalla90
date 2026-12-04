@@ -473,10 +473,10 @@ function renderSettings() {
           let ch = []; try { ch = JSON.parse(state.buffer_tiktok_channels || "[]"); } catch {}
           const main = state.tiktok_main || "", others = ch.filter((c) => c.id !== main);
           const auto = others.length === 1 ? others[0] : null;
-          return `<div class="hint" style="margin-top:6px"><b>ئەکاونتی دووەمی تیک تۆک</b>: هەموو پۆستەکان بە دیزاینێکی تر و کاپشنێکی تازە. ${ch.length < 2 ? "هێشتا تەنها یەک ئەکاونتی تیک تۆک لە Buffer هەیە: ئەکاونتی دووەم لە Buffer زیاد بکە، سیستەم خۆی دەیدۆزێتەوە (لە ماوەی یەک کاتژمێردا)." : ""}</div>
+          return `<div class="hint" style="margin-top:6px"><b>ئەکاونتی دووەمی تیک تۆک</b>: یارییەکانی ڕۆژ، هەردوو کۆکراوەکە، پێشبینی، باشترین یاریزان و کۆتایی یاری، بە دیزاینێکی تر و کاپشنێکی تازە. ${ch.length < 2 ? "هێشتا تەنها یەک ئەکاونتی تیک تۆک لە Buffer هەیە: ئەکاونتی دووەم لە Buffer زیاد بکە، سیستەم خۆی دەیدۆزێتەوە (لە ماوەی یەک کاتژمێردا)." : ""}</div>
           <label>ئەکاونتی دووەم<span><select id="tt2Ch"><option value="">${auto ? "خۆکار: " + esc(auto.name) : "هیچ"}</option>${others.map((c) => `<option value="${esc(c.id)}" ${s.tiktok2_channel === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="off" ${s.tiktok2_channel === "off" ? "selected" : ""}>کوژاوە</option></select></span></label>
-          <label>ئەکاونتی دووەم، زۆرترین پۆست لە ڕۆژێکدا<span><input type="number" id="tt2Max" min="0" max="15" value="${esc(s.tiktok2_per_day || 8)}"></span></label>
-          <label>ڤیدیۆکان لە ئەکاونتی دووەم، چەند کاتژمێر دواتر (جگە لە گۆڵ)<span><input type="number" id="tt2Delay" min="0" max="12" value="${esc(s.tiktok2_delay_hours ?? 4)}"> کاتژمێر</span></label>
+          <label>ئەکاونتی دووەم، زۆرترین پۆست لە ڕۆژێکدا<span><input type="number" id="tt2Max" min="0" max="15" value="${esc(s.tiktok2_per_day || 9)}"></span></label>
+          <label>کۆکراوەکان لە ئەکاونتی دووەم، چەند کاتژمێر دواتر<span><input type="number" id="tt2Delay" min="0" max="12" value="${esc(s.tiktok2_delay_hours ?? 4)}"> کاتژمێر</span></label>
           <label>دیزاینی ئەکاونتی دووەم<span><select id="tt2Tpl"><option value="">دیزاینی دووەمی ئامادە (زەرد و مۆر)</option>${templates.map((t) => `<option value="${Number(t.id)}" ${String(s.tiktok2_template) === String(t.id) ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></span></label>`;
         })()}
         <label>تیک تۆک، زۆرترین پۆست لە ڕۆژێکدا (پرسیار، کۆکراوەکان، گۆڵی یارییە گەورەکان)<span><input type="number" id="ttMax" min="0" max="15" value="${esc(s.tiktok_per_day || 8)}"></span></label>

@@ -432,14 +432,17 @@ function bigMatch(env: Env, m: any): boolean {
 }
 
 // ---------- second TikTok account ----------
-// Every post (also the kinds the main TikTok no longer gets) is made a second time with another design and a fresh
-// caption, up to TIKTOK2_PER_DAY a day (default 8, 3 kept for the quiz and the roundups), 20 minutes apart.
-// Goals go there only when the main TikTok did not take them; the rest TIKTOK2_DELAY_HOURS later (default 4).
+// Chosen kinds are made a second time with another design and a fresh caption,
+// up to TIKTOK2_PER_DAY a day (default 9), 20 minutes apart.
+// Videos the main TikTok also posted (the roundups) go there TIKTOK2_DELAY_HOURS later (default 4).
 const ALT_THEME = {
   accent: "#FFC21A", accent2: "#6B2BD9", bg: "#0C0A16", text: "#FFFFFF", muted: "#CFC9E0",
   heading: "Oswald", body: "Inter", background: "diagonal", tagline: "Every Goal · Every Story", radius: 8,
 };
-const TT2_TOP = new Set(["quiz", "results_roundup", "news_roundup"]);
+// What the second account gets: the day's fixtures, the two long roundups (always, 3 places kept for them),
+// match previews, player of the match and full-time videos (in the places left). No goals, quiz or news.
+const TT2_TOP = new Set(["fixtures", "results_roundup", "news_roundup"]);
+const TT2_KINDS = new Set([...TT2_TOP, "preview", "potm", "fulltime"]);
 
 async function tt2Theme(env: Env): Promise<unknown> {
   const id = Number(env.TIKTOK2_TEMPLATE);
@@ -458,10 +461,9 @@ async function tt2Spaced(env: Env): Promise<boolean> {
 async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string; ok: boolean }[]) {
   try {
     if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off" || p.key.startsWith("tt2:")) return;
-    // Goals: only the ones the main TikTok did not get (its daily limit was used up, or not a big match), right away.
+    if (!TT2_KINDS.has(p.kind)) return;
     const onMain = results.some((r) => r.platform === "tiktok" && r.ok);
-    if (p.kind === "goal" && onMain) return;
-    const cap = Math.max(0, Number(env.TIKTOK2_PER_DAY || "8"));
+    const cap = Math.max(0, Number(env.TIKTOK2_PER_DAY || "9"));
     const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE 'tt2:%' AND status NOT IN ('failed','stopped') AND created_at > now() - interval '24 hours'").first<{ n: number }>();
     const n = r?.n ?? 0;
     if (TT2_TOP.has(p.kind) ? n >= cap : n >= Math.max(0, cap - 3)) return;
