@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yalla 90 Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;800&family=Barlow+Condensed:wght@700;800&display=swap">
+<style>
+/* VOICE: a calm newsroom control desk; decisions first, no decoration.
+   IDEA: the page behaves like a picture desk proof sheet: each post is a proof you pass, kill or redo.
+   PICTURE: the post images themselves, large, in a proof grid.
+   COLOUR and TYPE: the brand's own pitch black and floodlight green; Noto Sans Arabic for Kurdish, Barlow Condensed for figures.
+   LAYOUT: tab row, then the proof grid; settings as one calm column. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f2,#0a0d0a);--card:light-dark(#fff,#141a13);--ink:light-dark(#121612,#eef2ea);--mute:light-dark(#5b6658,#9aa596);--line:light-dark(#dfe5db,#263022);--g:#7ce21a;--gd:light-dark(#3d7a00,#7ce21a);--red:light-dark(#b3261e,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+header{background:#0a0d0a;color:#eef2ea;padding:18px max(4vw,16px) 0}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{margin:0;font:800 34px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.5px}h1 b{color:var(--g)}
+.state{font-size:14px;color:#b9c4b4}
+nav{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
+nav a{color:#cfd8ca;text-decoration:none;padding:10px 16px;border-radius:10px 10px 0 0;font-weight:600;white-space:nowrap}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+main{padding:20px max(4vw,16px) 60px;max-width:1300px;margin:auto}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+button.on,button.pri{background:var(--g);border-color:var(--g);color:#0a0d0a;font-weight:700}
+button.warn{color:var(--red)}
+button:disabled{opacity:.5;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px}
+.post{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.img{aspect-ratio:4/5;background:#0a0d0a;display:grid;place-items:center;color:#7b8677;font-size:14px}
+.img img{width:100%;height:100%;object-fit:cover;display:block}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.st{font-weight:700}.st.published{color:var(--gd)}.st.failed{color:var(--red)}
+.cap{font-size:15px;white-space:pre-wrap;max-height:7.5em;overflow:auto}
+.err{font-size:13px;color:var(--red);direction:ltr;text-align:left;overflow-wrap:anywhere}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.acts button{flex:1 1 auto;padding:6px 10px;font-size:14px}
+textarea,input[type=text],input[type=number]{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:90px}
+.form{max-width:760px;display:flex;flex-direction:column;gap:22px}
+.form h2{margin:0 0 4px;font-size:20px}.hint{color:var(--mute);font-size:14px;margin:0}
+.checks{display:flex;flex-wrap:wrap;gap:8px}.checks label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);min-height:44px;cursor:pointer}
+.checks input{width:18px;height:18px;accent-color:var(--g)}
+.switch{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}td,th{padding:12px;border-bottom:1px solid var(--line);text-align:start}
+.ok{color:var(--gd);font-weight:700}.no{color:var(--red);font-weight:700}
+.toast{position:fixed;inset-inline:16px;bottom:16px;margin:auto;max-width:520px;background:#0a0d0a;color:#eef2ea;border:1px solid var(--g);padding:12px 16px;border-radius:12px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:460px}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1>YALLA <b>90</b> · داشبۆرد</h1><span class="state" id="state">پەیوەست دەبێت بە Neon…</span></div>
+  <nav id="nav"><a href="#posts">پۆستەکان</a><a href="#settings">ڕێکخستنەکان</a><a href="#keys">کلیلەکانی API</a></nav>
+</header>
+<main>
+  <section id="v-posts">
+    <div class="bar" id="filters"></div>
+    <div class="grid" id="grid"><div class="empty">بار دەبێت…</div></div>
+  </section>
+  <section id="v-settings" hidden><div class="form" id="form"></div></section>
+  <section id="v-keys" hidden><div class="form" id="keys"></div></section>
+</main>
+<dialog id="dlg"><p id="dlgText"></p><div class="acts"><button class="pri" id="dlgYes">بەڵێ</button><button id="dlgNo">نەخێر</button></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const PROJECT = "dark-hat-00375724";
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const lit = (v) => "'" + String(v ?? "").replace(/'/g, "''") + "'";
+const toast = (t) => { const e = $("#toast"); e.textContent = t; e.classList.add("show"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("show"), 3500); };
+const ask = (t) => new Promise((ok) => { const d = $("#dlg"); $("#dlgText").textContent = t; d.showModal(); $("#dlgYes").onclick = () => { d.close(); ok(true); }; $("#dlgNo").onclick = () => { d.close(); ok(false); }; });
+
+const LEAGUES = [
+  ["پریمیەرلیگ", "39", "17"], ["لالیگا", "140", "8"], ["بوندسلیگا", "78", "35"], ["سێریا ئا", "135", "23"], ["لیگ ١", "61", "34"],
+  ["چامپیۆنزلیگ", "2", "7"], ["یۆروپا لیگ", "3", "679"], ["کۆنفرانس لیگ", "848", "17015"],
+];
+const DEFAULTS = { leagues: "39,140,78,135,61,2,3,848", sportapi_leagues: "17,8,35,23,34,7,679,17015", platforms: "facebook,instagram,tiktok", live_poll_minutes: "3",
+  club_accounts: "fcbarcelona,realmadrid,atleticodemadrid,manchesterunited,liverpoolfc,chelseafc,arsenal,mancity,spursofficial,fcbayern,bvb09,juventus,acmilan,inter,officialsscnapoli,psg", news_feeds: "" };
+const STATUS = { queued: "لە ڕیزدایە", rendering: "دروست دەکرێت", ready: "ئامادەیە", approved: "پەسەندکراوە", publishing: "بڵاو دەکرێتەوە", published: "بڵاوکراوە", failed: "شکستی هێنا", stopped: "ڕاگیراوە" };
+const KIND = { fixtures: "یارییەکانی ڕۆژ", goal: "گۆڵ", fulltime: "کۆتایی یاری", standings: "ڕیزبەندی", scorers: "گۆڵکەران", assists: "دروستکەرانی گۆڵ", news: "هەواڵ" };
+
+let neon = null, filter = "all", posts = [], state = {};
+
+async function sql(q) {
+  if (!neon) throw new Error("Neon پەیوەست نییە");
+  const r = await neon.run_sql({ project_id: PROJECT, sql: q });
+  const p = r?.payload ?? r;
+  return p?.data?.rows ?? p?.rows ?? [];
+}
+
+async function loadState() {
+  const rows = await sql("SELECT name, value FROM state");
+  state = Object.fromEntries(rows.map((r) => [r.name, r.value]));
+  const pub = state.auto_publish === "true", paused = state.paused === "true";
+  $("#state").textContent = paused ? "⏸ ڕاگیراوە" : pub ? "● بڵاوکردنەوە: هەڵکراوە" : "○ بڵاوکردنەوە: کوژاوە (تەنها دروست دەکات)";
+}
+
+// ---------- posts ----------
+function renderFilters() {
+  const f = [["all", "هەمووی"], ["ready", "ئامادە"], ["published", "بڵاوکراوە"], ["queued", "لە ڕیزدا"], ["failed", "شکستخواردوو"], ["stopped", "ڕاگیراو"]];
+  $("#filters").innerHTML = f.map(([k, t]) => `<button data-f="${k}" class="${filter === k ? "on" : ""}">${t}</button>`).join("") + `<button id="reload">↻ نوێکردنەوە</button>`;
+}
+async function loadPosts() {
+  const where = filter === "all" ? "" : `WHERE status = ${lit(filter)}`;
+  posts = await sql(`SELECT id, kind, status, image_key, caption_ku, caption_ar, caption_en, hashtags, left(error, 300) AS error, quality_note, results, to_char(created_at AT TIME ZONE 'Asia/Baghdad', 'YYYY-MM-DD HH24:MI') AS at FROM posts ${where} ORDER BY id DESC LIMIT 40`);
+  renderPosts();
+}
+function links(results) {
+  try { return JSON.parse(results || "[]").map((r) => `${r.platform}: ${r.ok ? "✓" : "✗"}`).join(" · "); } catch { return ""; }
+}
+function renderPosts() {
+  const g = $("#grid");
+  if (!posts.length) { g.innerHTML = `<div class="empty">هیچ پۆستێک نییە.</div>`; return; }
+  g.innerHTML = posts.map((p) => `
+    <article class="post" data-id="${Number(p.id)}">
+      <div class="img" data-key="${esc(p.image_key)}">${p.image_key ? "وێنە بار دەبێت…" : "هێشتا وێنەی نییە"}</div>
+      <div class="body">
+        <div class="meta"><span>#${Number(p.id)} · ${esc(KIND[p.kind] || p.kind)}</span><span class="st ${esc(p.status)}">${esc(STATUS[p.status] || p.status)}</span></div>
+        <div class="meta"><span>${esc(p.at)}</span><span>${esc(links(p.results))}</span></div>
+        ${p.caption_ku ? `<div class="cap">${esc(p.caption_ku)}</div>` : ""}
+        ${p.error && !String(p.error).startsWith("[progress]") ? `<div class="err">${esc(p.error)}</div>` : ""}
+        ${p.quality_note ? `<div class="hint">${esc(p.quality_note)}</div>` : ""}
+        <div class="acts">
+          ${p.status === "ready" ? `<button class="pri" data-a="approve">بڵاوی بکەرەوە</button>` : ""}
+          ${["queued", "ready", "approved"].includes(p.status) ? `<button class="warn" data-a="stop">ڕایبگرە</button>` : ""}
+          <button data-a="regen">دروستکردنەوە</button>
+          ${p.caption_ku ? `<button data-a="edit">دەستکاری کاپشن</button>` : ""}
+        </div>
+      </div>
+    </article>`).join("");
+  watchImages();
+}
+const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); loadImage(e.target); } }, { rootMargin: "300px" });
+function watchImages() { for (const el of document.querySelectorAll(".img[data-key]")) if (el.dataset.key) io.observe(el); }
+async function loadImage(el) {
+  try {
+    const rows = await sql(`SELECT type, encode(data, 'base64') AS b FROM files WHERE key = ${lit(el.dataset.key)}`);
+    if (!rows[0]) { el.textContent = "وێنەکە سڕاوەتەوە (کۆنترە لە ٧ ڕۆژ)"; return; }
+    const img = new Image(); img.alt = "وێنەی پۆست"; img.src = `data:${rows[0].type};base64,${rows[0].b}`;
+    el.textContent = ""; el.append(img);
+  } catch (e) { el.textContent = "وێنە بار نەبوو"; }
+}
+async function act(id, a, btn) {
+  const p = posts.find((x) => Number(x.id) === id); if (!p) return;
+  if (a === "edit") return editCaption(p);
+  if (a === "regen" && p.status === "published" && !(await ask("ئەم پۆستە پێشتر بڵاوکراوەتەوە. دروستکردنەوەی دەبێتە هۆی بڵاوکردنەوەیەکی تر ئەگەر بڵاوکردنەوە هەڵکرابێت. بەردەوام بم؟"))) return;
+  if (a === "approve" && !(await ask("ئەم پۆستە لە فەیسبووک، ئینستاگرام و تیکتۆک بڵاو دەکرێتەوە (لە run‌ـی داهاتوودا). دڵنیایت؟"))) return;
+  const q = {
+    approve: `UPDATE posts SET status = 'approved', updated_at = now() WHERE id = ${id} AND status = 'ready'`,
+    stop: `UPDATE posts SET status = 'stopped', updated_at = now() WHERE id = ${id} AND status IN ('queued','ready','approved')`,
+    regen: `UPDATE posts SET status = 'queued', attempts = 0, error = NULL, image_key = NULL, caption_ku = NULL, caption_ar = NULL, caption_en = NULL, hashtags = NULL, quality_note = NULL, results = NULL, publish_at = now(), updated_at = now() WHERE id = ${id}`,
+  }[a];
+  btn.disabled = true;
+  try { await sql(q); toast({ approve: "پەسەند کرا، لە run‌ـی داهاتوودا بڵاو دەبێتەوە.", stop: "ڕاگیرا.", regen: "خرایە ڕیز، لە run‌ـی داهاتوودا دووبارە دروست دەکرێت." }[a]); await loadPosts(); }
+  catch (e) { toast("هەڵە: " + e.message); btn.disabled = false; }
+}
+function editCaption(p) {
+  const card = document.querySelector(`.post[data-id="${Number(p.id)}"] .body`);
+  card.innerHTML = `<label>کوردی<textarea id="eku">${esc(p.caption_ku)}</textarea></label><label>عەرەبی<textarea id="ear" dir="rtl">${esc(p.caption_ar)}</textarea></label><label>English<textarea id="een" dir="ltr">${esc(p.caption_en)}</textarea></label><label>Hashtags<input type="text" id="eht" dir="ltr" value="${esc(p.hashtags)}"></label><div class="acts"><button class="pri" id="esave">پاشەکەوت</button><button id="ecancel">پاشگەزبوونەوە</button></div>`;
+  $("#ecancel").onclick = renderPosts;
+  $("#esave").onclick = async (e) => {
+    e.target.disabled = true;
+    try { await sql(`UPDATE posts SET caption_ku = ${lit($("#eku").value)}, caption_ar = ${lit($("#ear").value)}, caption_en = ${lit($("#een").value)}, hashtags = ${lit($("#eht").value)}, updated_at = now() WHERE id = ${Number(p.id)}`); toast("کاپشن پاشەکەوت کرا."); await loadPosts(); }
+    catch (err) { toast("هەڵە: " + err.message); e.target.disabled = false; }
+  };
+}
+
+// ---------- settings ----------
+function current() { try { return { ...DEFAULTS, ...JSON.parse(state.settings || "{}") }; } catch { return { ...DEFAULTS }; } }
+function renderSettings() {
+  const s = current(), on = new Set(String(s.leagues).split(",").map((x) => x.trim())), pl = new Set(String(s.platforms).split(","));
+  $("#form").innerHTML = `
+    <div><h2>دۆخ</h2>
+      <div class="switch"><span>بڵاوکردنەوەی خۆکار<br><span class="hint">کوژاوە: پۆستەکان دروست دەکرێن، بەڵام تەنها ئەوانەی تۆ پەسەندیان دەکەیت بڵاو دەبنەوە.</span></span><button id="tPub" class="${state.auto_publish === "true" ? "on" : ""}">${state.auto_publish === "true" ? "هەڵکراوە" : "کوژاوە"}</button></div>
+      <div class="switch" style="margin-top:8px"><span>ڕاگرتنی هەموو سیستەمەکە</span><button id="tPause" class="${state.paused === "true" ? "on" : ""}">${state.paused === "true" ? "ڕاگیراوە" : "کار دەکات"}</button></div>
+    </div>
+    <div><h2>خولەکان</h2><div class="checks">${LEAGUES.map(([n, af]) => `<label><input type="checkbox" name="lg" value="${af}" ${on.has(af) ? "checked" : ""}>${n}</label>`).join("")}</div></div>
+    <div><h2>پلاتفۆرمەکان</h2><div class="checks">${["facebook", "instagram", "tiktok"].map((p) => `<label><input type="checkbox" name="pl" value="${p}" ${pl.has(p) ? "checked" : ""}>${p}</label>`).join("")}</div></div>
+    <div><h2>ئەکاونتی فەرمی یانەکان (ئینستاگرام)</h2><p class="hint">ناوی ئەکاونتەکان، بە کۆما جیا بکەرەوە.</p><textarea id="clubs" dir="ltr">${esc(s.club_accounts)}</textarea></div>
+    <div><h2>سەرچاوەی هەواڵ (RSS)</h2><p class="hint">لینکەکان بە کۆما جیا بکەرەوە، یان بەتاڵی بهێڵەوە.</p><textarea id="feeds" dir="ltr">${esc(s.news_feeds)}</textarea></div>
+    <div><h2>خێرایی پشکنینی یاری ڕاستەوخۆ</h2><p class="hint">کەمترین خولەک لە نێوان دوو پشکنیندا (سیستەمەکە خۆی هێواشی دەکات تا داواکارییەکانی API-Football بەشی ڕۆژەکە بکات).</p><input type="number" id="poll" min="1" max="15" value="${esc(s.live_poll_minutes)}"></div>
+    <div><button class="pri" id="save">پاشەکەوتکردنی ڕێکخستنەکان</button> <span class="hint">لە run‌ـی داهاتوودا کار دەکات.</span></div>`;
+  $("#tPub").onclick = () => toggle("auto_publish", state.auto_publish === "true" ? "false" : "true");
+  $("#tPause").onclick = () => toggle("paused", state.paused === "true" ? "false" : "true");
+  $("#save").onclick = saveSettings;
+}
+async function toggle(name, value) {
+  if (name === "auto_publish" && value === "true" && !(await ask("لە ئێستاوە هەموو پۆستە نوێیەکان بێ پێداچوونەوە بڵاو دەبنەوە. دڵنیایت؟"))) return;
+  try { await sql(`INSERT INTO state (name, value) VALUES (${lit(name)}, ${lit(value)}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`); await loadState(); renderSettings(); toast("گۆڕدرا."); }
+  catch (e) { toast("هەڵە: " + e.message); }
+}
+async function saveSettings() {
+  const lg = [...document.querySelectorAll('input[name=lg]:checked')].map((i) => i.value);
+  const s = {
+    leagues: lg.join(","),
+    sportapi_leagues: LEAGUES.filter(([, af]) => lg.includes(af)).map(([, , sp]) => sp).join(","),
+    platforms: [...document.querySelectorAll('input[name=pl]:checked')].map((i) => i.value).join(","),
+    club_accounts: $("#clubs").value.split(/[\s,]+/).filter(Boolean).join(","),
+    news_feeds: $("#feeds").value.split(/[\s,]+/).filter(Boolean).join(","),
+    live_poll_minutes: String(Math.min(15, Math.max(1, Number($("#poll").value) || 3))),
+  };
+  if (!s.leagues) return toast("لانیکەم یەک خول هەڵبژێرە.");
+  try { await sql(`INSERT INTO state (name, value) VALUES ('settings', ${lit(JSON.stringify(s))}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`); await loadState(); toast("پاشەکەوت کرا."); }
+  catch (e) { toast("هەڵە: " + e.message); }
+}
+
+// ---------- keys ----------
+function renderKeys() {
+  let k = {}; try { k = JSON.parse(state.keys || "{}"); } catch {}
+  const list = [["DATABASE_URL", "Neon (داتابەیس)"], ["API_FOOTBALL_KEY", "API-Football (گۆڵ و ئەنجام)"], ["SPORTAPI_KEY", "SportAPI (یاری ڕۆژ و ڕیزبەندی)"], ["GEMINI_API_KEY", "Gemini (کاپشن و پشکنین)"], ["FACEBOOK_PAGE_ACCESS_TOKEN", "فەیسبووک و ئینستاگرام"], ["BUFFER_API_KEY", "Buffer (تیکتۆک)"], ["OPENAI_API_KEY", "OpenAI (ئارەزوومەندانە)"]];
+  $("#keys").innerHTML = `
+    <div><h2>کلیلەکانی API</h2><p class="hint">بۆ پاراستن، کلیلەکان لە GitHub Secrets هەڵگیراون و لێرە پیشان نادرێن. تەنها دەبینیت کامیان دانراوە.${k.checked ? " دوایین پشکنین: " + esc(new Date(k.checked).toLocaleString("en-GB", { timeZone: "Asia/Baghdad" })) : ""}</p></div>
+    <table><tbody>${list.map(([n, d]) => `<tr><td>${esc(d)}<br><span class="hint" dir="ltr">${n}</span></td><td>${k[n] ? '<span class="ok">✓ دانراوە</span>' : '<span class="no">✗ نییە</span>'}</td></tr>`).join("")}</tbody></table>
+    <div><h2>زیادکردن یان گۆڕینی کلیلێک</h2><p class="hint">١. ئەم لینکە بکەرەوە: <a href="https://github.com/arez1992/yalla90/settings/secrets/actions">GitHub Secrets</a><br>٢. بۆ کلیلی نوێ: New repository secret، ناوەکە ڕێک وەک خشتەکە بنووسە.<br>٣. بۆ گۆڕین: ✏️ لە تەنیشت ناوەکە.<br>٤. بۆ سڕینەوە: 🗑. لە run‌ـی داهاتوودا کار دەکات.</p></div>`;
+}
+
+// ---------- routing ----------
+function route() {
+  const v = ["posts", "settings", "keys"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "posts";
+  for (const s of ["posts", "settings", "keys"]) $("#v-" + s).hidden = s !== v;
+  for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + v);
+  if (v === "settings") renderSettings();
+  if (v === "keys") renderKeys();
+}
+window.addEventListener("hashchange", route);
+$("#filters").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.id === "reload") { loadState(); loadPosts(); return; } filter = b.dataset.f; renderFilters(); loadPosts(); });
+$("#grid").addEventListener("click", (e) => { const b = e.target.closest("button[data-a]"); if (!b) return; act(Number(b.closest(".post").dataset.id), b.dataset.a, b); });
+
+(async () => {
+  renderFilters(); route();
+  const mcp = await claude.use("mcp");
+  if (!mcp) { $("#state").textContent = "Neon پەیوەست نییە: ئەم پەڕەیە لە claude.ai بکەرەوە."; $("#grid").innerHTML = `<div class="empty">بۆ بینینی پۆستەکان، ئەم پەڕەیە لە claude.ai بکەرەوە و ڕێگە بدە بە Neon.</div>`; return; }
+  try {
+    neon = await mcp.server("Neon");
+    await loadState(); await loadPosts(); route();
+  } catch (e) { $("#state").textContent = "هەڵە لە پەیوەندی بە Neon: " + e.message; $("#grid").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+})();
+}
+</script>
+</body>
+</html>
