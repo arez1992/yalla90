@@ -1,5 +1,4 @@
-# Same name as your existing Worker: deploying updates it in place and keeps its secrets.
-name = "yalla90-automation"
+name = "yalla90"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
