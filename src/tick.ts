@@ -20,6 +20,11 @@ async function step(name: string, fn: () => Promise<unknown>) {
 if ((await getState(env, "paused")) === "true") {
   console.log("Paused. Run the Control workflow with 'resume' to start again.");
 } else {
+  // Publishing switch stored in the database (overrides the AUTO_PUBLISH variable): 'false' = make posts but do not publish.
+  const autoPublish = await getState(env, "auto_publish");
+  if (autoPublish) env.AUTO_PUBLISH = autoPublish;
+  console.log(`publishing: ${env.AUTO_PUBLISH === "true" ? "on" : "off (posts are made but not published)"}`);
+
   // A run that was killed half way leaves posts in 'rendering': give them another go.
   await env.DB.prepare("UPDATE posts SET status = 'queued', updated_at = now() WHERE status = 'rendering' AND updated_at < now() - interval '20 minutes' AND attempts < 3").run();
 

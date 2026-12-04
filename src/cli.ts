@@ -15,6 +15,8 @@ const commands: Record<string, () => Promise<unknown>> = {
   status: async () => {},
   pause: () => setState(env, "paused", "true"),
   resume: () => setState(env, "paused", "false"),
+  "publish-on": () => setState(env, "auto_publish", "true"),
+  "publish-off": () => setState(env, "auto_publish", "false"),
   stop: () => env.DB.prepare("UPDATE posts SET status = 'stopped', updated_at = now() WHERE id = ? AND status IN ('queued','ready')").bind(postId()).run(),
   retry: () => env.DB.prepare("UPDATE posts SET status = 'queued', attempts = 0, error = NULL, updated_at = now() WHERE id = ? AND status IN ('failed','stopped')").bind(postId()).run(),
   fixtures: () => dailyFixtures(env),
