@@ -468,7 +468,8 @@ async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: str
     // Everything else goes there later (TIKTOK2_DELAY_HOURS, default 4), but always at least 30 minutes before
     // kick-off for posts about a match that has not started (previews, lineups, fixtures).
     const data = JSON.parse(p.data);
-    let delay = p.kind === "goal" || p.kind === "fulltime" ? 0 : Math.max(0, Number(env.TIKTOK2_DELAY_HOURS || "4")) * 3600e3;
+    // (Only videos the main TikTok also got are delayed; the others are not on the main account, so they go right away.)
+    let delay = onMain ? Math.max(0, Number(env.TIKTOK2_DELAY_HOURS || "4")) * 3600e3 : 0;
     const kicks = [data?.match?.kickoff, ...((data?.matches ?? []) as { kickoff?: string }[]).map((m) => m.kickoff)].map((k) => Date.parse(k ?? "")).filter((t) => t > Date.now());
     if (kicks.length) delay = Math.max(0, Math.min(delay, Math.min(...kicks) - 30 * 60e3 - Date.now()));
     await enqueue(env, p.kind as PostKind, `tt2:${p.key}`, data,
