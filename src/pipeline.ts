@@ -108,6 +108,7 @@ async function processPost(env: Env, p: PostRow) {
     }
     await mark("captions (Gemini)");
     const cap = await captions;
+    if (p.kind === "quiz") hideAnswer(cap, data.player?.name ?? "");
     await mark("publish");
     // Goal filter: a goal with a doubtful score, or found too late, is kept for the dashboard instead of auto-publishing.
     const problem = p.kind === "goal" ? await goalProblem(env, p.id, p.key, data) : null;
@@ -342,4 +343,15 @@ function topScorerOfWinner(m: Match, goals: MatchEvent[]) {
   const count = new Map<string, { n: number; g: MatchEvent }>();
   for (const g of pool) count.set(g.player.name, { n: (count.get(g.player.name)?.n ?? 0) + 1, g });
   return [...count.values()].sort((a, b) => b.n - a.n)[0]?.g;
+}
+
+/** Quiz captions must not give the answer away: drop the player's name from the texts and hashtags. */
+function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[] }, name: string) {
+  const parts = name.split(/\s+/).filter((w) => w.length >= 3).map((w) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+  if (!parts.length) return;
+  const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const re = new RegExp(parts.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi");
+  for (const k of ["ku", "ar", "en"] as const) cap[k] = plain(cap[k]).match(re) ? cap[k].normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(re, "???").normalize("NFC") : cap[k];
+  cap.hashtags = cap.hashtags.filter((h) => !parts.some((w) => plain(h).includes(w)));
+  if (!cap.hashtags.some((h) => /yalla90/i.test(h))) cap.hashtags.unshift("#Yalla90");
 }
