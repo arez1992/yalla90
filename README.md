@@ -44,7 +44,7 @@ migrations/             D1 schema
 ## Setup
 
 This repo deploys as a new Worker named **yalla90**, separate from the old `yalla90-automation`. Add the secrets `API_FOOTBALL_KEY`, `FACEBOOK_PAGE_ACCESS_TOKEN`, `GEMINI_API_KEY` and `BUFFER_API_KEY` to it.
-Browser Rendering needs the Workers Paid plan.
+Runs on the **Workers Free plan**: D1, R2 and cron are within the free tiers, and Browser Rendering allows 10 browser-minutes a day (roughly 80-120 images). Images are passed to the renderer by URL so the Worker stays under the free 10 ms CPU limit.
 
 1. Create a D1 database `yalla90` and put its id in `wrangler.toml` (`database_id`). Tables are created automatically on first run.
 2. Create an R2 bucket `yalla90-media`.

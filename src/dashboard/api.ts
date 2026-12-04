@@ -1,6 +1,7 @@
 import type { Env } from "../env";
 import { DASHBOARD_HTML } from "./page";
 import { bufferChannels } from "../publish/buffer";
+import { BUNDLED_LOGO } from "../graphics/assets";
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "Content-Type": "application/json" } });
 
@@ -12,8 +13,11 @@ function isAdmin(req: Request, env: Env) {
 export async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
 
-  // Public: finished post images (the posting API needs to download them).
-  if (url.pathname.startsWith("/media/posts/") && req.method === "GET") {
+  // Public: the logo, and stored images (posts, team logos, player photos) for the renderer and the social networks.
+  if (url.pathname === "/media/brand/logo.png" && req.method === "GET") {
+    return new Response(BUNDLED_LOGO, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+  }
+  if (/^\/media\/(posts|logo|player)\//.test(url.pathname) && req.method === "GET") {
     const obj = await env.MEDIA.get(url.pathname.slice("/media/".length));
     if (!obj) return new Response("not found", { status: 404 });
     return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/png", "Cache-Control": "public, max-age=86400" } });

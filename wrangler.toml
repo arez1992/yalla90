@@ -21,7 +21,7 @@ database_id = "REPLACE_WITH_D1_ID"   # wrangler d1 create yalla90
 binding = "MEDIA"
 bucket_name = "yalla90-media"         # wrangler r2 bucket create yalla90-media
 
-# Cloudflare Browser Rendering: renders the HTML templates to PNG (Workers Paid plan).
+# Cloudflare Browser Rendering: renders the templates to JPEG. Works on the Workers Free plan (10 browser-minutes a day).
 [browser]
 binding = "BROWSER"
 
@@ -40,6 +40,7 @@ CLUB_ACCOUNTS = "fcbarcelona,realmadrid,manchesterunited,liverpoolfc,chelseafc,a
 FACEBOOK_PAGE_ID = ""                 # empty = read it from the Page token
 INSTAGRAM_ACCOUNT_ID = "17841475730669870"   # from your yalla90-automation Worker
 AUTO_PUBLISH = "true"
+LIVE_POLL_MINUTES = "2"               # live score check interval; raise it if the API-Football daily limit is low
 MIN_PHOTO_WIDTH = "1080"
 PUBLIC_URL = ""                        # e.g. https://yalla90.<you>.workers.dev (post images are served from /media/posts/...)
 

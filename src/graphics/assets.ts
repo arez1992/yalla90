@@ -3,7 +3,6 @@
 // never from social media or news sites.
 import type { Env } from "../env";
 import type { Player, Team } from "../types";
-import { toBase64 } from "../ai/gemini";
 import LOGO from "./logo.png";
 
 const UA = { "User-Agent": "yalla90-bot/1.0 (football news graphics)" };
@@ -30,11 +29,11 @@ async function store(env: Env, id: string, kind: string, url: string | null, wid
   return key;
 }
 
+/** Public URL of a stored image. The renderer's browser downloads it itself, which costs this Worker no CPU time
+ *  (important on the Workers Free plan's 10 ms CPU limit). */
 export async function dataUri(env: Env, key: string | null | undefined): Promise<string | undefined> {
   if (!key) return undefined;
-  const obj = await env.MEDIA.get(key);
-  if (!obj) return undefined;
-  return `data:${obj.httpMetadata?.contentType ?? "image/png"};base64,${toBase64(await obj.arrayBuffer())}`;
+  return `${env.PUBLIC_URL.replace(/\/$/, "")}/media/${key}`;
 }
 
 export async function teamLogo(env: Env, team: Team): Promise<string | undefined> {
@@ -45,9 +44,10 @@ export async function teamLogo(env: Env, team: Team): Promise<string | undefined
 }
 
 export async function brandLogo(env: Env): Promise<string> {
-  // A logo uploaded to R2 (brand/yalla90-logo.png) wins; otherwise the bundled one.
-  return (await dataUri(env, "brand/yalla90-logo.png")) ?? `data:image/png;base64,${toBase64(LOGO)}`;
+  return `${env.PUBLIC_URL.replace(/\/$/, "")}/media/brand/logo.png`;
 }
+
+export const BUNDLED_LOGO = LOGO;
 
 /** Largest licensed photo of the player, or undefined if none is big enough (then the template uses no photo). */
 export async function playerPhoto(env: Env, player: Player, teamName: string): Promise<string | undefined> {

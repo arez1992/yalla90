@@ -16,7 +16,12 @@ export default {
       ctx.waitUntil(ensureSchema(env).then(fn).catch((e) => console.error(`job ${name} failed`, e)));
     switch (event.cron) {
       case "* * * * *":
-        run("live", async () => { await watchLive(env); await processQueue(env); });
+        run("live", async () => {
+          // Poll live scores every LIVE_POLL_MINUTES to save API-Football requests; the queue runs every minute.
+          const every = Math.max(1, Number(env.LIVE_POLL_MINUTES || 2));
+          if (new Date(event.scheduledTime).getUTCMinutes() % every === 0) await watchLive(env);
+          await processQueue(env);
+        });
         break;
       case "0 6 * * *":
         run("fixtures", () => dailyFixtures(env));

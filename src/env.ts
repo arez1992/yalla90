@@ -15,6 +15,7 @@ export interface Env {
   BUFFER_ORG_ID: string;
   BUFFER_TIKTOK_CHANNEL_ID: string;
   CLUB_ACCOUNTS: string;
+  LIVE_POLL_MINUTES: string;
   NEWS_FEEDS: string;
   LEAGUES: string;
   AUTO_PUBLISH: string;
