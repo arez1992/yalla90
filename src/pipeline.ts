@@ -17,16 +17,17 @@ export async function processQueue(env: Env) {
     "SELECT id, key, kind, data, context, attempts FROM posts WHERE status = 'queued' AND publish_at <= now() ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
   ).bind(MAX_PER_RUN).all<PostRow>();
   for (const p of results) await processPost(env, p);
-  if (env.AUTO_PUBLISH === "true") await publishReady(env);
+  await publishReady(env);
 }
 
-/** Posts made while publishing was off (status "ready"): publish them once it is on. */
+/** Posts approved in the dashboard (status "approved"), and, when publishing is on, posts made while it was off ("ready"). */
 async function publishReady(env: Env) {
+  const statuses = env.AUTO_PUBLISH === "true" ? "('approved','ready')" : "('approved')";
   const { results } = await env.DB.prepare(
-    "SELECT id, image_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status = 'ready' AND image_key IS NOT NULL AND created_at > now() - interval '1 day' ORDER BY id LIMIT ?",
+    `SELECT id, image_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status IN ${statuses} AND image_key IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id LIMIT ?`,
   ).bind(MAX_PER_RUN).all<{ id: number; image_key: string; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
   for (const p of results) {
-    const claim = await env.DB.prepare("UPDATE posts SET status = 'publishing', updated_at = now() WHERE id = ? AND status = 'ready'").bind(p.id).run();
+    const claim = await env.DB.prepare("UPDATE posts SET status = 'publishing', updated_at = now() WHERE id = ? AND status IN ('ready','approved')").bind(p.id).run();
     if (!claim.meta.changes) continue;
     try {
       const img = await env.MEDIA.get(p.image_key);

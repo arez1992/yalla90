@@ -7,6 +7,8 @@ const { watchLive } = await import("./live/watcher");
 const { processQueue } = await import("./pipeline");
 const { setState, writeSummary } = await import("./state");
 const { bufferChannels } = await import("./publish/buffer");
+const { applySettings } = await import("./settings");
+await applySettings(env);
 
 const [command = "", arg = ""] = process.argv.slice(2);
 const postId = () => { if (!/^\d+$/.test(arg)) throw new Error("give the post id (number), see the status table"); return Number(arg); };

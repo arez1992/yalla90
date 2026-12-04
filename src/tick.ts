@@ -7,6 +7,8 @@ const { dailyFixtures, newsJob, weeklyTables } = await import("./jobs");
 const { activeMatchCount, liveInterval, watchLive } = await import("./live/watcher");
 const { processQueue } = await import("./pipeline");
 const { getState, setState, writeSummary } = await import("./state");
+const { applySettings } = await import("./settings");
+await applySettings(env);
 
 const started = Date.now();
 const budget = Number(process.env.TICK_MINUTES || 13) * 60e3;
