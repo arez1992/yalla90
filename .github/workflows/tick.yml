@@ -10,10 +10,14 @@ concurrency:
   group: yalla90
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -45,3 +49,16 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           MIN_PHOTO_WIDTH: ${{ vars.MIN_PHOTO_WIDTH }}
           CHROME_PATH: /usr/bin/google-chrome
+
+      # GitHub's own schedule can be late or not start at all on new repositories,
+      # so each run also starts the next one at the next quarter hour.
+      # (Only one run waits at a time: extra ones are dropped by "concurrency" above.)
+      - name: Start the next run
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          now=$(date +%s); next=$(( (now / 900 + 1) * 900 ))
+          wait=$(( next - now )); [ $wait -lt 60 ] && wait=$(( wait + 900 ))
+          echo "next run in $wait s"; sleep $wait
+          gh workflow run tick.yml --repo "$GITHUB_REPOSITORY" --ref main
