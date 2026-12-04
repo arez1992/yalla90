@@ -108,10 +108,18 @@ export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 3
       "-c:v", "libx264", "-preset", "medium", "-crf", "27", "-maxrate", "1500k", "-bufsize", "3000k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", file]);
     let err = "";
     ff.stderr.on("data", (d) => { err += d; });
-    const done = new Promise<void>((ok, bad) => ff.on("close", (code) => (code === 0 ? ok() : bad(new Error(`ffmpeg ${code}: ${err}`)))));
+    // A missing or crashing ffmpeg must not stop the whole run: turn it into an error the post can recover from.
+    let failed: Error | null = null;
+    const done = new Promise<void>((ok, bad) => {
+      ff.on("error", (e) => { failed = e; bad(new Error(`ffmpeg could not start: ${e.message}`)); });
+      ff.on("close", (code) => (code === 0 ? ok() : bad(new Error(`ffmpeg ${code}: ${err}`))));
+    });
+    done.catch(() => {});
+    ff.stdin.on("error", (e) => { failed = failed ?? e; });
     for (let f = 0; f < seconds * fps; f++) {
       const t = (f / fps) * 1000;
       await page.evaluate((ms) => { for (const an of document.getAnimations()) { an.pause(); an.currentTime = ms; } }, t);
+      if (failed) break;
       const jpg = await page.screenshot({ type: "jpeg", quality: 92 });
       if (!ff.stdin.write(jpg)) await new Promise((r) => ff.stdin.once("drain", r));
     }

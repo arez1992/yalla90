@@ -25,6 +25,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Install ffmpeg (for videos)
+        run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - name: Post what is due
         run: npm run tick
         env:
@@ -58,4 +60,7 @@ jobs:
         if: success() || failure()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run tick.yml --repo "$GITHUB_REPOSITORY" --ref main
+        run: |
+          # After a failure, wait 5 minutes so a broken run cannot restart over and over.
+          if [ "${{ job.status }}" != "success" ]; then sleep 300; fi
+          gh workflow run tick.yml --repo "$GITHUB_REPOSITORY" --ref main
