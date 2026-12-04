@@ -8,7 +8,7 @@ import { enqueue } from "../queue";
 import { apiFootballId } from "./lineups";
 
 export async function potmJob(env: Env) {
-  const max = Math.max(0, Number(env.POTM_PER_DAY ?? 4));
+  const max = Math.max(0, Number(env.POTM_PER_DAY || "4"));
   const done = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE kind = 'potm' AND created_at > now() - interval '20 hours'").first<{ n: number }>();
   let left = max - (done?.n ?? 0);
   if (left <= 0) return;

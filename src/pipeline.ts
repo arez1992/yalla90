@@ -385,7 +385,7 @@ const TIKTOK_TOP = new Set(["goal", "fulltime", "quiz", "results_roundup", "news
 async function tiktokAllowed(env: Env, kind: string): Promise<boolean> {
   const pausedUntil = await env.DB.prepare("SELECT value FROM state WHERE name = 'tiktok_paused_until'").first<{ value: string }>();
   if (pausedUntil && Date.parse(pausedUntil.value) > Date.now()) return false;
-  const cap = Math.max(0, Number(env.TIKTOK_PER_DAY ?? 10));
+  const cap = Math.max(0, Number(env.TIKTOK_PER_DAY || "10"));
   const r = await env.DB.prepare(
     "SELECT COUNT(*)::int AS n, MAX(updated_at) AS last FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"tiktok\",\"ok\":true%'",
   ).first<{ n: number; last: string | null }>();

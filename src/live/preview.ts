@@ -11,7 +11,7 @@ const before = (env: Env) => Math.min(360, Math.max(60, Number(env.PREVIEW_BEFOR
 
 export async function previewJob(env: Env) {
   const now = Date.now();
-  const max = Math.max(0, Number(env.PREVIEWS_PER_DAY ?? 4));
+  const max = Math.max(0, Number(env.PREVIEWS_PER_DAY || "4"));
   const done = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE kind = 'preview' AND created_at > now() - interval '20 hours'").first<{ n: number }>();
   let left = max - (done?.n ?? 0);
   if (left <= 0) return;
