@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import type { Match, MatchEvent } from "../types";
 import type { Assets } from "./templates";
+import { backLayer } from "./videos";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -28,7 +29,8 @@ export function goalVideoHtml(m: Match, e: MatchEvent, a: Assets): string {
 body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;font-family:Barlow,sans-serif}
 .c{font-family:'Barlow Condensed',sans-serif}
 .stage{position:absolute;inset:0;overflow:hidden;animation:shake .5s 1.05s both}
-.bg{position:absolute;inset:-200px;background:repeating-linear-gradient(115deg,rgba(124,226,26,.07) 0 90px,transparent 90px 200px);animation:drift 9s linear both}
+.bg{position:absolute;inset:-200px;animation:drift 9s linear both}
+@keyframes zoom{0%{transform:scale(1.15)}100%{transform:scale(1)}}
 .glow{position:absolute;left:50%;top:640px;width:1500px;height:1500px;margin:-750px 0 0 -750px;border-radius:50%;background:radial-gradient(circle,rgba(124,226,26,.45),transparent 60%);animation:pulse 9s ease-out both}
 .rays{position:absolute;left:50%;top:640px;width:2400px;height:2400px;margin:-1200px 0 0 -1200px;background:repeating-conic-gradient(rgba(124,226,26,.10) 0 6deg,transparent 6deg 18deg);animation:spin 9s linear both, fadeIn .6s .9s both;mask:radial-gradient(circle,#000 20%,transparent 60%)}
 .flash{position:absolute;inset:0;background:#7CE21A;animation:flash .55s .95s both}
@@ -70,8 +72,8 @@ body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;fo
 @keyframes fadeIn{0%{opacity:0}100%{opacity:1}}
 @keyframes pulse{0%{opacity:0;transform:scale(.4)}12%{opacity:0}16%{opacity:1;transform:scale(1.1)}30%{transform:scale(1)}100%{opacity:.8;transform:scale(1)}}
 @keyframes spark{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
-</style></head><body><div class="stage">
-<div class="bg"></div><div class="rays"></div><div class="glow"></div>
+</style></head><body data-video><div class="stage">
+<div class="bg"></div>${backLayer(a)}<div class="rays"></div><div class="glow"></div>
 ${Array.from({ length: 28 }, (_, i) => { const ang = (i / 28) * Math.PI * 2, d = 380 + (i % 5) * 90; return `<div class="spark" style="left:540px;top:1000px;--x:${Math.round(Math.cos(ang) * d)}px;--y:${Math.round(Math.sin(ang) * d)}px;animation-delay:${(0.95 + (i % 4) * 0.04).toFixed(2)}s"></div>`; }).join("")}
 <div class="top"><img src="${a.logo}" alt=""><div class="league"><div class="a">${esc(m.leagueName.toUpperCase())}</div><div class="b">${esc(m.round ?? "")}</div></div></div>
 <img class="emblem" src="${emblem}" alt="">

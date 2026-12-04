@@ -109,3 +109,73 @@ async function findWikimediaPhoto(name: string, team: string) {
     credit: `${artist} / ${licence}`,
   };
 }
+
+// ---------- video backgrounds ----------
+// Free-licensed photos (CC0 / CC BY / CC BY-SA / public domain) from Wikimedia Commons, so every video can have
+// a different real photo behind it without copyright problems. The credit is shown on the video, as the licences ask.
+interface Candidate { url: string; width: number; credit: string }
+const NOT_PHOTO = /logo|crest|badge|emblem|kit|shirt|jersey|map|diagram|chart|svg|signature|flag|icon|ticket|coat of arms/i;
+
+/** Up to 12 photo candidates for a club (stadium, team, matches); the list is kept for 14 days. */
+async function clubPhotoList(env: Env, team: string): Promise<Candidate[]> {
+  const name = `bg:${team.toLowerCase()}`;
+  const hit = await env.DB.prepare("SELECT value FROM state WHERE name = ? AND updated_at > now() - interval '14 days'").bind(name).first<{ value: string }>();
+  if (hit) return JSON.parse(hit.value);
+  const out: Candidate[] = [];
+  for (const q of [`${team} stadium`, `${team} football match`, `${team} players`]) {
+    if (out.length >= 12) break;
+    const u = new URL("https://commons.wikimedia.org/w/api.php");
+    u.search = new URLSearchParams({
+      action: "query", format: "json", generator: "search", gsrnamespace: "6", gsrsearch: `${q} filetype:bitmap`, gsrlimit: "15",
+      prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: "1080", iiextmetadatafilter: "LicenseShortName|Artist",
+    }).toString();
+    try {
+      const res = await fetch(u, { headers: UA, signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) continue;
+      const pages: any[] = Object.values(((await res.json()) as any)?.query?.pages ?? {});
+      for (const p of pages) {
+        const ii = p.imageinfo?.[0];
+        const licence: string = ii?.extmetadata?.LicenseShortName?.value ?? "";
+        if (!ii || !/jpeg|png/.test(ii.mime) || ii.width < 1000 || NOT_PHOTO.test(p.title) || !ALLOWED_LICENSES.test(licence)) continue;
+        if (out.some((c) => c.url === (ii.thumburl ?? ii.url))) continue;
+        const artist = String(ii.extmetadata?.Artist?.value ?? "").replace(/<[^>]+>/g, "").trim().slice(0, 40);
+        out.push({ url: ii.thumburl ?? ii.url, width: ii.thumbwidth ?? ii.width, credit: `${artist || "Wikimedia Commons"} / ${licence}` });
+      }
+    } catch (e) { console.warn("commons search failed:", String(e)); }
+  }
+  await env.DB.prepare("INSERT INTO state (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()").bind(name, JSON.stringify(out)).run();
+  return out;
+}
+
+const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
+/**
+ * A background photo for a video: the player's photo when there is one, otherwise a photo of one of the clubs
+ * (picked by the post key, so each post gets a different one). Undefined when nothing free-licensed was found.
+ */
+export async function backdrop(env: Env, seed: string, opts: { player?: Player; playerTeam?: string; teams?: string[] }): Promise<{ src: string; credit: string } | undefined> {
+  const n = hash(seed);
+  // Player photo on about two posts in three when there is one, so the look still changes.
+  if (opts.player && n % 3 !== 0) {
+    const src = await playerPhoto(env, opts.player, opts.playerTeam ?? "");
+    if (src) {
+      const row = await env.DB.prepare("SELECT credit FROM assets WHERE id = ?").bind(`player:${opts.player.id ?? opts.player.name.toLowerCase()}`).first<{ credit: string }>();
+      return { src, credit: row?.credit ?? "Wikimedia Commons" };
+    }
+  }
+  const teams = (opts.teams ?? []).filter(Boolean);
+  for (let i = 0; i < teams.length; i++) {
+    const team = teams[(n + i) % teams.length];
+    const list = await clubPhotoList(env, team);
+    if (!list.length) continue;
+    const c = list[n % list.length];
+    const id = `bg:${hash(c.url)}`;
+    const hit = await cached(env, id);
+    const key = hit?.r2_key ?? await store(env, id, "photo", c.url, c.width, null, "wikimedia", c.credit);
+    const src = await dataUri(env, key);
+    if (src) return { src, credit: c.credit };
+  }
+  return undefined;
+}
+
+export const variantOf = (seed: string) => hash(seed + "v") % 5;

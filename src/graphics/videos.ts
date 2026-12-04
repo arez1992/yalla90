@@ -36,13 +36,30 @@ body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;fo
 @keyframes fadeIn{0%{opacity:0}100%{opacity:1}}
 @keyframes zoom{0%{transform:scale(1.15)}100%{transform:scale(1)}}`;
 
+// Background: a pattern (5 kinds, chosen per post) and, when found, a free-licensed photo with its credit.
+const PATTERNS = [
+  "repeating-linear-gradient(115deg,rgba(124,226,26,.07) 0 90px,transparent 90px 200px)",
+  "repeating-linear-gradient(45deg,rgba(124,226,26,.07) 0 50px,transparent 50px 130px)",
+  "linear-gradient(rgba(124,226,26,.07) 2px,transparent 2px) 0 0/90px 90px,linear-gradient(90deg,rgba(124,226,26,.07) 2px,transparent 2px) 0 0/90px 90px",
+  "repeating-radial-gradient(circle at 50% 30%,rgba(124,226,26,.08) 0 3px,transparent 3px 70px)",
+  "repeating-linear-gradient(90deg,rgba(124,226,26,.06) 0 120px,transparent 120px 240px)",
+];
+export function backLayer(a: Assets): string {
+  const pat = `<style>.bg{background:${PATTERNS[(a.variant ?? 0) % PATTERNS.length]}}</style>`;
+  if (!a.backdrop) return pat;
+  return `${pat}<img class="bgph" src="${a.backdrop.src}" alt=""><div class="bgsh"></div><div class="credit">Photo: ${esc(a.backdrop.credit)}</div>
+<style>.bgph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;filter:saturate(1.1) contrast(1.05);animation:zoom 14s linear both,fadeIn 1.2s .6s both}
+.bgsh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,10,.55) 0%,rgba(10,13,10,.72) 35%,rgba(10,13,10,.9) 65%,#0A0D0A 100%);animation:fadeIn .1s both}
+.credit{position:absolute;right:70px;bottom:28px;font-size:18px;color:rgba(255,255,255,.55);z-index:5;max-width:900px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>`;
+}
+
 function page(a: Assets, top1: string, top2: string, body: string, css = "", seconds = 10): VideoPage {
   return {
     seconds,
     html: `<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,900&family=Barlow:wght@600;700&display=block" rel="stylesheet">
-<style>${CSS}${css}</style></head><body>
-<div class="bg"></div><div class="glow"></div>
+<style>${CSS}${css}</style></head><body data-video>
+<div class="bg"></div>${backLayer(a)}<div class="glow"></div>
 <div class="top"><img src="${a.logo}" alt=""><div class="league"><div class="a">${up(top1)}</div><div class="b">${esc(top2)}</div></div></div>
 ${body}
 <div class="foot"><div class="l">YALLA<span>90</span></div><div class="r">Football Never Stops</div></div>
@@ -128,7 +145,7 @@ ${first ? `<div class="hero">${a.photo ? `<img class="ph" src="${a.photo}" alt="
 export function newsVideo(headline: string, source: string, a: Assets, emblem?: string): VideoPage {
   const words = headline.toUpperCase().split(/\s+/);
   const size = headline.length > 60 ? 92 : headline.length > 40 ? 112 : 132;
-  const media = a.photo ? `<img class="ph" src="${a.photo}" alt=""><div class="shade"></div>`
+  const media = a.backdrop ? "" : a.photo ? `<img class="ph" src="${a.photo}" alt=""><div class="shade"></div>`
     : `<img class="em" src="${emblem ?? a.logo}" alt="">`;
   return page(a, "BREAKING NEWS", source, `${media}
 <div class="nw"><div class="pill pop" style="${d(1.4)}">NEWS</div>

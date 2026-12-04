@@ -2,7 +2,11 @@
 // All images are passed in as data: URIs so the renderer needs no public URLs.
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow } from "../types";
 
-export interface Assets { logo: string; crests: Record<string, string | undefined>; photo?: string }
+export interface Assets {
+  logo: string; crests: Record<string, string | undefined>; photo?: string;
+  /** Videos: a free-licensed photo behind everything (player, club, stadium), its credit, and a pattern number for variety. */
+  backdrop?: { src: string; credit: string }; variant?: number;
+}
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -183,7 +187,8 @@ export function applyTheme(html: string, raw: unknown): string {
     duotone: `linear-gradient(160deg,rgba(${a2},1) 0%,${t.bg} 55%)`,
     grid: `linear-gradient(rgba(${a},.08) 2px,transparent 2px) 0 0/90px 90px,linear-gradient(90deg,rgba(${a},.08) 2px,transparent 2px) 0 0/90px 90px,${t.bg}`,
   }[t.background];
-  const extra = `<style>.bg{background:${bgCss}!important}.bar{border-radius:${t.radius}px}.row,.pill{border-radius:${Math.round(t.radius * 0.7)}px}</style></head>`;
+  // Videos (body data-video) keep their own changing background pattern; only the colours follow the theme.
+  const extra = `<style>${html.includes("<body data-video") ? "" : `.bg{background:${bgCss}!important}`}.bar{border-radius:${t.radius}px}.row,.pill{border-radius:${Math.round(t.radius * 0.7)}px}</style></head>`;
   return html
     .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]+>/, link)
     .replace(/#7CE21A/gi, t.accent).replace(/124,226,26/g, a)

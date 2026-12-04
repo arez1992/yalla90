@@ -80,6 +80,9 @@ async function cleanup() {
   // Logos and player photos are fetched again when needed after 60 days.
   await run("DELETE FROM files WHERE (key LIKE 'player/%' OR key LIKE 'logo/%') AND created_at < now() - interval '60 days'");
   await run("DELETE FROM assets WHERE checked_at < now() - interval '60 days'");
+  // Video background photos: fetched again after 30 days.
+  await run("DELETE FROM files WHERE key LIKE 'photo/%' AND created_at < now() - interval '30 days'");
+  await run("DELETE FROM assets WHERE id LIKE 'bg:%' AND checked_at < now() - interval '30 days'");
   // Size, for the dashboard.
   const r = await env.DB.prepare("SELECT pg_database_size(current_database())::bigint AS b").first<{ b: string }>();
   if (r) await setState(env, "storage", String(r.b));
