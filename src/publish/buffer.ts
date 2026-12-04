@@ -1,0 +1,64 @@
+// TikTok publishing through Buffer's API (https://developers.buffer.com).
+// The image is uploaded to Buffer from its public URL, then posted to the TikTok channel.
+import type { Env } from "../env";
+
+const GQL = "https://api.buffer.com";
+const UPLOADS = "https://uploads.buffer.com/uploads/url";
+
+async function gql(env: Env, query: string, variables: Record<string, unknown> = {}) {
+  const res = await fetch(GQL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.BUFFER_API_KEY}` },
+    body: JSON.stringify({ query, variables }),
+  });
+  const body = await res.json<any>();
+  if (!res.ok || body.errors?.length) throw new Error(`Buffer: ${body.errors?.[0]?.message ?? res.status}`);
+  return body.data;
+}
+
+async function uploadImage(env: Env, imageUrl: string): Promise<string> {
+  const res = await fetch(UPLOADS, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.BUFFER_API_KEY}`, Prefer: "wait=30" },
+    body: JSON.stringify({ url: imageUrl, metadata: { name: imageUrl.split("/").pop() ?? "post.jpg", organizationId: env.BUFFER_ORG_ID } }),
+  });
+  if (res.status === 422) throw new Error("Buffer could not download the image");
+  const asset = await res.json<any>();
+  if (!res.ok || !asset.id) throw new Error(`Buffer upload: ${res.status}`);
+  if (res.status === 202) await waitReady(env, asset.id);
+  return asset.id;
+}
+
+async function waitReady(env: Env, id: string) {
+  let wait = 5000;
+  for (let i = 0; i < 4; i++) {
+    await new Promise((r) => setTimeout(r, wait));
+    const d = await gql(env, `query($input: AssetsInput!) { assets(input: $input) { id status } }`, { input: { ids: [id], organizationId: env.BUFFER_ORG_ID } });
+    const status = d?.assets?.[0]?.status;
+    if (status === "ready") return;
+    if (status === "failed") throw new Error("Buffer asset failed");
+    wait = Math.min(wait * 2, 20000);
+  }
+  throw new Error("Buffer asset not ready in time");
+}
+
+export async function postToTikTok(env: Env, imageUrl: string, caption: string): Promise<string> {
+  const assetId = await uploadImage(env, imageUrl);
+  const d = await gql(env, `mutation($input: CreatePostInput!) {
+    createPost(input: $input) {
+      ... on PostActionSuccess { post { id } }
+      ... on MutationError { message }
+    }
+  }`, {
+    input: {
+      channelId: env.BUFFER_TIKTOK_CHANNEL_ID,
+      text: caption.slice(0, 2200),
+      schedulingType: "automatic",
+      mode: "shareNow",
+      assets: [{ image: { id: assetId } }],
+    },
+  });
+  const r = d?.createPost;
+  if (!r?.post?.id) throw new Error(`Buffer createPost: ${r?.message ?? "unknown error"}`);
+  return r.post.id;
+}

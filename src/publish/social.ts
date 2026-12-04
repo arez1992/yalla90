@@ -1,7 +1,8 @@
 // Publishing through the Meta Graph API with your existing FACEBOOK_PAGE_ACCESS_TOKEN
 // (same token and Instagram business account as your yalla90-automation Worker).
-// TikTok: not connected yet. Its Content Posting API needs a TikTok developer app that passes TikTok's audit.
+// TikTok goes through Buffer (src/publish/buffer.ts).
 import type { Env } from "../env";
+import { postToTikTok } from "./buffer";
 
 export type Platform = "facebook" | "instagram" | "tiktok";
 export interface PublishResult { platform: Platform; ok: boolean; id?: string; error?: string; skipped?: boolean }
@@ -54,6 +55,12 @@ export async function publish(env: Env, imageUrl: string, caption: string): Prom
     try { out.push(await fn(env, imageUrl, caption)); }
     catch (e) { out.push({ platform: name, ok: false, error: String(e).slice(0, 300) }); }
   }
-  out.push({ platform: "tiktok", ok: false, skipped: true, error: "TikTok is not connected yet" });
+  if (platforms.includes("tiktok")) {
+    if (!env.BUFFER_API_KEY || !env.BUFFER_TIKTOK_CHANNEL_ID) out.push({ platform: "tiktok", ok: false, skipped: true, error: "Buffer is not configured" });
+    else {
+      try { out.push({ platform: "tiktok", ok: true, id: await postToTikTok(env, imageUrl, caption) }); }
+      catch (e) { out.push({ platform: "tiktok", ok: false, error: String(e).slice(0, 300) }); }
+    }
+  }
   return out;
 }

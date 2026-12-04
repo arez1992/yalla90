@@ -14,14 +14,14 @@ Automatic football news posting for the Yalla 90 Facebook Page, Instagram and Ti
 | `* * * * *` | every minute | live watcher (only while a match is on) + process the post queue |
 | `0 6 * * *` | 09:00 | today's matches post; stores the matches for the live watcher |
 | `0 9 * * MON` | Mon 12:00 | league table, top scorers, top assists |
-| `*/30 * * * *` | every 30 min | news feeds |
+| `*/15 * * * *` | every 15 min | news feeds + official club Instagram accounts (captions only) |
 
 Pipeline for every post: `queued → rendering → ready → published` (or `failed` / `stopped`).
 1. Build the template HTML (`src/graphics/templates.ts`) with logos and the player photo.
 2. Render to 1080×1350 PNG with Cloudflare Browser Rendering.
 3. Gemini checks the image. If the photo is the problem it re-renders without it; otherwise the post fails instead of publishing something ugly.
 4. Gemini writes the three captions from the facts only.
-5. Publishes to the Facebook Page and Instagram through the Meta Graph API (same Page token as `yalla90-automation`). TikTok is not connected yet: it needs an approved TikTok developer app.
+5. Publishes to the Facebook Page and Instagram through the Meta Graph API (same Page token as `yalla90-automation`). TikTok goes through Buffer's API (`BUFFER_API_KEY`, `BUFFER_ORG_ID`, `BUFFER_TIKTOK_CHANNEL_ID`).
 
 Player photos come only from Wikipedia/Wikimedia Commons with a free licence (CC0, CC BY, CC BY-SA, public domain) and only when at least `MIN_PHOTO_WIDTH` px wide. Without one, the template shows the club crest or the Yalla 90 logo instead. Photos are never taken from social media or news sites.
 
@@ -52,6 +52,7 @@ npx wrangler r2 object put yalla90-media/brand/yalla90-logo.png --file assets/ya
 npx wrangler secret put GEMINI_API_KEY
 npx wrangler secret put API_FOOTBALL_KEY
 npx wrangler secret put FACEBOOK_PAGE_ACCESS_TOKEN
+npx wrangler secret put BUFFER_API_KEY
 # fill NEWS_FEEDS, LEAGUES, PUBLIC_URL in wrangler.toml
 npm run deploy
 ```
@@ -61,7 +62,6 @@ For local testing: `DEV_NO_AUTH=true` in `.dev.vars`, then `npm run dev`.
 
 ## Still to do
 
-- TikTok publishing (needs an approved TikTok Content Posting API app).
 - Check the API-Football plan's daily request limit against the live watcher (1 request a minute while matches are on).
 - AI chat in the dashboard for controlling posts by message.
 - 9:16 versions for TikTok and Stories.

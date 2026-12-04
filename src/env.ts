@@ -11,6 +11,10 @@ export interface Env {
   FACEBOOK_PAGE_ID: string;
   INSTAGRAM_ACCOUNT_ID: string;
   PLATFORMS: string;
+  BUFFER_API_KEY: string;
+  BUFFER_ORG_ID: string;
+  BUFFER_TIKTOK_CHANNEL_ID: string;
+  CLUB_ACCOUNTS: string;
   NEWS_FEEDS: string;
   LEAGUES: string;
   AUTO_PUBLISH: string;

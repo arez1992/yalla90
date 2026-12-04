@@ -1,4 +1,5 @@
-name = "yalla90"
+# Same name as your existing Worker: deploying updates it in place and keeps its secrets.
+name = "yalla90-automation"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
@@ -9,7 +10,7 @@ crons = [
   "* * * * *",   # every minute: live match watcher + publish queue
   "0 6 * * *",   # 09:00 Baghdad: today's matches post
   "0 9 * * MON", # 12:00 Baghdad Monday: standings + top scorers/assists
-  "*/30 * * * *" # every 30 min: news sources
+  "*/15 * * * *" # every 15 min: news feeds + official club Instagram accounts
 ]
 
 [[d1_databases]]
@@ -32,7 +33,11 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 NEWS_FEEDS = ""                       # comma separated RSS URLs of official news sources
 # API-Football league ids: 39 Premier League, 140 La Liga, 135 Serie A, 78 Bundesliga, 61 Ligue 1, 2 Champions League
 LEAGUES = "39,140,135,78,61,2"
-PLATFORMS = "facebook,instagram"
+PLATFORMS = "facebook,instagram,tiktok"
+BUFFER_ORG_ID = ""                    # Buffer organization id
+BUFFER_TIKTOK_CHANNEL_ID = ""         # Buffer channel id of the TikTok account
+# Official club Instagram accounts to watch (usernames, comma separated). Only their captions are read, never their photos.
+CLUB_ACCOUNTS = "fcbarcelona,realmadrid,manchesterunited,liverpoolfc,chelseafc,arsenal,mancity,fcbayern,juventus,psg"
 FACEBOOK_PAGE_ID = ""                 # empty = read it from the Page token
 INSTAGRAM_ACCOUNT_ID = "17841475730669870"   # from your yalla90-automation Worker
 AUTO_PUBLISH = "true"
@@ -43,3 +48,4 @@ PUBLIC_URL = ""                        # e.g. https://yalla90.<you>.workers.dev 
 #   wrangler secret put GEMINI_API_KEY
 #   wrangler secret put API_FOOTBALL_KEY
 #   wrangler secret put FACEBOOK_PAGE_ACCESS_TOKEN
+#   wrangler secret put BUFFER_API_KEY

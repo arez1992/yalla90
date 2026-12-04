@@ -3,6 +3,7 @@ import type { Env } from "./env";
 import type { Match } from "./types";
 import { fixturesOn, leagues, standings, topAssists, topScorers } from "./sources/football";
 import { latestNews } from "./sources/news";
+import { clubPosts } from "./sources/clubs";
 import { pickNews } from "./ai/writer";
 import { enqueue } from "./queue";
 
@@ -46,7 +47,7 @@ export async function weeklyTables(env: Env) {
 }
 
 export async function newsJob(env: Env) {
-  const items = await latestNews(env);
+  const items = [...(await latestNews(env)), ...(await clubPosts(env))];
   const fresh = [];
   for (const n of items) {
     const seen = await env.DB.prepare("SELECT 1 FROM seen_news WHERE id = ?").bind(n.id).first();

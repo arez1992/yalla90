@@ -20,7 +20,7 @@ export default {
       case "0 9 * * MON":
         run("tables", () => weeklyTables(env));
         break;
-      case "*/30 * * * *":
+      case "*/15 * * * *":
         run("news", () => newsJob(env));
         break;
     }
