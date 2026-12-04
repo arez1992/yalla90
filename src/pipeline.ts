@@ -57,7 +57,7 @@ async function publishReady(env: Env) {
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, p.video_key);
-      if (ok) await copyToTikTok2(env, p);
+      if (ok) await copyToTikTok2(env, p, results);
     } catch (e) {
       await setStatus(env, p.id, "failed", { error: `publish: ${String(e)}`.slice(0, 500) });
     }
@@ -156,7 +156,7 @@ async function processPost(env: Env, p: PostRow) {
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, videoKey);
-      if (ok) await copyToTikTok2(env, p);
+      if (ok) await copyToTikTok2(env, p, results);
     }
   } catch (e) {
     const retry = p.attempts + 1 < 3;
@@ -434,7 +434,7 @@ function bigMatch(env: Env, m: any): boolean {
 // ---------- second TikTok account ----------
 // Every post (also the kinds the main TikTok no longer gets) is made a second time with another design and a fresh
 // caption, up to TIKTOK2_PER_DAY a day (default 8, 3 kept for the quiz and the roundups), 20 minutes apart.
-// The roundups go there TIKTOK2_DELAY_HOURS later (default 4), so the two accounts do not post them at the same time.
+// Goals go there only when the main TikTok did not take them; the rest TIKTOK2_DELAY_HOURS later (default 4).
 const ALT_THEME = {
   accent: "#FFC21A", accent2: "#6B2BD9", bg: "#0C0A16", text: "#FFFFFF", muted: "#CFC9E0",
   heading: "Oswald", body: "Inter", background: "diagonal", tagline: "Every Goal · Every Story", radius: 8,
@@ -455,15 +455,23 @@ async function tt2Spaced(env: Env): Promise<boolean> {
   return !r?.last || Date.now() - Date.parse(r.last) >= 20 * 60e3;
 }
 
-async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: string; context: string }) {
+async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string; ok: boolean }[]) {
   try {
     if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off" || p.key.startsWith("tt2:")) return;
+    // Goals: only the ones the main TikTok did not get (its daily limit was used up, or not a big match), right away.
+    const onMain = results.some((r) => r.platform === "tiktok" && r.ok);
+    if (p.kind === "goal" && onMain) return;
     const cap = Math.max(0, Number(env.TIKTOK2_PER_DAY || "8"));
     const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE 'tt2:%' AND status NOT IN ('failed','stopped') AND created_at > now() - interval '24 hours'").first<{ n: number }>();
     const n = r?.n ?? 0;
     if (TT2_TOP.has(p.kind) ? n >= cap : n >= Math.max(0, cap - 3)) return;
-    const delay = p.kind.endsWith("_roundup") ? Math.max(0, Number(env.TIKTOK2_DELAY_HOURS || "4")) * 3600e3 : 0;
-    await enqueue(env, p.kind as PostKind, `tt2:${p.key}`, JSON.parse(p.data),
+    // Everything else goes there later (TIKTOK2_DELAY_HOURS, default 4), but always at least 30 minutes before
+    // kick-off for posts about a match that has not started (previews, lineups, fixtures).
+    const data = JSON.parse(p.data);
+    let delay = p.kind === "goal" || p.kind === "fulltime" ? 0 : Math.max(0, Number(env.TIKTOK2_DELAY_HOURS || "4")) * 3600e3;
+    const kicks = [data?.match?.kickoff, ...((data?.matches ?? []) as { kickoff?: string }[]).map((m) => m.kickoff)].map((k) => Date.parse(k ?? "")).filter((t) => t > Date.now());
+    if (kicks.length) delay = Math.max(0, Math.min(delay, Math.min(...kicks) - 30 * 60e3 - Date.now()));
+    await enqueue(env, p.kind as PostKind, `tt2:${p.key}`, data,
       p.context + "\n(Second TikTok account: write a fresh caption with different wording from the main account.)", new Date(Date.now() + delay));
   } catch (e) { console.warn("tiktok2 copy:", String(e).slice(0, 200)); }
 }
