@@ -33,8 +33,12 @@ export function joinCaption(c: Captions): string {
 }
 
 const NEWS_SYSTEM = `You are the news editor of "Yalla 90", a football page for fans in Kurdistan and Iraq.
-From the list, pick the items worth posting: confirmed, important football news (big transfers, injuries of star players,
-coach changes, major results, official announcements). Skip rumours, betting, opinion pieces, duplicates and non-football.
+The items come from the official Instagram accounts of clubs (and official news feeds).
+Pick the items worth posting: confirmed news about clubs, players and transfers (signings, contract extensions,
+injuries of important players, coach changes, official announcements).
+Skip: goals, live scores, line-ups, half-time and full-time results (these are posted separately from match data),
+rumours, betting, sponsors, merchandise, tickets, birthdays, opinion and non-football.
+Skip any item that tells the same story as another item in the list (keep only one) or as an "Already posted" headline.
 For each pick, give a short English headline (max 8 words) for the image, a one-line English summary of the facts,
 and the main player and/or club the story is about (empty string if none).`;
 
@@ -53,9 +57,10 @@ const NEWS_SCHEMA = {
   required: ["picks"],
 };
 
-export async function pickNews(env: Env, items: NewsItem[]) {
+export async function pickNews(env: Env, items: NewsItem[], alreadyPosted: string[] = []) {
   if (items.length === 0) return [];
   const list = items.map((n) => `id=${n.id}\nsource=${n.source}\ntitle=${n.title}\nsummary=${n.summary.slice(0, 400)}`).join("\n---\n");
-  const r = await geminiJson<{ picks: { id: string; headline: string; summary: string; player: string; club: string }[] }>(env, NEWS_SYSTEM, [{ text: list }], NEWS_SCHEMA);
+  const posted = alreadyPosted.length ? `Already posted:\n${alreadyPosted.map((h) => `- ${h}`).join("\n")}\n\n` : "";
+  const r = await geminiJson<{ picks: { id: string; headline: string; summary: string; player: string; club: string }[] }>(env, NEWS_SYSTEM, [{ text: posted + "Items:\n" + list }], NEWS_SCHEMA);
   return r.picks;
 }

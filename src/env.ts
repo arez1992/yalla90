@@ -9,6 +9,9 @@ export interface Env {
   GEMINI_BASE_URL: string;
   GEMINI_API_KEY: string;
   API_FOOTBALL_KEY: string;
+  SPORTAPI_KEY: string;
+  SPORTAPI_HOST: string;
+  SPORTAPI_LEAGUES: string;
   FACEBOOK_PAGE_ACCESS_TOKEN: string;
   FACEBOOK_PAGE_ID: string;
   INSTAGRAM_ACCOUNT_ID: string;

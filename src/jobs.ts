@@ -1,7 +1,8 @@
 // Scheduled jobs that create posts.
 import type { Env } from "./env";
 import type { Match } from "./types";
-import { fixturesOn, leagues, standings, topAssists, topScorers } from "./sources/football";
+import { leagues, topAssists, topScorers } from "./sources/football";
+import { sportFixturesOn, sportLeagues, sportStandings } from "./sources/sportapi";
 import { latestNews } from "./sources/news";
 import { clubPosts } from "./sources/clubs";
 import { pickNews } from "./ai/writer";
@@ -11,10 +12,11 @@ const today = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz })
 
 export async function dailyFixtures(env: Env) {
   const date = today(env.TIMEZONE);
-  const matches = await fixturesOn(env, date);
-  // Remember today's matches so the live watcher knows when to look.
+  // Today's matches come from SportAPI.
+  const matches = await sportFixturesOn(env, date);
+  // Remember them so the live watcher knows when to look (scores already seen live are kept).
   for (const m of matches) {
-    await env.DB.prepare("INSERT INTO matches (id, status, home_goals, away_goals, kickoff, json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, home_goals = EXCLUDED.home_goals, away_goals = EXCLUDED.away_goals, kickoff = EXCLUDED.kickoff, json = EXCLUDED.json, updated_at = now()")
+    await env.DB.prepare("INSERT INTO matches (id, status, home_goals, away_goals, kickoff, json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET kickoff = EXCLUDED.kickoff, json = EXCLUDED.json, status = CASE WHEN matches.status IN ('live','halftime','finished') THEN matches.status ELSE EXCLUDED.status END, updated_at = now()")
       .bind(m.id, m.status, m.homeGoals, m.awayGoals, m.kickoff, JSON.stringify(m)).run();
   }
   if (matches.length === 0) return;
@@ -33,10 +35,14 @@ function describeFixtures(ms: Match[], tz: string) {
 
 export async function weeklyTables(env: Env) {
   const week = today(env.TIMEZONE);
-  for (const league of leagues(env)) {
-    const t = await standings(env, league);
+  // League tables from SportAPI.
+  for (const league of sportLeagues(env)) {
+    const t = await sportStandings(env, league);
     if (t.rows.length) await enqueue(env, "standings", `standings:${league}:${week}`, { league, leagueName: t.leagueName, rows: t.rows },
       `${t.leagueName} table, top 10:\n` + t.rows.slice(0, 10).map((r) => `${r.rank}. ${r.team.name} ${r.points} pts`).join("\n"));
+  }
+  // Top scorers and assists from API-Football (2 requests per league, once a week).
+  for (const league of leagues(env)) {
     const sc = await topScorers(env, league);
     if (sc.rows.length) await enqueue(env, "scorers", `scorers:${league}:${week}`, { league, leagueName: sc.leagueName, rows: sc.rows },
       `${sc.leagueName} top scorers:\n` + sc.rows.slice(0, 8).map((r) => `${r.rank}. ${r.player.name} (${r.team.name}) ${r.value} goals`).join("\n"));
@@ -55,7 +61,10 @@ export async function newsJob(env: Env) {
   }
   if (fresh.length === 0) return;
   for (const n of fresh) await env.DB.prepare("INSERT INTO seen_news (id) VALUES (?) ON CONFLICT (id) DO NOTHING").bind(n.id).run();
-  const picks = await pickNews(env, fresh);
+  // Headlines posted in the last 2 days, so the same story from another account is not posted again.
+  const { results: recent } = await env.DB.prepare("SELECT data FROM posts WHERE kind = 'news' AND created_at > now() - interval '2 days' ORDER BY id DESC LIMIT 60").all<{ data: string }>();
+  const recentHeadlines = recent.map((r) => String(JSON.parse(r.data).headline ?? "")).filter(Boolean);
+  const picks = await pickNews(env, fresh, recentHeadlines);
   for (const p of picks) {
     const item = fresh.find((n) => n.id === p.id);
     if (!item) continue;

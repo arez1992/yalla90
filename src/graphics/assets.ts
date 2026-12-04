@@ -4,6 +4,7 @@
 import type { Env } from "../env";
 import type { Player, Team } from "../types";
 import { readFileSync } from "node:fs";
+import { sportTeamImage } from "../sources/sportapi";
 
 const LOGO = readFileSync(new URL("./logo.png", import.meta.url));
 
@@ -19,8 +20,8 @@ async function cached(env: Env, id: string): Promise<AssetRow | null> {
 async function store(env: Env, id: string, kind: string, url: string | null, width: number | null, height: number | null, source: string, credit: string) {
   let key: string | null = null;
   if (url) {
-    const res = await fetch(url, { headers: UA });
-    if (res.ok) {
+    const res = url.startsWith("sportapi:") ? await sportTeamImage(env, url.slice(9)) : await fetch(url, { headers: UA });
+    if (res?.ok) {
       key = `${kind}/${encodeURIComponent(id)}`;
       await env.MEDIA.put(key, res.body, { httpMetadata: { contentType: res.headers.get("content-type") ?? "image/png" } });
     }
@@ -42,7 +43,7 @@ export async function dataUri(env: Env, key: string | null | undefined): Promise
 export async function teamLogo(env: Env, team: Team): Promise<string | undefined> {
   const id = `team:${team.id}`;
   const hit = await cached(env, id);
-  const key = hit ? hit.r2_key : team.logo ? await store(env, id, "logo", team.logo, null, null, "football-api", "") : null;
+  const key = hit ? hit.r2_key : team.logo ? await store(env, id, "logo", team.logo, null, null, team.logo.startsWith("sportapi:") ? "sportapi" : "football-api", "") : null;
   return dataUri(env, key);
 }
 

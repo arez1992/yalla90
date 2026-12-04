@@ -3,6 +3,7 @@
 // plus 1 events call only when a score changes.
 import type { Env } from "../env";
 import type { LeaderRow, Match, MatchEvent, MatchStatus, StandingRow, Team } from "../types";
+import { getState, setState } from "../state";
 
 const BASE = "https://v3.football.api-sports.io";
 
@@ -10,12 +11,39 @@ async function get(env: Env, path: string, params: Record<string, string>): Prom
   if (!env.API_FOOTBALL_KEY) throw new Error("API_FOOTBALL_KEY is not set");
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  if (await quotaUsedUp(env)) throw new QuotaError();
   const res = await fetch(url, { headers: { "x-apisports-key": env.API_FOOTBALL_KEY } });
+  const left = res.headers.get("x-ratelimit-requests-remaining");
+  if (left !== null) await setState(env, "af_remaining", `${utcDay()}:${left}`);
+  if (res.status === 429) throw new Error(`API-Football ${path}: too many requests per minute`);
   if (!res.ok) throw new Error(`API-Football ${path}: ${res.status}`);
   const body = ((await res.json()) as any);
   const errs = body.errors && (Array.isArray(body.errors) ? body.errors : Object.values(body.errors));
-  if (errs?.length) throw new Error(`API-Football ${path}: ${JSON.stringify(body.errors)}`);
+  if (errs?.length) {
+    if (JSON.stringify(body.errors).toLowerCase().includes("request limit")) {
+      await setState(env, "af_remaining", `${utcDay()}:0`);
+      throw new QuotaError();
+    }
+    throw new Error(`API-Football ${path}: ${JSON.stringify(body.errors)}`);
+  }
   return body.response ?? [];
+}
+
+// ---- daily quota (resets at 00:00 UTC) ----
+export class QuotaError extends Error { constructor() { super("API-Football daily limit reached"); } }
+const utcDay = () => new Date().toISOString().slice(0, 10);
+
+/** Requests left today, as last reported by API-Football (null = not known yet today). */
+export async function requestsLeft(env: Env): Promise<number | null> {
+  const v = await getState(env, "af_remaining");
+  if (!v) return null;
+  const [day, n] = v.split(":");
+  return day === utcDay() ? Number(n) : null;
+}
+
+export async function quotaUsedUp(env: Env) {
+  const left = await requestsLeft(env);
+  return left !== null && left <= 0;
 }
 
 export function leagues(env: Env): string[] {
@@ -50,7 +78,7 @@ export async function matchById(env: Env, id: string): Promise<Match | null> {
 }
 
 export async function matchEvents(env: Env, m: Match): Promise<MatchEvent[]> {
-  const rows = await get(env, "/fixtures/events", { fixture: m.id });
+  const rows = m.rawEvents ?? await get(env, "/fixtures/events", { fixture: m.id });
   return rows.map((r) => mapEvent(m, r)).filter((e): e is MatchEvent => e !== null);
 }
 
@@ -112,6 +140,7 @@ function mapMatch(r: any): Match {
     away: team(r.teams.away),
     homeGoals: Number(r.goals.home ?? 0),
     awayGoals: Number(r.goals.away ?? 0),
+    rawEvents: Array.isArray(r.events) ? r.events : undefined,
   };
 }
 

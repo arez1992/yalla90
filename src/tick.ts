@@ -4,13 +4,12 @@ export {};
 if (!process.env.DATABASE_URL) { console.log("Not set up yet: add the DATABASE_URL secret (Neon)."); process.exit(0); }
 const { env } = await import("./server-env");
 const { dailyFixtures, newsJob, weeklyTables } = await import("./jobs");
-const { activeMatchCount, watchLive } = await import("./live/watcher");
+const { activeMatchCount, liveInterval, watchLive } = await import("./live/watcher");
 const { processQueue } = await import("./pipeline");
 const { getState, setState, writeSummary } = await import("./state");
 
 const started = Date.now();
 const budget = Number(process.env.TICK_MINUTES || 13) * 60e3;
-const every = Math.max(1, Number(env.LIVE_POLL_MINUTES)) * 60e3;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function step(name: string, fn: () => Promise<unknown>) {
@@ -55,15 +54,18 @@ if ((await getState(env, "paused")) === "true") {
 
   // Live: watch and post; keep going while a match is on and time is left.
   for (;;) {
-    const lastLive = Number((await getState(env, "live")) ?? 0);
+    const every = (await liveInterval(env)) * 60e3;
+    let lastLive = Number((await getState(env, "live")) ?? 0);
     if (Date.now() - lastLive >= every - 30e3) {
-      await setState(env, "live", String(Date.now()));
+      lastLive = Date.now();
+      await setState(env, "live", String(lastLive));
       await step("live", () => watchLive(env));
     }
     await step("queue", () => processQueue(env));
     if (!(await activeMatchCount(env))) break;
-    if (Date.now() - started + every > budget) break;
-    await sleep(every);
+    const wait = Math.max(30e3, lastLive + every - Date.now());
+    if (Date.now() - started + wait > budget) break;
+    await sleep(wait);
   }
 }
 

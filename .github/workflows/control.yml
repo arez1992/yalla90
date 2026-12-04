@@ -34,6 +34,7 @@ jobs:
           POST_ID: ${{ inputs.post_id }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          SPORTAPI_KEY: ${{ secrets.SPORTAPI_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
@@ -44,6 +45,8 @@ jobs:
           PLATFORMS: ${{ vars.PLATFORMS }}
           AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH }}
           LEAGUES: ${{ vars.LEAGUES }}
+          SPORTAPI_LEAGUES: ${{ vars.SPORTAPI_LEAGUES }}
+          SPORTAPI_HOST: ${{ vars.SPORTAPI_HOST }}
           LIVE_POLL_MINUTES: ${{ vars.LIVE_POLL_MINUTES }}
           CLUB_ACCOUNTS: ${{ vars.CLUB_ACCOUNTS }}
           NEWS_FEEDS: ${{ vars.NEWS_FEEDS }}

@@ -17,6 +17,7 @@ export interface Match {
   away: Team;
   homeGoals: number;
   awayGoals: number;
+  rawEvents?: unknown[]; // API-Football events when the fixtures response already has them
 }
 
 export interface MatchEvent {
