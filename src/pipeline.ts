@@ -2,7 +2,8 @@
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
 import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphics/assets";
-import { fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
+import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
+import { newsRoundupVideo, resultsRoundupVideo, type RoundupMatch } from "./graphics/roundups";
 import { fixturesVideo, fulltimeVideo, leadersVideo, lineupsVideo, newsVideo, standingsVideo, type VideoPage } from "./graphics/videos";
 import { renderPng, saveImage } from "./graphics/render";
 import { goalVideoHtml, recordVideo, VIDEO_SECONDS } from "./graphics/video";
@@ -99,7 +100,7 @@ async function processPost(env: Env, p: PostRow) {
       try {
         const theme = await themeFor(env, p.kind, p.template_id);
         const v = await buildVideo(env, p.kind, data, usePhoto, p.key);
-        video = await recordVideo(theme ? applyTheme(v.html, theme) : v.html, Math.round(v.seconds));
+        video = await recordVideo(theme ? applyTheme(v.html, theme) : v.html, Math.round(v.seconds), v.fps ?? 30);
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
         await env.MEDIA.put(videoKey, video, { httpMetadata: { contentType: "video/mp4" } });
       } catch (e) { console.warn(`post ${p.id}: video failed, image only:`, String(e)); video = undefined; videoKey = null; }
@@ -192,6 +193,21 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
       const m: Match = d.match, ls: Lineup[] = d.lineups;
       return lineupsVideo(m, ls, env.TIMEZONE, await base(ls.map((l) => l.team), { teams: [m.home.name, m.away.name] }, `${m.home.short} VS ${m.away.short}`));
     }
+    case "results_roundup": {
+      const items: RoundupMatch[] = d.items;
+      const label = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(d.date + "T12:00:00Z"));
+      return resultsRoundupVideo(label, items, await base(items.flatMap((x) => [x.match.home, x.match.away]), { teams: items.slice(0, 3).map((x) => x.match.home.name) }, "RESULTS"));
+    }
+    case "news_roundup": {
+      const label = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(d.date + "T12:00:00Z"));
+      // Every story gets its own photo (player or club), each picked like a single post's background.
+      const stories = [];
+      for (const [i, s] of (d.stories as any[]).entries()) {
+        const photo = await backdrop(env, `${seed}:${i}`, { player: s.player ? { name: s.player } : undefined, playerTeam: s.club ?? "", teams: s.club ? [s.club] : [] }).catch(() => undefined);
+        stories.push({ headline: s.headline, summary: s.summary, source: s.source, photo });
+      }
+      return newsRoundupVideo(label, stories, { logo, crests: {}, variant: variantOf(seed) });
+    }
     default:
       throw new Error(`no video for ${kind}`);
   }
@@ -251,6 +267,12 @@ async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed
       const m: Match = d.match, ls: Lineup[] = d.lineups;
       return lineupsTemplate(m, ls, env.TIMEZONE, { logo, crests: await crests(env, ls.map((l) => l.team)), ...(await back([m.home.name, m.away.name])) });
     }
+    case "results_roundup": {
+      const label = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(d.date + "T12:00:00Z"));
+      return resultsTemplate(label, (d.items as RoundupMatch[]).map((x) => x.match), { logo, crests: {}, ...(await back([], "RESULTS")) });
+    }
+    case "news_roundup":
+      return newsTemplate(`Today's top ${d.stories.length} stories`, "Yalla 90", { logo, crests: {}, ...(await back(d.stories[0]?.club ? [d.stories[0].club] : [], "TOP NEWS")) });
     default:
       throw new Error(`unknown post kind ${kind}`);
   }

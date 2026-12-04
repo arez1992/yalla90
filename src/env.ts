@@ -29,7 +29,9 @@ export interface Env {
   TABLES_DAY?: string;      // 0 Sunday ... 6 Saturday
   TABLES_HOUR?: string;
   LINEUPS_BEFORE?: string;  // start looking for lineups N minutes before kick-off
-  LINEUPS_EVERY?: string;   // look again every N minutes until they are out
+  LINEUPS_EVERY?: string;
+  RESULTS_ROUNDUP_HOUR?: string; // long video with all of the day's results
+  NEWS_ROUNDUP_HOUR?: string;    // long video with the day's top news   // look again every N minutes until they are out
   LEAGUES: string;
   /** API-Football leagues that have no SportAPI id (their fixtures and tables come from API-Football). */
   AF_ONLY_LEAGUES?: string;

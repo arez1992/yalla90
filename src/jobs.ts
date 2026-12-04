@@ -87,3 +87,36 @@ export async function newsJob(env: Env) {
     await enqueue(env, "news", `news:${p.id}`, { headline: p.headline, source: item.source, player: p.player, club: p.club }, `${p.summary}\nSource: ${item.source}`);
   }
 }
+
+// ---------- daily long videos (60-90 s) ----------
+const localDay = (tz: string, d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d);
+
+/** All results of the football day (matches that kicked off in the last 26 hours), with their scorers. */
+export async function resultsRoundup(env: Env) {
+  const day = localDay(env.TIMEZONE, new Date(Date.now() - 6 * 3600e3));
+  const { results: rows } = await env.DB.prepare(
+    "SELECT id, json, home_goals, away_goals FROM matches WHERE status = 'finished' AND kickoff >= ? AND kickoff <= ? ORDER BY kickoff",
+  ).bind(new Date(Date.now() - 26 * 3600e3).toISOString(), new Date().toISOString()).all<{ id: string; json: string; home_goals: number; away_goals: number }>();
+  const items = [];
+  for (const r of rows) {
+    const m = { ...(JSON.parse(r.json) as Match), homeGoals: r.home_goals, awayGoals: r.away_goals, status: "finished" as const };
+    const ft = await env.DB.prepare("SELECT data FROM posts WHERE key = ?").bind(`fulltime:${r.id}`).first<{ data: string }>();
+    const goals = ft ? (JSON.parse(ft.data).goals ?? []) : [];
+    items.push({ match: m, goals });
+  }
+  if (items.length < 3) { console.log(`results roundup: only ${items.length} finished matches, skipped`); return; }
+  await enqueue(env, "results_roundup", `results_roundup:${day}`, { date: day, items: items.slice(0, 14) },
+    `All results of ${day} (long video):\n` + items.map(({ match: m }) => `${m.leagueName}: ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name}`).join("\n"));
+}
+
+/** The day's top stories (news posts of the last 24 hours) in one video. */
+export async function newsRoundup(env: Env) {
+  const day = localDay(env.TIMEZONE, new Date());
+  const { results } = await env.DB.prepare(
+    "SELECT data, context FROM posts WHERE kind = 'news' AND status IN ('ready','approved','published') AND created_at > now() - interval '24 hours' ORDER BY (status = 'published') DESC, id DESC LIMIT 6",
+  ).all<{ data: string; context: string }>();
+  if (results.length < 3) { console.log(`news roundup: only ${results.length} stories, skipped`); return; }
+  const stories = results.map((r) => { const d = JSON.parse(r.data); return { headline: d.headline, summary: r.context.split("\n")[0], source: d.source, player: d.player, club: d.club }; });
+  await enqueue(env, "news_roundup", `news_roundup:${day}`, { date: day, stories },
+    `Today's top football news (long video):\n` + stories.map((s) => `- ${s.headline}: ${s.summary}`).join("\n"));
+}

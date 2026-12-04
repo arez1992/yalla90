@@ -2,7 +2,7 @@
 export {};
 if (!process.env.DATABASE_URL) { console.log("Not set up yet: add the DATABASE_URL secret (Neon)."); process.exit(0); }
 const { env } = await import("./server-env");
-const { dailyFixtures, newsJob, weeklyTables } = await import("./jobs");
+const { dailyFixtures, newsJob, weeklyTables, resultsRoundup, newsRoundup } = await import("./jobs");
 const { activeMatchCount, liveInterval, watchLive } = await import("./live/watcher");
 const { processQueue } = await import("./pipeline");
 const { lineupsJob, matchesNeedingLineups } = await import("./live/lineups");
@@ -68,6 +68,13 @@ async function scheduled() {
   }
   if (weekday === (env.TABLES_DAY ? Number(env.TABLES_DAY) : 1) && hour >= (Number(env.TABLES_HOUR) || 12) && (await getState(env, "tables")) !== today) {
     if (await step("tables", () => weeklyTables(env))) await setState(env, "tables", today);
+  }
+  // Long videos: results of the football day (default 01:00) and top news (default 14:00), once a day each.
+  if (hour >= (env.RESULTS_ROUNDUP_HOUR ? Number(env.RESULTS_ROUNDUP_HOUR) : 1) && (await getState(env, "results_roundup")) !== today) {
+    if (await step("results roundup", () => resultsRoundup(env))) await setState(env, "results_roundup", today);
+  }
+  if (hour >= (env.NEWS_ROUNDUP_HOUR ? Number(env.NEWS_ROUNDUP_HOUR) : 14) && (await getState(env, "news_roundup")) !== today) {
+    if (await step("news roundup", () => newsRoundup(env))) await setState(env, "news_roundup", today);
   }
   const lastNews = Number((await getState(env, "news")) ?? 0);
   if (Date.now() - lastNews >= newsEvery() - 30e3) {

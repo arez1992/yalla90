@@ -3,11 +3,11 @@
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "../types";
 import type { Assets } from "./templates";
 
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const up = (s: string) => esc(String(s ?? "").toUpperCase());
 const d = (s: number) => `animation-delay:${s.toFixed(2)}s`;
 
-export interface VideoPage { html: string; seconds: number }
+export interface VideoPage { html: string; seconds: number; fps?: number }
 
 const CSS = `*{box-sizing:border-box;margin:0}
 body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;font-family:Barlow,sans-serif}
@@ -84,7 +84,7 @@ export function backLayer(a: Assets): string {
 ${photo}${word}<div class="parts">${parts}</div><div class="vig"></div><div class="grain"></div><div class="sweep"></div>${a.backdrop ? `<div class="credit">Photo: ${esc(a.backdrop.credit)}</div>` : ""}`;
 }
 
-function page(a: Assets, top1: string, top2: string, body: string, css = "", seconds = 10): VideoPage {
+export function page(a: Assets, top1: string, top2: string, body: string, css = "", seconds = 10): VideoPage {
   return {
     seconds,
     html: `<!doctype html><html><head><meta charset="utf-8">
@@ -98,7 +98,7 @@ ${body}
   };
 }
 
-const crest = (a: Assets, t: Team, style = "") => `<div class="crest" style="${style}">${a.crests[t.id] ? `<img src="${a.crests[t.id]}" alt="">` : esc(t.short)}</div>`;
+export const crest = (a: Assets, t: Team, style = "") => `<div class="crest" style="${style}">${a.crests[t.id] ? `<img src="${a.crests[t.id]}" alt="">` : esc(t.short)}</div>`;
 
 // ---------- matches of the day ----------
 export function fixturesVideo(dateLabel: string, matches: Match[], tz: string, a: Assets): VideoPage {

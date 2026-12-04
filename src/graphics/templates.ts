@@ -121,6 +121,15 @@ export function newsTemplate(headline: string, source: string, a: Assets, emblem
 <div class="c" style="margin-top:24px;margin-bottom:36px;font-weight:800;font-size:${headline.length > 40 ? 88 : 110}px;line-height:.98">${upper(headline)}</div></div>${foot}</div>`);
 }
 
+export function resultsTemplate(dateLabel: string, matches: Match[], a: Assets): string {
+  const fs = matches.length > 8 ? 34 : 44;
+  const rows = matches.slice(0, 12).map((m) => `<div class="row"><div class="c" style="font-weight:700;font-size:${fs}px;text-align:right">${esc(m.home.name)}</div><div class="pill" style="text-align:center;font-size:40px">${m.homeGoals} - ${m.awayGoals}</div><div class="c" style="font-weight:700;font-size:${fs}px">${esc(m.away.name)}</div></div>`).join("");
+  return page(`${plainBack(a)}<div class="content">${top(a, "FULL TIME", dateLabel)}
+<div class="c" style="margin-top:40px;font-style:italic;font-weight:900;font-size:112px;line-height:1">TODAY'S <span style="color:#7CE21A">RESULTS</span></div>
+<div style="margin-top:28px;display:flex;flex-direction:column;gap:12px">${rows}</div>
+<div style="margin-top:auto"></div>${foot}</div>`);
+}
+
 export function lineupsTemplate(m: Match, lineups: Lineup[], tz: string, a: Assets): string {
   const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(m.kickoff));
   const col = (l: Lineup) => `<div style="display:flex;flex-direction:column;gap:8px">
