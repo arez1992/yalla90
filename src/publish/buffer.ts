@@ -42,7 +42,18 @@ async function waitReady(env: Env, id: string) {
   throw new Error("Buffer asset not ready in time");
 }
 
+/** Fills BUFFER_ORG_ID / BUFFER_TIKTOK_CHANNEL_ID from the account when they are not set. */
+async function findTikTok(env: Env) {
+  if (env.BUFFER_ORG_ID && env.BUFFER_TIKTOK_CHANNEL_ID) return;
+  for (const { organization, channels } of await bufferChannels(env)) {
+    const tiktok = (channels as { id: string; service: string }[]).find((c) => c.service?.toLowerCase() === "tiktok");
+    if (tiktok) { env.BUFFER_ORG_ID = organization.id; env.BUFFER_TIKTOK_CHANNEL_ID = tiktok.id; return; }
+  }
+  throw new Error("Buffer: no TikTok channel connected to this Buffer account");
+}
+
 export async function postToTikTok(env: Env, imageUrl: string, caption: string): Promise<string> {
+  await findTikTok(env);
   const assetId = await uploadImage(env, imageUrl);
   const d = await gql(env, `mutation($input: CreatePostInput!) {
     createPost(input: $input) {
