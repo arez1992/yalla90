@@ -20,10 +20,17 @@ async function cached(env: Env, id: string): Promise<AssetRow | null> {
 async function store(env: Env, id: string, kind: string, url: string | null, width: number | null, height: number | null, source: string, credit: string) {
   let key: string | null = null;
   if (url) {
-    const res = url.startsWith("sportapi:") ? await sportTeamImage(env, url.slice(9)) : await fetch(url, { headers: UA });
-    if (res?.ok) {
-      key = `${kind}/${encodeURIComponent(id)}`;
-      await env.MEDIA.put(key, res.body, { httpMetadata: { contentType: res.headers.get("content-type") ?? "image/png" } });
+    // An image that cannot be downloaded quickly is skipped (the template works without it).
+    try {
+      const res = url.startsWith("sportapi:") ? await sportTeamImage(env, url.slice(9)) : await fetch(url, { headers: UA, signal: AbortSignal.timeout(15_000) });
+      if (res?.ok) {
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        key = `${kind}/${encodeURIComponent(id)}`;
+        await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: res.headers.get("content-type") ?? "image/png" } });
+      } else console.warn(`image ${url}: ${res?.status}`);
+    } catch (e) {
+      console.warn(`image ${url} skipped:`, String(e));
+      return null; // not cached, so it is tried again next time
     }
   }
   await env.DB.prepare(
@@ -60,7 +67,11 @@ export async function playerPhoto(env: Env, player: Player, teamName: string): P
   const hit = await cached(env, id);
   if (hit) return hit.r2_key && (hit.width ?? 0) >= min ? dataUri(env, hit.r2_key) : undefined;
 
-  const found = await findWikimediaPhoto(player.name, teamName);
+  let found: Awaited<ReturnType<typeof findWikimediaPhoto>>;
+  try { found = await findWikimediaPhoto(player.name, teamName); } catch (e) {
+    console.warn("photo lookup failed:", String(e));
+    return undefined; // try again next time
+  }
   if (found && found.width >= min) {
     return dataUri(env, await store(env, id, "player", found.url, found.width, found.height, "wikimedia", found.credit));
   }
@@ -74,7 +85,7 @@ async function findWikimediaPhoto(name: string, team: string) {
     action: "query", format: "json", generator: "search", gsrsearch: `${name} footballer ${team}`, gsrlimit: "1",
     prop: "pageimages", piprop: "original|name",
   }).toString();
-  const res = await fetch(q, { headers: UA });
+  const res = await fetch(q, { headers: UA, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) return null;
   const page: any = Object.values((((await res.json()) as any))?.query?.pages ?? {})[0];
   if (!page?.original || !page?.pageimage) return null;
@@ -82,7 +93,7 @@ async function findWikimediaPhoto(name: string, team: string) {
   // Check the licence on Commons before using it.
   const info = new URL("https://commons.wikimedia.org/w/api.php");
   info.search = new URLSearchParams({ action: "query", format: "json", titles: `File:${page.pageimage}`, prop: "imageinfo", iiprop: "extmetadata|url", iiurlwidth: "1350" }).toString();
-  const meta: any = Object.values(((await (await fetch(info, { headers: UA })).json()) as any)?.query?.pages ?? {})[0];
+  const meta: any = Object.values(((await (await fetch(info, { headers: UA, signal: AbortSignal.timeout(15_000) })).json()) as any)?.query?.pages ?? {})[0];
   const ext = meta?.imageinfo?.[0]?.extmetadata ?? {};
   const licence: string = ext.LicenseShortName?.value ?? "";
   if (!ALLOWED_LICENSES.test(licence)) return null;
