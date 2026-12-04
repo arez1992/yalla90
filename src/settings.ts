@@ -18,7 +18,7 @@ const FIELDS = {
 } as const;
 
 /** Which keys this run has (true/false only, never the keys), for the dashboard's API page. */
-const KEYS = ["DATABASE_URL", "API_FOOTBALL_KEY", "SPORTAPI_KEY", "GEMINI_API_KEY", "FACEBOOK_PAGE_ACCESS_TOKEN", "BUFFER_API_KEY", "OPENAI_API_KEY"];
+const KEYS = ["DATABASE_URL", "API_FOOTBALL_KEY", "SPORTAPI_KEY", "GEMINI_API_KEY", "FACEBOOK_PAGE_ACCESS_TOKEN", "BUFFER_API_KEY", "OPENAI_API_KEY", "NEON_API_KEY"];
 
 export async function applySettings(env: Env) {
   const raw = await getState(env, "settings");

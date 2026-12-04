@@ -38,8 +38,8 @@ Player photos come only from Wikipedia/Wikimedia Commons with a free licence (CC
 ## Code map
 
 ```
-.github/workflows/      tick.yml (every 15 min), control.yml (by hand)
-src/tick.ts             one scheduled run
+.github/workflows/      tick.yml (always on: each run ~5.5 h, then starts the next), control.yml (by hand)
+src/tick.ts             the always-on loop (reacts to the dashboard)
 src/cli.ts              control commands: status, pause, resume, stop, retry, fixtures, tables, news, buffer-channels
 src/state.ts            last-run times, pause switch, status table
 src/jobs.ts             fixtures, tables, news jobs

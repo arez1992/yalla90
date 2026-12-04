@@ -115,16 +115,20 @@ async function sql(q) {
 }
 
 async function loadState() {
+  // Tells the system the dashboard is open, so it looks for changes every 30 seconds.
+  await sql(`INSERT INTO state (name, value) VALUES ('dashboard_seen', ${lit(new Date().toISOString())}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`).catch(() => {});
   const rows = await sql("SELECT name, value FROM state");
   state = Object.fromEntries(rows.map((r) => [r.name, r.value]));
   const pub = state.auto_publish === "true", paused = state.paused === "true";
-  $("#state").textContent = paused ? "⏸ ڕاگیراوە" : pub ? "● بڵاوکردنەوە: هەڵکراوە" : "○ بڵاوکردنەوە: کوژاوە (تەنها دروست دەکات)";
+  const age = state.heartbeat ? (Date.now() - Date.parse(state.heartbeat)) / 60e3 : Infinity;
+  const sys = age < 16 ? "🟢 سیستەم کار دەکات" : age < 30 ? "🟡 سیستەم چاوەڕێی وەڵامە…" : "🔴 سیستەم ناچالاکە";
+  $("#state").innerHTML = `${sys} · ${paused ? "⏸ ڕاگیراوە" : pub ? "بڵاوکردنەوە: هەڵکراوە" : "بڵاوکردنەوە: کوژاوە (تەنها دروست دەکات)"}${age >= 30 ? ` · <a style="color:#7ce21a" href="https://github.com/arez1992/yalla90/actions/workflows/tick.yml">یەک جار Run workflow بکە</a>` : ""}`;
 }
 
 // ---------- posts ----------
 function renderFilters() {
   const f = [["all", "هەمووی"], ["ready", "ئامادە"], ["published", "بڵاوکراوە"], ["queued", "لە ڕیزدا"], ["failed", "شکستخواردوو"], ["stopped", "ڕاگیراو"]];
-  $("#filters").innerHTML = f.map(([k, t]) => `<button data-f="${k}" class="${filter === k ? "on" : ""}">${t}</button>`).join("") + `<button id="reload">↻ نوێکردنەوە</button>`;
+  $("#filters").innerHTML = f.map(([k, t]) => `<button data-f="${k}" class="${filter === k ? "on" : ""}">${t}</button>`).join("") + `<button id="reload">↻ نوێکردنەوە</button><button data-req="fixtures">⚽ یارییەکانی ئەمڕۆ ئێستا</button><button data-req="news">📰 هەواڵ ئێستا</button>`;
 }
 async function loadPosts() {
   const where = filter === "all" ? "" : `WHERE status = ${lit(filter)}`;
@@ -158,11 +162,13 @@ function renderPosts() {
 }
 const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); loadImage(e.target); } }, { rootMargin: "300px" });
 function watchImages() { for (const el of document.querySelectorAll(".img[data-key]")) if (el.dataset.key) io.observe(el); }
+const imgCache = new Map();
 async function loadImage(el) {
+  if (imgCache.has(el.dataset.key)) { const img = new Image(); img.alt = "وێنەی پۆست"; img.src = imgCache.get(el.dataset.key); el.textContent = ""; el.append(img); return; }
   try {
     const rows = await sql(`SELECT type, encode(data, 'base64') AS b FROM files WHERE key = ${lit(el.dataset.key)}`);
     if (!rows[0]) { el.textContent = "وێنەکە سڕاوەتەوە (کۆنترە لە ٧ ڕۆژ)"; return; }
-    const img = new Image(); img.alt = "وێنەی پۆست"; img.src = `data:${rows[0].type};base64,${rows[0].b}`;
+    const img = new Image(); img.alt = "وێنەی پۆست"; img.src = `data:${rows[0].type};base64,${rows[0].b}`; imgCache.set(el.dataset.key, img.src);
     el.textContent = ""; el.append(img);
   } catch (e) { el.textContent = "وێنە بار نەبوو"; }
 }
@@ -385,7 +391,7 @@ async function saveSettings() {
 // ---------- keys ----------
 function renderKeys() {
   let k = {}; try { k = JSON.parse(state.keys || "{}"); } catch {}
-  const list = [["DATABASE_URL", "Neon (داتابەیس)"], ["API_FOOTBALL_KEY", "API-Football (گۆڵ و ئەنجام)"], ["SPORTAPI_KEY", "SportAPI (یاری ڕۆژ و ڕیزبەندی)"], ["GEMINI_API_KEY", "Gemini (کاپشن و پشکنین)"], ["FACEBOOK_PAGE_ACCESS_TOKEN", "فەیسبووک و ئینستاگرام"], ["BUFFER_API_KEY", "Buffer (تیکتۆک)"], ["OPENAI_API_KEY", "OpenAI (ئارەزوومەندانە)"]];
+  const list = [["DATABASE_URL", "Neon (داتابەیس)"], ["API_FOOTBALL_KEY", "API-Football (گۆڵ و ئەنجام)"], ["SPORTAPI_KEY", "SportAPI (یاری ڕۆژ و ڕیزبەندی)"], ["GEMINI_API_KEY", "Gemini (کاپشن و پشکنین)"], ["FACEBOOK_PAGE_ACCESS_TOKEN", "فەیسبووک و ئینستاگرام"], ["BUFFER_API_KEY", "Buffer (تیکتۆک)"], ["OPENAI_API_KEY", "OpenAI (ئارەزوومەندانە)"], ["NEON_API_KEY", "Neon API (وەڵامی خێرا بۆ داشبۆرد)"]];
   $("#keys").innerHTML = `
     <div><h2>کلیلەکانی API</h2><p class="hint">بۆ پاراستن، کلیلەکان لە GitHub Secrets هەڵگیراون و لێرە پیشان نادرێن. تەنها دەبینیت کامیان دانراوە.${k.checked ? " دوایین پشکنین: " + esc(new Date(k.checked).toLocaleString("en-GB", { timeZone: "Asia/Baghdad" })) : ""}</p></div>
     <table><tbody>${list.map(([n, d]) => `<tr><td>${esc(d)}<br><span class="hint" dir="ltr">${n}</span></td><td>${k[n] ? '<span class="ok">✓ دانراوە</span>' : '<span class="no">✗ نییە</span>'}</td></tr>`).join("")}</tbody></table>
@@ -402,7 +408,8 @@ function route() {
   if (v === "keys") renderKeys();
 }
 window.addEventListener("hashchange", route);
-$("#filters").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.id === "reload") { loadState(); loadPosts(); return; } filter = b.dataset.f; renderFilters(); loadPosts(); });
+$("#filters").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.req) { sql(`INSERT INTO state (name, value) VALUES ('request', ${lit(b.dataset.req)}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`).then(() => toast("کە سیستەمەکە وەریگرت دەست پێدەکات، پاشان ↻ دابگرە."), (err) => toast("هەڵە: " + err.message)); return; } if (b.id === "reload") { loadState(); loadPosts(); return; } filter = b.dataset.f; renderFilters(); loadPosts(); });
 $("#tpl").addEventListener("click", (e) => { const b = e.target.closest("button[data-ta]"); if (!b) return; tplAction(Number(b.closest("[data-t]").dataset.t), b.dataset.ta); });
 $("#grid").addEventListener("click", (e) => { const b = e.target.closest("button[data-a]"); if (!b) return; act(Number(b.closest(".post").dataset.id), b.dataset.a, b); });
 
@@ -414,6 +421,8 @@ $("#grid").addEventListener("click", (e) => { const b = e.target.closest("button
   try {
     neon = await mcp.server("Neon");
     await loadState(); await loadPosts(); route();
+    // While the page is open: keep the status line and the posts fresh.
+    setInterval(async () => { if (document.hidden) return; try { await loadState(); if ((!location.hash || location.hash === "#posts") && !document.querySelector("#grid textarea")) await loadPosts(); } catch {} }, 45e3);
   } catch (e) { $("#state").textContent = "هەڵە لە پەیوەندی بە Neon: " + e.message; $("#grid").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 })();
 }

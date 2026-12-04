@@ -1,5 +1,4 @@
-// One scheduled run, started by GitHub Actions every 15 minutes (.github/workflows/tick.yml).
-// Does whatever is due, and while a match is on keeps watching it for up to TICK_MINUTES.
+// The always-on loop, run by GitHub Actions (.github/workflows/tick.yml); each run starts the next one.
 export {};
 if (!process.env.DATABASE_URL) { console.log("Not set up yet: add the DATABASE_URL secret (Neon)."); process.exit(0); }
 const { env } = await import("./server-env");
@@ -8,10 +7,10 @@ const { activeMatchCount, liveInterval, watchLive } = await import("./live/watch
 const { processQueue } = await import("./pipeline");
 const { getState, setState, writeSummary } = await import("./state");
 const { applySettings } = await import("./settings");
-await applySettings(env);
-
 const started = Date.now();
-const budget = Number(process.env.TICK_MINUTES || 13) * 60e3;
+// One run stays on for up to TICK_MINUTES (GitHub allows 6 hours), then the workflow starts the next one,
+// so the system is always on and changes made in the dashboard are picked up within about a minute.
+const budget = Number(process.env.TICK_MINUTES || 340) * 60e3;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const errors: string[] = [];
@@ -20,68 +19,111 @@ async function step(name: string, fn: () => Promise<unknown>) {
   try { await fn(); return true; } catch (err) {
     console.error(`${name} failed:`, err);
     errors.push(`${new Date().toISOString().slice(0, 16)} ${name}: ${String((err as Error)?.stack ?? err).slice(0, 600)}`);
-    process.exitCode = 1;
+    const old = (await getState(env, "errors").catch(() => null)) ?? "";
+    await setState(env, "errors", [errors.at(-1), ...old.split("\n---\n")].filter(Boolean).slice(0, 20).join("\n---\n")).catch(() => {});
     return false;
   }
 }
 
-if ((await getState(env, "paused")) === "true") {
-  console.log("Paused. Run the Control workflow with 'resume' to start again.");
-} else {
-  // Publishing switch stored in the database (overrides the AUTO_PUBLISH variable): 'false' = make posts but do not publish.
-  const autoPublish = await getState(env, "auto_publish");
-  if (autoPublish) env.AUTO_PUBLISH = autoPublish;
-  console.log(`publishing: ${env.AUTO_PUBLISH === "true" ? "on" : "off (posts are made but not published)"}`);
+/**
+ * Is the database awake right now? Asked from Neon's API, which does not wake it.
+ * Awake without us means someone is using the dashboard.
+ * null = no NEON_API_KEY (then an open dashboard is noticed at the next 14-minute check).
+ */
+async function databaseAwake(): Promise<boolean | null> {
+  const key = process.env.NEON_API_KEY, project = process.env.NEON_PROJECT_ID || "dark-hat-00375724";
+  if (!key) return null;
+  try {
+    const r = await fetch(`https://console.neon.tech/api/v2/projects/${project}/endpoints`, { headers: { Authorization: `Bearer ${key}`, Accept: "application/json" } });
+    if (!r.ok) return null;
+    const body = await r.json() as { endpoints?: { current_state?: string; type?: string }[] };
+    return (body.endpoints ?? []).some((e) => e.type !== "read_only" && e.current_state === "active");
+  } catch { return null; }
+}
 
-  // A run that was killed half way leaves posts in 'rendering': give them another go.
-  await env.DB.prepare("UPDATE posts SET status = 'queued', updated_at = now() WHERE status = 'rendering' AND updated_at < now() - interval '20 minutes' AND attempts < 3").run();
-
+/** Jobs that run on a clock: fixtures daily, tables on Mondays, news every 14 minutes, cleanup daily. */
+async function scheduled() {
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
-
-  // Today's matches: once a day from 06:00 UTC (09:00 Baghdad).
   if (now.getUTCHours() >= 6 && (await getState(env, "fixtures")) !== today) {
     if (await step("fixtures", () => dailyFixtures(env))) await setState(env, "fixtures", today);
   }
-  // Tables, top scorers, top assists: Mondays from 09:00 UTC (12:00 Baghdad).
   if (now.getUTCDay() === 1 && now.getUTCHours() >= 9 && (await getState(env, "tables")) !== today) {
     if (await step("tables", () => weeklyTables(env))) await setState(env, "tables", today);
   }
-  // News: every 15 minutes.
   const lastNews = Number((await getState(env, "news")) ?? 0);
   if (Date.now() - lastNews >= 14 * 60e3) {
     await setState(env, "news", String(Date.now()));
     await step("news", () => newsJob(env));
   }
-  // Old post images are not needed after a week (keeps the free database small).
   if ((await getState(env, "cleanup")) !== today) {
     await env.DB.prepare("DELETE FROM files WHERE key LIKE 'posts/%' AND created_at < now() - interval '7 days'").run();
-    // Player photos and logos are fetched again when needed after 60 days.
     await env.DB.prepare("DELETE FROM files WHERE (key LIKE 'player/%' OR key LIKE 'logo/%') AND created_at < now() - interval '60 days'").run();
     await env.DB.prepare("DELETE FROM assets WHERE checked_at < now() - interval '60 days'").run();
     await setState(env, "cleanup", today);
   }
+}
 
-  // Live: watch and post; keep going while a match is on and time is left.
-  for (;;) {
+/** "Make it now" buttons in the dashboard (state "request": fixtures | news | tables). */
+async function requests() {
+  const r = await getState(env, "request");
+  if (!r) return;
+  await env.DB.prepare("DELETE FROM state WHERE name = 'request'").run();
+  console.log("dashboard asked for:", r);
+  if (r === "fixtures") await step("fixtures (dashboard)", () => dailyFixtures(env));
+  if (r === "tables") await step("tables (dashboard)", () => weeklyTables(env));
+  if (r === "news") { await setState(env, "news", String(Date.now())); await step("news (dashboard)", () => newsJob(env)); }
+}
+
+/** One look at everything; full = also the clock jobs. Returns whether a match is on. */
+async function cycle(full: boolean): Promise<boolean> {
+  await applySettings(env);
+  await setState(env, "heartbeat", new Date().toISOString());
+  if ((await getState(env, "paused")) === "true") { console.log("paused (dashboard)"); return false; }
+  // Publishing switch stored in the database: 'false' = make posts but do not publish.
+  const autoPublish = await getState(env, "auto_publish");
+  if (autoPublish) env.AUTO_PUBLISH = autoPublish;
+  // A run that was killed half way leaves posts in 'rendering': give them another go.
+  await env.DB.prepare("UPDATE posts SET status = 'queued', updated_at = now() WHERE status = 'rendering' AND updated_at < now() - interval '20 minutes' AND attempts < 3").run();
+  await requests();
+  if (full) await scheduled();
+  const live = (await activeMatchCount(env)) > 0;
+  if (live) {
     const every = (await liveInterval(env)) * 60e3;
-    let lastLive = Number((await getState(env, "live")) ?? 0);
+    const lastLive = Number((await getState(env, "live")) ?? 0);
     if (Date.now() - lastLive >= every - 30e3) {
-      lastLive = Date.now();
-      await setState(env, "live", String(lastLive));
+      await setState(env, "live", String(Date.now()));
       await step("live", () => watchLive(env));
     }
-    await step("queue", () => processQueue(env));
-    if (!(await activeMatchCount(env))) break;
-    const wait = Math.max(30e3, lastLive + every - Date.now());
-    if (Date.now() - started + wait > budget) break;
-    await sleep(wait);
   }
+  await step("queue", () => processQueue(env));
+  return live;
+}
+
+// The database (Neon free plan) sleeps after 5 idle minutes and only awake time counts against the free hours,
+// so the loop touches it only when something is due, a match is on, or the dashboard is open.
+let lastFull = 0, live = false, lastTouch = 0, userHere = false;
+const FULL_EVERY = 14 * 60e3; // clock jobs (news, fixtures, ...)
+const OWN_WAKE = 5.5 * 60e3;   // after our own query the database stays awake this long
+for (;;) {
+  const due = Date.now() - lastFull >= FULL_EVERY;
+  let look = due || live || userHere;
+  // Awake although we have not touched it lately: someone opened the dashboard.
+  if (!look && Date.now() - lastTouch > OWN_WAKE) look = (await databaseAwake()) === true;
+  if (look) {
+    lastTouch = Date.now();
+    if (due) lastFull = Date.now();
+    try {
+      live = await cycle(due);
+      const seen = Date.parse((await getState(env, "dashboard_seen")) ?? "") || 0;
+      userHere = Date.now() - seen < 2 * 60e3; // the open dashboard writes this every 45 s
+    } catch (e) { await step("cycle", () => Promise.reject(e)); live = false; userHere = false; }
+  }
+  if (Date.now() - started > budget) break;
+  await sleep(30e3);
 }
 
 if (errors.length) {
-  const old = (await getState(env, "errors")) ?? "";
-  await setState(env, "errors", [...errors, ...old.split("\n---\n")].filter(Boolean).slice(0, 20).join("\n---\n"));
   if (process.env.GITHUB_STEP_SUMMARY) {
     const { appendFile } = await import("node:fs/promises");
     await appendFile(process.env.GITHUB_STEP_SUMMARY, "## ❌ Errors\n\n```\n" + errors.join("\n\n") + "\n```\n\n");

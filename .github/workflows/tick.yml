@@ -17,7 +17,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -35,6 +35,7 @@ jobs:
           FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           FACEBOOK_PAGE_ID: ${{ vars.FACEBOOK_PAGE_ID }}
           INSTAGRAM_ACCOUNT_ID: ${{ vars.INSTAGRAM_ACCOUNT_ID }}
           BUFFER_ORG_ID: ${{ vars.BUFFER_ORG_ID }}
@@ -51,15 +52,10 @@ jobs:
           MIN_PHOTO_WIDTH: ${{ vars.MIN_PHOTO_WIDTH }}
           CHROME_PATH: /usr/bin/google-chrome
 
-      # GitHub's own schedule can be late or not start at all on new repositories,
-      # so each run also starts the next one at the next quarter hour.
-      # (Only one run waits at a time: extra ones are dropped by "concurrency" above.)
+      # The system is always on: each run lasts about 5.5 hours, then starts the next one right away.
+      # (GitHub's own schedule above is only a backup; "concurrency" keeps it to one run at a time.)
       - name: Start the next run
         if: success() || failure()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          now=$(date +%s); next=$(( (now / 900 + 1) * 900 ))
-          wait=$(( next - now )); [ $wait -lt 60 ] && wait=$(( wait + 900 ))
-          echo "next run in $wait s"; sleep $wait
-          gh workflow run tick.yml --repo "$GITHUB_REPOSITORY" --ref main
+        run: gh workflow run tick.yml --repo "$GITHUB_REPOSITORY" --ref main
