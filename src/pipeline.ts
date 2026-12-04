@@ -481,6 +481,8 @@ async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: str
     if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off" || p.key.startsWith("tt2:")) return;
     if (!TT2_KINDS.has(p.kind)) return;
     const onMain = results.some((r) => r.platform === "tiktok" && r.ok);
+    // Rule: only the two long roundups go to both accounts (4 hours apart); anything else the main TikTok posted never goes to the second one.
+    if (onMain && !p.kind.endsWith("_roundup")) return;
     if (await pausedUntil(env, "tt2")) return;
     const cap = dailyCap(env, "tt2");
     const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE 'tt2:%' AND status NOT IN ('failed','stopped') AND created_at > now() - interval '24 hours'").first<{ n: number }>();
@@ -489,8 +491,8 @@ async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: str
     // Everything else goes there later (TIKTOK2_DELAY_HOURS, default 4), but always at least 30 minutes before
     // kick-off for posts about a match that has not started (previews, lineups, fixtures).
     const data = JSON.parse(p.data);
-    // (Only videos the main TikTok also got are delayed; the others are not on the main account, so they go right away.)
-    let delay = onMain ? Math.max(0, Number(env.TIKTOK2_DELAY_HOURS || "4")) * 3600e3 : 0;
+    // The two roundups: exactly 4 hours after the main account. Everything else here is not on the main account: right away.
+    let delay = p.kind.endsWith("_roundup") ? 4 * 3600e3 : 0;
     const kicks = [data?.match?.kickoff, ...((data?.matches ?? []) as { kickoff?: string }[]).map((m) => m.kickoff)].map((k) => Date.parse(k ?? "")).filter((t) => t > Date.now());
     if (kicks.length) delay = Math.max(0, Math.min(delay, Math.min(...kicks) - 30 * 60e3 - Date.now()));
     await enqueue(env, p.kind as PostKind, `tt2:${p.key}`, data,

@@ -476,7 +476,7 @@ function renderSettings() {
           return `<div class="hint" style="margin-top:6px"><b>ئەکاونتی دووەمی تیک تۆک</b>: یارییەکانی ڕۆژ، هەردوو کۆکراوەکە، پێشبینی، باشترین یاریزان و کۆتایی یاری، بە دیزاینێکی تر و کاپشنێکی تازە. ${ch.length < 2 ? "هێشتا تەنها یەک ئەکاونتی تیک تۆک لە Buffer هەیە: ئەکاونتی دووەم لە Buffer زیاد بکە، سیستەم خۆی دەیدۆزێتەوە (لە ماوەی یەک کاتژمێردا)." : ""}</div>
           <label>ئەکاونتی دووەم<span><select id="tt2Ch"><option value="">${auto ? "خۆکار: " + esc(auto.name) : "هیچ"}</option>${others.map((c) => `<option value="${esc(c.id)}" ${s.tiktok2_channel === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="off" ${s.tiktok2_channel === "off" ? "selected" : ""}>کوژاوە</option></select></span></label>
           <label>ئەکاونتی دووەم، زۆرترین پۆست لە ڕۆژێکدا<span><input type="number" id="tt2Max" min="0" max="10" value="${esc(s.tiktok2_per_day || 9)}"></span></label>
-          <label>کۆکراوەکان لە ئەکاونتی دووەم، چەند کاتژمێر دواتر<span><input type="number" id="tt2Delay" min="0" max="12" value="${esc(s.tiktok2_delay_hours ?? 4)}"> کاتژمێر</span></label>
+          <div class="hint">کۆی هەواڵ و کۆی ئەنجامەکان: تەنها ئەم دوو ڤیدیۆیە دەچن بۆ هەردوو ئەکاونت، هەمیشە ٤ کاتژمێر جیاواز. هیچ ڤیدیۆیەکی تری ئەکاونتی یەکەم ناچێت بۆ ئەکاونتی دووەم.</div>
           <label>دیزاینی ئەکاونتی دووەم<span><select id="tt2Tpl"><option value="">دیزاینی دووەمی ئامادە (زەرد و مۆر)</option>${templates.map((t) => `<option value="${Number(t.id)}" ${String(s.tiktok2_template) === String(t.id) ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></span></label>`;
         })()}
         ${(() => {
@@ -546,7 +546,6 @@ async function saveSettings() {
     previews_per_day: String(Math.min(10, Math.max(0, Number($("#pvMax").value) || 0))),
     tiktok2_channel: $("#tt2Ch").value,
     tiktok2_per_day: String(Math.min(10, Math.max(0, Number($("#tt2Max").value) || 0))),
-    tiktok2_delay_hours: String(Math.min(12, Math.max(0, Number($("#tt2Delay").value) || 0))),
     tiktok2_template: $("#tt2Tpl").value,
     tiktok_per_day: String(Math.min(10, Math.max(0, Number($("#ttMax").value) || 0))),
     potm_per_day: String(Math.min(10, Math.max(0, Number($("#potmMax").value) || 0))),
