@@ -11,7 +11,8 @@ Write three captions from the same facts:
 Rules: use ONLY the facts given. Never invent scores, minutes, quotes, transfers or stats.
 Keep each caption under 280 characters. Use 1-3 fitting emoji at most.
 Write player and club names the way fans in Iraq and Kurdistan usually write them in each language.
-hashtags: 3-6 tags without spaces, in English, always include #Yalla90.`;
+hashtags: exactly 4 tags for the whole post (not per language), without spaces, in English. The first is always #Yalla90.
+Do not put any hashtags inside the ku, ar or en texts.`;
 
 const CAPTION_SCHEMA = {
   type: "OBJECT",
@@ -56,8 +57,18 @@ async function styleGuide(env: Env, kind: string, context: string): Promise<stri
   return out;
 }
 
+/** Exactly 4 hashtags for the whole post, #Yalla90 first (TikTok allows only 5); none inside the texts. */
+export function hashtagsOf(c: Captions): string[] {
+  const inText = [c.ku, c.ar, c.en].join(" ").match(/#[\p{L}\p{N}_]+/gu) ?? [];
+  const tags = [...c.hashtags, ...inText].map((h) => "#" + String(h).replace(/^#+/, "").replace(/\s+/g, ""))
+    .filter((h) => h.length > 1 && h.toLowerCase() !== "#yalla90");
+  const unique = tags.filter((h, i) => tags.findIndex((x) => x.toLowerCase() === h.toLowerCase()) === i);
+  return ["#Yalla90", ...unique].slice(0, 4);
+}
+
 export function joinCaption(c: Captions): string {
-  return [c.ku, c.ar, c.en, c.hashtags.map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" ")].join("\n\n");
+  const strip = (t: string) => (t ?? "").replace(/(^|\s)#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+\n/g, "\n").trim();
+  return [strip(c.ku), strip(c.ar), strip(c.en), hashtagsOf(c).join(" ")].join("\n\n");
 }
 
 const NEWS_SYSTEM = `You are the news editor of "Yalla 90", a football page for fans in Kurdistan and Iraq.
