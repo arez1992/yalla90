@@ -1,0 +1,123 @@
+// Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
+import type { Env } from "./env";
+import type { LeaderRow, Match, MatchEvent, StandingRow, Team } from "./types";
+import { brandLogo, playerPhoto, teamLogo } from "./graphics/assets";
+import { fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, newsTemplate, standingsTemplate, type Assets } from "./graphics/templates";
+import { renderPng, saveImage } from "./graphics/render";
+import { checkImage } from "./ai/designer";
+import { joinCaption, writeCaptions } from "./ai/writer";
+import { publish } from "./publish/social";
+
+interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number }
+
+const MAX_PER_RUN = 2; // Browser Rendering is limited; goals still go out within a minute or two.
+
+export async function processQueue(env: Env) {
+  const { results } = await env.DB.prepare(
+    "SELECT id, key, kind, data, context, attempts FROM posts WHERE status = 'queued' AND publish_at <= datetime('now') ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
+  ).bind(MAX_PER_RUN).all<PostRow>();
+  for (const p of results) await processPost(env, p);
+}
+
+async function setStatus(env: Env, id: number, status: string, extra: Record<string, unknown> = {}) {
+  const cols = Object.keys(extra);
+  await env.DB.prepare(`UPDATE posts SET status = ?, updated_at = datetime('now')${cols.map((c) => `, ${c} = ?`).join("")} WHERE id = ?`)
+    .bind(status, ...cols.map((c) => extra[c] as string | number | null), id).run();
+}
+
+async function processPost(env: Env, p: PostRow) {
+  // Claim it so a parallel run cannot take the same post.
+  const claim = await env.DB.prepare("UPDATE posts SET status = 'rendering', attempts = attempts + 1 WHERE id = ? AND status = 'queued'").bind(p.id).run();
+  if (!claim.meta.changes) return;
+  try {
+    const data = JSON.parse(p.data);
+    let usePhoto = true;
+    let png: ArrayBuffer | null = null;
+    let note = "";
+    for (let round = 0; round < 2; round++) {
+      const html = await buildHtml(env, p.kind, data, usePhoto);
+      png = await renderPng(env, html);
+      const qa = await checkImage(env, png, p.context);
+      if (qa.ok) break;
+      note = qa.problems.join("; ");
+      if (qa.fix === "drop_photo" && usePhoto) { usePhoto = false; png = null; continue; }
+      png = null;
+      break;
+    }
+    if (!png) {
+      await setStatus(env, p.id, "failed", { error: `quality check failed: ${note}` });
+      return;
+    }
+    const imageKey = await saveImage(env, p.key, png);
+    const cap = await writeCaptions(env, p.kind, p.context);
+    await setStatus(env, p.id, "ready", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: note || null });
+
+    if (env.AUTO_PUBLISH === "true") {
+      // Re-read status: the dashboard may have stopped it meanwhile.
+      const cur = await env.DB.prepare("SELECT status FROM posts WHERE id = ?").bind(p.id).first<{ status: string }>();
+      if (cur?.status !== "ready") return;
+      const results = await publish(env, `${env.PUBLIC_URL.replace(/\/$/, "")}/media/${imageKey}`, joinCaption(cap));
+      const ok = results.some((r) => r.ok);
+      await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
+    }
+  } catch (e) {
+    const retry = p.attempts + 1 < 3;
+    await setStatus(env, p.id, retry ? "queued" : "failed", { error: String(e).slice(0, 500) });
+  }
+}
+
+async function crests(env: Env, teams: Team[]) {
+  const out: Record<string, string | undefined> = {};
+  for (const t of teams) out[t.id] = await teamLogo(env, t);
+  return out;
+}
+
+async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean): Promise<string> {
+  const logo = await brandLogo(env);
+  switch (kind) {
+    case "goal": {
+      const m: Match = d.match, e: MatchEvent = d.event;
+      const a: Assets = { logo, crests: await crests(env, [m.home, m.away]) };
+      if (usePhoto) a.photo = await playerPhoto(env, e.player, e.team === "home" ? m.home.name : m.away.name);
+      return goalTemplate(m, e, a);
+    }
+    case "fulltime": {
+      const m: Match = d.match, goals: MatchEvent[] = d.goals;
+      const a: Assets = { logo, crests: await crests(env, [m.home, m.away]) };
+      const star = topScorerOfWinner(m, goals);
+      if (usePhoto && star) a.photo = await playerPhoto(env, star.player, star.team === "home" ? m.home.name : m.away.name);
+      return fulltimeTemplate(m, goals, d.potm, a);
+    }
+    case "fixtures": {
+      const ms: Match[] = d.matches;
+      const label = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(d.date + "T12:00:00Z"));
+      return fixturesTemplate(label, ms, env.TIMEZONE, { logo, crests: {} });
+    }
+    case "standings": {
+      const rows: StandingRow[] = d.rows;
+      return standingsTemplate(rows[0] ? d.leagueName ?? d.league : "", rows, { logo, crests: await crests(env, rows.slice(0, 10).map((r) => r.team)) });
+    }
+    case "scorers":
+    case "assists": {
+      const rows: LeaderRow[] = d.rows;
+      const a: Assets = { logo, crests: {} };
+      if (usePhoto && rows[0]) a.photo = await playerPhoto(env, rows[0].player, rows[0].team.name);
+      return leadersTemplate(d.leagueName ?? d.league, kind === "scorers" ? "TOP SCORERS" : "TOP ASSISTS", rows, a);
+    }
+    case "news": {
+      const a: Assets = { logo, crests: {} };
+      if (usePhoto && d.player) a.photo = await playerPhoto(env, { name: d.player }, d.club ?? "");
+      return newsTemplate(d.headline, d.source, a);
+    }
+    default:
+      throw new Error(`unknown post kind ${kind}`);
+  }
+}
+
+function topScorerOfWinner(m: Match, goals: MatchEvent[]) {
+  const side = m.homeGoals > m.awayGoals ? "home" : m.awayGoals > m.homeGoals ? "away" : null;
+  const pool = goals.filter((g) => g.type !== "own_goal" && (!side || g.team === side));
+  const count = new Map<string, { n: number; g: MatchEvent }>();
+  for (const g of pool) count.set(g.player.name, { n: (count.get(g.player.name)?.n ?? 0) + 1, g });
+  return [...count.values()].sort((a, b) => b.n - a.n)[0]?.g;
+}

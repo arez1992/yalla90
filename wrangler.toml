@@ -1,0 +1,44 @@
+name = "yalla90"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Cron times are UTC. Baghdad = UTC+3.
+[triggers]
+crons = [
+  "* * * * *",   # every minute: live match watcher + publish queue
+  "0 6 * * *",   # 09:00 Baghdad: today's matches post
+  "0 9 * * MON", # 12:00 Baghdad Monday: standings + top scorers/assists
+  "*/30 * * * *" # every 30 min: news sources
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "yalla90"
+database_id = "REPLACE_WITH_D1_ID"   # wrangler d1 create yalla90
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "yalla90-media"         # wrangler r2 bucket create yalla90-media
+
+# Cloudflare Browser Rendering: renders the HTML templates to PNG (Workers Paid plan).
+[browser]
+binding = "BROWSER"
+
+[vars]
+TIMEZONE = "Asia/Baghdad"
+GEMINI_MODEL = "gemini-flash-latest"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+# Your own APIs (Workers). Fill in once the endpoints are known.
+FOOTBALL_API_URL = ""
+POSTING_API_URL = ""
+NEWS_FEEDS = ""                       # comma separated RSS URLs
+LEAGUES = ""                          # comma separated league ids from your football API
+AUTO_PUBLISH = "true"
+MIN_PHOTO_WIDTH = "1080"
+PUBLIC_URL = ""                        # e.g. https://yalla90.<you>.workers.dev (post images are served from /media/posts/...)
+
+# Secrets (never in this file):
+#   wrangler secret put GEMINI_API_KEY
+#   wrangler secret put FOOTBALL_API_KEY
+#   wrangler secret put POSTING_API_KEY

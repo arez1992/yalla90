@@ -1,0 +1,107 @@
+// Fixed, designed templates. AI never designs freely: it only fills these with data.
+// All images are passed in as data: URIs so the renderer needs no public URLs.
+import type { LeaderRow, Match, MatchEvent, StandingRow } from "../types";
+
+export interface Assets { logo: string; crests: Record<string, string | undefined>; photo?: string }
+
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+const CSS = `*{box-sizing:border-box}body{margin:0;width:1080px;height:1350px;overflow:hidden;background:#0A0D0A;color:#fff;font-family:Barlow,sans-serif}
+.c{font-family:'Barlow Condensed',sans-serif}.card{position:relative;width:1080px;height:1350px;overflow:hidden}
+.bg{position:absolute;inset:0;background:radial-gradient(ellipse 70% 45% at 50% 0%,rgba(124,226,26,.25),transparent 70%),#0A0D0A}
+.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,10,.6) 0%,rgba(10,13,10,0) 18%,rgba(10,13,10,0) 38%,rgba(10,13,10,.85) 58%,#0A0D0A 72%)}
+.content{position:absolute;inset:0;padding:48px 64px 52px;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center}.top img{width:130px;height:130px;object-fit:contain}
+.league{text-align:right}.league .a{font-family:'Barlow Condensed';font-weight:700;font-size:30px;letter-spacing:3px;color:#7CE21A}.league .b{font-weight:600;font-size:24px;color:#d5dccf}
+.bar{display:flex;align-items:center;justify-content:space-between;background:rgba(10,13,10,.9);border:2px solid rgba(124,226,26,.7);border-radius:16px;padding:18px 30px}
+.team{display:flex;align-items:center;gap:18px;font-family:'Barlow Condensed';font-weight:700;font-size:44px;max-width:360px}
+.crest{flex:none;width:92px;height:92px;border-radius:50%;border:3px solid #7CE21A;background:#151A14;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed';font-weight:800;font-size:34px;overflow:hidden}
+.crest img{width:70px;height:70px;object-fit:contain}
+.score{font-family:'Barlow Condensed';font-weight:800;font-size:108px;line-height:1;white-space:nowrap}.score span{color:#7CE21A;padding:0 14px}
+.foot{margin-top:28px;display:flex;justify-content:space-between;align-items:center;border-top:2px solid rgba(124,226,26,.5);padding-top:20px}
+.foot .l{font-family:'Barlow Condensed';font-weight:800;font-size:34px;letter-spacing:2px}.foot .l span{color:#7CE21A}.foot .r{font-weight:600;font-size:24px;color:#C9D1C4;font-style:italic}
+.pill{background:#7CE21A;color:#0A0D0A;font-family:'Barlow Condensed';font-weight:800;font-size:40px;padding:4px 22px;border-radius:8px}
+.row{display:grid;grid-template-columns:1fr 150px 1fr;align-items:center;gap:20px;background:rgba(255,255,255,.06);border-radius:12px;padding:16px 28px}
+.lg{font-family:'Barlow Condensed';font-weight:700;font-size:30px;letter-spacing:3px;color:#7CE21A;margin-top:10px}`;
+
+function page(body: string): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,900&family=Barlow:wght@500;600;700&display=block" rel="stylesheet">
+<style>${CSS}</style></head><body><div class="card">${body}</div></body></html>`;
+}
+
+const top = (a: Assets, line1: string, line2: string) =>
+  `<div class="top"><img src="${a.logo}" alt=""><div class="league"><div class="a">${esc(line1)}</div><div class="b">${esc(line2)}</div></div></div>`;
+const foot = `<div class="foot"><div class="l">YALLA<span>90</span></div><div class="r">Football Never Stops</div></div>`;
+const crest = (a: Assets, id: string, short: string) =>
+  `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : esc(short)}</div>`;
+const scoreBar = (m: Match, a: Assets) =>
+  `<div class="bar"><div class="team">${crest(a, m.home.id, m.home.short)}${esc(m.home.name)}</div><div class="score">${m.homeGoals}<span>–</span>${m.awayGoals}</div><div class="team" style="justify-content:flex-end">${esc(m.away.name)}${crest(a, m.away.id, m.away.short)}</div></div>`;
+const background = (a: Assets) => (a.photo ? `<img class="photo" src="${a.photo}" alt=""><div class="shade"></div>` : `<div class="bg"></div>`);
+// No usable player photo: a large crest (or the Yalla 90 logo) on pitch stripes fills the upper area instead.
+const emblemFill = (a: Assets, emblem?: string) => a.photo ? "" : `<div style="position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(124,226,26,.06) 0 120px,transparent 120px 240px)"></div>
+<img src="${emblem ?? a.logo}" alt="" style="position:absolute;left:50%;top:180px;transform:translateX(-50%);width:420px;height:420px;object-fit:contain;filter:drop-shadow(0 0 60px rgba(124,226,26,.35))">
+<div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 42%,#0A0D0A 62%)"></div>`;
+const upper = (s: string) => esc(s.toUpperCase());
+
+export function goalTemplate(m: Match, e: MatchEvent, a: Assets): string {
+  const label = e.type === "own_goal" ? "OWN GOAL" : e.type === "penalty" ? "PENALTY GOAL" : "GOAL!";
+  const size = label === "GOAL!" ? 250 : 150;
+  const scorerTeam = e.type === "own_goal" ? (e.team === "home" ? m.away : m.home) : e.team === "home" ? m.home : m.away;
+  return page(`${background(a)}${emblemFill(a, a.crests[scorerTeam.id])}<div class="content">${top(a, m.leagueName.toUpperCase(), m.round ?? "")}
+<div style="margin-top:auto">
+<div class="c" style="font-style:italic;font-weight:900;font-size:${size}px;line-height:.82;color:#7CE21A;letter-spacing:-3px">${label}</div>
+<div class="c" style="margin-top:18px;font-weight:800;font-size:${e.player.name.length > 18 ? 84 : 112}px;line-height:.95">${upper(e.player.name)}</div>
+<div style="margin-top:20px;margin-bottom:30px;display:flex;align-items:center;gap:16px"><div class="pill">${e.minute}'</div>${e.assist ? `<div style="font-weight:600;font-size:30px;color:#d5dccf">Assist: ${esc(e.assist.name)}</div>` : ""}</div>
+</div>${scoreBar(m, a)}${foot}</div>`);
+}
+
+export function fulltimeTemplate(m: Match, goals: MatchEvent[], potm: string | undefined, a: Assets): string {
+  const list = (side: "home" | "away") =>
+    goals.filter((g) => g.team === side).map((g) => `<div>${esc(g.player.name)} <span style="color:#7CE21A">${g.minute}'${g.type === "penalty" ? " (P)" : g.type === "own_goal" ? " (OG)" : ""}</span></div>`).join("");
+  const winner = m.homeGoals > m.awayGoals ? m.home : m.awayGoals > m.homeGoals ? m.away : null;
+  return page(`${background(a)}${emblemFill(a, winner ? a.crests[winner.id] : undefined)}<div class="content">${top(a, m.leagueName.toUpperCase(), m.venue ?? "")}
+<div style="margin-top:auto"><div style="display:inline-block;background:#7CE21A;color:#0A0D0A;font-family:'Barlow Condensed';font-style:italic;font-weight:900;font-size:92px;line-height:1;padding:8px 34px;border-radius:12px">FULL TIME</div></div>
+<div style="margin-top:28px">${scoreBar(m, a)}</div>
+<div style="margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:24px;font-size:32px;font-weight:600"><div style="display:flex;flex-direction:column;gap:10px">${list("home")}</div><div style="display:flex;flex-direction:column;gap:10px;text-align:right">${list("away")}</div></div>
+${potm ? `<div style="margin-top:22px;display:flex;align-items:center;gap:14px"><div style="font-weight:700;font-size:22px;letter-spacing:3px;color:#7CE21A">PLAYER OF THE MATCH</div><div class="c" style="font-weight:800;font-size:44px">${upper(potm)}</div></div>` : ""}
+${foot}</div>`);
+}
+
+export function fixturesTemplate(dateLabel: string, matches: Match[], tz: string, a: Assets): string {
+  const byLeague = new Map<string, Match[]>();
+  for (const m of matches) byLeague.set(m.leagueName, [...(byLeague.get(m.leagueName) ?? []), m]);
+  const time = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
+  const fs = matches.length > 8 ? 36 : 46;
+  const rows = [...byLeague].map(([lg, ms]) => `<div class="lg">${upper(lg)}</div>` + ms.map((m) =>
+    `<div class="row"><div class="c" style="font-weight:700;font-size:${fs}px;text-align:right">${esc(m.home.name)}</div><div class="pill" style="text-align:center;font-size:36px">${time(m.kickoff)}</div><div class="c" style="font-weight:700;font-size:${fs}px">${esc(m.away.name)}</div></div>`).join("")).join("");
+  return page(`<div class="bg"></div><div class="content">${top(a, "MATCH DAY", dateLabel)}
+<div class="c" style="margin-top:40px;font-style:italic;font-weight:900;font-size:112px;line-height:1">TODAY'S <span style="color:#7CE21A">MATCHES</span></div>
+<div style="margin-top:28px;display:flex;flex-direction:column;gap:12px">${rows}<div style="font-weight:600;font-size:22px;color:#C9D1C4;margin-top:4px">Kick-off times: Baghdad (UTC+3)</div></div>
+<div style="margin-top:auto"></div>${foot}</div>`);
+}
+
+export function standingsTemplate(leagueName: string, rows: StandingRow[], a: Assets): string {
+  const r = rows.slice(0, 10).map((s) => `<div style="display:grid;grid-template-columns:60px 70px 1fr 90px 90px 100px;align-items:center;gap:12px;background:rgba(255,255,255,${s.rank <= 4 ? ".1" : ".05"});border-radius:10px;padding:10px 20px;font-size:34px;font-weight:600">
+<div class="c" style="font-weight:800;color:#7CE21A">${s.rank}</div>${crest(a, s.team.id, s.team.short).replace('class="crest"', 'class="crest" style="width:56px;height:56px;font-size:20px;border-width:2px"')}<div class="c" style="font-weight:700;font-size:38px">${esc(s.team.name)}</div><div style="text-align:center">${s.played}</div><div style="text-align:center">${s.goalDiff > 0 ? "+" : ""}${s.goalDiff}</div><div class="c" style="text-align:center;font-weight:800;font-size:40px">${s.points}</div></div>`).join("");
+  return page(`<div class="bg"></div><div class="content">${top(a, leagueName.toUpperCase(), "Top 10")}
+<div class="c" style="margin-top:30px;font-style:italic;font-weight:900;font-size:104px;line-height:1">LEAGUE <span style="color:#7CE21A">TABLE</span></div>
+<div style="margin-top:24px;display:grid;grid-template-columns:60px 70px 1fr 90px 90px 100px;gap:12px;padding:0 20px;font-size:22px;font-weight:700;letter-spacing:2px;color:#C9D1C4"><div>#</div><div></div><div>TEAM</div><div style="text-align:center">P</div><div style="text-align:center">GD</div><div style="text-align:center">PTS</div></div>
+<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">${r}</div><div style="margin-top:auto"></div>${foot}</div>`);
+}
+
+export function leadersTemplate(leagueName: string, title: "TOP SCORERS" | "TOP ASSISTS", rows: LeaderRow[], a: Assets): string {
+  const [w1, w2] = title.split(" ");
+  const r = rows.slice(0, a.photo ? 5 : 8).map((l) => `<div style="display:grid;grid-template-columns:60px 1fr 120px;align-items:center;gap:16px;background:rgba(255,255,255,${l.rank === 1 ? ".12" : ".05"});border-radius:10px;padding:11px 24px">
+<div class="c" style="font-weight:800;font-size:40px;color:#7CE21A">${l.rank}</div><div><div class="c" style="font-weight:700;font-size:42px;line-height:1">${esc(l.player.name)}</div><div style="font-size:24px;color:#C9D1C4;margin-top:4px">${esc(l.team.name)}</div></div><div class="c" style="text-align:right;font-weight:800;font-size:56px">${l.value}</div></div>`).join("");
+  return page(`${background(a)}<div class="content">${top(a, leagueName.toUpperCase(), "This season")}
+<div class="c" style="margin-top:${a.photo ? "auto" : "30px"};font-style:italic;font-weight:900;font-size:104px;line-height:1">${w1} <span style="color:#7CE21A">${w2}</span></div>
+<div style="margin-top:24px;display:flex;flex-direction:column;gap:10px">${r}</div>${a.photo ? "" : '<div style="margin-top:auto"></div>'}${foot}</div>`);
+}
+
+export function newsTemplate(headline: string, source: string, a: Assets, emblem?: string): string {
+  return page(`${background(a)}${emblemFill(a, emblem)}<div class="content">${top(a, "BREAKING NEWS", source)}
+<div style="margin-top:auto"><div class="pill" style="display:inline-block;font-size:34px">NEWS</div>
+<div class="c" style="margin-top:24px;margin-bottom:36px;font-weight:800;font-size:${headline.length > 40 ? 88 : 110}px;line-height:.98">${upper(headline)}</div></div>${foot}</div>`);
+}

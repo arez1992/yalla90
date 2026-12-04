@@ -1,0 +1,28 @@
+// AI designer: checks every rendered image before it is published.
+import type { Env } from "../env";
+import { geminiJson, toBase64 } from "./gemini";
+
+const QA_SYSTEM = `You are the quality checker for "Yalla 90" social media graphics (1080x1350 / 1080x1920).
+Look at the image and the facts. Reject it if ANY of these is true:
+- text is cut off, overlapping, or unreadable
+- a logo or player photo is blurry, pixelated, stretched or badly cropped (face cut off)
+- score, names or minutes in the image differ from the facts
+- the image looks unprofessional
+Be strict: the page must never post an ugly graphic.`;
+
+const QA_SCHEMA = {
+  type: "OBJECT",
+  properties: { ok: { type: "BOOLEAN" }, problems: { type: "ARRAY", items: { type: "STRING" } }, fix: { type: "STRING", enum: ["none", "drop_photo", "skip"] } },
+  required: ["ok", "problems", "fix"],
+};
+
+export interface QaResult { ok: boolean; problems: string[]; fix: "none" | "drop_photo" | "skip" }
+
+export async function checkImage(env: Env, png: ArrayBuffer, facts: string): Promise<QaResult> {
+  return geminiJson<QaResult>(
+    env,
+    QA_SYSTEM,
+    [{ inline_data: { mime_type: "image/png", data: toBase64(png) } }, { text: `Facts:\n${facts}` }],
+    QA_SCHEMA,
+  );
+}

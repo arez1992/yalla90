@@ -1,0 +1,85 @@
+// AI designer's image library: team logos and player photos, cached in R2 and listed in D1.
+// Player photos come only from free, licensed sources (Wikipedia/Wikimedia Commons, or your football API),
+// never from social media or news sites.
+import type { Env } from "../env";
+import type { Player, Team } from "../types";
+import { toBase64 } from "../ai/gemini";
+
+const UA = { "User-Agent": "yalla90-bot/1.0 (football news graphics)" };
+const ALLOWED_LICENSES = /^(cc0|cc by(-sa)?( \d\.\d)?|public domain|pd)/i;
+
+interface AssetRow { id: string; r2_key: string | null; width: number | null }
+
+async function cached(env: Env, id: string): Promise<AssetRow | null> {
+  return env.DB.prepare("SELECT id, r2_key, width FROM assets WHERE id = ? AND checked_at > datetime('now', '-30 days')").bind(id).first<AssetRow>();
+}
+
+async function store(env: Env, id: string, kind: string, url: string | null, width: number | null, height: number | null, source: string, credit: string) {
+  let key: string | null = null;
+  if (url) {
+    const res = await fetch(url, { headers: UA });
+    if (res.ok) {
+      key = `${kind}/${encodeURIComponent(id)}`;
+      await env.MEDIA.put(key, res.body, { httpMetadata: { contentType: res.headers.get("content-type") ?? "image/png" } });
+    }
+  }
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO assets (id, kind, r2_key, width, height, source, credit, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))",
+  ).bind(id, kind, key, width, height, source, credit).run();
+  return key;
+}
+
+export async function dataUri(env: Env, key: string | null | undefined): Promise<string | undefined> {
+  if (!key) return undefined;
+  const obj = await env.MEDIA.get(key);
+  if (!obj) return undefined;
+  return `data:${obj.httpMetadata?.contentType ?? "image/png"};base64,${toBase64(await obj.arrayBuffer())}`;
+}
+
+export async function teamLogo(env: Env, team: Team): Promise<string | undefined> {
+  const id = `team:${team.id}`;
+  const hit = await cached(env, id);
+  const key = hit ? hit.r2_key : team.logo ? await store(env, id, "logo", team.logo, null, null, "football-api", "") : null;
+  return dataUri(env, key);
+}
+
+export async function brandLogo(env: Env): Promise<string> {
+  return (await dataUri(env, "brand/yalla90-logo.png")) ?? "";
+}
+
+/** Largest licensed photo of the player, or undefined if none is big enough (then the template uses no photo). */
+export async function playerPhoto(env: Env, player: Player, teamName: string): Promise<string | undefined> {
+  const id = `player:${player.id ?? player.name.toLowerCase()}`;
+  const min = Number(env.MIN_PHOTO_WIDTH || 1080);
+  const hit = await cached(env, id);
+  if (hit) return hit.r2_key && (hit.width ?? 0) >= min ? dataUri(env, hit.r2_key) : undefined;
+
+  const found = await findWikimediaPhoto(player.name, teamName);
+  if (found && found.width >= min) {
+    return dataUri(env, await store(env, id, "player", found.url, found.width, found.height, "wikimedia", found.credit));
+  }
+  await store(env, id, "player", null, found?.width ?? null, found?.height ?? null, "wikimedia", "");
+  return undefined;
+}
+
+async function findWikimediaPhoto(name: string, team: string) {
+  const q = new URL("https://en.wikipedia.org/w/api.php");
+  q.search = new URLSearchParams({
+    action: "query", format: "json", generator: "search", gsrsearch: `${name} footballer ${team}`, gsrlimit: "1",
+    prop: "pageimages", piprop: "original|name",
+  }).toString();
+  const res = await fetch(q, { headers: UA });
+  if (!res.ok) return null;
+  const page: any = Object.values((await res.json<any>())?.query?.pages ?? {})[0];
+  if (!page?.original || !page?.pageimage) return null;
+
+  // Check the licence on Commons before using it.
+  const info = new URL("https://commons.wikimedia.org/w/api.php");
+  info.search = new URLSearchParams({ action: "query", format: "json", titles: `File:${page.pageimage}`, prop: "imageinfo", iiprop: "extmetadata" }).toString();
+  const meta: any = Object.values((await (await fetch(info, { headers: UA })).json<any>())?.query?.pages ?? {})[0];
+  const ext = meta?.imageinfo?.[0]?.extmetadata ?? {};
+  const licence: string = ext.LicenseShortName?.value ?? "";
+  if (!ALLOWED_LICENSES.test(licence)) return null;
+  const artist = String(ext.Artist?.value ?? "").replace(/<[^>]+>/g, "").trim();
+  return { url: page.original.source as string, width: page.original.width as number, height: page.original.height as number, credit: `${artist} / ${licence}` };
+}
