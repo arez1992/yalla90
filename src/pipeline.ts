@@ -108,6 +108,12 @@ async function processPost(env: Env, p: PostRow) {
     await mark("captions (Gemini)");
     const cap = await captions;
     await mark("publish");
+    // Goal filter: a goal with a doubtful score, or found too late, is kept for the dashboard instead of auto-publishing.
+    const problem = p.kind === "goal" ? await goalProblem(env, p.id, p.key, data) : null;
+    if (problem) {
+      await setStatus(env, p.id, "held", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: problem, error: null, video_key: videoKey });
+      return;
+    }
     await setStatus(env, p.id, "ready", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: note || null, error: null, video_key: videoKey });
 
     if (env.AUTO_PUBLISH === "true") {
@@ -123,6 +129,44 @@ async function processPost(env: Env, p: PostRow) {
     const retry = p.attempts + 1 < 3;
     await setStatus(env, p.id, retry ? "queued" : "failed", { error: `${stage}: ${String(e)}`.slice(0, 500) });
   }
+}
+
+/**
+ * Checks a goal post against the other goal posts of the same match. Returns the reason to hold it, or null.
+ * - the scoring side must have at least 1 goal in the score;
+ * - no other goal post of this match may show the same score;
+ * - scores must go up with the minute (an earlier goal cannot show a higher total);
+ * - a goal found more than 20 minutes after it happened is held (out of date for the feed).
+ */
+async function goalProblem(env: Env, id: number, key: string, data: any): Promise<string | null> {
+  const m = data?.match, ev = data?.event;
+  if (!m || !ev) return null;
+  const h = Number(m.homeGoals), a = Number(m.awayGoals);
+  if (!Number.isFinite(h) || !Number.isFinite(a)) return "score missing";
+  if ((ev.team === "away" ? a : h) < 1) return `score ${h}-${a} does not count this goal for the scoring side`;
+  const matchId = String(m.id ?? ev.matchId ?? "");
+  const { results } = await env.DB.prepare(
+    "SELECT id, data FROM posts WHERE kind = 'goal' AND id <> ? AND key LIKE ? AND status NOT IN ('stopped','failed') AND created_at > now() - interval '1 day'",
+  ).bind(id, `goal:${matchId}:%`).all<{ id: number; data: string }>();
+  for (const o of results) {
+    try {
+      const d = JSON.parse(o.data);
+      const oh = Number(d.match?.homeGoals), oa = Number(d.match?.awayGoals), om = Number(d.event?.minute ?? 0);
+      if (oh === h && oa === a) return `same score ${h}-${a} as post #${o.id}`;
+      const min = Number(ev.minute ?? 0);
+      if (om < min && oh + oa >= h + a) return `post #${o.id} (minute ${om}) already shows ${oh}-${oa}`;
+      if (om > min && oh + oa <= h + a) return `post #${o.id} (minute ${om}) shows ${oh}-${oa}, not later than this one`;
+    } catch { /* ignore unreadable rows */ }
+  }
+  const kick = Date.parse(m.kickoff);
+  const minute = Number(ev.minute ?? 0);
+  if (Number.isFinite(kick) && minute > 0) {
+    const happened = kick + (minute + (minute > 45 ? 17 : 0)) * 60e3;
+    const late = (Date.now() - happened) / 60e3;
+    if (late > 20) return `found ${Math.round(late)} minutes after the goal: check before posting`;
+  }
+  void key;
+  return null;
 }
 
 /** The template chosen for this post, else the newest active template for its kind, else the built-in design. */

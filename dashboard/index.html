@@ -105,7 +105,7 @@ const LEAGUES = [
 ];
 const DEFAULTS = { leagues: "39,140,78,135,61,2,3,848", sportapi_leagues: "17,8,35,23,34,7,679,17015", platforms: "facebook,instagram,tiktok", live_poll_minutes: "3",
   club_accounts: "fcbarcelona,realmadrid,atleticodemadrid,manchesterunited,liverpoolfc,chelseafc,arsenal,mancity,spursofficial,fcbayern,bvb09,juventus,acmilan,inter,officialsscnapoli,psg", news_feeds: "" };
-const STATUS = { queued: "لە ڕیزدایە", rendering: "دروست دەکرێت", ready: "ئامادەیە", approved: "پەسەندکراوە", publishing: "بڵاو دەکرێتەوە", published: "بڵاوکراوە", failed: "شکستی هێنا", stopped: "ڕاگیراوە" };
+const STATUS = { queued: "لە ڕیزدایە", rendering: "دروست دەکرێت", ready: "ئامادەیە", approved: "پەسەندکراوە", publishing: "بڵاو دەکرێتەوە", published: "بڵاوکراوە", failed: "شکستی هێنا", stopped: "ڕاگیراوە", held: "پێویستی بە پشکنینە" };
 const KIND = { lineups: "پێکهاتەی یاریزانان", fixtures: "یارییەکانی ڕۆژ", goal: "گۆڵ", fulltime: "کۆتایی یاری", standings: "ڕیزبەندی", scorers: "گۆڵکەران", assists: "دروستکەرانی گۆڵ", news: "هەواڵ" };
 
 let neon = null, filter = "all", posts = [], state = {}, templates = [], logoUrl = "", ai = null;
@@ -130,7 +130,7 @@ async function loadState() {
 
 // ---------- posts ----------
 function renderFilters() {
-  const f = [["all", "هەمووی"], ["ready", "ئامادە"], ["published", "بڵاوکراوە"], ["queued", "لە ڕیزدا"], ["failed", "شکستخواردوو"], ["stopped", "ڕاگیراو"]];
+  const f = [["all", "هەمووی"], ["ready", "ئامادە"], ["published", "بڵاوکراوە"], ["queued", "لە ڕیزدا"], ["held", "بۆ پشکنین"], ["failed", "شکستخواردوو"], ["stopped", "ڕاگیراو"]];
   $("#filters").innerHTML = f.map(([k, t]) => `<button data-f="${k}" class="${filter === k ? "on" : ""}">${t}</button>`).join("") + `<button id="reload">↻ نوێکردنەوە</button><button data-req="fixtures">⚽ یارییەکانی ئەمڕۆ ئێستا</button><button data-req="news">📰 هەواڵ ئێستا</button>`;
 }
 async function loadPosts() {
@@ -154,8 +154,8 @@ function renderPosts() {
         ${p.error && !String(p.error).startsWith("[progress]") ? `<div class="err">${esc(p.error)}</div>` : ""}
         ${p.quality_note ? `<div class="hint">${esc(p.quality_note)}</div>` : ""}
         <div class="acts">
-          ${p.status === "ready" ? `<button class="pri" data-a="approve">بڵاوی بکەرەوە</button>` : ""}
-          ${["queued", "ready", "approved"].includes(p.status) ? `<button class="warn" data-a="stop">ڕایبگرە</button>` : ""}
+          ${["ready", "held"].includes(p.status) ? `<button class="pri" data-a="approve">بڵاوی بکەرەوە</button>` : ""}
+          ${["queued", "ready", "held", "approved"].includes(p.status) ? `<button class="warn" data-a="stop">ڕایبگرە</button>` : ""}
           ${p.video_key ? `<button data-a="video">▶ ڤیدیۆ</button>` : ""}
           <button data-a="regen">دروستکردنەوە</button>
           ${p.caption_ku ? `<button data-a="edit">دەستکاری کاپشن</button>` : ""}
@@ -197,8 +197,8 @@ async function act(id, a, btn) {
   if (a === "regen" && p.status === "published" && !(await ask("ئەم پۆستە پێشتر بڵاوکراوەتەوە. دروستکردنەوەی دەبێتە هۆی بڵاوکردنەوەیەکی تر ئەگەر بڵاوکردنەوە هەڵکرابێت. بەردەوام بم؟"))) return;
   if (a === "approve" && !(await ask("ئەم پۆستە لە فەیسبووک، ئینستاگرام و تیکتۆک بڵاو دەکرێتەوە (لە run‌ـی داهاتوودا). دڵنیایت؟"))) return;
   const q = {
-    approve: `UPDATE posts SET status = 'approved', updated_at = now() WHERE id = ${id} AND status = 'ready'`,
-    stop: `UPDATE posts SET status = 'stopped', updated_at = now() WHERE id = ${id} AND status IN ('queued','ready','approved')`,
+    approve: `UPDATE posts SET status = 'approved', updated_at = now() WHERE id = ${id} AND status IN ('ready','held')`,
+    stop: `UPDATE posts SET status = 'stopped', updated_at = now() WHERE id = ${id} AND status IN ('queued','ready','held','approved')`,
     regen: `UPDATE posts SET status = 'queued', attempts = 0, error = NULL, image_key = NULL, caption_ku = NULL, caption_ar = NULL, caption_en = NULL, hashtags = NULL, quality_note = NULL, results = NULL, template_id = ${tplId === null ? "NULL" : Number(tplId)}, publish_at = now(), updated_at = now() WHERE id = ${id}`,
   }[a];
   btn.disabled = true;
