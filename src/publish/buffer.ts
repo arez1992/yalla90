@@ -61,3 +61,11 @@ export async function bufferChannels(env: Env) {
   }
   return out;
 }
+
+/** Views, likes, comments, shares of a Buffer post (needs a personal API key). Names in lower case. */
+export async function bufferPostMetrics(env: Env, id: string): Promise<Record<string, number>> {
+  const d = await gql(env, `query { post(input: { id: ${JSON.stringify(id)} }) { metrics { name value } } }`);
+  const out: Record<string, number> = {};
+  for (const m of d?.post?.metrics ?? []) out[String(m.name).toLowerCase()] = Number(m.value) || 0;
+  return out;
+}

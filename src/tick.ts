@@ -8,6 +8,7 @@ const { processQueue } = await import("./pipeline");
 const { lineupsJob, matchesNeedingLineups } = await import("./live/lineups");
 const { previewJob } = await import("./live/preview");
 const { potmJob } = await import("./live/potm");
+const { statsJob } = await import("./stats");
 const { quotaUsedUp } = await import("./sources/football");
 const { getState, setState, writeSummary } = await import("./state");
 const { applySettings } = await import("./settings");
@@ -77,6 +78,11 @@ async function scheduled() {
   }
   if (hour >= (env.NEWS_ROUNDUP_HOUR ? Number(env.NEWS_ROUNDUP_HOUR) : 14) && (await getState(env, "news_roundup")) !== today) {
     if (await step("news roundup", () => newsRoundup(env))) await setState(env, "news_roundup", today);
+  }
+  // Analytics for the dashboard, every 3 hours.
+  if (Date.now() - Number((await getState(env, "stats")) ?? 0) >= 3 * 3600e3) {
+    await setState(env, "stats", String(Date.now()));
+    await step("stats", () => statsJob(env));
   }
   // Match previews, a few hours before the day's biggest matches.
   if (!(await quotaUsedUp(env))) await step("previews", () => previewJob(env));

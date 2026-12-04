@@ -12,7 +12,7 @@ export interface PublishResult { platform: Platform; ok: boolean; id?: string; e
 
 const GRAPH = "https://graph.facebook.com/v27.0";
 
-async function graph(env: Env, path: string, params: Record<string, string> | FormData, method: "GET" | "POST" = "POST") {
+export async function graph(env: Env, path: string, params: Record<string, string> | FormData, method: "GET" | "POST" = "POST") {
   const isForm = params instanceof FormData;
   const url = method === "GET" ? `${GRAPH}${path}?${new URLSearchParams(params as Record<string, string>)}` : `${GRAPH}${path}`;
   const res = await fetch(url, {
@@ -25,7 +25,7 @@ async function graph(env: Env, path: string, params: Record<string, string> | Fo
   return json;
 }
 
-async function pageId(env: Env): Promise<string> {
+export async function pageId(env: Env): Promise<string> {
   if (env.FACEBOOK_PAGE_ID) return env.FACEBOOK_PAGE_ID;
   return (await graph(env, "/me", { fields: "id" }, "GET")).id;
 }

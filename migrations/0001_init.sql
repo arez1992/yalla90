@@ -103,3 +103,7 @@ CREATE TABLE IF NOT EXISTS glossary (
   ku TEXT, ar TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Analytics: daily follower counts per platform, and per-post views/likes/comments/shares (JSON in posts.metrics).
+CREATE TABLE IF NOT EXISTS account_stats (day text NOT NULL, platform text NOT NULL, followers integer, media integer, updated_at timestamptz DEFAULT now(), PRIMARY KEY (day, platform));
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS metrics text, ADD COLUMN IF NOT EXISTS metrics_at timestamptz;

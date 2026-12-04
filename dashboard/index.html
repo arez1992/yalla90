@@ -67,6 +67,12 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
 select{font:inherit;font-size:16px;min-height:44px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 .sched{display:flex;flex-direction:column;gap:8px}.sched label{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
 .sched span{display:flex;align-items:center;gap:6px}.sched input{width:90px}.sched select{width:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.kpi h3{margin:0;font-size:15px;color:var(--mute)}.kpi .big{font-size:34px;font-weight:800;margin:4px 0;font-variant-numeric:tabular-nums}
+.kpi .d{font-size:14px;font-weight:700}.kpi .d.up{color:var(--gd)}.kpi .d.down{color:var(--red)}
+.kpi svg{width:100%;height:56px;margin-top:8px}.kpi .rows{font-size:14px;color:var(--mute);margin-top:6px;line-height:1.7}
+.stbl{width:100%;border-collapse:collapse;font-size:14px}.stbl th,.stbl td{padding:8px;border-bottom:1px solid var(--line);text-align:start}.stbl td.n{font-variant-numeric:tabular-nums;direction:ltr;text-align:end}
 .badge{font-size:13px;font-weight:700;color:var(--gd)}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -74,7 +80,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px;border-radius:10p
 <body>
 <header>
   <div class="brand"><h1>YALLA <b>90</b> · داشبۆرد</h1><span class="state" id="state">پەیوەست دەبێت بە Neon…</span></div>
-  <nav id="nav"><a href="#posts">پۆستەکان</a><a href="#templates">تێمپلەیتەکان</a><a href="#learn">فێربوون</a><a href="#settings">ڕێکخستنەکان</a><a href="#keys">کلیلەکانی API</a></nav>
+  <nav id="nav"><a href="#posts">پۆستەکان</a><a href="#templates">تێمپلەیتەکان</a><a href="#stats">ئامار</a><a href="#learn">فێربوون</a><a href="#settings">ڕێکخستنەکان</a><a href="#keys">کلیلەکانی API</a></nav>
 </header>
 <main>
   <section id="v-posts">
@@ -82,6 +88,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px;border-radius:10p
     <div class="grid" id="grid"><div class="empty">بار دەبێت…</div></div>
   </section>
   <section id="v-templates" hidden><div id="tpl"></div></section>
+  <section id="v-stats" hidden><div class="form" id="stats" style="max-width:1000px"></div></section>
   <section id="v-learn" hidden><div class="form" id="learn" style="max-width:900px"></div></section>
   <section id="v-settings" hidden><div class="form" id="form"></div></section>
   <section id="v-keys" hidden><div class="form" id="keys"></div></section>
@@ -345,6 +352,52 @@ Keep text readable: text vs bg contrast at least 7:1, and accent must stand out 
 }
 
 // ---------- learning ----------
+const fmt = (n) => n == null ? "–" : Number(n).toLocaleString("en-US");
+async function renderStats() {
+  const box = $("#stats");
+  if (!neon) { box.innerHTML = `<div class="empty">Neon پەیوەست نییە.</div>`; return; }
+  box.innerHTML = `<p class="hint">باردەکرێت…</p>`;
+  let acc = [], posts = [];
+  try {
+    acc = await sql("SELECT day, platform, followers FROM account_stats WHERE day >= to_char(now() - interval '30 days', 'YYYY-MM-DD') ORDER BY day");
+    posts = await sql("SELECT id, kind, metrics, to_char(created_at AT TIME ZONE 'Asia/Baghdad', 'MM-DD HH24:MI') AS at, created_at > now() - interval '7 days' AS week FROM posts WHERE metrics IS NOT NULL AND created_at > now() - interval '30 days' ORDER BY id DESC");
+  } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  const P = { facebook: "فەیسبووک", instagram: "ئینستاگرام", tiktok: "تیک تۆک" };
+  for (const p of posts) { try { p.m = JSON.parse(p.metrics); } catch { p.m = {}; } }
+  const sum = (pl, k, onlyWeek) => posts.filter((p) => !onlyWeek || p.week).reduce((a, p) => a + Number(p.m?.[pl]?.[k] ?? 0), 0);
+  const spark = (vals) => {
+    if (vals.length < 2) return "";
+    const lo = Math.min(...vals), hi = Math.max(...vals), w = 300, h = 56;
+    const pts = vals.map((v, i) => `${(i / (vals.length - 1) * w).toFixed(1)},${(h - 4 - (hi === lo ? .5 : (v - lo) / (hi - lo)) * (h - 8)).toFixed(1)}`).join(" ");
+    return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--gd)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`;
+  };
+  const card = (pl) => {
+    const rows = acc.filter((r) => r.platform === pl && r.followers != null);
+    const now = rows.at(-1)?.followers, wk = rows.find((r) => r.day >= new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10))?.followers;
+    const diff = now != null && wk != null ? now - wk : null;
+    return `<div class="kpi"><h3>${P[pl]}</h3>
+      <div class="big">${pl === "tiktok" ? fmt(sum(pl, "views", true)) : fmt(now)}</div>
+      <div class="hint">${pl === "tiktok" ? "بینین لە ٧ ڕۆژدا (ژمارەی فۆڵۆوەر لە Buffer نییە)" : "فۆڵۆوەر"}</div>
+      ${diff != null ? `<div class="d ${diff >= 0 ? "up" : "down"}">${diff >= 0 ? "+" : ""}${fmt(diff)} لە ٧ ڕۆژدا</div>` : ""}
+      ${pl === "tiktok" ? "" : spark(rows.map((r) => Number(r.followers)))}
+      <div class="rows">٧ ڕۆژ: ${fmt(sum(pl, "views", true))} بینین · ${fmt(sum(pl, "likes", true))} لایک · ${fmt(sum(pl, "comments", true))} کۆمێنت · ${fmt(sum(pl, "shares", true))} شێر</div></div>`;
+  };
+  const total = (p) => ["facebook", "instagram", "tiktok"].reduce((a, pl) => a + Number(p.m?.[pl]?.views ?? 0), 0);
+  const top = [...posts].filter((p) => p.week).sort((a, b) => total(b) - total(a)).slice(0, 10);
+  const kinds = {};
+  for (const p of posts) { (kinds[p.kind] ??= []).push(total(p)); }
+  const byKind = Object.entries(kinds).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length, v.length]).sort((a, b) => b[1] - a[1]);
+  const cell = (p, pl) => `<td class="n">${fmt(p.m?.[pl]?.views)}</td>`;
+  box.innerHTML = `<div><h2>گەشەی ئەکاونتەکان</h2><p class="hint">هەر ٣ کاتژمێر جارێک نوێ دەبێتەوە.${acc.length ? "" : " هێشتا هیچ ئامارێک کۆ نەکراوەتەوە، دوای یەکەم ڕاکردن دەردەکەوێت."}</p></div>
+    <div class="kpis">${card("facebook")}${card("instagram")}${card("tiktok")}</div>
+    <div><h2>باشترین پۆستەکانی ئەم هەفتەیە</h2>
+    <table class="stbl"><thead><tr><th>#</th><th>جۆر</th><th>کات</th><th>فەیسبووک</th><th>ئینستاگرام</th><th>تیک تۆک</th><th>کۆ</th></tr></thead><tbody>
+    ${top.map((p) => `<tr><td>${Number(p.id)}</td><td>${esc(KIND[p.kind] || p.kind)}</td><td class="n">${esc(p.at)}</td>${cell(p, "facebook")}${cell(p, "instagram")}${cell(p, "tiktok")}<td class="n"><b>${fmt(total(p))}</b></td></tr>`).join("") || `<tr><td colspan="7" class="hint">هێشتا نییە.</td></tr>`}</tbody></table></div>
+    <div><h2>کام جۆری پۆست باشترە؟</h2><p class="hint">تێکڕای بینین بۆ هەر پۆستێک، لە ٣٠ ڕۆژی ڕابردوودا.</p>
+    <table class="stbl"><thead><tr><th>جۆر</th><th>تێکڕای بینین</th><th>ژمارەی پۆست</th></tr></thead><tbody>
+    ${byKind.map(([k, avg, n]) => `<tr><td>${esc(KIND[k] || k)}</td><td class="n">${fmt(Math.round(avg))}</td><td class="n">${n}</td></tr>`).join("") || `<tr><td colspan="3" class="hint">هێشتا نییە.</td></tr>`}</tbody></table></div>`;
+}
+
 async function renderLearn() {
   const box = $("#learn");
   if (!neon) { box.innerHTML = `<div class="empty">Neon پەیوەست نییە.</div>`; return; }
@@ -498,12 +551,13 @@ function renderKeys() {
 
 // ---------- routing ----------
 function route() {
-  const v = ["posts", "templates", "learn", "settings", "keys"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "posts";
-  for (const s of ["posts", "templates", "learn", "settings", "keys"]) $("#v-" + s).hidden = s !== v;
+  const v = ["posts", "templates", "stats", "learn", "settings", "keys"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "posts";
+  for (const s of ["posts", "templates", "stats", "learn", "settings", "keys"]) $("#v-" + s).hidden = s !== v;
   for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + v);
   if (v === "settings") renderSettings();
   if (v === "templates") renderTemplates();
   if (v === "learn") renderLearn();
+  if (v === "stats") renderStats();
   if (v === "keys") renderKeys();
 }
 window.addEventListener("hashchange", route);
