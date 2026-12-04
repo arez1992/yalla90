@@ -14,7 +14,7 @@ export async function geminiJson<T>(env: Env, system: string, parts: Part[], sch
     }),
   });
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
-  const body = await res.json<any>();
+  const body = ((await res.json()) as any);
   const text = body?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
   return JSON.parse(text) as T;
 }

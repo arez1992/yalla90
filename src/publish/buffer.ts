@@ -11,7 +11,7 @@ async function gql(env: Env, query: string, variables: Record<string, unknown> =
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.BUFFER_API_KEY}` },
     body: JSON.stringify({ query, variables }),
   });
-  const body = await res.json<any>();
+  const body = ((await res.json()) as any);
   if (!res.ok || body.errors?.length) throw new Error(`Buffer: ${body.errors?.[0]?.message ?? res.status}`);
   return body.data;
 }
@@ -23,7 +23,7 @@ async function uploadImage(env: Env, imageUrl: string): Promise<string> {
     body: JSON.stringify({ url: imageUrl, metadata: { name: imageUrl.split("/").pop() ?? "post.jpg", organizationId: env.BUFFER_ORG_ID } }),
   });
   if (res.status === 422) throw new Error("Buffer could not download the image");
-  const asset = await res.json<any>();
+  const asset = ((await res.json()) as any);
   if (!res.ok || !asset.id) throw new Error(`Buffer upload: ${res.status}`);
   if (res.status === 202) await waitReady(env, asset.id);
   return asset.id;

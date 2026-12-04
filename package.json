@@ -2,19 +2,21 @@
   "name": "yalla90",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22" },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "start": "node --env-file=.env --import tsx src/server.ts",
+    "job": "node --env-file=.env --import tsx src/cli.ts",
     "typecheck": "tsc --noEmit",
-    "db:migrate:local": "wrangler d1 migrations apply yalla90 --local",
-    "db:migrate:remote": "wrangler d1 migrations apply yalla90 --remote"
+    "setup:browser": "playwright-core install --with-deps chromium"
   },
   "dependencies": {
-    "@cloudflare/puppeteer": "^2.0.1"
+    "better-sqlite3": "^13.2.0",
+    "playwright-core": "^1.65.2",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261202.1",
-    "typescript": "^7.0.2",
-    "wrangler": "^4.171.0"
+    "@types/better-sqlite3": "^7.6.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
   }
 }

@@ -10,7 +10,7 @@ import { publish } from "./publish/social";
 
 interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number }
 
-const MAX_PER_RUN = 1; // Workers Free plan: 1 new browser every 20 s and 10 browser-minutes a day.
+const MAX_PER_RUN = 3; // posts finished per minute
 
 export async function processQueue(env: Env) {
   const { results } = await env.DB.prepare(

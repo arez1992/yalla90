@@ -1,5 +1,4 @@
-// Football data from API-Football (v3.football.api-sports.io), the same provider and key
-// (API_FOOTBALL_KEY) your existing yalla90-automation Worker uses.
+// Football data from API-Football (v3.football.api-sports.io).
 // Watch the daily request quota: the live watcher makes 1 call per poll while matches are on,
 // plus 1 events call only when a score changes.
 import type { Env } from "../env";
@@ -13,7 +12,7 @@ async function get(env: Env, path: string, params: Record<string, string>): Prom
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const res = await fetch(url, { headers: { "x-apisports-key": env.API_FOOTBALL_KEY } });
   if (!res.ok) throw new Error(`API-Football ${path}: ${res.status}`);
-  const body = await res.json<any>();
+  const body = ((await res.json()) as any);
   const errs = body.errors && (Array.isArray(body.errors) ? body.errors : Object.values(body.errors));
   if (errs?.length) throw new Error(`API-Football ${path}: ${JSON.stringify(body.errors)}`);
   return body.response ?? [];
@@ -104,7 +103,7 @@ function mapMatch(r: any): Match {
     id: String(r.fixture.id),
     league: String(r.league.id),
     leagueName: r.league.name,
-    round: r.league.round,
+    round: String(r.league.round ?? "").replace(/^Regular Season - (\d+)$/, "Matchday $1"),
     venue: r.fixture.venue?.name ?? undefined,
     kickoff: new Date(r.fixture.date).toISOString(),
     status: STATUS[r.fixture.status?.short] ?? "scheduled",

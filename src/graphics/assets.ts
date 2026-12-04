@@ -1,9 +1,11 @@
-// AI designer's image library: team logos and player photos, cached in R2 and listed in D1.
-// Player photos come only from free, licensed sources (Wikipedia/Wikimedia Commons, or your football API),
+// AI designer's image library: team logos and player photos, cached on disk (data/media) and listed in SQLite.
+// Player photos come only from free, licensed sources (Wikipedia/Wikimedia Commons),
 // never from social media or news sites.
 import type { Env } from "../env";
 import type { Player, Team } from "../types";
-import LOGO from "./logo.png";
+import { readFileSync } from "node:fs";
+
+const LOGO = readFileSync(new URL("./logo.png", import.meta.url));
 
 const UA = { "User-Agent": "yalla90-bot/1.0 (football news graphics)" };
 const ALLOWED_LICENSES = /^(cc0|cc by(-sa)?( \d\.\d)?|public domain|pd)/i;
@@ -29,11 +31,12 @@ async function store(env: Env, id: string, kind: string, url: string | null, wid
   return key;
 }
 
-/** Public URL of a stored image. The renderer's browser downloads it itself, which costs this Worker no CPU time
- *  (important on the Workers Free plan's 10 ms CPU limit). */
+/** Stored image as a data: URI, so the renderer needs no network access to our own files. */
 export async function dataUri(env: Env, key: string | null | undefined): Promise<string | undefined> {
   if (!key) return undefined;
-  return `${env.PUBLIC_URL.replace(/\/$/, "")}/media/${key}`;
+  const obj = await env.MEDIA.get(key);
+  if (!obj) return undefined;
+  return `data:${obj.httpMetadata.contentType};base64,${obj.body.toString("base64")}`;
 }
 
 export async function teamLogo(env: Env, team: Team): Promise<string | undefined> {
@@ -43,8 +46,8 @@ export async function teamLogo(env: Env, team: Team): Promise<string | undefined
   return dataUri(env, key);
 }
 
-export async function brandLogo(env: Env): Promise<string> {
-  return `${env.PUBLIC_URL.replace(/\/$/, "")}/media/brand/logo.png`;
+export async function brandLogo(_env: Env): Promise<string> {
+  return `data:image/png;base64,${LOGO.toString("base64")}`;
 }
 
 export const BUNDLED_LOGO = LOGO;
@@ -72,13 +75,13 @@ async function findWikimediaPhoto(name: string, team: string) {
   }).toString();
   const res = await fetch(q, { headers: UA });
   if (!res.ok) return null;
-  const page: any = Object.values((await res.json<any>())?.query?.pages ?? {})[0];
+  const page: any = Object.values((((await res.json()) as any))?.query?.pages ?? {})[0];
   if (!page?.original || !page?.pageimage) return null;
 
   // Check the licence on Commons before using it.
   const info = new URL("https://commons.wikimedia.org/w/api.php");
   info.search = new URLSearchParams({ action: "query", format: "json", titles: `File:${page.pageimage}`, prop: "imageinfo", iiprop: "extmetadata" }).toString();
-  const meta: any = Object.values((await (await fetch(info, { headers: UA })).json<any>())?.query?.pages ?? {})[0];
+  const meta: any = Object.values(((await (await fetch(info, { headers: UA })).json()) as any)?.query?.pages ?? {})[0];
   const ext = meta?.imageinfo?.[0]?.extmetadata ?? {};
   const licence: string = ext.LicenseShortName?.value ?? "";
   if (!ALLOWED_LICENSES.test(licence)) return null;

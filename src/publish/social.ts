@@ -1,5 +1,5 @@
 // Publishing through the Meta Graph API with your existing FACEBOOK_PAGE_ACCESS_TOKEN
-// (same token and Instagram business account as your yalla90-automation Worker).
+// (one Page token works for both the Facebook Page and its linked Instagram account).
 // TikTok goes through Buffer (src/publish/buffer.ts).
 import type { Env } from "../env";
 import { postToTikTok } from "./buffer";
@@ -17,7 +17,7 @@ async function graph(env: Env, path: string, params: Record<string, string>, met
     headers: { Authorization: `Bearer ${env.FACEBOOK_PAGE_ACCESS_TOKEN}`, ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
     body: method === "POST" ? body : undefined,
   });
-  const json = await res.json<any>();
+  const json = ((await res.json()) as any);
   if (!res.ok || json.error) throw new Error(`Graph ${path}: ${json.error?.message ?? res.status}`);
   return json;
 }

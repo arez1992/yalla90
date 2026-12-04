@@ -1,5 +1,5 @@
 // Watches official club Instagram accounts through Meta's Business Discovery API
-// (same method as the yalla90-automation Worker). Only captions and links are read; photos are never reused.
+Only captions and links are read; photos are never reused.
 import type { Env } from "../env";
 import type { NewsItem } from "../types";
 
@@ -12,7 +12,7 @@ export async function clubPosts(env: Env): Promise<NewsItem[]> {
       u.searchParams.set("fields", `business_discovery.username(${user}){username,media.limit(5){id,caption,timestamp,permalink}}`);
       const res = await fetch(u, { headers: { Authorization: `Bearer ${env.FACEBOOK_PAGE_ACCESS_TOKEN}` } });
       if (!res.ok) continue;
-      const media: any[] = (await res.json<any>())?.business_discovery?.media?.data ?? [];
+      const media: any[] = (((await res.json()) as any))?.business_discovery?.media?.data ?? [];
       for (const m of media) {
         if (!m.caption) continue;
         // Only fairly recent posts (last 3 hours).

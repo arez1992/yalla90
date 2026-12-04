@@ -1,7 +1,9 @@
+import type { Db } from "./platform/db";
+import type { Storage } from "./platform/storage";
+
 export interface Env {
-  DB: D1Database;
-  MEDIA: R2Bucket;
-  BROWSER: Fetcher;
+  DB: Db;
+  MEDIA: Storage;
   TIMEZONE: string;
   GEMINI_MODEL: string;
   GEMINI_BASE_URL: string;
@@ -21,5 +23,5 @@ export interface Env {
   AUTO_PUBLISH: string;
   MIN_PHOTO_WIDTH: string;
   PUBLIC_URL: string;
-  DEV_NO_AUTH?: string;
+  ADMIN_PASSWORD: string;
 }
