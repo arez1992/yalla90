@@ -6,6 +6,11 @@ import { Storage } from "./platform/storage";
 import { ensureSchema } from "./schema";
 
 const e = process.env;
+
+// Every web request gives up after 60 s, so one slow service cannot hold up a whole run.
+const realFetch = globalThis.fetch;
+globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+  realFetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(60_000) })) as typeof fetch;
 if (!e.DATABASE_URL) { console.error("DATABASE_URL is missing (the Neon connection string)."); process.exit(1); }
 const db = new Db(e.DATABASE_URL);
 
