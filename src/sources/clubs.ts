@@ -1,5 +1,5 @@
 // Watches official club Instagram accounts through Meta's Business Discovery API
-Only captions and links are read; photos are never reused.
+// Only captions and links are read; photos are never reused.
 import type { Env } from "../env";
 import type { NewsItem } from "../types";
 
