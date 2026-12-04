@@ -29,7 +29,6 @@ async function get(env: Env, path: string, params: Record<string, string>): Prom
     if (JSON.stringify(body.errors).toLowerCase().includes("suspended")) {
       // Stop calling a suspended account for the rest of the day (more calls only make it worse);
       // goals then come from the club accounts.
-      await setState(env, "af_remaining", `${utcDay()}:0`);
       await setState(env, "af_suspended", new Date().toISOString());
       throw new QuotaError();
     }
@@ -51,6 +50,9 @@ export async function requestsLeft(env: Env): Promise<number | null> {
 }
 
 export async function quotaUsedUp(env: Env) {
+  // A suspended account is tried again after 30 minutes (e.g. once a paid plan is active).
+  const sus = await getState(env, "af_suspended");
+  if (sus && Date.now() - Date.parse(sus) < 30 * 60e3) return true;
   const left = await requestsLeft(env);
   return left !== null && left <= 0;
 }
