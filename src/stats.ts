@@ -52,7 +52,14 @@ export async function statsJob(env: Env) {
 async function facebookMetrics(env: Env, id: string): Promise<M> {
   if (id.startsWith("reel:")) {
     const vid = id.slice(5);
-    const ins = await graph(env, `/${vid}/video_insights`, { metric: "fb_reels_total_plays,post_video_likes_by_reaction_type,post_video_social_actions" }, "GET");
+    // Views need the read_insights permission on the Page token; without it, likes and comments only.
+    const basic = async (): Promise<M> => {
+      const v = await graph(env, `/${vid}`, { fields: "likes.summary(true).limit(0),comments.summary(true).limit(0)" }, "GET");
+      return { likes: Number(v.likes?.summary?.total_count ?? 0), comments: Number(v.comments?.summary?.total_count ?? 0) };
+    };
+    let ins: any;
+    try { ins = await graph(env, `/${vid}/video_insights`, { metric: "fb_reels_total_plays,post_video_likes_by_reaction_type,post_video_social_actions" }, "GET"); }
+    catch (e) { if (String(e).includes("read_insights")) return basic(); throw e; }
     const val = (name: string) => (ins.data as any[]).find((x) => x.name === name)?.values?.[0]?.value;
     const reactions = val("post_video_likes_by_reaction_type");
     const social = val("post_video_social_actions") ?? {};
