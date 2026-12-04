@@ -156,7 +156,7 @@ async function postNewGoals(env: Env, m: Match, all: MatchEvent[], from: number)
     const seen = await env.DB.prepare("SELECT 1 FROM seen_events WHERE id = ?").bind(g.id).first();
     if (seen) continue;
     await env.DB.prepare("INSERT INTO seen_events (id, match_id) VALUES (?, ?) ON CONFLICT (id) DO NOTHING").bind(g.id, m.id).run();
-    const ctx = `${g.type === "own_goal" ? "Own goal" : g.type === "penalty" ? "Penalty goal" : "Goal"} by ${g.player.name} (${g.team === "home" ? m.home.name : m.away.name}) in minute ${g.minute}.`
+    const ctx = `${g.type === "own_goal" ? "Own goal" : g.type === "penalty" ? "Penalty goal" : "Goal"} by ${g.player.name} (${g.type === "own_goal" ? `own goal, counts for ${g.team === "home" ? m.home.name : m.away.name}` : g.team === "home" ? m.home.name : m.away.name}) in minute ${g.minute}.`
       + (g.assist ? ` Assist: ${g.assist.name}.` : "")
       + ` Score after this goal: ${m.home.name} ${sc.home}-${sc.away} ${m.away.name}. Competition: ${m.leagueName}.`;
     await enqueue(env, "goal", `goal:${g.id}`, { match: at, event: g }, ctx);
