@@ -10,7 +10,7 @@ export async function geminiJson<T>(env: Env, system: string, parts: Part[], sch
   const [a, b] = opts.lite ? ["gemini-flash-lite-latest", env.GEMINI_MODEL] : [env.GEMINI_MODEL, "gemini-flash-lite-latest"];
   const all = [a, b, a, b].filter((m) => !outOfQuota.has(m));
   const models = all.slice(0, opts.attempts ?? 4);
-  if (!models.length) throw new Error("Gemini: today's free quota is used up");
+  if (!models.length) return openaiFallback<T>(env, system, parts, schema, new Error("Gemini: today's free quota is used up"));
   const timeoutMs = opts.timeoutMs ?? 60_000;
   let last: unknown;
   for (let i = 0; i < models.length; i++) {
@@ -23,7 +23,35 @@ export async function geminiJson<T>(env: Env, system: string, parts: Part[], sch
       if (i < models.length - 1) await new Promise((r) => setTimeout(r, 3000 * (i + 1)));
     }
   }
-  throw last;
+  return openaiFallback<T>(env, system, parts, schema, last);
+}
+
+/**
+ * When Gemini is busy or out of free quota, and an OPENAI_API_KEY is set, OpenAI answers instead (paid, but the
+ * cheapest model costs a few cents a day here). Text only: the image check is skipped rather than paid for.
+ */
+async function openaiFallback<T>(env: Env, system: string, parts: Part[], schema: object, geminiError: unknown): Promise<T> {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key || parts.some((p) => "inline_data" in p)) throw geminiError;
+  const model = process.env.OPENAI_MODEL || "gpt-6-luna";
+  const text = parts.map((p) => ("text" in p ? p.text : "")).join("\n");
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: `${system}\n\nAnswer with one JSON object that follows this schema (Gemini-style schema, types in capitals):\n${JSON.stringify(schema)}` },
+        { role: "user", content: text },
+      ],
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  const body = (await res.json()) as any;
+  if (!res.ok) throw new Error(`OpenAI ${model}: ${body?.error?.message ?? res.status} (after Gemini: ${String(geminiError).slice(0, 120)})`);
+  console.log(`OpenAI ${model} answered (Gemini unavailable)`);
+  return JSON.parse(body.choices?.[0]?.message?.content ?? "{}") as T;
 }
 
 class Busy extends Error {}

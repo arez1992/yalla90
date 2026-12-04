@@ -52,6 +52,7 @@ jobs:
           NEWS_FEEDS: ${{ vars.NEWS_FEEDS }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           MIN_PHOTO_WIDTH: ${{ vars.MIN_PHOTO_WIDTH }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
           CHROME_PATH: /usr/bin/google-chrome
 
       # The system is always on: each run lasts about 5.5 hours, then starts the next one right away.
