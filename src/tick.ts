@@ -43,6 +43,17 @@ async function databaseAwake(): Promise<boolean | null> {
   } catch { return null; }
 }
 
+/** Whether main has moved on since this run started (public repository: no token needed). */
+async function newCodeOnMain(): Promise<boolean> {
+  const repo = process.env.GITHUB_REPOSITORY, sha = process.env.GITHUB_SHA;
+  if (!repo || !sha) return false;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${repo}/commits/main`, { headers: { Accept: "application/vnd.github.sha", "User-Agent": "yalla90" } });
+    const head = r.ok ? (await r.text()).trim() : "";
+    return /^[0-9a-f]{40}$/.test(head) && head !== sha;
+  } catch { return false; }
+}
+
 /** Jobs that run on a clock: fixtures daily, tables on Mondays, news every 14 minutes, cleanup daily. */
 async function scheduled() {
   const now = new Date();
@@ -147,6 +158,8 @@ for (;;) {
     } catch (e) { await step("cycle", () => Promise.reject(e)); live = false; soon = false; userHere = false; }
   }
   if (Date.now() - started > budget) break;
+  // New code pushed to GitHub: end this run so the next one (started by the workflow) uses it.
+  if (due && (await newCodeOnMain())) { console.log("new code on main: restarting"); break; }
   await sleep(30e3);
 }
 
