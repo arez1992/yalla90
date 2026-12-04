@@ -7,6 +7,7 @@ const { activeMatchCount, liveInterval, watchLive } = await import("./live/watch
 const { processQueue } = await import("./pipeline");
 const { lineupsJob, matchesNeedingLineups } = await import("./live/lineups");
 const { previewJob } = await import("./live/preview");
+const { potmJob } = await import("./live/potm");
 const { quotaUsedUp } = await import("./sources/football");
 const { getState, setState, writeSummary } = await import("./state");
 const { applySettings } = await import("./settings");
@@ -79,6 +80,7 @@ async function scheduled() {
   }
   // Match previews, a few hours before the day's biggest matches.
   if (!(await quotaUsedUp(env))) await step("previews", () => previewJob(env));
+  if (!(await quotaUsedUp(env))) await step("player of the match", () => potmJob(env));
   // Daily "WHO AM I?" quiz (default 19:00).
   if (hour >= (env.QUIZ_HOUR ? Number(env.QUIZ_HOUR) : 19) && (await getState(env, "quiz")) !== today) {
     if (await step("quiz", () => quizJob(env))) await setState(env, "quiz", today);

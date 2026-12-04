@@ -164,6 +164,30 @@ export async function prediction(env: Env, fixtureId: string): Promise<Predictio
   };
 }
 
+export interface RatedPlayer {
+  player: { id?: string; name: string; photo?: string }; team: Team; rating: number; minutes: number; position: string;
+  goals: number; assists: number; shots: number; keyPasses: number; dribbles: number; tackles: number; saves: number;
+}
+
+/** Player ratings and stats of a finished fixture (1 request), best first. */
+export async function matchPlayers(env: Env, fixtureId: string): Promise<RatedPlayer[]> {
+  const out: RatedPlayer[] = [];
+  for (const t of await get(env, "/fixtures/players", { fixture: fixtureId })) {
+    for (const p of t.players ?? []) {
+      const s = p.statistics?.[0] ?? {};
+      const rating = Number(s.games?.rating);
+      if (!rating) continue;
+      out.push({
+        player: { id: String(p.player?.id ?? ""), name: p.player?.name ?? "", photo: p.player?.photo }, team: team(t.team), rating,
+        minutes: Number(s.games?.minutes ?? 0), position: String(s.games?.position ?? ""),
+        goals: Number(s.goals?.total ?? 0), assists: Number(s.goals?.assists ?? 0), shots: Number(s.shots?.on ?? 0),
+        keyPasses: Number(s.passes?.key ?? 0), dribbles: Number(s.dribbles?.success ?? 0), tackles: Number(s.tackles?.total ?? 0), saves: Number(s.goals?.saves ?? 0),
+      });
+    }
+  }
+  return out.sort((a, b) => b.rating - a.rating);
+}
+
 // ---- mapping ----
 function team(t: any): Team {
   const name: string = t?.name ?? "";

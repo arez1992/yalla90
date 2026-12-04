@@ -6,6 +6,7 @@ import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, lead
 import { newsRoundupVideo, resultsRoundupVideo, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
 import { previewVideo } from "./graphics/preview";
+import { potmVideo } from "./graphics/potm";
 import { fixturesVideo, fulltimeVideo, leadersVideo, lineupsVideo, newsVideo, standingsVideo, type VideoPage } from "./graphics/videos";
 import { renderPng, saveImage } from "./graphics/render";
 import { goalVideoHtml, recordVideo, VIDEO_SECONDS } from "./graphics/video";
@@ -232,6 +233,12 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
       if (a.photo && a.backdrop?.src === a.photo) a.backdrop = undefined; // shown in the #1 card already
       return leadersVideo(d.leagueName ?? d.league, kind === "scorers" ? "TOP SCORERS" : "TOP ASSISTS", rows, a);
     }
+    case "potm": {
+      const m: Match = d.match, best = d.players[0];
+      const a = await base([m.home, m.away, ...d.players.map((p: any) => p.team)], { teams: [best.team.name] }, best.player.name.split(" ").pop());
+      if (usePhoto) a.photo = await playerPhoto(env, best.player, best.team.name);
+      return potmVideo(m, d.players, a);
+    }
     case "preview": {
       const m: Match = d.match;
       return previewVideo(m, d.prediction, env.TIMEZONE, await base([m.home, m.away], { teams: [m.home.name, m.away.name] }, `${m.home.short} VS ${m.away.short}`));
@@ -314,6 +321,12 @@ async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed
       if (usePhoto && rows[0]) a.photo = await playerPhoto(env, rows[0].player, rows[0].team.name);
       if (!a.photo) Object.assign(a, await back(rows[0] ? [rows[0].team.name] : [], rows[0]?.player.name.split(" ").pop()));
       return leadersTemplate(d.leagueName ?? d.league, kind === "scorers" ? "TOP SCORERS" : "TOP ASSISTS", rows, a);
+    }
+    case "potm": {
+      const m: Match = d.match, best = d.players[0];
+      const a: Assets = { logo, crests: await crests(env, [m.home, m.away, best.team]), ...(await back([best.team.name], best.player.name.split(" ").pop())) };
+      if (usePhoto) a.photo = await playerPhoto(env, best.player, best.team.name);
+      return potmVideo(m, d.players, a, true).html;
     }
     case "preview": {
       const m: Match = d.match;
