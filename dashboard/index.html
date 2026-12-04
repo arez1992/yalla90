@@ -132,7 +132,7 @@ function renderFilters() {
 }
 async function loadPosts() {
   const where = filter === "all" ? "" : `WHERE status = ${lit(filter)}`;
-  posts = await sql(`SELECT id, kind, status, image_key, caption_ku, caption_ar, caption_en, hashtags, left(error, 300) AS error, quality_note, results, to_char(created_at AT TIME ZONE 'Asia/Baghdad', 'YYYY-MM-DD HH24:MI') AS at FROM posts ${where} ORDER BY id DESC LIMIT 40`);
+  posts = await sql(`SELECT id, kind, status, image_key, video_key, caption_ku, caption_ar, caption_en, hashtags, left(error, 300) AS error, quality_note, results, to_char(created_at AT TIME ZONE 'Asia/Baghdad', 'YYYY-MM-DD HH24:MI') AS at FROM posts ${where} ORDER BY id DESC LIMIT 40`);
   renderPosts();
 }
 function links(results) {
@@ -153,6 +153,7 @@ function renderPosts() {
         <div class="acts">
           ${p.status === "ready" ? `<button class="pri" data-a="approve">بڵاوی بکەرەوە</button>` : ""}
           ${["queued", "ready", "approved"].includes(p.status) ? `<button class="warn" data-a="stop">ڕایبگرە</button>` : ""}
+          ${p.video_key ? `<button data-a="video">▶ ڤیدیۆ</button>` : ""}
           <button data-a="regen">دروستکردنەوە</button>
           ${p.caption_ku ? `<button data-a="edit">دەستکاری کاپشن</button>` : ""}
         </div>
@@ -175,6 +176,19 @@ async function loadImage(el) {
 async function act(id, a, btn) {
   const p = posts.find((x) => Number(x.id) === id); if (!p) return;
   if (a === "edit") return editCaption(p);
+  if (a === "video") {
+    btn.disabled = true; btn.textContent = "بار دەبێت…";
+    try {
+      const rows = await sql(`SELECT encode(data, 'base64') AS b FROM files WHERE key = ${lit(p.video_key)}`);
+      if (!rows[0]) { toast("ڤیدیۆکە سڕاوەتەوە."); btn.textContent = "▶ ڤیدیۆ"; return; }
+      const bytes = Uint8Array.from(atob(rows[0].b), (c) => c.charCodeAt(0));
+      const v = document.createElement("video"); v.controls = true; v.autoplay = true; v.playsInline = true; v.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000";
+      v.src = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
+      document.querySelector(`.post[data-id="${id}"] .img`).replaceChildren(v);
+      btn.remove();
+    } catch (e) { toast("هەڵە: " + e.message); btn.disabled = false; btn.textContent = "▶ ڤیدیۆ"; }
+    return;
+  }
   let tplId = null;
   if (a === "regen") { tplId = await pickTemplate(); if (tplId === false) return; }
   if (a === "regen" && p.status === "published" && !(await ask("ئەم پۆستە پێشتر بڵاوکراوەتەوە. دروستکردنەوەی دەبێتە هۆی بڵاوکردنەوەیەکی تر ئەگەر بڵاوکردنەوە هەڵکرابێت. بەردەوام بم؟"))) return;
@@ -339,6 +353,7 @@ function renderSettings() {
       <div class="addrow"><input type="text" id="clubName" dir="ltr" placeholder="instagram.com/… یان ناوی ئەکاونت، بۆ نموونە: alnassr"><button id="clubAdd">+ زیادکردنی یانە</button></div></div>
     <div><h2>سەرچاوەی هەواڵ (RSS)</h2><p class="hint">لینکەکان بە کۆما جیا بکەرەوە، یان بەتاڵی بهێڵەوە.</p><textarea id="feeds" dir="ltr">${esc(s.news_feeds)}</textarea></div>
     <div><h2>خێرایی پشکنینی یاری ڕاستەوخۆ</h2><p class="hint">کەمترین خولەک لە نێوان دوو پشکنیندا (سیستەمەکە خۆی هێواشی دەکات تا داواکارییەکانی API-Football بەشی ڕۆژەکە بکات).</p><input type="number" id="poll" min="1" max="15" value="${esc(s.live_poll_minutes)}"></div>
+    <div><h2>شوێنی هەڵگرتن</h2><p class="hint">${state.storage ? `داتابەیس: ${(Number(state.storage) / 1048576).toFixed(0)} MB لە 512 MB ` : ""}هەموو ڕۆژێک خۆکار پاک دەکرێتەوە: ڤیدیۆ دوای بڵاوکردنەوە یان ٢٤ کاتژمێر، وێنەی پۆست دوای ٣ ڕۆژ، پۆستە کۆنەکان دوای ٣٠ ڕۆژ.</p></div>
     <div><button class="pri" id="save">پاشەکەوتکردنی ڕێکخستنەکان</button> <span class="hint">لە run‌ـی داهاتوودا کار دەکات.</span></div>`;
   $("#tPub").onclick = () => toggle("auto_publish", state.auto_publish === "true" ? "false" : "true");
   $("#tPause").onclick = () => toggle("paused", state.paused === "true" ? "false" : "true");

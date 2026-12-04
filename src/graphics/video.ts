@@ -38,7 +38,7 @@ body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;fo
 .league{text-align:right}.league .a{font-family:'Barlow Condensed';font-weight:800;font-size:38px;letter-spacing:4px;color:#7CE21A}.league .b{font-weight:600;font-size:30px;color:#d5dccf}
 .emblem{position:absolute;left:50%;top:330px;width:560px;height:560px;margin-left:-280px;object-fit:contain;filter:drop-shadow(0 0 80px rgba(124,226,26,.5));animation:emblem 1s 1.1s cubic-bezier(.2,1.4,.4,1) both}
 .goal{position:absolute;left:0;right:0;top:880px;text-align:center;font-family:'Barlow Condensed';font-style:italic;font-weight:900;font-size:${label === "GOAL!" ? 330 : 230}px;line-height:.85;color:#7CE21A;letter-spacing:-6px;text-shadow:0 12px 0 rgba(0,0,0,.35);animation:slam .7s .85s cubic-bezier(.2,1.6,.4,1) both}
-.name{position:absolute;left:60px;right:60px;top:1180px;text-align:center;font-family:'Barlow Condensed';font-weight:800;font-size:${name.length > 18 ? 104 : 132}px;line-height:.95;overflow:hidden}
+.name{position:absolute;left:60px;right:60px;top:1180px;text-align:center;white-space:nowrap;font-family:'Barlow Condensed';font-weight:800;font-size:${name.length > 18 ? 104 : 132}px;line-height:.95;overflow:hidden}
 .name span{display:inline-block;animation:rise .6s 1.9s cubic-bezier(.2,.9,.3,1) both}
 .meta{position:absolute;left:0;right:0;top:1340px;display:flex;justify-content:center;align-items:center;gap:22px;animation:fadeUp .5s 2.4s both}
 .pill{background:#7CE21A;color:#0A0D0A;font-family:'Barlow Condensed';font-weight:800;font-size:54px;padding:4px 28px;border-radius:12px}
@@ -83,7 +83,12 @@ ${Array.from({ length: 28 }, (_, i) => { const ang = (i / 28) * Math.PI * 2, d =
 <div class="team r">${esc(m.away.name)}${crest(m.away.id, m.away.short)}</div></div>
 <div class="foot"><div class="l">YALLA<span>90</span></div><div class="r">Football Never Stops</div></div>
 <div class="flash"></div>
-</div><div class="wipe"></div></body></html>`;
+</div><div class="wipe"></div>
+<script>
+// Long names or wide fonts: shrink the name until it fits on one line.
+document.fonts.ready.then(() => { const n = document.querySelector(".name"), sp = n.querySelector("span");
+  let size = parseFloat(getComputedStyle(n).fontSize); while (sp.scrollWidth > n.clientWidth && size > 50) { size -= 4; n.style.fontSize = size + "px"; } });
+</script></body></html>`;
 }
 
 /** Records an animated page to MP4 (H.264, 30 fps, with a silent audio track so every platform accepts it). */
@@ -93,11 +98,12 @@ export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 3
     const page = await browser.newPage({ viewport: { width, height } });
     await page.setContent(html, { waitUntil: "networkidle", timeout: 30000 });
     await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(100); // let the name fit itself
     const dir = await mkdtemp(join(tmpdir(), "y90v-"));
     const file = join(dir, "out.mp4");
     const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-",
-      "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest",
-      "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", file]);
+      "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest",
+      "-c:v", "libx264", "-preset", "medium", "-crf", "27", "-maxrate", "1500k", "-bufsize", "3000k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", file]);
     let err = "";
     ff.stderr.on("data", (d) => { err += d; });
     const done = new Promise<void>((ok, bad) => ff.on("close", (code) => (code === 0 ? ok() : bad(new Error(`ffmpeg ${code}: ${err}`)))));

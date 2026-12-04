@@ -57,11 +57,30 @@ async function scheduled() {
     await step("news", () => newsJob(env));
   }
   if ((await getState(env, "cleanup")) !== today) {
-    await env.DB.prepare("DELETE FROM files WHERE key LIKE 'posts/%' AND created_at < now() - interval '7 days'").run();
-    await env.DB.prepare("DELETE FROM files WHERE (key LIKE 'player/%' OR key LIKE 'logo/%') AND created_at < now() - interval '60 days'").run();
-    await env.DB.prepare("DELETE FROM assets WHERE checked_at < now() - interval '60 days'").run();
+    await step("cleanup", cleanup);
     await setState(env, "cleanup", today);
   }
+}
+
+/** Daily clean-up so the free database (0.5 GB) never fills up. */
+async function cleanup() {
+  const run = (q: string) => env.DB.prepare(q).run();
+  // Videos: after 24 hours (published ones are deleted right after publishing).
+  await run("DELETE FROM files WHERE key LIKE 'video/%' AND created_at < now() - interval '24 hours'");
+  await run("UPDATE posts SET video_key = NULL WHERE video_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM files f WHERE f.key = posts.video_key)");
+  // Post images: after 3 days.
+  await run("DELETE FROM files WHERE key LIKE 'posts/%' AND created_at < now() - interval '3 days'");
+  // Old records: posts after 30 days, finished matches after 7 days, duplicate-check lists after 30 days.
+  await run("DELETE FROM posts WHERE created_at < now() - interval '30 days' AND status NOT IN ('queued','rendering','publishing')");
+  await run("DELETE FROM matches WHERE status IN ('finished','postponed') AND updated_at < now() - interval '7 days'");
+  await run("DELETE FROM seen_news WHERE created_at < now() - interval '30 days'");
+  await run("DELETE FROM seen_events WHERE created_at < now() - interval '30 days'");
+  // Logos and player photos are fetched again when needed after 60 days.
+  await run("DELETE FROM files WHERE (key LIKE 'player/%' OR key LIKE 'logo/%') AND created_at < now() - interval '60 days'");
+  await run("DELETE FROM assets WHERE checked_at < now() - interval '60 days'");
+  // Size, for the dashboard.
+  const r = await env.DB.prepare("SELECT pg_database_size(current_database())::bigint AS b").first<{ b: string }>();
+  if (r) await setState(env, "storage", String(r.b));
 }
 
 /** "Make it now" buttons in the dashboard (state "request": fixtures | news | tables). */

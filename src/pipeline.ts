@@ -4,6 +4,7 @@ import type { LeaderRow, Match, MatchEvent, StandingRow, Team } from "./types";
 import { brandLogo, playerPhoto, teamLogo } from "./graphics/assets";
 import { fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
 import { renderPng, saveImage } from "./graphics/render";
+import { goalVideoHtml, recordVideo } from "./graphics/video";
 import { checkImage } from "./ai/designer";
 import { joinCaption, writeCaptions } from "./ai/writer";
 import { publish } from "./publish/social";
@@ -24,8 +25,8 @@ export async function processQueue(env: Env) {
 async function publishReady(env: Env) {
   const statuses = env.AUTO_PUBLISH === "true" ? "('approved','ready')" : "('approved')";
   const { results } = await env.DB.prepare(
-    `SELECT id, image_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status IN ${statuses} AND image_key IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id LIMIT ?`,
-  ).bind(MAX_PER_RUN).all<{ id: number; image_key: string; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
+    `SELECT id, image_key, video_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status IN ${statuses} AND image_key IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id LIMIT ?`,
+  ).bind(MAX_PER_RUN).all<{ id: number; image_key: string; video_key: string | null; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
   for (const p of results) {
     const claim = await env.DB.prepare("UPDATE posts SET status = 'publishing', updated_at = now() WHERE id = ? AND status IN ('ready','approved')").bind(p.id).run();
     if (!claim.meta.changes) continue;
@@ -33,9 +34,11 @@ async function publishReady(env: Env) {
       const img = await env.MEDIA.get(p.image_key);
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
-      const results = await publish(env, img.body, caption);
+      const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
+      const results = await publish(env, img.body, caption, vid?.body);
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
+      if (ok) await dropVideo(env, p.id, p.video_key);
     } catch (e) {
       await setStatus(env, p.id, "failed", { error: `publish: ${String(e)}`.slice(0, 500) });
     }
@@ -85,18 +88,31 @@ async function processPost(env: Env, p: PostRow) {
       return;
     }
     const imageKey = await saveImage(env, p.key, png);
+    // Goals also get an animated video (Reels / TikTok). If it fails, the image is used.
+    let video: Buffer | undefined, videoKey: string | null = null;
+    if (p.kind === "goal") {
+      await mark("video");
+      try {
+        const theme = await themeFor(env, p.kind, p.template_id);
+        const vhtml = await goalVideo(env, data);
+        video = await recordVideo(theme ? applyTheme(vhtml, theme) : vhtml);
+        videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
+        await env.MEDIA.put(videoKey, video, { httpMetadata: { contentType: "video/mp4" } });
+      } catch (e) { console.warn(`post ${p.id}: video failed, image only:`, String(e)); video = undefined; videoKey = null; }
+    }
     await mark("captions (Gemini)");
     const cap = await writeCaptions(env, p.kind, p.context);
     await mark("publish");
-    await setStatus(env, p.id, "ready", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: note || null, error: null });
+    await setStatus(env, p.id, "ready", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: note || null, error: null, video_key: videoKey });
 
     if (env.AUTO_PUBLISH === "true") {
       // Re-read status: the dashboard may have stopped it meanwhile.
       const cur = await env.DB.prepare("SELECT status FROM posts WHERE id = ?").bind(p.id).first<{ status: string }>();
       if (cur?.status !== "ready") return;
-      const results = await publish(env, Buffer.from(png), joinCaption(cap));
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), video);
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
+      if (ok) await dropVideo(env, p.id, videoKey);
     }
   } catch (e) {
     const retry = p.attempts + 1 < 3;
@@ -111,6 +127,19 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
     : await env.DB.prepare("SELECT theme FROM templates WHERE active AND (kinds = 'all' OR ',' || kinds || ',' LIKE ?) ORDER BY updated_at DESC LIMIT 1").bind(`%,${kind},%`).first<{ theme: string }>();
   if (!row) return null;
   try { return JSON.parse(row.theme); } catch { return null; }
+}
+
+/** A published video is not needed any more (keeps the free database small). */
+async function dropVideo(env: Env, id: number, key: string | null) {
+  if (!key) return;
+  await env.DB.prepare("DELETE FROM files WHERE key = ?").bind(key).run();
+  await env.DB.prepare("UPDATE posts SET video_key = NULL WHERE id = ?").bind(id).run();
+}
+
+async function goalVideo(env: Env, d: any): Promise<string> {
+  const m: Match = d.match, e: MatchEvent = d.event;
+  const a: Assets = { logo: await brandLogo(env), crests: await crests(env, [m.home, m.away]) };
+  return goalVideoHtml(m, e, a);
 }
 
 async function crests(env: Env, teams: Team[]) {

@@ -61,9 +61,10 @@ async function findTikTok(env: Env) {
   throw new Error("Buffer: no TikTok channel connected to this Buffer account");
 }
 
-export async function postToTikTok(env: Env, image: Buffer, caption: string): Promise<string> {
+/** Posts an image (uploaded to Buffer) or a video (Buffer fetches it from videoUrl right away). */
+export async function postToTikTok(env: Env, image: Buffer | null, caption: string, videoUrl?: string): Promise<string> {
   await findTikTok(env);
-  const assetId = await uploadImage(env, image);
+  const asset = videoUrl ? { video: { url: videoUrl, metadata: { thumbnailOffset: 2500 } } } : { image: { id: await uploadImage(env, image!) } };
   const d = await gql(env, `mutation($input: CreatePostInput!) {
     createPost(input: $input) {
       ... on PostActionSuccess { post { id } }
@@ -75,7 +76,7 @@ export async function postToTikTok(env: Env, image: Buffer, caption: string): Pr
       text: caption.slice(0, 2200),
       schedulingType: "automatic",
       mode: "shareNow",
-      assets: [{ image: { id: assetId } }],
+      assets: [asset],
     },
   });
   const r = d?.createPost;

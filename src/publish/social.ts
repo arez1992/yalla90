@@ -53,31 +53,100 @@ async function instagram(env: Env, imageUrl: string, caption: string): Promise<s
   return (await graph(env, `/${ig}/media_publish`, { creation_id: container.id })).id;
 }
 
-export async function publish(env: Env, image: Buffer, caption: string): Promise<PublishResult[]> {
+// ---------- video (goal clips) ----------
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Facebook Reel: start, upload bytes, wait until processed, publish. Returns the reel id and a link to the file. */
+async function facebookReel(env: Env, video: Buffer, caption: string): Promise<{ id: string; url?: string }> {
+  const page = await pageId(env);
+  const start = await graph(env, `/${page}/video_reels`, { upload_phase: "start" });
+  const up = await fetch(start.upload_url ?? `https://rupload.facebook.com/video-upload/v27.0/${start.video_id}`, {
+    method: "POST",
+    headers: { Authorization: `OAuth ${env.FACEBOOK_PAGE_ACCESS_TOKEN}`, offset: "0", file_size: String(video.length), "Content-Type": "application/octet-stream" },
+    body: new Uint8Array(video),
+  });
+  if (!up.ok) throw new Error(`Facebook reel upload: ${up.status} ${(await up.text()).slice(0, 200)}`);
+  await graph(env, `/${page}/video_reels`, { video_id: start.video_id, upload_phase: "finish", video_state: "PUBLISHED", description: caption });
+  let url: string | undefined;
+  for (let i = 0; i < 24; i++) { // up to 2 minutes
+    await sleep(5000);
+    const s = await graph(env, `/${start.video_id}`, { fields: "status,source" }, "GET");
+    const st = s.status?.video_status;
+    if (st === "error" || st === "upload_failed" || st === "expired") throw new Error(`Facebook reel ${st}: ${JSON.stringify(s.status?.processing_phase?.error ?? "")}`);
+    if (s.source) url = s.source;
+    if (st === "ready" && url) break;
+  }
+  return { id: String(start.video_id), url };
+}
+
+/** Instagram Reel by direct (resumable) upload: no public link needed. */
+async function instagramReel(env: Env, video: Buffer, caption: string): Promise<string> {
+  const ig = env.INSTAGRAM_ACCOUNT_ID;
+  const c = await graph(env, `/${ig}/media`, { media_type: "REELS", upload_type: "resumable", caption, share_to_feed: "true" });
+  const up = await fetch(c.uri ?? `https://rupload.facebook.com/ig-api-upload/v27.0/${c.id}`, {
+    method: "POST",
+    headers: { Authorization: `OAuth ${env.FACEBOOK_PAGE_ACCESS_TOKEN}`, offset: "0", file_size: String(video.length) },
+    body: new Uint8Array(video),
+  });
+  if (!up.ok) throw new Error(`Instagram reel upload: ${up.status} ${(await up.text()).slice(0, 200)}`);
+  for (let i = 0; i < 30; i++) { // up to 2.5 minutes
+    await sleep(5000);
+    const s = await graph(env, `/${c.id}`, { fields: "status_code,status" }, "GET");
+    if (s.status_code === "FINISHED") return (await graph(env, `/${ig}/media_publish`, { creation_id: c.id })).id;
+    if (s.status_code === "ERROR" || s.status_code === "EXPIRED") throw new Error(`Instagram reel ${s.status_code}: ${s.status ?? ""}`);
+  }
+  throw new Error("Instagram reel not processed in time");
+}
+
+/**
+ * Publishes to every chosen platform. With a video (goal clip) each platform gets the video first,
+ * and falls back to the image if the video fails there.
+ */
+export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer): Promise<PublishResult[]> {
   if (!env.FACEBOOK_PAGE_ACCESS_TOKEN) throw new Error("FACEBOOK_PAGE_ACCESS_TOKEN is not set");
   const platforms = env.PLATFORMS.split(",").map((s) => s.trim());
   const out: PublishResult[] = [];
+  const err = (e: unknown) => String(e).slice(0, 300);
+  let videoUrl: string | undefined;
+  const done = new Set<Platform>();
 
-  // Facebook first: it also gives the public image link the others need.
-  // If Facebook is switched off, the photo is uploaded unpublished just to get the link.
+  if (video) {
+    if (platforms.includes("facebook")) {
+      try { const r = await facebookReel(env, video, caption); videoUrl = r.url; out.push({ platform: "facebook", ok: true, id: `reel:${r.id}` }); done.add("facebook"); }
+      catch (e) { console.warn("facebook reel failed, using the image:", err(e)); }
+    }
+    if (platforms.includes("instagram")) {
+      try { out.push({ platform: "instagram", ok: true, id: `reel:${await instagramReel(env, video, caption)}` }); done.add("instagram"); }
+      catch (e) { console.warn("instagram reel failed, using the image:", err(e)); }
+    }
+    if (platforms.includes("tiktok") && env.BUFFER_API_KEY && videoUrl) {
+      try { out.push({ platform: "tiktok", ok: true, id: `video:${await postToTikTok(env, null, caption, videoUrl)}` }); done.add("tiktok"); }
+      catch (e) { console.warn("tiktok video failed, using the image:", err(e)); }
+    }
+  }
+  const left = platforms.filter((p) => !done.has(p as Platform));
+  if (!left.length) return out;
+
+  // Images: Facebook first; it also gives the public image link the others need.
+  // If Facebook is switched off (or already has the reel), the photo is uploaded unpublished just to get the link.
   let url: string;
   try {
-    const fb = await facebook(env, image, caption, platforms.includes("facebook"));
+    const fb = await facebook(env, image, caption, left.includes("facebook"));
     url = fb.url;
-    if (platforms.includes("facebook")) out.push({ platform: "facebook", ok: true, id: fb.id });
+    if (left.includes("facebook")) out.push({ platform: "facebook", ok: true, id: fb.id });
   } catch (e) {
-    return [{ platform: "facebook", ok: false, error: String(e).slice(0, 300) }];
+    return [...out, { platform: "facebook", ok: false, error: err(e) }];
   }
 
-  if (platforms.includes("instagram")) {
+  if (left.includes("instagram")) {
     try { out.push({ platform: "instagram", ok: true, id: await instagram(env, url, caption) }); }
-    catch (e) { out.push({ platform: "instagram", ok: false, error: String(e).slice(0, 300) }); }
+    catch (e) { out.push({ platform: "instagram", ok: false, error: err(e) }); }
   }
-  if (platforms.includes("tiktok")) {
+  if (left.includes("tiktok")) {
     if (!env.BUFFER_API_KEY) out.push({ platform: "tiktok", ok: false, skipped: true, error: "Buffer is not configured" });
     else {
       try { out.push({ platform: "tiktok", ok: true, id: await postToTikTok(env, image, caption) }); }
-      catch (e) { out.push({ platform: "tiktok", ok: false, error: String(e).slice(0, 300) }); }
+      catch (e) { out.push({ platform: "tiktok", ok: false, error: err(e) }); }
     }
   }
   return out;

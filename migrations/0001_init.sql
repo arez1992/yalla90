@@ -85,3 +85,4 @@ CREATE TABLE IF NOT EXISTS templates (
 );
 -- A post can be re-made with a chosen template.
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS template_id INTEGER;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS video_key TEXT;
