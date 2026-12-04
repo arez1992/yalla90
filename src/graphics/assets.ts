@@ -27,6 +27,7 @@ async function store(env: Env, id: string, kind: string, url: string | null, wid
         const bytes = new Uint8Array(await res.arrayBuffer());
         key = `${kind}/${encodeURIComponent(id)}`;
         await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: res.headers.get("content-type") ?? "image/png" } });
+        console.log(`image ${url}: ok`);
       } else console.warn(`image ${url}: ${res?.status}`);
     } catch (e) {
       console.warn(`image ${url} skipped:`, String(e));

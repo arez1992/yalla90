@@ -30,17 +30,25 @@ async function processPost(env: Env, p: PostRow) {
   const claim = await env.DB.prepare("UPDATE posts SET status = 'rendering', updated_at = now(), attempts = attempts + 1 WHERE id = ? AND status = 'queued'").bind(p.id).run();
   if (!claim.meta.changes) return;
   let stage = "start";
+  const t0 = Date.now();
+  // Progress is written to the post row (column "error" while rendering) and the run log, so a slow step is visible.
+  const mark = async (name: string) => {
+    stage = name;
+    const line = `post ${p.id} (${p.kind}): ${name} at ${Math.round((Date.now() - t0) / 1000)} s`;
+    console.log(line);
+    await env.DB.prepare("UPDATE posts SET error = ? WHERE id = ? AND status = 'rendering'").bind(`[progress] ${line}`, p.id).run();
+  };
   try {
     const data = JSON.parse(p.data);
     let usePhoto = true;
     let png: ArrayBuffer | null = null;
     let note = "";
     for (let round = 0; round < 2; round++) {
-      stage = "images";
+      await mark("images");
       const html = await buildHtml(env, p.kind, data, usePhoto);
-      stage = "render";
+      await mark("render");
       png = await renderPng(env, html);
-      stage = "quality check (Gemini)";
+      await mark("quality check (Gemini)");
       const qa = await checkImage(env, png, p.context);
       if (qa.ok) break;
       note = qa.problems.join("; ");
@@ -53,9 +61,9 @@ async function processPost(env: Env, p: PostRow) {
       return;
     }
     const imageKey = await saveImage(env, p.key, png);
-    stage = "captions (Gemini)";
+    await mark("captions (Gemini)");
     const cap = await writeCaptions(env, p.kind, p.context);
-    stage = "publish";
+    await mark("publish");
     await setStatus(env, p.id, "ready", { image_key: imageKey, caption_ku: cap.ku, caption_ar: cap.ar, caption_en: cap.en, hashtags: cap.hashtags.join(" "), quality_note: note || null });
 
     if (env.AUTO_PUBLISH === "true") {
