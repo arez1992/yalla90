@@ -416,7 +416,7 @@ function renderSettings() {
         <label>lineups، هەتا دەردەچێت هەر<span><input type="number" id="luEvery" min="3" max="30" value="${esc(s.lineups_every || 8)}"> خولەک</span></label>
         <label>ڤیدیۆی کۆکراوەی ئەنجامەکان (~٧٠ چرکە)، ڕۆژانە<span><input type="number" id="resHour" min="0" max="23" value="${esc(s.results_roundup_hour ?? 1)}">:00</span></label>
         <label>پێشبینیی یاری، پێش دەستپێکردن<span><input type="number" id="pvBefore" min="60" max="360" value="${esc(s.preview_before || 180)}"> خولەک · زۆرترین <input type="number" id="pvMax" min="0" max="10" value="${esc(s.previews_per_day ?? 4)}"> لە ڕۆژێکدا</span></label>
-        <label>تیک تۆک، زۆرترین پۆست لە ڕۆژێکدا (بۆ ئەوەی تیک تۆک ڕامان نەگرێت)<span><input type="number" id="ttMax" min="0" max="15" value="${esc(s.tiktok_per_day ?? 10)}"></span></label>
+        <label>تیک تۆک، زۆرترین پۆست لە ڕۆژێکدا (یارییەکانی ڕۆژ، کۆکراوەکان، گۆڵی یارییە گەورەکان)<span><input type="number" id="ttMax" min="0" max="15" value="${esc(s.tiktok_per_day || 8)}"></span></label>
         <label>باشترین یاریزانی یاری، زۆرترین لە ڕۆژێکدا<span><input type="number" id="potmMax" min="0" max="10" value="${esc(s.potm_per_day ?? 4)}"></span></label>
         <label>ڤیدیۆی پرسیار (یاریزانەکە کێیە؟)، ڕۆژانە<span><input type="number" id="quizHour" min="0" max="23" value="${esc(s.quiz_hour ?? 19)}">:00</span></label>
         <label>ڤیدیۆی کۆکراوەی هەواڵەکان (~٧٠ چرکە)، ڕۆژانە<span><input type="number" id="newsRHour" min="0" max="23" value="${esc(s.news_roundup_hour ?? 14)}">:00</span></label>

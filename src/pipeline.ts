@@ -1,3 +1,4 @@
+import { accountFits } from "./sources/clubs";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
@@ -30,8 +31,8 @@ export async function processQueue(env: Env) {
 async function publishReady(env: Env) {
   const statuses = env.AUTO_PUBLISH === "true" ? "('approved','ready')" : "('approved')";
   const { results } = await env.DB.prepare(
-    `SELECT id, kind, image_key, video_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status IN ${statuses} AND image_key IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id LIMIT ?`,
-  ).bind(MAX_PER_RUN).all<{ id: number; kind: string; image_key: string; video_key: string | null; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
+    `SELECT id, kind, data, image_key, video_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status IN ${statuses} AND image_key IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id LIMIT ?`,
+  ).bind(MAX_PER_RUN).all<{ id: number; kind: string; data: string; image_key: string; video_key: string | null; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
   for (const p of results) {
     const claim = await env.DB.prepare("UPDATE posts SET status = 'publishing', updated_at = now() WHERE id = ? AND status IN ('ready','approved')").bind(p.id).run();
     if (!claim.meta.changes) continue;
@@ -40,7 +41,7 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      const results = await publish(env, img.body, caption, (await reelAllowed(env)) ? vid?.body : undefined, { tiktok: await tiktokAllowed(env, p.kind) });
+      const results = await publish(env, img.body, caption, (await reelAllowed(env)) ? vid?.body : undefined, { tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data)) });
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, p.video_key);
@@ -124,7 +125,7 @@ async function processPost(env: Env, p: PostRow) {
       // Re-read status: the dashboard may have stopped it meanwhile.
       const cur = await env.DB.prepare("SELECT status FROM posts WHERE id = ?").bind(p.id).first<{ status: string }>();
       if (cur?.status !== "ready") return;
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), (await reelAllowed(env)) ? video : undefined, { tiktok: await tiktokAllowed(env, p.kind) });
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), (await reelAllowed(env)) ? video : undefined, { tiktok: await tiktokAllowed(env, p.kind, data) });
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, videoKey);
@@ -378,18 +379,26 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
   if (!cap.hashtags.some((h) => /yalla90/i.test(h))) cap.hashtags.unshift("#Yalla90");
 }
 
-// TikTok blocks a channel for 24 hours when too many posts come through the API. Stay well under it:
-// at most TIKTOK_PER_DAY a day (default 10), 20 minutes apart, and the everyday kinds (fixtures, tables, news ...)
-// only while fewer than half of the day's TikTok posts are used, so goals, quizzes and roundups keep their place.
-const TIKTOK_TOP = new Set(["goal", "fulltime", "quiz", "results_roundup", "news_roundup", "potm", "preview"]);
-async function tiktokAllowed(env: Env, kind: string): Promise<boolean> {
+// TikTok blocks a channel for 24 hours when too many posts come through the API. TikTok only gets
+// the day's fixtures, the two long roundups (results, news) and goals of big matches (a club we follow plays),
+// at most TIKTOK_PER_DAY a day (default 8), 20 minutes apart. 3 places a day are kept for fixtures and the roundups.
+const TIKTOK_ALWAYS = new Set(["fixtures", "results_roundup", "news_roundup"]);
+async function tiktokAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
   const pausedUntil = await env.DB.prepare("SELECT value FROM state WHERE name = 'tiktok_paused_until'").first<{ value: string }>();
   if (pausedUntil && Date.parse(pausedUntil.value) > Date.now()) return false;
-  const cap = Math.max(0, Number(env.TIKTOK_PER_DAY || "10"));
+  if (!TIKTOK_ALWAYS.has(kind) && !(kind === "goal" && bigMatch(env, data?.match))) return false;
+  const cap = Math.max(0, Number(env.TIKTOK_PER_DAY || "8"));
   const r = await env.DB.prepare(
     "SELECT COUNT(*)::int AS n, MAX(updated_at) AS last FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"tiktok\",\"ok\":true%'",
   ).first<{ n: number; last: string | null }>();
   const n = r?.n ?? 0;
   if (r?.last && Date.now() - Date.parse(r.last) < 20 * 60e3) return false;
-  return TIKTOK_TOP.has(kind) ? n < cap : n < Math.floor(cap / 2);
+  return TIKTOK_ALWAYS.has(kind) ? n < cap : n < Math.max(0, cap - 3);
+}
+
+/** A big match: one of the clubs whose official accounts we follow is playing. */
+function bigMatch(env: Env, m: any): boolean {
+  if (!m?.home?.name) return false;
+  const clubs = env.CLUB_ACCOUNTS.split(",").map((s) => s.trim()).filter(Boolean);
+  return [m.home.name, m.away.name].some((t: string) => clubs.some((c) => accountFits(c, t)));
 }
