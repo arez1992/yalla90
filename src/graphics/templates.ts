@@ -1,6 +1,6 @@
 // Fixed, designed templates. AI never designs freely: it only fills these with data.
 // All images are passed in as data: URIs so the renderer needs no public URLs.
-import type { LeaderRow, Match, MatchEvent, StandingRow } from "../types";
+import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow } from "../types";
 
 export interface Assets { logo: string; crests: Record<string, string | undefined>; photo?: string }
 
@@ -104,6 +104,18 @@ export function newsTemplate(headline: string, source: string, a: Assets, emblem
   return page(`${background(a)}${emblemFill(a, emblem)}<div class="content">${top(a, "BREAKING NEWS", source)}
 <div style="margin-top:auto"><div class="pill" style="display:inline-block;font-size:34px">NEWS</div>
 <div class="c" style="margin-top:24px;margin-bottom:36px;font-weight:800;font-size:${headline.length > 40 ? 88 : 110}px;line-height:.98">${upper(headline)}</div></div>${foot}</div>`);
+}
+
+export function lineupsTemplate(m: Match, lineups: Lineup[], tz: string, a: Assets): string {
+  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(m.kickoff));
+  const col = (l: Lineup) => `<div style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:center;gap:14px">${crest(a, l.team.id, l.team.short).replace('class="crest"', 'class="crest" style="width:72px;height:72px;font-size:24px"')}<div><div class="c" style="font-weight:800;font-size:38px;line-height:1">${esc(l.team.name)}</div><div style="color:#7CE21A;font-weight:700;font-size:24px">${esc(l.formation ?? "")}</div></div></div>
+${l.players.map((p) => `<div style="display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.06);border-radius:8px;padding:6px 12px;font-size:28px;font-weight:600"><span class="c" style="color:#7CE21A;font-weight:800;width:40px">${esc(p.number ?? "")}</span>${esc(p.name)}</div>`).join("")}
+${l.coach ? `<div style="font-size:22px;color:#C9D1C4;margin-top:4px">Coach: ${esc(l.coach)}</div>` : ""}</div>`;
+  return page(`<div class="bg"></div><div class="content">${top(a, m.leagueName.toUpperCase(), time + " Baghdad")}
+<div class="c" style="margin-top:24px;font-style:italic;font-weight:900;font-size:96px;line-height:1">STARTING <span style="color:#7CE21A">LINEUPS</span></div>
+<div style="margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:28px">${lineups.slice(0, 2).map(col).join("")}</div>
+<div style="margin-top:auto"></div>${foot}</div>`);
 }
 
 // ---------- themes (templates made in the admin dashboard) ----------

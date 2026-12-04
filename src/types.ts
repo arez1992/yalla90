@@ -35,7 +35,10 @@ export interface LeaderRow { rank: number; player: Player; team: Team; value: nu
 
 export interface NewsItem { id: string; source: string; title: string; summary: string; url: string; publishedAt: string }
 
-export type PostKind = "goal" | "fulltime" | "fixtures" | "standings" | "scorers" | "assists" | "news";
+export type PostKind = "goal" | "fulltime" | "fixtures" | "standings" | "scorers" | "assists" | "news" | "lineups";
+
+export interface LineupPlayer { name: string; number?: number; pos?: string; grid?: string } // grid "row:col", row 1 = goalkeeper
+export interface Lineup { team: Team; formation?: string; coach?: string; players: LineupPlayer[] }
 
 export interface Captions { ku: string; ar: string; en: string; hashtags: string[] }
 

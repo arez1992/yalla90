@@ -1,10 +1,11 @@
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
-import type { LeaderRow, Match, MatchEvent, StandingRow, Team } from "./types";
+import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
 import { brandLogo, playerPhoto, teamLogo } from "./graphics/assets";
-import { fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
+import { fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
+import { fixturesVideo, fulltimeVideo, leadersVideo, lineupsVideo, newsVideo, standingsVideo, type VideoPage } from "./graphics/videos";
 import { renderPng, saveImage } from "./graphics/render";
-import { goalVideoHtml, recordVideo } from "./graphics/video";
+import { goalVideoHtml, recordVideo, VIDEO_SECONDS } from "./graphics/video";
 import { checkImage } from "./ai/designer";
 import { joinCaption, writeCaptions } from "./ai/writer";
 import { publish } from "./publish/social";
@@ -35,7 +36,7 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      const results = await publish(env, img.body, caption, vid?.body);
+      const results = await publish(env, img.body, caption, (await reelAllowed(env)) ? vid?.body : undefined);
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, p.video_key);
@@ -88,14 +89,14 @@ async function processPost(env: Env, p: PostRow) {
       return;
     }
     const imageKey = await saveImage(env, p.key, png);
-    // Goals also get an animated video (Reels / TikTok). If it fails, the image is used.
+    // Every post also gets an animated video (Reels / TikTok). If it fails, the image is used.
     let video: Buffer | undefined, videoKey: string | null = null;
-    if (p.kind === "goal") {
+    {
       await mark("video");
       try {
         const theme = await themeFor(env, p.kind, p.template_id);
-        const vhtml = await goalVideo(env, data);
-        video = await recordVideo(theme ? applyTheme(vhtml, theme) : vhtml);
+        const v = await buildVideo(env, p.kind, data, usePhoto);
+        video = await recordVideo(theme ? applyTheme(v.html, theme) : v.html, Math.round(v.seconds));
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
         await env.MEDIA.put(videoKey, video, { httpMetadata: { contentType: "video/mp4" } });
       } catch (e) { console.warn(`post ${p.id}: video failed, image only:`, String(e)); video = undefined; videoKey = null; }
@@ -109,7 +110,7 @@ async function processPost(env: Env, p: PostRow) {
       // Re-read status: the dashboard may have stopped it meanwhile.
       const cur = await env.DB.prepare("SELECT status FROM posts WHERE id = ?").bind(p.id).first<{ status: string }>();
       if (cur?.status !== "ready") return;
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), video);
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), (await reelAllowed(env)) ? video : undefined);
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, videoKey);
@@ -129,6 +130,12 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
   try { return JSON.parse(row.theme); } catch { return null; }
 }
 
+/** Facebook allows 30 reels a day through the API: keep 2 spare, and use the image after that. */
+async function reelAllowed(env: Env): Promise<boolean> {
+  const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"facebook\",\"ok\":true,\"id\":\"reel:%'").first<{ n: number }>();
+  return (r?.n ?? 0) < 28;
+}
+
 /** A published video is not needed any more (keeps the free database small). */
 async function dropVideo(env: Env, id: number, key: string | null) {
   if (!key) return;
@@ -136,10 +143,47 @@ async function dropVideo(env: Env, id: number, key: string | null) {
   await env.DB.prepare("UPDATE posts SET video_key = NULL WHERE id = ?").bind(id).run();
 }
 
-async function goalVideo(env: Env, d: any): Promise<string> {
-  const m: Match = d.match, e: MatchEvent = d.event;
-  const a: Assets = { logo: await brandLogo(env), crests: await crests(env, [m.home, m.away]) };
-  return goalVideoHtml(m, e, a);
+/** The animated version of a post (same data and images as the picture). */
+async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean): Promise<VideoPage> {
+  const logo = await brandLogo(env);
+  switch (kind) {
+    case "goal": {
+      const m: Match = d.match, e: MatchEvent = d.event;
+      const a: Assets = { logo, crests: await crests(env, [m.home, m.away]) };
+      return { html: goalVideoHtml(m, e, a), seconds: VIDEO_SECONDS };
+    }
+    case "fulltime": {
+      const m: Match = d.match;
+      return fulltimeVideo(m, d.goals, d.potm, { logo, crests: await crests(env, [m.home, m.away]) });
+    }
+    case "fixtures": {
+      const ms: Match[] = d.matches;
+      const label = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(d.date + "T12:00:00Z"));
+      return fixturesVideo(label, ms, env.TIMEZONE, { logo, crests: await crests(env, ms.flatMap((m) => [m.home, m.away])) });
+    }
+    case "standings": {
+      const rows: StandingRow[] = d.rows;
+      return standingsVideo(d.leagueName ?? d.league, rows, { logo, crests: await crests(env, rows.slice(0, 10).map((r) => r.team)) });
+    }
+    case "scorers":
+    case "assists": {
+      const rows: LeaderRow[] = d.rows;
+      const a: Assets = { logo, crests: {} };
+      if (usePhoto && rows[0]) a.photo = await playerPhoto(env, rows[0].player, rows[0].team.name);
+      return leadersVideo(d.leagueName ?? d.league, kind === "scorers" ? "TOP SCORERS" : "TOP ASSISTS", rows, a);
+    }
+    case "news": {
+      const a: Assets = { logo, crests: {} };
+      if (usePhoto && d.player) a.photo = await playerPhoto(env, { name: d.player }, d.club ?? "");
+      return newsVideo(d.headline, d.source, a);
+    }
+    case "lineups": {
+      const m: Match = d.match, ls: Lineup[] = d.lineups;
+      return lineupsVideo(m, ls, env.TIMEZONE, { logo, crests: await crests(env, ls.map((l) => l.team)) });
+    }
+    default:
+      throw new Error(`no video for ${kind}`);
+  }
 }
 
 async function crests(env: Env, teams: Team[]) {
@@ -184,6 +228,10 @@ async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean): Pro
       const a: Assets = { logo, crests: {} };
       if (usePhoto && d.player) a.photo = await playerPhoto(env, { name: d.player }, d.club ?? "");
       return newsTemplate(d.headline, d.source, a);
+    }
+    case "lineups": {
+      const m: Match = d.match, ls: Lineup[] = d.lineups;
+      return lineupsTemplate(m, ls, env.TIMEZONE, { logo, crests: await crests(env, ls.map((l) => l.team)) });
     }
     default:
       throw new Error(`unknown post kind ${kind}`);

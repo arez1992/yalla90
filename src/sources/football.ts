@@ -2,7 +2,7 @@
 // Watch the daily request quota: the live watcher makes 1 call per poll while matches are on,
 // plus 1 events call only when a score changes.
 import type { Env } from "../env";
-import type { LeaderRow, Match, MatchEvent, MatchStatus, StandingRow, Team } from "../types";
+import type { LeaderRow, Lineup, Match, MatchEvent, MatchStatus, StandingRow, Team } from "../types";
 import { getState, setState } from "../state";
 
 const BASE = "https://v3.football.api-sports.io";
@@ -70,6 +70,17 @@ export async function findLeague(env: Env, name: string): Promise<{ id: string; 
   const rows = await get(env, "/leagues", { search: name, current: "true" });
   const r = rows.find((x) => x.league?.type === "League") ?? rows[0];
   return r ? { id: String(r.league.id), name: r.league.name, country: r.country?.name ?? "" } : null;
+}
+
+/** Starting elevens (published about an hour before kick-off; empty until then). */
+export async function lineups(env: Env, fixtureId: string): Promise<Lineup[]> {
+  const rows = await get(env, "/fixtures/lineups", { fixture: fixtureId });
+  return rows.map((r) => ({
+    team: team(r.team),
+    formation: r.formation ?? undefined,
+    coach: r.coach?.name ?? undefined,
+    players: (r.startXI ?? []).map((x: any) => ({ name: x.player?.name ?? "", number: x.player?.number ?? undefined, pos: x.player?.pos ?? undefined, grid: x.player?.grid ?? undefined })),
+  }));
 }
 
 export async function liveMatches(env: Env): Promise<Match[]> {

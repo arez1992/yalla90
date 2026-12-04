@@ -114,6 +114,17 @@ ${foot}</div>`);
 <div style="margin-top:auto"><div class="pill" style="display:inline-block;font-size:34px">NEWS</div>
 <div class="c" style="margin-top:24px;margin-bottom:36px;font-weight:800;font-size:${headline.length > 40 ? 88 : 110}px;line-height:.98">${upper(headline)}</div></div>${foot}</div>`);
   }
+  function lineupsTemplate(m2, lineups, tz, a) {
+    const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(m2.kickoff));
+    const col = (l) => `<div style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:center;gap:14px">${crest(a, l.team.id, l.team.short).replace('class="crest"', 'class="crest" style="width:72px;height:72px;font-size:24px"')}<div><div class="c" style="font-weight:800;font-size:38px;line-height:1">${esc(l.team.name)}</div><div style="color:#7CE21A;font-weight:700;font-size:24px">${esc(l.formation ?? "")}</div></div></div>
+${l.players.map((p) => `<div style="display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.06);border-radius:8px;padding:6px 12px;font-size:28px;font-weight:600"><span class="c" style="color:#7CE21A;font-weight:800;width:40px">${esc(p.number ?? "")}</span>${esc(p.name)}</div>`).join("")}
+${l.coach ? `<div style="font-size:22px;color:#C9D1C4;margin-top:4px">Coach: ${esc(l.coach)}</div>` : ""}</div>`;
+    return page(`<div class="bg"></div><div class="content">${top(a, m2.leagueName.toUpperCase(), time + " Baghdad")}
+<div class="c" style="margin-top:24px;font-style:italic;font-weight:900;font-size:96px;line-height:1">STARTING <span style="color:#7CE21A">LINEUPS</span></div>
+<div style="margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:28px">${lineups.slice(0, 2).map(col).join("")}</div>
+<div style="margin-top:auto"></div>${foot}</div>`);
+  }
   var DEFAULT_THEME = {
     accent: "#7CE21A",
     accent2: "#1E7A3C",
@@ -187,7 +198,7 @@ ${foot}</div>`);
   var BAY = t("5", "Bayern Munich", "BAY");
   var BVB = t("6", "Dortmund", "BVB");
   var goal = { id: "e", matchId: "1", type: "goal", minute: 67, team: "home", player: { name: "Bruno Fernandes" }, assist: { name: "Amad Diallo" } };
-  var KINDS = ["fixtures", "goal", "fulltime", "standings", "scorers", "news"];
+  var KINDS = ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news"];
   function sample(kind, logo, theme) {
     const a = { logo, crests: {} };
     const big = m("1", "Premier League", MU, LIV, 19, 2, 1);
@@ -197,6 +208,7 @@ ${foot}</div>`);
       fulltime: () => fulltimeTemplate(big, [goal, { ...goal, minute: 23, player: { name: "Rasmus Hojlund" } }, { ...goal, team: "away", minute: 81, player: { name: "Mohamed Salah" } }], "Bruno Fernandes", a),
       standings: () => standingsTemplate("Premier League", [MU, LIV, RM, BAR, BAY, BVB].map((x, i) => ({ rank: i + 1, team: x, played: 15, points: 36 - i * 3, goalDiff: 20 - i * 4 })), a),
       scorers: () => leadersTemplate("Premier League", "TOP SCORERS", [["Erling Haaland", "Man City", 17], ["Mohamed Salah", "Liverpool", 13], ["Bruno Fernandes", "Man United", 10], ["Bukayo Saka", "Arsenal", 9], ["Cole Palmer", "Chelsea", 9]].map(([n, c, v], i) => ({ rank: i + 1, player: { name: n }, team: t(String(i), c, ""), value: v })), a),
+      lineups: () => lineupsTemplate(big, [MU, LIV].map((x) => ({ team: x, formation: "4-3-3", coach: "Coach Name", players: Array.from({ length: 11 }, (_, i) => ({ name: ["Andre Onana", "Diogo Dalot", "Harry Maguire", "Lisandro Martinez", "Luke Shaw", "Kobbie Mainoo", "Manuel Ugarte", "Amad Diallo", "Bruno Fernandes", "Alejandro Garnacho", "Rasmus Hojlund"][i], number: i + 1 })) })), "Asia/Baghdad", a),
       news: () => newsTemplate("Barcelona agree new deal with Lamine Yamal", "FC Barcelona", a)
     }[kind] ?? (() => "");
     return applyTheme(html(), theme);

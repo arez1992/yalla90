@@ -5,6 +5,8 @@ const { env } = await import("./server-env");
 const { dailyFixtures, newsJob, weeklyTables } = await import("./jobs");
 const { activeMatchCount, liveInterval, watchLive } = await import("./live/watcher");
 const { processQueue } = await import("./pipeline");
+const { lineupsJob, matchesNeedingLineups } = await import("./live/lineups");
+const { quotaUsedUp } = await import("./sources/football");
 const { getState, setState, writeSummary } = await import("./state");
 const { applySettings } = await import("./settings");
 const started = Date.now();
@@ -94,11 +96,11 @@ async function requests() {
   if (r === "news") { await setState(env, "news", String(Date.now())); await step("news (dashboard)", () => newsJob(env)); }
 }
 
-/** One look at everything; full = also the clock jobs. Returns whether a match is on. */
-async function cycle(full: boolean): Promise<boolean> {
+/** One look at everything; full = also the clock jobs. Returns whether a match is on, and whether lineups are expected soon. */
+async function cycle(full: boolean): Promise<{ live: boolean; soon: boolean }> {
   await applySettings(env);
   await setState(env, "heartbeat", new Date().toISOString());
-  if ((await getState(env, "paused")) === "true") { console.log("paused (dashboard)"); return false; }
+  if ((await getState(env, "paused")) === "true") { console.log("paused (dashboard)"); return { live: false, soon: false }; }
   // Publishing switch stored in the database: 'false' = make posts but do not publish.
   const autoPublish = await getState(env, "auto_publish");
   if (autoPublish) env.AUTO_PUBLISH = autoPublish;
@@ -115,28 +117,31 @@ async function cycle(full: boolean): Promise<boolean> {
       await step("live", () => watchLive(env));
     }
   }
+  // Lineups: about an hour before kick-off.
+  const soon = (await matchesNeedingLineups(env)).length > 0;
+  if (soon && !(await quotaUsedUp(env))) await step("lineups", () => lineupsJob(env));
   await step("queue", () => processQueue(env));
-  return live;
+  return { live, soon };
 }
 
 // The database (Neon free plan) sleeps after 5 idle minutes and only awake time counts against the free hours,
 // so the loop touches it only when something is due, a match is on, or the dashboard is open.
-let lastFull = 0, live = false, lastTouch = 0, userHere = false;
+let lastFull = 0, live = false, soon = false, lastTouch = 0, userHere = false;
 const FULL_EVERY = 14 * 60e3; // clock jobs (news, fixtures, ...)
 const OWN_WAKE = 5.5 * 60e3;   // after our own query the database stays awake this long
 for (;;) {
   const due = Date.now() - lastFull >= FULL_EVERY;
-  let look = due || live || userHere;
+  let look = due || live || userHere || (soon && Date.now() - lastTouch >= 8 * 60e3);
   // Awake although we have not touched it lately: someone opened the dashboard.
   if (!look && Date.now() - lastTouch > OWN_WAKE) look = (await databaseAwake()) === true;
   if (look) {
     lastTouch = Date.now();
     if (due) lastFull = Date.now();
     try {
-      live = await cycle(due);
+      ({ live, soon } = await cycle(due));
       const seen = Date.parse((await getState(env, "dashboard_seen")) ?? "") || 0;
       userHere = Date.now() - seen < 2 * 60e3; // the open dashboard writes this every 45 s
-    } catch (e) { await step("cycle", () => Promise.reject(e)); live = false; userHere = false; }
+    } catch (e) { await step("cycle", () => Promise.reject(e)); live = false; soon = false; userHere = false; }
   }
   if (Date.now() - started > budget) break;
   await sleep(30e3);
