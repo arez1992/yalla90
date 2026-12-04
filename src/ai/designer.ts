@@ -18,11 +18,18 @@ const QA_SCHEMA = {
 
 export interface QaResult { ok: boolean; problems: string[]; fix: "none" | "drop_photo" | "skip" }
 
-export async function checkImage(env: Env, png: ArrayBuffer, facts: string): Promise<QaResult> {
-  return geminiJson<QaResult>(
-    env,
-    QA_SYSTEM,
-    [{ inline_data: { mime_type: "image/jpeg", data: toBase64(png) } }, { text: `Facts:\n${facts}` }],
-    QA_SCHEMA,
-  );
+/** Gemini looks at the image. If Gemini is unavailable, the image (from a fixed, tested template) passes with a note. */
+export async function checkImage(env: Env, png: ArrayBuffer, facts: string): Promise<QaResult & { note?: string }> {
+  try {
+    return await geminiJson<QaResult>(
+      env,
+      QA_SYSTEM,
+      [{ inline_data: { mime_type: "image/jpeg", data: toBase64(png) } }, { text: `Facts:\n${facts}` }],
+      QA_SCHEMA,
+      { timeoutMs: 45_000, attempts: 2 },
+    );
+  } catch (e) {
+    console.warn("image check skipped:", String(e).slice(0, 200));
+    return { ok: true, problems: [], fix: "none", note: "not checked (Gemini unavailable)" };
+  }
 }

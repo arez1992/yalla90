@@ -50,7 +50,7 @@ async function processPost(env: Env, p: PostRow) {
       png = await renderPng(env, html);
       await mark("quality check (Gemini)");
       const qa = await checkImage(env, png, p.context);
-      if (qa.ok) break;
+      if (qa.ok) { note = qa.note ?? ""; break; }
       note = qa.problems.join("; ");
       if (qa.fix === "drop_photo" && usePhoto) { usePhoto = false; png = null; continue; }
       png = null;
