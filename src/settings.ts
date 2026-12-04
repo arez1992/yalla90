@@ -25,6 +25,9 @@ const FIELDS = {
   results_roundup_hour: "RESULTS_ROUNDUP_HOUR",
   news_roundup_hour: "NEWS_ROUNDUP_HOUR",
   quiz_hour: "QUIZ_HOUR",
+  preview_before: "PREVIEW_BEFORE",
+  previews_per_day: "PREVIEWS_PER_DAY",
+  potm_per_day: "POTM_PER_DAY",
 } as const;
 
 /** Which keys this run has (true/false only, never the keys), for the dashboard's API page. */

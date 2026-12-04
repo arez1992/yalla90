@@ -43,7 +43,7 @@ export async function lineupsJob(env: Env) {
 }
 
 /** API-Football id of a match (today's matches may come from SportAPI: then matched by names and time, 1 request a day). */
-async function apiFootballId(env: Env, m: Match): Promise<string | null> {
+export async function apiFootballId(env: Env, m: Match): Promise<string | null> {
   if (!m.id.startsWith("s:")) return m.id;
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE }).format(new Date(m.kickoff));
   let list: { id: string; h: string; a: string; k: string }[];

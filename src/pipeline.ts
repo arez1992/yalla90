@@ -5,6 +5,7 @@ import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphic
 import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
 import { newsRoundupVideo, resultsRoundupVideo, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
+import { previewVideo } from "./graphics/preview";
 import { fixturesVideo, fulltimeVideo, leadersVideo, lineupsVideo, newsVideo, standingsVideo, type VideoPage } from "./graphics/videos";
 import { renderPng, saveImage } from "./graphics/render";
 import { goalVideoHtml, recordVideo, VIDEO_SECONDS } from "./graphics/video";
@@ -231,6 +232,10 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
       if (a.photo && a.backdrop?.src === a.photo) a.backdrop = undefined; // shown in the #1 card already
       return leadersVideo(d.leagueName ?? d.league, kind === "scorers" ? "TOP SCORERS" : "TOP ASSISTS", rows, a);
     }
+    case "preview": {
+      const m: Match = d.match;
+      return previewVideo(m, d.prediction, env.TIMEZONE, await base([m.home, m.away], { teams: [m.home.name, m.away.name] }, `${m.home.short} VS ${m.away.short}`));
+    }
     case "quiz": {
       const q: QuizData = d;
       const a = await base([q.team], { teams: [q.leagueName] }, "QUIZ");
@@ -309,6 +314,10 @@ async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed
       if (usePhoto && rows[0]) a.photo = await playerPhoto(env, rows[0].player, rows[0].team.name);
       if (!a.photo) Object.assign(a, await back(rows[0] ? [rows[0].team.name] : [], rows[0]?.player.name.split(" ").pop()));
       return leadersTemplate(d.leagueName ?? d.league, kind === "scorers" ? "TOP SCORERS" : "TOP ASSISTS", rows, a);
+    }
+    case "preview": {
+      const m: Match = d.match;
+      return previewVideo(m, d.prediction, env.TIMEZONE, { logo, crests: await crests(env, [m.home, m.away]), ...(await back([m.home.name, m.away.name])) }, true).html;
     }
     case "quiz": {
       const q: QuizData = d;

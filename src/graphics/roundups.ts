@@ -10,7 +10,7 @@ export interface RoundupStory { headline: string; summary: string; source: strin
 const up = (s: string) => esc(String(s ?? "").toUpperCase());
 const d = (s: number) => `animation-delay:${s.toFixed(2)}s`;
 /** A scene visible from t0 to t1: fades in, then out (the "out" animation only fills forwards, so it cannot show it early). */
-const scene = (t0: number, t1: number) => `animation:sceneIn .5s ${t0.toFixed(2)}s both,sceneOut .45s ${(t1 - 0.45).toFixed(2)}s forwards`;
+export const scene = (t0: number, t1: number) => `animation:sceneIn .5s ${t0.toFixed(2)}s both,sceneOut .45s ${(t1 - 0.45).toFixed(2)}s forwards`;
 
 const SCENE_CSS = `
 .scene{position:absolute;left:0;right:0;top:250px;bottom:170px}

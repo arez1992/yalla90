@@ -141,6 +141,29 @@ async function leaders(env: Env, league: string, path: string, pick: (s: any) =>
 export const topScorers = (env: Env, league: string) => leaders(env, league, "/players/topscorers", (s) => s?.goals?.total);
 export const topAssists = (env: Env, league: string) => leaders(env, league, "/players/topassists", (s) => s?.goals?.assists);
 
+export interface Prediction {
+  percent: { home: number; draw: number; away: number };
+  advice: string;
+  form: { home: string; away: string }; // last 5, e.g. "WWDLW" (oldest first)
+  h2h: { date: string; home: string; away: string; homeGoals: number; awayGoals: number }[];
+}
+
+/** API-Football's prediction for a fixture (1 request): win chances, recent form, and the last meetings. */
+export async function prediction(env: Env, fixtureId: string): Promise<Prediction | null> {
+  const [r] = await get(env, "/predictions", { fixture: fixtureId });
+  if (!r) return null;
+  const pc = (s: string | undefined) => Number(String(s ?? "0").replace("%", "")) || 0;
+  const last5 = (f: string | undefined) => String(f ?? "").replace(/[^WDL]/g, "").slice(-5);
+  return {
+    percent: { home: pc(r.predictions?.percent?.home), draw: pc(r.predictions?.percent?.draw), away: pc(r.predictions?.percent?.away) },
+    advice: String(r.predictions?.advice ?? ""),
+    form: { home: last5(r.teams?.home?.league?.form), away: last5(r.teams?.away?.league?.form) },
+    h2h: (r.h2h ?? []).filter((x: any) => x.goals?.home !== null && x.goals?.home !== undefined)
+      .sort((a: any, b: any) => Date.parse(b.fixture?.date) - Date.parse(a.fixture?.date)).slice(0, 5)
+      .map((x: any) => ({ date: String(x.fixture?.date ?? "").slice(0, 10), home: x.teams?.home?.name ?? "", away: x.teams?.away?.name ?? "", homeGoals: Number(x.goals.home), awayGoals: Number(x.goals.away) })),
+  };
+}
+
 // ---- mapping ----
 function team(t: any): Team {
   const name: string = t?.name ?? "";
