@@ -17,6 +17,28 @@ export async function processQueue(env: Env) {
     "SELECT id, key, kind, data, context, attempts FROM posts WHERE status = 'queued' AND publish_at <= now() ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
   ).bind(MAX_PER_RUN).all<PostRow>();
   for (const p of results) await processPost(env, p);
+  if (env.AUTO_PUBLISH === "true") await publishReady(env);
+}
+
+/** Posts made while publishing was off (status "ready"): publish them once it is on. */
+async function publishReady(env: Env) {
+  const { results } = await env.DB.prepare(
+    "SELECT id, image_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status = 'ready' AND image_key IS NOT NULL AND created_at > now() - interval '1 day' ORDER BY id LIMIT ?",
+  ).bind(MAX_PER_RUN).all<{ id: number; image_key: string; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
+  for (const p of results) {
+    const claim = await env.DB.prepare("UPDATE posts SET status = 'publishing', updated_at = now() WHERE id = ? AND status = 'ready'").bind(p.id).run();
+    if (!claim.meta.changes) continue;
+    try {
+      const img = await env.MEDIA.get(p.image_key);
+      if (!img) throw new Error("image no longer stored");
+      const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
+      const results = await publish(env, img.body, caption);
+      const ok = results.some((r) => r.ok);
+      await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
+    } catch (e) {
+      await setStatus(env, p.id, "failed", { error: `publish: ${String(e)}`.slice(0, 500) });
+    }
+  }
 }
 
 async function setStatus(env: Env, id: number, status: string, extra: Record<string, unknown> = {}) {
