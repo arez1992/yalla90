@@ -13,6 +13,7 @@ interface Found { postId: string; matchId: string; kind: "goal" | "fulltime" | "
 
 const SYSTEM = `You read captions from official football club Instagram accounts during matches.
 For each caption, decide if it clearly reports a GOAL or the FULL-TIME result of one of the listed matches.
+Clubs often write short captions in their own language with emojis, e.g. "BUT ! ⚽️ Dembélé 🔴🔵 0-1" or "GOOOL 23' ...": a score like 0-1 or 1-0 written next to a goal word (goal, but, gol, tor, goool) counts as a goal.
 Use only what the caption states. If the score or match is not clear, use kind "none".
 Return the matchId from the list, the score after that goal (or the final score), and for a goal the scorer, minute and side (home/away) when stated (empty string / 0 when not).`;
 
@@ -46,7 +47,6 @@ export async function clubFallback(env: Env) {
   for (const p of await clubPosts(env, playing)) {
     const id = `live:${p.id}`;
     if (await env.DB.prepare("SELECT 1 FROM seen_events WHERE id = ?").bind(id).first()) continue;
-    await env.DB.prepare("INSERT INTO seen_events (id, match_id) VALUES (?, 'club') ON CONFLICT (id) DO NOTHING").bind(id).run();
     fresh.push(p);
   }
   if (fresh.length === 0) return;
@@ -55,6 +55,8 @@ export async function clubFallback(env: Env) {
   const list = matches.map(({ row, m }) => `matchId=${row.id}: ${m.home.name} (home) vs ${m.away.name} (away), last known score ${row.home_goals}-${row.away_goals}`).join("\n");
   const captions = fresh.map((p) => `postId=${p.id} account=${p.source}\n${p.summary.slice(0, 600)}`).join("\n---\n");
   const r = await geminiJson<{ items: Found[] }>(env, SYSTEM, [{ text: `Matches now:\n${list}\n\nCaptions:\n${captions}` }], SCHEMA);
+  // Mark the captions as read only after the AI has read them, so a failed AI call is retried next poll.
+  for (const p of fresh) await env.DB.prepare("INSERT INTO seen_events (id, match_id) VALUES (?, 'club') ON CONFLICT (id) DO NOTHING").bind(`live:${p.id}`).run();
 
   for (const f of r.items) {
     const hit = matches.find((x) => x.row.id === f.matchId);
