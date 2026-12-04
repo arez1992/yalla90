@@ -24,7 +24,7 @@ http.createServer(async (req, res) => {
     console.error("http error", err);
     res.writeHead(500).end("error");
   }
-}).listen(port, "127.0.0.1", () => console.log(`Yalla 90 listening on 127.0.0.1:${port}`));
+}).listen(port, "127.0.0.1", () => console.log(`Yalla 90 dashboard: http://localhost:${port}`));
 
 // ---- schedule (times in UTC; Baghdad = UTC+3) ----
 const running = new Set<string>();

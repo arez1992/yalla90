@@ -56,7 +56,7 @@ async function processPost(env: Env, p: PostRow) {
       // Re-read status: the dashboard may have stopped it meanwhile.
       const cur = await env.DB.prepare("SELECT status FROM posts WHERE id = ?").bind(p.id).first<{ status: string }>();
       if (cur?.status !== "ready") return;
-      const results = await publish(env, `${env.PUBLIC_URL.replace(/\/$/, "")}/media/${imageKey}`, joinCaption(cap));
+      const results = await publish(env, Buffer.from(png), joinCaption(cap));
       const ok = results.some((r) => r.ok);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
     }

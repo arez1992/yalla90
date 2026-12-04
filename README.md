@@ -1,7 +1,7 @@
 # Yalla 90
 
 Automatic football news posting for the Yalla 90 Facebook Page, Instagram and TikTok.
-Runs as one Node.js process on a free Oracle Cloud server.
+Runs as one Node.js process on your own computer (Windows, Mac or Linux). No server, no public address needed: images are uploaded to Facebook first and the Facebook copy is reused for Instagram and TikTok.
 
 - **Data**: daily fixtures, live goals and results, standings, top scorers and assists from API-Football; news from official sources' RSS feeds and the official club Instagram accounts (captions only, never their photos).
 - **AI writer (Gemini)**: captions in Kurdish (Sorani), Arabic and English from the facts only; picks which news is worth posting.
@@ -42,23 +42,29 @@ src/ai/                 Gemini: writer (captions, news) and designer (image chec
 src/graphics/           templates, image library, renderer
 src/dashboard/          dashboard page + API
 src/platform/           SQLite and disk storage
-deploy/                 install and update scripts
+windows/                setup, start and update scripts
 ```
 
-## Install on Oracle Cloud (Always Free)
+## Install on your computer (Windows)
 
-1. Create an Always Free VM (Ubuntu 24.04, Ampere A1). In its VCN security list, allow TCP 80 and 443 from 0.0.0.0/0.
-2. SSH in, then:
-   ```sh
-   git clone https://github.com/arez1992/yalla90.git && cd yalla90
-   bash deploy/install.sh
-   nano .env                      # fill in the keys
-   sudo systemctl restart yalla90
+1. Install **Node.js 22 LTS** (https://nodejs.org) and **Git** (https://git-scm.com).
+2. Open Command Prompt:
+   ```bat
+   git clone https://github.com/arez1992/yalla90.git
+   cd yalla90
+   windows\setup.bat
+   notepad .env
    ```
-3. Dashboard: the `https://<ip>.sslip.io` address the script prints. Password: `grep ADMIN_PASSWORD .env`.
-4. Open `/api/buffer/channels` in the dashboard to find `BUFFER_ORG_ID` and `BUFFER_TIKTOK_CHANNEL_ID`, put them in `.env`, restart.
+   Fill in the keys in `.env` and save. `setup.bat` also stops the computer sleeping (when plugged in) and makes Yalla 90 start when you sign in.
+3. Double-click `windows\start.bat`. Keep its window open (minimised is fine).
+4. Dashboard: http://localhost:8080 (user any, password = `ADMIN_PASSWORD`).
+5. Open http://localhost:8080/api/buffer/channels to find `BUFFER_ORG_ID` and `BUFFER_TIKTOK_CHANNEL_ID`, put them in `.env`, close and reopen `start.bat`.
 
-Logs: `journalctl -u yalla90 -f`. Update: `bash deploy/update.sh`. Data lives in `data/` (SQLite + images).
+Update: close the window, run `windows\update.bat`, start again. Data lives in `data/` (SQLite + images).
+
+Mac/Linux: `npm install && npx playwright-core install chromium && cp .env.example .env && npm start`.
+
+The computer must stay on and online; while it is off nothing is posted, and it catches up on queued posts when it is back.
 
 ## Still to do
 
