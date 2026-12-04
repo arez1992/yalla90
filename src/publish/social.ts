@@ -2,7 +2,7 @@
 // (one Page token works for both the Facebook Page and its linked Instagram account).
 // The program runs on a home computer with no public address, so:
 //   1. the image file is uploaded directly to the Facebook Page,
-//   2. Instagram and Buffer (TikTok) get the public link of that Facebook photo.
+//   2. Instagram and Buffer (TikTok) get the public link of that Facebook photo (or reel).
 import type { Env } from "../env";
 import { postToTikTok } from "./buffer";
 
@@ -120,7 +120,7 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
       catch (e) { console.warn("instagram reel failed, using the image:", err(e)); }
     }
     if (platforms.includes("tiktok") && env.BUFFER_API_KEY && videoUrl) {
-      try { out.push({ platform: "tiktok", ok: true, id: `video:${await postToTikTok(env, null, caption, videoUrl)}` }); done.add("tiktok"); }
+      try { out.push({ platform: "tiktok", ok: true, id: `video:${await postToTikTok(env, { video: videoUrl }, caption)}` }); done.add("tiktok"); }
       catch (e) { console.warn("tiktok video failed, using the image:", err(e)); }
     }
   }
@@ -145,7 +145,7 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
   if (left.includes("tiktok")) {
     if (!env.BUFFER_API_KEY) out.push({ platform: "tiktok", ok: false, skipped: true, error: "Buffer is not configured" });
     else {
-      try { out.push({ platform: "tiktok", ok: true, id: await postToTikTok(env, image, caption) }); }
+      try { out.push({ platform: "tiktok", ok: true, id: await postToTikTok(env, { image: url }, caption) }); }
       catch (e) { out.push({ platform: "tiktok", ok: false, error: err(e) }); }
     }
   }
