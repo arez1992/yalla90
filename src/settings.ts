@@ -16,6 +16,7 @@ const FIELDS = {
   gemini_model: "GEMINI_MODEL",
   min_photo_width: "MIN_PHOTO_WIDTH",
   news_minutes: "NEWS_MINUTES",
+  goal_source: "GOAL_SOURCE",
   fixtures_hour: "FIXTURES_HOUR",
   tables_day: "TABLES_DAY",
   tables_hour: "TABLES_HOUR",

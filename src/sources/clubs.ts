@@ -3,8 +3,10 @@
 import type { Env } from "../env";
 import type { NewsItem } from "../types";
 
-export async function clubPosts(env: Env): Promise<NewsItem[]> {
-  const users = env.CLUB_ACCOUNTS.split(",").map((s) => s.trim()).filter((u) => /^[a-z0-9._]{1,30}$/i.test(u));
+/** Recent posts of the official club accounts; with teams given, only the accounts of those clubs (fewer Meta calls). */
+export async function clubPosts(env: Env, teams?: string[]): Promise<NewsItem[]> {
+  let users = env.CLUB_ACCOUNTS.split(",").map((s) => s.trim()).filter((u) => /^[a-z0-9._]{1,30}$/i.test(u));
+  if (teams) users = users.filter((u) => teams.some((t) => accountFits(u, t)));
   const out: NewsItem[] = [];
   for (const user of users) {
     try {
@@ -24,4 +26,13 @@ export async function clubPosts(env: Env): Promise<NewsItem[]> {
     }
   }
   return out;
+}
+
+/** "manchesterunited" fits "Manchester United", "fcbayern" fits "Bayern München", "psg" fits "Paris Saint Germain". */
+export function accountFits(user: string, team: string): boolean {
+  const u = user.toLowerCase().replace(/[^a-z]/g, "");
+  const plain = team.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const words = plain.split(/[^a-z]+/).filter((w) => w.length >= 4 && !["club", "football", "calcio"].includes(w));
+  const initials = plain.split(/[^a-z]+/).filter(Boolean).map((w) => w[0]).join("");
+  return words.some((w) => u.includes(w)) || (initials.length >= 3 && u.includes(initials));
 }

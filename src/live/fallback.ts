@@ -1,4 +1,5 @@
-// When API-Football's daily limit is used up: read the official club Instagram accounts and let Gemini
+// Goals from the official club Instagram accounts (first source by default, see GOAL_SOURCE; also used when
+// API-Football's daily limit is used up): read the accounts and let Gemini
 // pick out goals and full-time results that the captions state clearly. Only scores higher than the
 // last known score are posted, so nothing is repeated.
 import type { Env } from "../env";
@@ -35,12 +36,14 @@ const SCHEMA = {
 
 export async function clubFallback(env: Env) {
   const { results: rows } = await env.DB.prepare(
-    "SELECT id, status, home_goals, away_goals, json FROM matches WHERE id LIKE 's:%' AND status NOT IN ('finished','postponed') AND kickoff <= ? AND kickoff >= ?",
+    "SELECT id, status, home_goals, away_goals, json FROM matches WHERE status NOT IN ('finished','postponed') AND kickoff <= ? AND kickoff >= ?",
   ).bind(new Date(Date.now() + 5 * 60e3).toISOString(), new Date(Date.now() - 180 * 60e3).toISOString()).all<Row>();
   if (rows.length === 0) return;
 
+  // Only the accounts of clubs that are playing now.
+  const playing = rows.flatMap((r) => { const m = JSON.parse(r.json) as Match; return [m.home.name, m.away.name]; });
   const fresh = [];
-  for (const p of await clubPosts(env)) {
+  for (const p of await clubPosts(env, playing)) {
     const id = `live:${p.id}`;
     if (await env.DB.prepare("SELECT 1 FROM seen_events WHERE id = ?").bind(id).first()) continue;
     await env.DB.prepare("INSERT INTO seen_events (id, match_id) VALUES (?, 'club') ON CONFLICT (id) DO NOTHING").bind(id).run();

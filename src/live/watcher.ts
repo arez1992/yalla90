@@ -4,6 +4,7 @@
 // Today's matches come from SportAPI (rows with id "s:<id>"); API-Football rows are linked to them,
 // so a goal or result is never posted twice, whichever source saw it first.
 import type { Env } from "../env";
+import { getState, setState } from "../state";
 import type { Match, MatchEvent } from "../types";
 import { liveMatches, matchById, matchEvents, QuotaError, quotaUsedUp, requestsLeft } from "../sources/football";
 import { enqueue } from "../queue";
@@ -38,6 +39,14 @@ export async function liveInterval(env: Env): Promise<number> {
 export async function watchLive(env: Env) {
   if (!(await activeMatchCount(env))) return;
   if (await quotaUsedUp(env)) return clubFallback(env);
+  // Official club accounts first (dashboard: goal source). API-Football every other check, for goals the clubs
+  // did not post, scorer details and full time; the score guard stops the same goal being posted twice.
+  if ((env.GOAL_SOURCE ?? "clubs") === "clubs") {
+    await clubFallback(env).catch((e) => console.warn("club accounts failed:", String(e)));
+    const turn = (Number(await getState(env, "af_turn")) || 0) + 1;
+    await setState(env, "af_turn", String(turn));
+    if (turn % 2 === 1) return;
+  }
   try {
     await watchApiFootball(env);
   } catch (e) {
@@ -69,7 +78,8 @@ async function watchApiFootball(env: Env) {
       const goals = events.filter(isGoal).sort((a, b) => a.minute - b.minute);
       // Events can lag behind the score: keep the old score so the next check looks again.
       if (goals.length < m.homeGoals + m.awayGoals && prev) stored = { home: prev.home_goals, away: prev.away_goals };
-      const already = linked ? linked.home_goals + linked.away_goals : 0; // goals the club accounts already covered
+      // Goals already posted from the club accounts (they raise the stored score first).
+      const already = linked ? linked.home_goals + linked.away_goals : prev ? prev.home_goals + prev.away_goals : 0;
       if (scoreChanged) await postNewGoals(env, m, goals.slice(already));
       if (justFinished && linked?.status !== "finished") {
         await enqueue(env, "fulltime", `fulltime:${linked?.id ?? m.id}`, { match: m, goals }, describeFulltime(m, goals));

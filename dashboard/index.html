@@ -363,6 +363,7 @@ function renderSettings() {
         <label>پشکنینی هەواڵ لە سەرچاوە فەرمییەکان، هەر<span><input type="number" id="newsMin" min="5" max="60" value="${esc(s.news_minutes || 10)}"> خولەک</span></label>
         <label>پۆستی یارییەکانی ئەمڕۆ، کاتژمێر<span><input type="number" id="fixHour" min="0" max="23" value="${esc(s.fixtures_hour || 9)}">:00</span></label>
         <label>ڕیزبەندی و گۆڵکەران، هەفتانە<span><select id="tabDay">${["یەکشەممە", "دووشەممە", "سێشەممە", "چوارشەممە", "پێنجشەممە", "هەینی", "شەممە"].map((n, i) => `<option value="${i}" ${String(s.tables_day ?? 1) === String(i) ? "selected" : ""}>${n}</option>`).join("")}</select><input type="number" id="tabHour" min="0" max="23" value="${esc(s.tables_hour || 12)}">:00</span></label>
+        <label>سەرچاوەی یەکەمی گۆڵ<span><select id="goalSrc"><option value="clubs" ${(s.goal_source || "clubs") === "clubs" ? "selected" : ""}>ئەکاونتی فەرمی یانەکان</option><option value="api" ${s.goal_source === "api" ? "selected" : ""}>API-Football</option></select></span></label>
         <label>پشکنینی یاری ڕاستەوخۆ (گۆڵ)، کەمترین<span><input type="number" id="poll" min="1" max="15" value="${esc(s.live_poll_minutes)}"> خولەک</span></label>
         <label>lineups، دەست پێبکات پێش یاری بە<span><input type="number" id="luBefore" min="20" max="120" value="${esc(s.lineups_before || 60)}"> خولەک</span></label>
         <label>lineups، هەتا دەردەچێت هەر<span><input type="number" id="luEvery" min="3" max="30" value="${esc(s.lineups_every || 8)}"> خولەک</span></label>
@@ -412,6 +413,7 @@ async function saveSettings() {
     club_accounts: clubList.join(","),
     news_feeds: $("#feeds").value.split(/[\s,]+/).filter(Boolean).join(","),
     live_poll_minutes: String(Math.min(15, Math.max(1, Number($("#poll").value) || 3))),
+    goal_source: $("#goalSrc").value,
     news_minutes: String(Math.min(60, Math.max(5, Number($("#newsMin").value) || 10))),
     fixtures_hour: String(Math.min(23, Math.max(0, Number($("#fixHour").value) || 0))),
     tables_day: $("#tabDay").value,
