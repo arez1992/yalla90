@@ -22,6 +22,5 @@ export interface Env {
   LEAGUES: string;
   AUTO_PUBLISH: string;
   MIN_PHOTO_WIDTH: string;
-  PUBLIC_URL: string;
   ADMIN_PASSWORD: string;
 }

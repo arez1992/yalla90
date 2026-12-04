@@ -1,6 +1,7 @@
+-- Postgres (Neon). Created automatically on every run (IF NOT EXISTS).
 -- Posts: one row per generated post. status: queued -> rendering -> ready -> published | failed | stopped
 CREATE TABLE IF NOT EXISTS posts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   key TEXT NOT NULL UNIQUE,
   kind TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'queued',
@@ -12,12 +13,12 @@ CREATE TABLE IF NOT EXISTS posts (
   caption_en TEXT,
   hashtags TEXT,
   quality_note TEXT,
-  publish_at TEXT NOT NULL DEFAULT (datetime('now')),
+  publish_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   results TEXT,
   error TEXT,
   attempts INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS posts_status ON posts(status, publish_at);
 
@@ -29,30 +30,45 @@ CREATE TABLE IF NOT EXISTS matches (
   away_goals INTEGER NOT NULL DEFAULT 0,
   kickoff TEXT NOT NULL,
   json TEXT NOT NULL,
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Events already turned into posts.
 CREATE TABLE IF NOT EXISTS seen_events (
   id TEXT PRIMARY KEY,
   match_id TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Image library: logos and player photos cached in R2.
+-- Image library: logos and player photos (bytes stored in "files").
 CREATE TABLE IF NOT EXISTS assets (
-  id TEXT PRIMARY KEY,           -- e.g. team:<id> or player:<name>
-  kind TEXT NOT NULL,            -- logo | player
-  r2_key TEXT,                   -- null = looked up, nothing good enough found
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  r2_key TEXT,
   width INTEGER,
   height INTEGER,
   source TEXT,
   credit TEXT,
-  checked_at TEXT NOT NULL DEFAULT (datetime('now'))
+  checked_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- News items already seen.
 CREATE TABLE IF NOT EXISTS seen_news (
   id TEXT PRIMARY KEY,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Stored files (images).
+CREATE TABLE IF NOT EXISTS files (
+  key TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  data BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- When each scheduled job last ran, and the pause switch.
+CREATE TABLE IF NOT EXISTS state (
+  name TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

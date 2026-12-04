@@ -43,8 +43,8 @@ export async function handle(req: Request, env: Env): Promise<Response> {
   const m = url.pathname.match(/^\/api\/posts\/(\d+)\/(stop|retry)$/);
   if (m && req.method === "POST") {
     const [, id, action] = m;
-    if (action === "stop") await env.DB.prepare("UPDATE posts SET status = 'stopped', updated_at = datetime('now') WHERE id = ? AND status IN ('queued','ready')").bind(id).run();
-    else await env.DB.prepare("UPDATE posts SET status = 'queued', attempts = 0, error = NULL, updated_at = datetime('now') WHERE id = ? AND status IN ('failed','stopped')").bind(id).run();
+    if (action === "stop") await env.DB.prepare("UPDATE posts SET status = 'stopped', updated_at = now() WHERE id = ? AND status IN ('queued','ready')").bind(id).run();
+    else await env.DB.prepare("UPDATE posts SET status = 'queued', attempts = 0, error = NULL, updated_at = now() WHERE id = ? AND status IN ('failed','stopped')").bind(id).run();
     return json({ ok: true });
   }
 

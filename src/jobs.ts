@@ -14,7 +14,7 @@ export async function dailyFixtures(env: Env) {
   const matches = await fixturesOn(env, date);
   // Remember today's matches so the live watcher knows when to look.
   for (const m of matches) {
-    await env.DB.prepare("INSERT OR REPLACE INTO matches (id, status, home_goals, away_goals, kickoff, json) VALUES (?, ?, ?, ?, ?, ?)")
+    await env.DB.prepare("INSERT INTO matches (id, status, home_goals, away_goals, kickoff, json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, home_goals = EXCLUDED.home_goals, away_goals = EXCLUDED.away_goals, kickoff = EXCLUDED.kickoff, json = EXCLUDED.json, updated_at = now()")
       .bind(m.id, m.status, m.homeGoals, m.awayGoals, m.kickoff, JSON.stringify(m)).run();
   }
   if (matches.length === 0) return;
@@ -54,7 +54,7 @@ export async function newsJob(env: Env) {
     if (!seen) fresh.push(n);
   }
   if (fresh.length === 0) return;
-  for (const n of fresh) await env.DB.prepare("INSERT OR IGNORE INTO seen_news (id) VALUES (?)").bind(n.id).run();
+  for (const n of fresh) await env.DB.prepare("INSERT INTO seen_news (id) VALUES (?) ON CONFLICT (id) DO NOTHING").bind(n.id).run();
   const picks = await pickNews(env, fresh);
   for (const p of picks) {
     const item = fresh.find((n) => n.id === p.id);

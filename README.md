@@ -1,21 +1,24 @@
 # Yalla 90
 
 Automatic football news posting for the Yalla 90 Facebook Page, Instagram and TikTok.
-Runs as one Node.js process on your own computer (Windows, Mac or Linux). No server, no public address needed: images are uploaded to Facebook first and the Facebook copy is reused for Instagram and TikTok.
+Runs free on **GitHub Actions** (every 5 minutes) with a free **Neon** Postgres database. Nothing to keep running at home. Images are uploaded straight to Facebook, and the Facebook copy is reused for Instagram and TikTok.
 
 - **Data**: daily fixtures, live goals and results, standings, top scorers and assists from API-Football; news from official sources' RSS feeds and the official club Instagram accounts (captions only, never their photos).
 - **AI writer (Gemini)**: captions in Kurdish (Sorani), Arabic and English from the facts only; picks which news is worth posting.
 - **AI designer**: fills fixed, designed templates (English text) with team logos and licensed player photos, renders them to JPEG with headless Chromium, and has Gemini reject any image that looks wrong before it is posted.
 - **Publishing**: Facebook Page + Instagram through the Meta Graph API (one Page token), TikTok through Buffer.
-- **Fully automatic**. The dashboard (password protected) is for watching and stopping posts.
+- **Fully automatic**. Watch and control it from the GitHub Actions tab (see Control below).
 
 ## Schedule (Baghdad time)
 
+GitHub starts a run every 5 minutes (GitHub can be a few minutes late). Each run does what is due:
+
 | When | Job |
 | --- | --- |
-| every minute | finish queued posts; check live scores every `LIVE_POLL_MINUTES` while a match is on |
-| 09:00 daily | today's matches post |
-| Monday 12:00 | league table, top scorers, top assists |
+| every run | finish queued posts |
+| while a match is on | check live scores every `LIVE_POLL_MINUTES`; the run keeps watching for up to 12 minutes |
+| daily from 09:00 | today's matches post |
+| Monday from 12:00 | league table, top scorers, top assists |
 | every 15 min | news feeds + official club accounts |
 
 Every post: `queued → rendering → ready → published` (or `failed` / `stopped`).
@@ -30,9 +33,10 @@ Player photos come only from Wikipedia/Wikimedia Commons with a free licence (CC
 ## Code map
 
 ```
-src/server.ts           HTTP server + scheduler
-src/server-env.ts       settings from .env, SQLite, file storage
-src/cli.ts              run one job by hand: npm run job -- fixtures|tables|news|live|queue
+.github/workflows/      tick.yml (every 5 min), control.yml (by hand)
+src/tick.ts             one scheduled run
+src/cli.ts              control commands: status, pause, resume, stop, retry, fixtures, tables, news, buffer-channels
+src/state.ts            last-run times, pause switch, status table
 src/jobs.ts             fixtures, tables, news jobs
 src/live/watcher.ts     live goals / full time
 src/pipeline.ts         render -> check -> captions -> publish
@@ -40,31 +44,28 @@ src/sources/            API-Football, RSS, official club Instagram accounts
 src/publish/            Facebook + Instagram (Graph API), TikTok (Buffer)
 src/ai/                 Gemini: writer (captions, news) and designer (image check)
 src/graphics/           templates, image library, renderer
-src/dashboard/          dashboard page + API
-src/platform/           SQLite and disk storage
-windows/                setup, start and update scripts
+src/platform/           Postgres (Neon) and file storage in Postgres
+src/server.ts           optional local dashboard (npm run dashboard)
 ```
 
-## Install on your computer (Windows)
+## Setup
 
-1. Install **Node.js 22 LTS** (https://nodejs.org) and **Git** (https://git-scm.com).
-2. Open Command Prompt:
-   ```bat
-   git clone https://github.com/arez1992/yalla90.git
-   cd yalla90
-   windows\setup.bat
-   notepad .env
-   ```
-   Fill in the keys in `.env` and save. `setup.bat` also stops the computer sleeping (when plugged in) and makes Yalla 90 start when you sign in.
-3. Double-click `windows\start.bat`. Keep its window open (minimised is fine).
-4. Dashboard: http://localhost:8080 (user any, password = `ADMIN_PASSWORD`).
-5. Open http://localhost:8080/api/buffer/channels to find `BUFFER_ORG_ID` and `BUFFER_TIKTOK_CHANNEL_ID`, put them in `.env`, close and reopen `start.bat`.
+1. **Neon**: create a free project at https://neon.tech and copy its connection string (`postgresql://...`). Tables are created automatically.
+2. **GitHub** → repository **Settings → Secrets and variables → Actions**:
+   - *Secrets* tab: `DATABASE_URL`, `API_FOOTBALL_KEY`, `GEMINI_API_KEY`, `FACEBOOK_PAGE_ACCESS_TOKEN`, `BUFFER_API_KEY`.
+   - *Variables* tab (all optional, defaults in `.env.example`): `AUTO_PUBLISH`, `PLATFORMS`, `LEAGUES`, `LIVE_POLL_MINUTES`, `NEWS_FEEDS`, `CLUB_ACCOUNTS`, `FACEBOOK_PAGE_ID`, `INSTAGRAM_ACCOUNT_ID`, `BUFFER_ORG_ID`, `BUFFER_TIKTOK_CHANNEL_ID`, `GEMINI_MODEL`, `MIN_PHOTO_WIDTH`.
+3. **Actions** tab: enable workflows if asked. Run **Control → buffer-channels** and put the ids it prints into the `BUFFER_ORG_ID` and `BUFFER_TIKTOK_CHANNEL_ID` variables.
+4. The **Yalla 90** workflow then runs by itself every 5 minutes.
 
-Update: close the window, run `windows\update.bat`, start again. Data lives in `data/` (SQLite + images).
+## Control
 
-Mac/Linux: `npm install && npx playwright-core install chromium && cp .env.example .env && npm start`.
+Actions tab → **Control** → *Run workflow* → pick a command:
+`status` (table of the latest posts on the run page), `pause`, `resume`, `stop` / `retry` (with the post id), `fixtures`, `tables`, `news` (run now), `buffer-channels`.
+Every run of **Yalla 90** also shows the latest posts on its run page.
 
-The computer must stay on and online; while it is off nothing is posted, and it catches up on queued posts when it is back.
+GitHub pauses scheduled workflows after 60 days without commits; if that happens, press *Enable workflow* in the Actions tab.
+
+Locally (optional): `npm install`, put `DATABASE_URL` and the keys in `.env`, then `npm run job -- status` or `npm run dashboard` (http://localhost:8080).
 
 ## Still to do
 

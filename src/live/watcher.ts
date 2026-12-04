@@ -1,16 +1,21 @@
-// Live watcher: every minute while a match is on, compares the score with the last known state.
+// Live watcher: every few minutes while a match is on, compares the score with the last known state.
 // New goal -> goal post. Match finished -> full-time post.
 import type { Env } from "../env";
 import type { Match, MatchEvent } from "../types";
 import { liveMatches, matchById, matchEvents } from "../sources/football";
 import { enqueue } from "../queue";
 
-export async function watchLive(env: Env) {
-  // Only call the API when one of today's matches is in its window (15 min before kick-off to 2.5 h after).
-  const active = await env.DB.prepare(
-    "SELECT COUNT(*) AS n FROM matches WHERE status != 'finished' AND kickoff <= ? AND kickoff >= ?",
+/** Matches in their window (15 min before kick-off to 2.5 h after), or still marked live. */
+export async function activeMatchCount(env: Env) {
+  const r = await env.DB.prepare(
+    "SELECT COUNT(*)::int AS n FROM matches WHERE (status != 'finished' AND kickoff <= ? AND kickoff >= ?) OR status IN ('live','halftime')",
   ).bind(new Date(Date.now() + 15 * 60e3).toISOString(), new Date(Date.now() - 150 * 60e3).toISOString()).first<{ n: number }>();
-  if (!active?.n) return;
+  return r?.n ?? 0;
+}
+
+export async function watchLive(env: Env) {
+  // Only call the API when a match is on.
+  if (!(await activeMatchCount(env))) return;
 
   const live = await liveMatches(env);
   // A match that was live before but is no longer in the live list has probably finished: fetch it once.
@@ -35,7 +40,7 @@ export async function watchLive(env: Env) {
         await enqueue(env, "fulltime", `fulltime:${m.id}`, { match: m, goals }, describeFulltime(m, goals));
       }
     }
-    await env.DB.prepare("INSERT OR REPLACE INTO matches (id, status, home_goals, away_goals, kickoff, json, updated_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))")
+    await env.DB.prepare("INSERT INTO matches (id, status, home_goals, away_goals, kickoff, json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, home_goals = EXCLUDED.home_goals, away_goals = EXCLUDED.away_goals, kickoff = EXCLUDED.kickoff, json = EXCLUDED.json, updated_at = now()")
       .bind(m.id, m.status, m.homeGoals, m.awayGoals, m.kickoff, JSON.stringify(m)).run();
   }
 }
@@ -46,7 +51,7 @@ async function postNewGoals(env: Env, m: Match, goals: MatchEvent[]) {
   for (const g of goals) {
     const seen = await env.DB.prepare("SELECT 1 FROM seen_events WHERE id = ?").bind(g.id).first();
     if (seen) continue;
-    await env.DB.prepare("INSERT OR IGNORE INTO seen_events (id, match_id) VALUES (?, ?)").bind(g.id, m.id).run();
+    await env.DB.prepare("INSERT INTO seen_events (id, match_id) VALUES (?, ?) ON CONFLICT (id) DO NOTHING").bind(g.id, m.id).run();
     const ctx = `${g.type === "own_goal" ? "Own goal" : g.type === "penalty" ? "Penalty goal" : "Goal"} by ${g.player.name} (${g.team === "home" ? m.home.name : m.away.name}) in minute ${g.minute}.`
       + (g.assist ? ` Assist: ${g.assist.name}.` : "")
       + ` Score now: ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name}. Competition: ${m.leagueName}.`;

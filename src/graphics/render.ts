@@ -28,3 +28,9 @@ export async function saveImage(env: Env, key: string, img: ArrayBuffer): Promis
   await env.MEDIA.put(r2Key, img, { httpMetadata: { contentType: "image/jpeg" } });
   return r2Key;
 }
+
+/** Close the browser so a run can end. */
+export async function closeBrowser() {
+  if (browser) await browser.close().catch(() => {});
+  browser = null;
+}

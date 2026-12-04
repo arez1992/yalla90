@@ -1,35 +1,22 @@
-// File storage on the server's disk (data/media), same shape as before (put/get).
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, normalize } from "node:path";
+// File storage in the database (table "files"): logos, player photos and post images.
+import type { Db } from "./db";
 
 export interface StoredObject { body: Buffer; httpMetadata: { contentType: string }; arrayBuffer(): Promise<ArrayBuffer> }
 
 export class Storage {
-  constructor(private root: string) {}
-
-  private path(key: string) {
-    const p = normalize(join(this.root, key));
-    if (!p.startsWith(normalize(this.root))) throw new Error("bad key");
-    return p;
-  }
+  constructor(private db: Db) {}
 
   async put(key: string, data: ArrayBuffer | Uint8Array | ReadableStream | null, opts?: { httpMetadata?: { contentType?: string } }) {
-    const p = this.path(key);
-    await mkdir(dirname(p), { recursive: true });
     const buf = data instanceof ReadableStream ? Buffer.from(await new Response(data).arrayBuffer())
       : data instanceof ArrayBuffer ? Buffer.from(data) : Buffer.from(data ?? new Uint8Array());
-    await writeFile(p, buf);
-    await writeFile(p + ".type", opts?.httpMetadata?.contentType ?? "application/octet-stream");
+    await this.db.prepare("INSERT INTO files (key, type, data) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET type = EXCLUDED.type, data = EXCLUDED.data, created_at = now()")
+      .bind(key, opts?.httpMetadata?.contentType ?? "application/octet-stream", buf).run();
   }
 
   async get(key: string): Promise<StoredObject | null> {
-    try {
-      const p = this.path(key);
-      const body = await readFile(p);
-      const contentType = await readFile(p + ".type", "utf8").catch(() => "application/octet-stream");
-      return { body, httpMetadata: { contentType }, arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer };
-    } catch {
-      return null;
-    }
+    const row = await this.db.prepare("SELECT type, data FROM files WHERE key = ?").bind(key).first<{ type: string; data: Buffer }>();
+    if (!row) return null;
+    const body = row.data;
+    return { body, httpMetadata: { contentType: row.type }, arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer };
   }
 }

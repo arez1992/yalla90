@@ -14,20 +14,20 @@ const MAX_PER_RUN = 3; // posts finished per minute
 
 export async function processQueue(env: Env) {
   const { results } = await env.DB.prepare(
-    "SELECT id, key, kind, data, context, attempts FROM posts WHERE status = 'queued' AND publish_at <= datetime('now') ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
+    "SELECT id, key, kind, data, context, attempts FROM posts WHERE status = 'queued' AND publish_at <= now() ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
   ).bind(MAX_PER_RUN).all<PostRow>();
   for (const p of results) await processPost(env, p);
 }
 
 async function setStatus(env: Env, id: number, status: string, extra: Record<string, unknown> = {}) {
   const cols = Object.keys(extra);
-  await env.DB.prepare(`UPDATE posts SET status = ?, updated_at = datetime('now')${cols.map((c) => `, ${c} = ?`).join("")} WHERE id = ?`)
+  await env.DB.prepare(`UPDATE posts SET status = ?, updated_at = now()${cols.map((c) => `, ${c} = ?`).join("")} WHERE id = ?`)
     .bind(status, ...cols.map((c) => extra[c] as string | number | null), id).run();
 }
 
 async function processPost(env: Env, p: PostRow) {
   // Claim it so a parallel run cannot take the same post.
-  const claim = await env.DB.prepare("UPDATE posts SET status = 'rendering', attempts = attempts + 1 WHERE id = ? AND status = 'queued'").bind(p.id).run();
+  const claim = await env.DB.prepare("UPDATE posts SET status = 'rendering', updated_at = now(), attempts = attempts + 1 WHERE id = ? AND status = 'queued'").bind(p.id).run();
   if (!claim.meta.changes) return;
   try {
     const data = JSON.parse(p.data);

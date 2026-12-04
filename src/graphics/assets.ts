@@ -13,7 +13,7 @@ const ALLOWED_LICENSES = /^(cc0|cc by(-sa)?( \d\.\d)?|public domain|pd)/i;
 interface AssetRow { id: string; r2_key: string | null; width: number | null }
 
 async function cached(env: Env, id: string): Promise<AssetRow | null> {
-  return env.DB.prepare("SELECT id, r2_key, width FROM assets WHERE id = ? AND checked_at > datetime('now', '-30 days')").bind(id).first<AssetRow>();
+  return env.DB.prepare("SELECT id, r2_key, width FROM assets WHERE id = ? AND checked_at > now() - interval '30 days'").bind(id).first<AssetRow>();
 }
 
 async function store(env: Env, id: string, kind: string, url: string | null, width: number | null, height: number | null, source: string, credit: string) {
@@ -26,7 +26,7 @@ async function store(env: Env, id: string, kind: string, url: string | null, wid
     }
   }
   await env.DB.prepare(
-    "INSERT OR REPLACE INTO assets (id, kind, r2_key, width, height, source, credit, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))",
+    "INSERT INTO assets (id, kind, r2_key, width, height, source, credit) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, r2_key = EXCLUDED.r2_key, width = EXCLUDED.width, height = EXCLUDED.height, source = EXCLUDED.source, credit = EXCLUDED.credit, checked_at = now()",
   ).bind(id, kind, key, width, height, source, credit).run();
   return key;
 }
