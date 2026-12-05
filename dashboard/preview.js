@@ -273,6 +273,29 @@ ${css}
     const k = w > 11 ? 0.62 : clean(name).length > 12 || w > 8 ? 0.8 : 1;
     return `<span style="min-width:0;overflow-wrap:anywhere;line-height:1.05${k < 1 ? `;font-size:${k}em` : ""}">${esc(name)}</span>`;
   }
+  var VOTE_ICON = {
+    like: `<svg viewBox="0 0 64 64" width="78" height="78"><circle cx="32" cy="32" r="32" fill="#1877F2"/><path d="M18 30h7v18h-7zM28 48V30l7-13c3 0 5 2 4 6l-2 6h10c3 0 4 3 3 5l-4 11c-1 2-2 3-4 3z" fill="#fff"/></svg>`,
+    love: `<svg viewBox="0 0 64 64" width="78" height="78"><circle cx="32" cy="32" r="32" fill="#F33E58"/><path d="M32 47S16 38 16 27c0-5 4-9 9-9 3 0 5 2 7 4 2-2 4-4 7-4 5 0 9 4 9 9 0 11-16 20-16 20z" fill="#fff"/></svg>`,
+    wow: `<svg viewBox="0 0 64 64" width="78" height="78"><circle cx="32" cy="32" r="32" fill="#FFC93C"/><ellipse cx="23" cy="25" rx="4" ry="6" fill="#4b2a0a"/><ellipse cx="41" cy="25" rx="4" ry="6" fill="#4b2a0a"/><ellipse cx="32" cy="45" rx="7" ry="9" fill="#4b2a0a"/></svg>`
+  };
+  function pollTemplate(m2, tz, a) {
+    const when = new Date(m2.kickoff);
+    const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(when);
+    const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: tz }).format(when);
+    const big = (t2) => `<div style="width:340px;height:340px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(124,226,26,.28),rgba(124,226,26,0) 68%)">
+${a.crests[t2.id] ? `<img src="${a.crests[t2.id]}" alt="" style="width:290px;height:290px;object-fit:contain;filter:drop-shadow(0 14px 24px rgba(0,0,0,.6))">` : `<span class="c" style="font-weight:800;font-size:110px">${esc(t2.short)}</span>`}</div>`;
+    const opt = (icon, key, label) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;background:rgba(14,18,13,.9);border:2px solid rgba(124,226,26,.45);border-radius:22px;padding:22px 12px 20px">
+${icon}<div class="c" style="font-weight:800;font-size:64px;line-height:1;color:#7CE21A">${key}</div><div class="c" style="font-weight:700;font-size:${label.length > 14 ? 28 : 34}px;line-height:1.05;text-align:center;text-transform:uppercase;max-width:280px">${esc(label)}</div></div>`;
+    return page(`${plainBack(a)}<div class="content">${top(a, m2.leagueName.toUpperCase(), m2.round ?? "")}
+<div style="text-align:center;margin-top:18px"><div class="c" style="font-style:italic;font-weight:900;font-size:120px;line-height:.9;letter-spacing:-2px">YOUR <span style="color:#7CE21A">PREDICTION?</span></div></div>
+<div style="display:flex;align-items:center;justify-content:space-between;margin-top:46px">${big(m2.home)}<div class="c" style="font-style:italic;font-weight:900;font-size:96px;color:#7CE21A">VS</div>${big(m2.away)}</div>
+<div style="display:flex;justify-content:space-between;margin-top:22px;gap:20px"><div class="c" style="width:400px;text-align:center;font-weight:800;font-size:${fitSize(m2.home.name)}px;line-height:1">${esc(m2.home.name.toUpperCase())}</div><div class="c" style="width:400px;text-align:center;font-weight:800;font-size:${fitSize(m2.away.name)}px;line-height:1">${esc(m2.away.name.toUpperCase())}</div></div>
+<div style="text-align:center;margin-top:24px"><span class="pill" style="font-size:46px">${esc(time)}</span><span style="margin-left:18px;font-weight:700;font-size:30px;color:#C9D1C4">${esc(day)}</span></div>
+<div style="display:flex;gap:22px;margin-top:auto">${opt(VOTE_ICON.like, "1", `${m2.home.short || m2.home.name} win`)}${opt(VOTE_ICON.love, "X", "Draw")}${opt(VOTE_ICON.wow, "2", `${m2.away.short || m2.away.name} win`)}</div>
+<div class="c" style="text-align:center;margin-top:22px;font-weight:800;font-size:44px;letter-spacing:1px">REACT TO VOTE <span style="color:#7CE21A">\xB7</span> COMMENT YOUR EXACT SCORE</div>
+${foot}</div>`);
+  }
+  var fitSize = (name) => name.length > 18 ? 40 : name.length > 12 ? 50 : 60;
 
   // src/graphics/videos.ts
   var clean2 = (s) => {
@@ -1181,7 +1204,7 @@ body[data-video] .credit{color:rgba(255,255,255,.6)!important}
   var BAY = t("5", "Bayern Munich", "BAY");
   var BVB = t("6", "Dortmund", "BVB");
   var goal = { id: "e", matchId: "1", type: "goal", minute: 67, team: "home", player: { name: "Bruno Fernandes" }, assist: { name: "Amad Diallo" } };
-  var KINDS = ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news", "preview", "potm", "quiz", "results_roundup", "news_roundup"];
+  var KINDS = ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news", "preview", "potm", "quiz", "results_roundup", "news_roundup", "poll"];
   function imageHtml(kind, a) {
     const big = m("1", "Premier League", MU, LIV, 19, 2, 1);
     const html = {
@@ -1191,7 +1214,8 @@ body[data-video] .credit{color:rgba(255,255,255,.6)!important}
       standings: () => standingsTemplate("Premier League", [MU, LIV, RM, BAR, BAY, BVB].map((x, i) => ({ rank: i + 1, team: x, played: 15, points: 36 - i * 3, goalDiff: 20 - i * 4 })), a),
       scorers: () => leadersTemplate("Premier League", "TOP SCORERS", [["Erling Haaland", "Man City", 17], ["Mohamed Salah", "Liverpool", 13], ["Bruno Fernandes", "Man United", 10], ["Bukayo Saka", "Arsenal", 9], ["Cole Palmer", "Chelsea", 9]].map(([n, c, v], i) => ({ rank: i + 1, player: { name: n }, team: t(String(i), c, ""), value: v })), a),
       lineups: () => lineupsTemplate(big, [MU, LIV].map((x) => ({ team: x, formation: "4-3-3", coach: "Coach Name", players: Array.from({ length: 11 }, (_, i) => ({ name: ["Andre Onana", "Diogo Dalot", "Harry Maguire", "Lisandro Martinez", "Luke Shaw", "Kobbie Mainoo", "Manuel Ugarte", "Amad Diallo", "Bruno Fernandes", "Alejandro Garnacho", "Rasmus Hojlund"][i], number: i + 1 })) })), "Asia/Baghdad", a),
-      news: () => newsTemplate("Barcelona agree new deal with Lamine Yamal", "FC Barcelona", a)
+      news: () => newsTemplate("Barcelona agree new deal with Lamine Yamal", "FC Barcelona", a),
+      poll: () => pollTemplate({ ...big, status: "scheduled", homeGoals: 0, awayGoals: 0 }, "Asia/Baghdad", a)
     }[kind];
     return html ? html() : "";
   }
@@ -1241,6 +1265,6 @@ body[data-video] .credit{color:rgba(255,255,255,.6)!important}
     html = applyEdits(html, theme, `${kind}:${html.includes("data-video") ? "v" : "i"}`);
     return html.includes("data-video") ? safeZone(html) : html;
   }
-  var hasImage = (kind) => ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news"].includes(kind);
+  var hasImage = (kind) => ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news", "poll"].includes(kind);
   return __toCommonJS(preview_entry_exports);
 })();

@@ -1,4 +1,4 @@
-import { bigMatch, isChampionsLeague } from "./clubs-rank";
+import { bigMatch, isChampionsLeague, wantsVideo } from "./clubs-rank";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
@@ -6,7 +6,7 @@ import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphic
 import { footvora, FOOTVORA_THEME } from "./graphics/footvora";
 import { alert } from "./alerts";
 import { getState, setState } from "./state";
-import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, applyEdits, type Assets } from "./graphics/templates";
+import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, pollTemplate, applyTheme, applyEdits, type Assets } from "./graphics/templates";
 import { newsRoundupVideo, newsRoundupVideoB, resultsRoundupVideo, resultsRoundupVideoB, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
 import { previewVideo } from "./graphics/preview";
@@ -135,7 +135,7 @@ async function processPost(env: Env, p: PostRow) {
     captions.catch(() => {}); // awaited below; this only stops an early failure from crashing the run
     // Every post also gets an animated video (Reels / TikTok). If it fails, the image is used.
     let video: Buffer | undefined, videoKey: string | null = null;
-    {
+    if (tt2 || wantsVideo(env, p.kind, data)) {
       await mark("video");
       try {
         const theme = await (tt2 ? tt2Theme(env) : themeFor(env, p.kind, p.template_id));
@@ -264,7 +264,8 @@ async function igBlocked(env: Env, results: { platform: string; ok: boolean; err
 
 /**
  * Facebook schedule. Videos: Facebook takes 30 API reels a Page in a moving 24 hours (Reels Publishing API limit),
- * shared out by importance: long videos up to 30; results/previews/player of the match/quiz/fixtures up to 28;
+ * shared out by importance: long videos up to 30; results/previews/player of the match/quiz/fixtures/standings/
+ * top scorers/lineups up to 28;
  * goals up to 12 of their own (total under 26); news up to 8 of its own (total under 26); the rest up to 14.
  * After that a post goes to Facebook as a picture.
  * All posts: Facebook gives no number for pictures, but many posts a day from an API look like spam and lower
@@ -278,7 +279,7 @@ async function reelAllowed(env: Env, kind = ""): Promise<boolean> {
   const r = await fbCount(env, kind, '%"platform":"facebook","ok":true,"id":"reel:%');
   const n = r?.n ?? 0, k = r?.k ?? 0;
   if (LONG_KINDS.has(kind)) return n < 30;
-  if (["fulltime", "preview", "potm", "quiz", "fixtures"].includes(kind)) return n < 28;
+  if (["fulltime", "preview", "potm", "quiz", "fixtures", "standings", "scorers", "assists", "lineups"].includes(kind)) return n < 28;
   if (kind === "news") return n < 26 && k < 8;
   if (kind === "goal") return n < 26 && k < 12;
   return n < 14;
@@ -444,6 +445,10 @@ async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed
       const m: Match = d.match;
       return previewVideo(m, d.prediction, env.TIMEZONE, { logo, crests: await crests(env, [m.home, m.away]), ...(await back([m.home.name, m.away.name])) }, true).html;
     }
+    case "poll": {
+      const m: Match = d.match;
+      return pollTemplate(m, env.TIMEZONE, { logo, crests: await crests(env, [m.home, m.away]), ...(await back([m.home.name, m.away.name])) });
+    }
     case "quiz": {
       const q: QuizData = d;
       const a: Assets = { logo, crests: await crests(env, [q.team]), variant: variantOf(seed) };
@@ -496,7 +501,7 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
 const TIKTOK_ALWAYS = new Set(["quiz", "results_roundup", "news_roundup"]);
 async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
   if (await pausedUntil(env, "main")) return false;
-  if (!TIKTOK_ALWAYS.has(kind) && !(kind === "goal" && bigMatch(env, data?.match))) return false;
+  if (!TIKTOK_ALWAYS.has(kind) && !(kind === "goal" && bigMatch(env, data?.match) && wantsVideo(env, kind, data))) return false;
   if (Date.now() - Date.parse(createdAt) > 2 * 3600e3) return false; // never a backlog of old posts
   const cap = dailyCap(env, "main");
   const u = await usage(env, "main");

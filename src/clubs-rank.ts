@@ -63,13 +63,28 @@ export function bigMatch(env: Env, m: any): boolean {
 }
 
 /** Kinds of one match that only big matches get. The rest of the matches still show in the daily roundups. */
-const BIG_ONLY = new Set<PostKind>(["goal", "lineups"]);
+const BIG_ONLY = new Set<PostKind>(["lineups"]);
 
-/** Should this match post go out? Goals and lineups: big matches only. Full time, preview, player of the match: any ranked club. */
+/** Should this match post go out? Lineups: big matches only. Goals, full time, preview, poll, player of the match: any ranked club. */
 export function worthPosting(env: Env, kind: PostKind, data: any): boolean {
   const m = data?.match;
   if (!m?.home?.name) return true;
   if (BIG_ONLY.has(kind)) return bigMatch(env, m);
-  if (kind === "fulltime" || kind === "preview" || kind === "potm") return matchRank(env, m) >= 10 || isChampionsLeague(m);
+  if (kind === "goal") return matchRank(env, m) >= 10; // tier 1: video, tier 2: picture (see wantsVideo)
+  if (kind === "fulltime" || kind === "preview" || kind === "potm" || kind === "poll") return matchRank(env, m) >= 10 || isChampionsLeague(m);
+  return true;
+}
+
+/**
+ * Video or picture (the user's plan): goals and full time are videos when a tier-1 club plays and pictures for
+ * tier-2 clubs; the poll is always a picture; everything else (lineups, fixtures, roundups, preview stats...) is a video.
+ */
+export function wantsVideo(env: Env, kind: string, data: any): boolean {
+  if (kind === "poll") return false;
+  if (kind === "goal" || kind === "fulltime") {
+    const m = data?.match;
+    if (!m?.home?.name) return true;
+    return Math.max(clubTier(env, m.home.name), clubTier(env, m.away.name)) === 2;
+  }
   return true;
 }

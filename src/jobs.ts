@@ -8,7 +8,7 @@ import { clubPosts } from "./sources/clubs";
 import { pickNews } from "./ai/writer";
 import { enqueue } from "./queue";
 import { fixturesForImage } from "./graphics/templates";
-import { matchRank } from "./clubs-rank";
+import { clubTier, matchRank } from "./clubs-rank";
 
 const today = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()); // YYYY-MM-DD
 
@@ -80,12 +80,18 @@ export async function newsJob(env: Env) {
   const { results: recent } = await env.DB.prepare("SELECT data FROM posts WHERE kind = 'news' AND created_at > now() - interval '2 days' ORDER BY id DESC LIMIT 60").all<{ data: string }>();
   const recentHeadlines = recent.map((r) => String(JSON.parse(r.data).headline ?? "")).filter(Boolean);
   const picks = await pickNews(env, fresh, recentHeadlines);
-  // Limit: at most NEWS_PER_HOUR (default 1) an hour and NEWS_PER_DAY (default 8) a local day; the most important first.
+  // Limit: at most NEWS_PER_HOUR (default 1) an hour and NEWS_PER_DAY (default 10) a local day; the most important first.
   // Failed posts do not count; the day is the local calendar day (from midnight), not the last 24 hours.
   const count = async (since: Date) => Number((await env.DB.prepare("SELECT count(*) AS n FROM posts WHERE kind = 'news' AND status <> 'failed' AND created_at > ?").bind(since.toISOString()).first<{ n: number }>())?.n ?? 0);
   const now = new Date(), local = new Date(now.toLocaleString("en-US", { timeZone: env.TIMEZONE }));
   const midnight = new Date(now.getTime() - ((local.getHours() * 60 + local.getMinutes()) * 60 + local.getSeconds()) * 1000);
-  const room = Math.max(0, Math.min((Number(env.NEWS_PER_HOUR) || 1) - (await count(new Date(now.getTime() - 3600e3))), (Number(env.NEWS_PER_DAY) || 8) - (await count(midnight))));
+  const room = Math.max(0, Math.min((Number(env.NEWS_PER_HOUR) || 1) - (await count(new Date(now.getTime() - 3600e3))), (Number(env.NEWS_PER_DAY) || 10) - (await count(midnight))));
+  // Big clubs first (club ranking). Stories about other clubs: at most NEWS_SMALL_PER_DAY a day (default 3).
+  const tierOf = (p: { club: string }) => (p.club ? clubTier(env, p.club) : 1);
+  picks.sort((a, b) => tierOf(b) - tierOf(a));
+  const { results: today } = await env.DB.prepare("SELECT data FROM posts WHERE kind = 'news' AND status <> 'failed' AND created_at > ?").bind(midnight.toISOString()).all<{ data: string }>();
+  let small = Math.max(0, Number(env.NEWS_SMALL_PER_DAY ?? "3") - today.filter((r) => tierOf({ club: String(JSON.parse(r.data).club ?? "") }) === 0).length);
+  for (let i = picks.length - 1; i >= 0; i--) if (tierOf(picks[i]) === 0) { if (small > 0 && i < room) small--; else { console.log(`news: skipped (small club): ${picks[i].headline}`); picks.splice(i, 1); } }
   if (picks.length > room) console.log(`news: limit reached, posting ${room} of ${picks.length} picks`);
   picks.splice(room);
   // Marked as seen only after Gemini answered, so a failed run looks at them again.

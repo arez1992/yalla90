@@ -8,6 +8,7 @@ const { processQueue } = await import("./pipeline");
 const { lineupsJob, matchesNeedingLineups } = await import("./live/lineups");
 const { previewJob } = await import("./live/preview");
 const { potmJob } = await import("./live/potm");
+const { pollJob } = await import("./live/poll");
 const { statsJob } = await import("./stats");
 const { alert, alertsJob, weeklyReport } = await import("./alerts");
 const { tiktokChannels } = await import("./publish/buffer");
@@ -122,6 +123,7 @@ async function scheduled() {
     if (await step("weekly report", () => weeklyReport(env))) await setState(env, "weekly_report_day", today);
   }
   // Match previews, a few hours before the day's biggest matches.
+  await step("polls", () => pollJob(env));
   if (!(await quotaUsedUp(env))) await step("previews", () => previewJob(env));
   if (!(await quotaUsedUp(env))) await step("player of the match", () => potmJob(env));
   // Daily "WHO AM I?" quiz (default 19:00).

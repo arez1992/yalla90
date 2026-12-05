@@ -279,3 +279,32 @@ export function fitName(name: string): string {
   const k = w > 11 ? 0.62 : clean(name).length > 12 || w > 8 ? 0.8 : 1;
   return `<span style="min-width:0;overflow-wrap:anywhere;line-height:1.05${k < 1 ? `;font-size:${k}em` : ""}">${esc(name)}</span>`;
 }
+
+// ---------- pre-match poll (image only) ----------
+// Facebook reaction-style icons drawn here (no emoji font needed): like, love, wow.
+const VOTE_ICON = {
+  like: `<svg viewBox="0 0 64 64" width="78" height="78"><circle cx="32" cy="32" r="32" fill="#1877F2"/><path d="M18 30h7v18h-7zM28 48V30l7-13c3 0 5 2 4 6l-2 6h10c3 0 4 3 3 5l-4 11c-1 2-2 3-4 3z" fill="#fff"/></svg>`,
+  love: `<svg viewBox="0 0 64 64" width="78" height="78"><circle cx="32" cy="32" r="32" fill="#F33E58"/><path d="M32 47S16 38 16 27c0-5 4-9 9-9 3 0 5 2 7 4 2-2 4-4 7-4 5 0 9 4 9 9 0 11-16 20-16 20z" fill="#fff"/></svg>`,
+  wow: `<svg viewBox="0 0 64 64" width="78" height="78"><circle cx="32" cy="32" r="32" fill="#FFC93C"/><ellipse cx="23" cy="25" rx="4" ry="6" fill="#4b2a0a"/><ellipse cx="41" cy="25" rx="4" ry="6" fill="#4b2a0a"/><ellipse cx="32" cy="45" rx="7" ry="9" fill="#4b2a0a"/></svg>`,
+};
+
+/** Asks fans before kick-off: who wins? Vote with a reaction (Facebook) or comment 1 / X / 2, and the exact score. */
+export function pollTemplate(m: Match, tz: string, a: Assets): string {
+  const when = new Date(m.kickoff);
+  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(when);
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: tz }).format(when);
+  // Big crests on a soft green glow (no circle frame).
+  const big = (t: Match["home"]) => `<div style="width:340px;height:340px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(124,226,26,.28),rgba(124,226,26,0) 68%)">
+${a.crests[t.id] ? `<img src="${a.crests[t.id]}" alt="" style="width:290px;height:290px;object-fit:contain;filter:drop-shadow(0 14px 24px rgba(0,0,0,.6))">` : `<span class="c" style="font-weight:800;font-size:110px">${esc(t.short)}</span>`}</div>`;
+  const opt = (icon: string, key: string, label: string) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;background:rgba(14,18,13,.9);border:2px solid rgba(124,226,26,.45);border-radius:22px;padding:22px 12px 20px">
+${icon}<div class="c" style="font-weight:800;font-size:64px;line-height:1;color:#7CE21A">${key}</div><div class="c" style="font-weight:700;font-size:${label.length > 14 ? 28 : 34}px;line-height:1.05;text-align:center;text-transform:uppercase;max-width:280px">${esc(label)}</div></div>`;
+  return page(`${plainBack(a)}<div class="content">${top(a, m.leagueName.toUpperCase(), m.round ?? "")}
+<div style="text-align:center;margin-top:18px"><div class="c" style="font-style:italic;font-weight:900;font-size:120px;line-height:.9;letter-spacing:-2px">YOUR <span style="color:#7CE21A">PREDICTION?</span></div></div>
+<div style="display:flex;align-items:center;justify-content:space-between;margin-top:46px">${big(m.home)}<div class="c" style="font-style:italic;font-weight:900;font-size:96px;color:#7CE21A">VS</div>${big(m.away)}</div>
+<div style="display:flex;justify-content:space-between;margin-top:22px;gap:20px"><div class="c" style="width:400px;text-align:center;font-weight:800;font-size:${fitSize(m.home.name)}px;line-height:1">${esc(m.home.name.toUpperCase())}</div><div class="c" style="width:400px;text-align:center;font-weight:800;font-size:${fitSize(m.away.name)}px;line-height:1">${esc(m.away.name.toUpperCase())}</div></div>
+<div style="text-align:center;margin-top:24px"><span class="pill" style="font-size:46px">${esc(time)}</span><span style="margin-left:18px;font-weight:700;font-size:30px;color:#C9D1C4">${esc(day)}</span></div>
+<div style="display:flex;gap:22px;margin-top:auto">${opt(VOTE_ICON.like, "1", `${m.home.short || m.home.name} win`)}${opt(VOTE_ICON.love, "X", "Draw")}${opt(VOTE_ICON.wow, "2", `${m.away.short || m.away.name} win`)}</div>
+<div class="c" style="text-align:center;margin-top:22px;font-weight:800;font-size:44px;letter-spacing:1px">REACT TO VOTE <span style="color:#7CE21A">·</span> COMMENT YOUR EXACT SCORE</div>
+${foot}</div>`);
+}
+const fitSize = (name: string) => (name.length > 18 ? 40 : name.length > 12 ? 50 : 60);

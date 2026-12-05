@@ -1,6 +1,6 @@
 // Browser bundle for the dashboard's template preview: the same templates the system renders, with sample data.
 // Build: npm run dashboard:preview (esbuild; Node modules replaced by dashboard/node-stub.ts)
-import { applyTheme, applyEdits, DEFAULT_THEME, FONTS, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, type Assets } from "../src/graphics/templates";
+import { applyTheme, applyEdits, DEFAULT_THEME, FONTS, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, pollTemplate, standingsTemplate, type Assets } from "../src/graphics/templates";
 import type { Match, MatchEvent } from "../src/types";
 import { fixturesVideo, fulltimeVideo, lineupsVideo, newsVideo, standingsVideo, leadersVideo } from "../src/graphics/videos";
 import { goalVideoHtml, safeZone } from "../src/graphics/video";
@@ -18,7 +18,7 @@ const MU = t("1", "Manchester United", "MUN"), LIV = t("2", "Liverpool", "LIV"),
 const goal: MatchEvent = { id: "e", matchId: "1", type: "goal", minute: 67, team: "home", player: { name: "Bruno Fernandes" }, assist: { name: "Amad Diallo" } };
 
 export { DEFAULT_THEME, FONTS, FOOTVORA_THEME };
-export const KINDS = ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news", "preview", "potm", "quiz", "results_roundup", "news_roundup"] as const;
+export const KINDS = ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news", "preview", "potm", "quiz", "results_roundup", "news_roundup", "poll"] as const;
 
 function imageHtml(kind: string, a: Assets): string {
   const big = m("1", "Premier League", MU, LIV, 19, 2, 1);
@@ -30,6 +30,7 @@ function imageHtml(kind: string, a: Assets): string {
     scorers: () => leadersTemplate("Premier League", "TOP SCORERS", [["Erling Haaland", "Man City", 17], ["Mohamed Salah", "Liverpool", 13], ["Bruno Fernandes", "Man United", 10], ["Bukayo Saka", "Arsenal", 9], ["Cole Palmer", "Chelsea", 9]].map(([n, c, v], i) => ({ rank: i + 1, player: { name: n as string }, team: t(String(i), c as string, ""), value: v as number })), a),
     lineups: () => lineupsTemplate(big, [MU, LIV].map((x) => ({ team: x, formation: "4-3-3", coach: "Coach Name", players: Array.from({ length: 11 }, (_, i) => ({ name: ["Andre Onana", "Diogo Dalot", "Harry Maguire", "Lisandro Martinez", "Luke Shaw", "Kobbie Mainoo", "Manuel Ugarte", "Amad Diallo", "Bruno Fernandes", "Alejandro Garnacho", "Rasmus Hojlund"][i], number: i + 1 })) })), "Asia/Baghdad", a),
     news: () => newsTemplate("Barcelona agree new deal with Lamine Yamal", "FC Barcelona", a),
+    poll: () => pollTemplate({ ...big, status: "scheduled", homeGoals: 0, awayGoals: 0 }, "Asia/Baghdad", a),
   }[kind];
   return html ? html() : "";
 }
@@ -79,4 +80,4 @@ export function sample(kind: string, logo: string, theme: unknown, opts: { video
   html = applyEdits(html, theme, `${kind}:${html.includes("data-video") ? "v" : "i"}`);
   return html.includes("data-video") ? safeZone(html) : html;
 }
-export const hasImage = (kind: string) => ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news"].includes(kind);
+export const hasImage = (kind: string) => ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news", "poll"].includes(kind);
