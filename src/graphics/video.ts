@@ -137,17 +137,40 @@ if(!kids.length)return;var w=document.createElement("div");w.className="safe";ro
 }
 
 /**
+ * Strong opening (the hook): viewers decide in the first second. Everything the first scene shows (title, score,
+ * crest, photo, numbers) slams in during the first ~0.6 s instead of building up over 2-3 s, the green/red wipe is
+ * gone, and the whole picture lands with a short zoom punch. Later scenes keep their timing.
+ * Runs in the page before recording; `HOOK_END` is how far into the video the first scene's build-up reaches.
+ */
+const HOOK_END = 4.5, HOOK_SQUEEZE = 0.16, HOOK_START = 0.05;
+export const HOOK_SKIP = 0.28; // start of the recording: the first frame already has motion and the main content arriving
+export const HOOK_CSS = `<style>.wipe,.flash{display:none!important}
+.safe{animation:hookPunch .5s cubic-bezier(.15,.85,.35,1.15) both}
+@keyframes hookPunch{0%{transform:translate(${SAFE.x - 0.14 * SAFE.scale * 540}px,${SAFE.y - 0.14 * SAFE.scale * 960}px) scale(${(SAFE.scale * 1.14).toFixed(4)});filter:brightness(1.6)}100%{transform:translate(${SAFE.x}px,${SAFE.y}px) scale(${SAFE.scale});filter:none}}</style>`;
+export const HOOK_JS = `(function(){
+  for (const an of document.getAnimations()) {
+    const ef = an.effect;
+    if (!ef || an.animationName === "hookPunch") continue;
+    const t = ef.getTiming(), delay = Number(t.delay) || 0, dur = Number(t.duration) || 0;
+    if (delay <= 0 && dur > 2000) continue; // background loops
+    if (delay / 1000 > ${HOOK_END}) continue; // later scenes keep their timing
+    ef.updateTiming({ delay: ${HOOK_START * 1000} + delay * ${HOOK_SQUEEZE}, duration: dur > 1200 ? dur : Math.min(dur, 380) });
+  }
+})()`;
+
+/**
  * Records the page as an MP4. `skip` starts the animation timeline later (so the first frame already shows the
  * main thing: the hook), and `music` is a WAV file used as the sound track (silent without it).
  */
 export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 30, width = 1080, height = 1920, opts: { skip?: number; music?: Buffer } = {}): Promise<Buffer> {
-  html = safeZone(html);
+  html = safeZone(html).replace("</head>", HOOK_CSS + "</head>");
   const browser = await chromium.launch({ args: ["--no-sandbox"], executablePath: process.env.CHROME_PATH || undefined });
   try {
     const page = await browser.newPage({ viewport: { width, height } });
     await page.setContent(html, { waitUntil: "networkidle", timeout: 30000 });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(100); // let the name fit itself
+    await page.evaluate(HOOK_JS);
     const dir = await mkdtemp(join(tmpdir(), "y90v-"));
     const file = join(dir, "out.mp4");
     let audio = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"];

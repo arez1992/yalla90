@@ -13,11 +13,10 @@ import { previewVideo } from "./graphics/preview";
 import { potmVideo } from "./graphics/potm";
 import { fixturesVideo, fulltimeVideo, leadersVideo, lineupsVideo, newsVideo, standingsVideo, type VideoPage } from "./graphics/videos";
 import { renderPng, saveImage } from "./graphics/render";
-import { goalVideoHtml, recordVideo, VIDEO_SECONDS } from "./graphics/video";
+import { goalVideoHtml, HOOK_SKIP, recordVideo, VIDEO_SECONDS } from "./graphics/video";
 import { musicWav, hashSeed } from "./graphics/music";
 import { matchStats, quotaUsedUp, type MatchStats } from "./sources/football";
 import { apiFootballId } from "./live/lineups";
-const HOOK_SKIP = 0.9;
 import { checkImage } from "./ai/designer";
 import { englishCaption, joinCaption, writeCaptions } from "./ai/writer";
 import { publish, publishTikTok2 } from "./publish/social";
@@ -144,7 +143,7 @@ async function processPost(env: Env, p: PostRow) {
         const secs = Math.round(v.seconds);
         const music = env.VIDEO_MUSIC === "off" ? undefined : musicWav(secs, hashSeed(p.key), p.kind === "goal" ? "goal" : "normal", tt2 ? "b" : "a");
         const vhtml = applyEdits(tt2 ? footvora(applyTheme(v.html, theme ?? ALT_THEME)) : theme ? applyTheme(v.html, theme) : v.html, theme, `${p.kind}:v`);
-        video = await recordVideo(vhtml, secs, v.fps ?? 30, 1080, 1920, { skip: p.kind === "goal" ? 1.5 : HOOK_SKIP, music });
+        video = await recordVideo(vhtml, secs, v.fps ?? 30, 1080, 1920, { skip: HOOK_SKIP, music });
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
         await env.MEDIA.put(videoKey, video, { httpMetadata: { contentType: "video/mp4" } });
       } catch (e) {
