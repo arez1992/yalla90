@@ -1,4 +1,4 @@
-import { matchRank, wantsVideo } from "./clubs-rank";
+import { clubTier, matchRank, wantsVideo } from "./clubs-rank";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
@@ -527,9 +527,9 @@ async function recordMain(env: Env, postId: number, results: { platform: string;
 // The second account is its own brand, FOOTVORA (see graphics/footvora.ts).
 export const ALT_THEME = FOOTVORA_THEME;
 // What the second account gets: the day's fixtures, the two long roundups (always, 3 places kept for them),
-// match previews, player of the match and full-time videos (in the places left). No goals, quiz or news.
+// match previews, player of the match and full-time videos (in the places left). No goals or quiz; one news video a day (the first tier-1 club story).
 const TT2_TOP = new Set(["fixtures", "results_roundup", "news_roundup"]);
-const TT2_KINDS = new Set([...TT2_TOP, "preview", "potm", "fulltime"]);
+const TT2_KINDS = new Set([...TT2_TOP, "preview", "potm", "fulltime", "news"]);
 
 async function tt2Theme(env: Env): Promise<unknown> {
   const id = Number(env.TIKTOK2_TEMPLATE);
@@ -560,7 +560,14 @@ async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: str
     if (await pausedUntil(env, "tt2")) return;
     // Its few daily slots go to matches people watch: tier-1 clubs of the club ranking (not simply the first matches to end).
     const dm = JSON.parse(p.data)?.match;
-    if (!TT2_TOP.has(p.kind) && !(dm && matchRank(env, dm) >= 20)) return; // club ranking: tier-1 clubs only
+    if (p.kind === "news") {
+      // One news video a day: the first story about a tier-1 club (news is picked most important first).
+      const club = String(JSON.parse(p.data)?.club ?? "");
+      if (!club || clubTier(env, club) !== 2) return;
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE }).format(new Date());
+      const had = await env.DB.prepare("SELECT 1 FROM posts WHERE key LIKE 'tt2:news:%' AND status NOT IN ('failed','stopped') AND to_char(created_at AT TIME ZONE ?, 'YYYY-MM-DD') = ?").bind(env.TIMEZONE, today).first();
+      if (had) return;
+    } else if (!TT2_TOP.has(p.kind) && !(dm && matchRank(env, dm) >= 20)) return; // club ranking: tier-1 clubs only
     const cap = dailyCap(env, "tt2");
     const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE 'tt2:%' AND status NOT IN ('failed','stopped') AND created_at > now() - interval '24 hours'").first<{ n: number }>();
     const n = r?.n ?? 0;
