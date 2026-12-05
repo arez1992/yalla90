@@ -32,7 +32,11 @@ export async function clubPosts(env: Env, teams?: string[]): Promise<NewsItem[]>
 export function accountFits(user: string, team: string): boolean {
   const u = user.toLowerCase().replace(/[^a-z]/g, "");
   const plain = team.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const words = plain.split(/[^a-z]+/).filter((w) => w.length >= 4 && !["club", "football", "calcio"].includes(w));
-  const initials = plain.split(/[^a-z]+/).filter(Boolean).map((w) => w[0]).join("");
+  const all = plain.split(/[^a-z]+/).filter(Boolean);
+  // Generic words ("city", "united"…) alone never match: "Hull City" is not @mancity.
+  const GENERIC = ["club", "football", "calcio", "city", "united", "town", "real", "sporting", "athletic", "atletico", "county", "rovers", "albion", "wanderers", "olympique", "manchester"];
+  const words = all.filter((w) => w.length >= 4 && !GENERIC.includes(w));
+  if (all[0] === "manchester" && all[1]) words.push("man" + all[1], "manchester" + all[1]); // @mancity, @manchesterunited
+  const initials = all.map((w) => w[0]).join("");
   return words.some((w) => u.includes(w)) || (initials.length >= 3 && u.includes(initials));
 }
