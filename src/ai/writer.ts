@@ -118,8 +118,15 @@ const NEWS_SCHEMA = {
 
 export async function pickNews(env: Env, items: NewsItem[], alreadyPosted: string[] = []) {
   if (items.length === 0) return [];
-  const list = items.map((n) => `id=${n.id}\nsource=${n.source}\ntitle=${n.title}\nsummary=${n.summary.slice(0, 400)}`).join("\n---\n");
+  // Short numbers instead of the real ids: models often change long ids (17-digit Instagram ids, URLs),
+  // and a pick whose id matches no item was silently dropped.
+  const list = items.map((n, i) => `id=${i + 1}\nsource=${n.source}\ntitle=${n.title}\nsummary=${n.summary.slice(0, 400)}`).join("\n---\n");
   const posted = alreadyPosted.length ? `Already posted:\n${alreadyPosted.map((h) => `- ${h}`).join("\n")}\n\n` : "";
   const r = await geminiJson<{ picks: { id: string; headline: string; summary: string; player: string; club: string }[] }>(env, NEWS_SYSTEM, [{ text: posted + "Items:\n" + list }], NEWS_SCHEMA);
-  return r.picks;
+  const picks = (r.picks ?? []).flatMap((p) => {
+    const item = items[Number(String(p.id).replace(/\D/g, "")) - 1] ?? items.find((n) => n.id === p.id);
+    return item ? [{ ...p, id: item.id }] : [];
+  });
+  console.log(`news: ${items.length} new items, ${r.picks?.length ?? 0} picked, ${picks.length} matched`);
+  return picks;
 }

@@ -91,6 +91,8 @@ export async function newsJob(env: Env) {
 // ---------- daily long videos (60-90 s) ----------
 const localDay = (tz: string, d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d);
 
+const COVER_NOTE = "\n(Image check: the image is only the cover of a long video. It may show one story, a teaser or a blurred headline; the full list is in the video. Do not reject it for stories or results that are not on the image.)";
+
 /** All results of the football day (matches that kicked off in the last 26 hours), with their scorers. */
 export async function resultsRoundup(env: Env) {
   const day = localDay(env.TIMEZONE, new Date(Date.now() - 6 * 3600e3));
@@ -106,7 +108,7 @@ export async function resultsRoundup(env: Env) {
   }
   if (items.length < 3) { console.log(`results roundup: only ${items.length} finished matches, skipped`); return; }
   await enqueue(env, "results_roundup", `results_roundup:${day}`, { date: day, items: items.slice(0, 14) },
-    `All results of ${day} (long video):\n` + items.map(({ match: m }) => `${m.leagueName}: ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name}`).join("\n"));
+    `All results of ${day} (long video):\n` + items.map(({ match: m }) => `${m.leagueName}: ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name}`).join("\n") + COVER_NOTE);
 }
 
 /** The day's top stories (news posts of the last 24 hours) in one video. */
@@ -118,7 +120,7 @@ export async function newsRoundup(env: Env) {
   if (results.length < 3) { console.log(`news roundup: only ${results.length} stories, skipped`); return; }
   const stories = results.map((r) => { const d = JSON.parse(r.data); return { headline: d.headline, summary: r.context.split("\n")[0], source: d.source, player: d.player, club: d.club }; });
   await enqueue(env, "news_roundup", `news_roundup:${day}`, { date: day, stories },
-    `Today's top football news (long video):\n` + stories.map((s) => `- ${s.headline}: ${s.summary}`).join("\n"));
+    `Today's top football news (long video):\n` + stories.map((s) => `- ${s.headline}: ${s.summary}`).join("\n") + COVER_NOTE);
 }
 
 /**
