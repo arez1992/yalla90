@@ -140,7 +140,7 @@ async function processPost(env: Env, p: PostRow) {
         const v = await buildVideo(env, p.kind, data, usePhoto, p.key);
         // Hook: start after the opening green wipe, so the first frame already shows the post. Plus our own music.
         const secs = Math.round(v.seconds);
-        const music = env.VIDEO_MUSIC === "off" ? undefined : musicWav(secs, hashSeed(p.key), p.kind === "goal" ? "goal" : "normal");
+        const music = env.VIDEO_MUSIC === "off" ? undefined : musicWav(secs, hashSeed(p.key), p.kind === "goal" ? "goal" : "normal", tt2 ? "b" : "a");
         const vhtml = tt2 ? footvora(applyTheme(v.html, theme ?? ALT_THEME)) : theme ? applyTheme(v.html, theme) : v.html;
         video = await recordVideo(vhtml, secs, v.fps ?? 30, 1080, 1920, { skip: p.kind === "goal" ? 1.5 : HOOK_SKIP, music });
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;

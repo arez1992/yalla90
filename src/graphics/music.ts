@@ -23,7 +23,8 @@ export function hashSeed(s: string) {
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
 /** A stereo 16-bit WAV file of `seconds` length. `mood` "goal" adds a crowd roar at the start. */
-export function musicWav(seconds: number, seed: number, mood: "goal" | "calm" | "normal" = "normal"): Buffer {
+export function musicWav(seconds: number, seed: number, mood: "goal" | "calm" | "normal" = "normal", style: "a" | "b" = "a"): Buffer {
+  if (style === "b") return toWav(trapBed(seconds, seed), seconds);
   const r = rng(seed);
   const n = Math.ceil(seconds * RATE);
   const L = new Float32Array(n), R = new Float32Array(n);
@@ -125,7 +126,12 @@ export function musicWav(seconds: number, seed: number, mood: "goal" | "calm" | 
     add(R, i, v * (1 - 0.15 * Math.sin(t * 1.3)));
   }
 
-  // Master: soft-clip, normalise, fade in/out.
+  return toWav([L, R], seconds);
+}
+
+/** Master: soft-clip, normalise, fade in/out, 16-bit stereo WAV. */
+function toWav([L, R]: Float32Array[], seconds: number): Buffer {
+  const n = L.length;
   let peak = 0;
   for (let i = 0; i < n; i++) { L[i] = Math.tanh(L[i] * 1.2); R[i] = Math.tanh(R[i] * 1.2); peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); }
   const gain = 0.7 / (peak || 1);
@@ -140,4 +146,62 @@ export function musicWav(seconds: number, seed: number, mood: "goal" | "calm" | 
     out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, R[i] * gain * fade)) * 32767), 46 + i * 4);
   }
   return out;
+}
+
+/**
+ * Second account (FOOTVORA): a different sound, so its videos never share music with the main account.
+ * Half-time trap feel: 808 sub bass with glides, rolling hi-hats, snare on 3, plucked arpeggio, no crowd.
+ */
+function trapBed(seconds: number, seed: number): Float32Array[] {
+  const r = rng(seed ^ 0x5bd1e995);
+  const n = Math.ceil(seconds * RATE);
+  const L = new Float32Array(n), R = new Float32Array(n);
+  const bpm = 136 + Math.floor(r() * 12), beat = 60 / bpm, bar = beat * 4;
+  const key = 37 + Math.floor(r() * 6); // C#2 .. F#2
+  const progs = [[0, 0, 8, 7], [0, 3, 5, 3], [0, 8, 5, 10], [0, 0, 3, 7]];
+  const prog = progs[Math.floor(r() * progs.length)];
+  const noise = () => r() * 2 - 1;
+  const add = (i: number, v: number, pan = 0) => { if (i >= 0 && i < n) { L[i] += v * (1 - pan); R[i] += v * (1 + pan); } };
+  const kick = (t0: number) => {
+    const s0 = Math.floor(t0 * RATE); let ph = 0;
+    for (let k = 0; k < 0.25 * RATE; k++) { const t = k / RATE; ph += (2 * Math.PI * (50 + 140 * Math.exp(-t * 45))) / RATE; add(s0 + k, Math.sin(ph) * Math.exp(-t * 14) * 0.8); }
+  };
+  const snare = (t0: number) => {
+    const s0 = Math.floor(t0 * RATE); let lp = 0;
+    for (let k = 0; k < 0.3 * RATE; k++) { const t = k / RATE, x = noise(); lp += 0.25 * (x - lp); add(s0 + k, ((x - lp) * 0.7 * Math.exp(-t * 16) + Math.sin(2 * Math.PI * 220 * t) * 0.35 * Math.exp(-t * 30)) * 0.55); }
+  };
+  const hat = (t0: number, g: number) => {
+    const s0 = Math.floor(t0 * RATE); let lp = 0;
+    for (let k = 0; k < 0.035 * RATE; k++) { const x = noise(); lp += 0.7 * (x - lp); add(s0 + k, (x - lp) * Math.exp(-(k / RATE) * 110) * g, 0.2); }
+  };
+  const sub = (t0: number, dur: number, from: number, to: number) => {
+    const s0 = Math.floor(t0 * RATE); let ph = 0;
+    for (let k = 0; k < dur * RATE; k++) {
+      const t = k / RATE, f = hz(to) + (hz(from) - hz(to)) * Math.exp(-t * 18);
+      ph += (2 * Math.PI * f) / RATE;
+      const env = Math.min(1, t * 300) * Math.exp(-t * 0.9) * Math.min(1, (dur - t) * 40);
+      add(s0 + k, Math.tanh(Math.sin(ph) * 1.6) * env * 0.42);
+    }
+  };
+  const pluck = (t0: number, midi: number, pan: number) => {
+    const s0 = Math.floor(t0 * RATE), f = hz(midi);
+    for (let k = 0; k < 0.4 * RATE; k++) {
+      const t = k / RATE, w = 2 * Math.PI * f * t;
+      add(s0 + k, (Math.sin(w) + 0.3 * Math.sin(3 * w) + 0.15 * Math.sin(5 * w)) * Math.exp(-t * 9) * 0.07, pan);
+    }
+  };
+  for (let b = 0; b * bar < seconds; b++) {
+    const t0 = b * bar, root = key + prog[b % prog.length], prev = key + prog[(b + prog.length - 1) % prog.length];
+    kick(t0); kick(t0 + beat * 2.5); if (b % 2) kick(t0 + beat * 3.25);
+    snare(t0 + beat * 2);
+    for (let s16 = 0; s16 < 16; s16++) {
+      const roll = b % 2 === 1 && s16 >= 12;
+      hat(t0 + s16 * beat / 4, s16 % 4 === 0 ? 0.28 : 0.16);
+      if (roll) hat(t0 + s16 * beat / 4 + beat / 8, 0.12);
+    }
+    sub(t0, beat * 2.4, prev, root); sub(t0 + beat * 2.5, beat * 1.4, root, root);
+    const arp = [12, 19, 24, 27, 24, 19, 15, 19];
+    for (let i = 0; i < 8; i++) pluck(t0 + i * beat / 2, root + 12 + arp[(i + b) % arp.length], i % 2 ? 0.35 : -0.35);
+  }
+  return [L, R];
 }
