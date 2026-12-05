@@ -103,22 +103,51 @@ export const crest = (a: Assets, t: Team, style = "") => `<div class="crest" sty
 // ---------- matches of the day ----------
 export function fixturesVideo(dateLabel: string, matches: Match[], tz: string, a: Assets): VideoPage {
   const time = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
-  const fs = matches.length > 8 ? 40 : 48;
-  let i = 0, lastLeague = "";
-  const rows = matches.map((m) => {
-    const head = m.leagueName !== lastLeague ? `<div class="lg in" style="${d(1.3 + i * 0.22)}">${up(m.leagueName)}</div>` : "";
-    lastLeague = m.leagueName;
-    const row = `${head}<div class="row inR" style="${d(1.4 + i * 0.22)}"><div class="t r">${esc(m.home.name)}${crest(a, m.home, "width:64px;height:64px")}</div><div class="pill">${time(m.kickoff)}</div><div class="t">${crest(a, m.away, "width:64px;height:64px")}${esc(m.away.name)}</div></div>`;
-    i++;
-    return row;
+  // All of the day's matches in one video: grouped by league (leagues in kick-off order), shown a page at a time.
+  // A page holds what fits between the title and the footer (inside the Reels/TikTok safe zone), so nothing overlaps.
+  const sorted = [...matches].sort((x, y) => x.kickoff.localeCompare(y.kickoff));
+  const byLeague = new Map<string, Match[]>();
+  for (const m of sorted) byLeague.set(m.leagueName, [...(byLeague.get(m.leagueName) ?? []), m]);
+  const ROOM = 960, HEAD = 58, GAP = 12;
+  const rowH = (m: Match) => (Math.max(m.home.name.length, m.away.name.length) > 15 ? 122 : 92) + GAP;
+  type Line = { head?: string; m?: Match };
+  const pages: Line[][] = [];
+  let cur: Line[] = [], used = 0;
+  const flush = () => { if (cur.length) pages.push(cur); cur = []; used = 0; };
+  for (const [lg, ms] of byLeague) {
+    for (let j = 0; j < ms.length; j++) {
+      const needHead = j === 0 || cur.length === 0;
+      const h = rowH(ms[j]) + (needHead ? HEAD : 0);
+      if (used + h > ROOM && cur.length) flush();
+      if (j === 0 || cur.length === 0) { cur.push({ head: j === 0 ? lg : `${lg} (cont.)` }); used += HEAD; }
+      cur.push({ m: ms[j] }); used += rowH(ms[j]);
+    }
+  }
+  flush();
+  const PER = Math.max(5.5, Math.min(8, 3.5 + 0.45 * Math.max(...pages.map((pg) => pg.filter((l) => l.m).length))));
+  const START = 1.3;
+  const body = pages.map((pg, pi) => {
+    const t0 = START + pi * PER, t1 = pi === pages.length - 1 ? 999 : t0 + PER;
+    let k = 0;
+    const lines = pg.map((l) => {
+      const delay = d(t0 + 0.15 + k++ * 0.12);
+      if (l.head) return `<div class="lg in" style="${delay}">${up(l.head)}</div>`;
+      const m = l.m!;
+      return `<div class="row inR" style="${delay}"><div class="t r">${esc(m.home.name)}${crest(a, m.home, "width:64px;height:64px")}</div><div class="pill">${time(m.kickoff)}</div><div class="t">${crest(a, m.away, "width:64px;height:64px")}${esc(m.away.name)}</div></div>`;
+    }).join("");
+    const counter = pages.length > 1 ? `<div class="pg">${pi + 1}/${pages.length}</div>` : "";
+    return `<div class="list" style="${pi === pages.length - 1 ? `animation:sceneIn .5s ${t0.toFixed(2)}s both` : `animation:sceneIn .5s ${t0.toFixed(2)}s both,sceneOut .45s ${(t1 - 0.45).toFixed(2)}s forwards`}">${counter}${lines}</div>`;
   }).join("");
-  return page(a, "MATCH DAY", dateLabel, `<div class="title">TODAY'S<br><span>MATCHES</span></div>
-<div class="list">${rows}</div>`,
-  `.list{position:absolute;left:60px;right:60px;top:600px;display:flex;flex-direction:column;gap:12px}
-.lg{font-family:'Barlow Condensed';font-weight:700;font-size:32px;letter-spacing:4px;color:#7CE21A;margin-top:8px}
-.row{display:grid;grid-template-columns:1fr 160px 1fr;align-items:center;gap:16px;background:rgba(255,255,255,.07);border-radius:14px;padding:14px 20px}
-.row .pill{text-align:center;font-size:38px}.t{display:flex;align-items:center;gap:14px;font-family:'Barlow Condensed';font-weight:700;font-size:${fs}px;line-height:1}.t.r{justify-content:flex-end;text-align:right}
-.t .crest img{width:48px;height:48px}.tz{font-weight:600;font-size:26px;color:#C9D1C4;margin-top:6px}`, Math.min(14, 7 + matches.length * 0.4));
+  const seconds = Math.min(90, START + pages.length * PER + 2);
+  return page(a, "MATCH DAY", `${dateLabel} · ${sorted.length} matches`, `<div class="title">TODAY'S<br><span>MATCHES</span></div>${body}`,
+  `.list{position:absolute;left:60px;right:60px;top:600px;display:flex;flex-direction:column;gap:${GAP}px}
+.pg{position:absolute;right:0;top:-62px;font-family:'Barlow Condensed';font-weight:800;font-size:40px;color:#7CE21A}
+.lg{font-family:'Barlow Condensed';font-weight:700;font-size:32px;letter-spacing:4px;color:#7CE21A;height:46px;line-height:46px}
+.row{display:grid;grid-template-columns:1fr 160px 1fr;align-items:center;gap:16px;background:rgba(255,255,255,.07);border-radius:14px;padding:14px 20px;min-height:64px}
+.row .pill{text-align:center;font-size:38px}.t{display:flex;align-items:center;gap:14px;font-family:'Barlow Condensed';font-weight:700;font-size:44px;line-height:1}.t.r{justify-content:flex-end;text-align:right}
+.t .crest img{width:48px;height:48px}
+@keyframes sceneIn{0%{opacity:0;transform:translateX(80px)}100%{opacity:1;transform:none}}
+@keyframes sceneOut{0%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-80px)}}`, seconds);
 }
 
 // ---------- full time ----------

@@ -7,6 +7,7 @@ import { latestNews } from "./sources/news";
 import { clubPosts } from "./sources/clubs";
 import { pickNews } from "./ai/writer";
 import { enqueue } from "./queue";
+import { fixturesForImage } from "./graphics/templates";
 
 const today = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()); // YYYY-MM-DD
 
@@ -30,16 +31,15 @@ export async function dailyFixtures(env: Env) {
   }
   if (matches.length === 0) return;
   matches.sort((a, b) => a.kickoff.localeCompare(b.kickoff));
-  // One image fits 8 matches comfortably; split if more.
-  for (let i = 0; i < matches.length; i += 8) {
-    const chunk = matches.slice(i, i + 8);
-    await enqueue(env, "fixtures", `fixtures:${date}:${i}`, { date, matches: chunk }, describeFixtures(chunk, env.TIMEZONE));
-  }
+  // All of the day's matches in one post: the video shows them page by page; the image shows the first ones.
+  await enqueue(env, "fixtures", `fixtures:${date}:0`, { date, matches }, describeFixtures(matches, env.TIMEZONE));
 }
 
 function describeFixtures(ms: Match[], tz: string) {
   const t = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
-  return "Today's matches (kick-off times). Do NOT mention Baghdad, UTC or any time zone in the caption.\n" + ms.map((m) => `${m.leagueName}: ${m.home.name} vs ${m.away.name} at ${t(m.kickoff)}`).join("\n");
+  const { shown, more } = fixturesForImage(ms);
+  const note = more ? `\n(Image check: the image lists only the first ${shown.length} matches and a line "+${more} MORE MATCHES IN THE VIDEO"; the others are in the video. That is correct; do not reject the image for the matches not listed.)` : "";
+  return `Today's ${ms.length} matches (kick-off times). Do NOT mention Baghdad, UTC or any time zone in the caption.\n` + ms.map((m) => `${m.leagueName}: ${m.home.name} vs ${m.away.name} at ${t(m.kickoff)}`).join("\n") + note;
 }
 
 export async function weeklyTables(env: Env) {
@@ -146,15 +146,11 @@ export async function quizJob(env: Env) {
     + `IMPORTANT for captions: do NOT write the player's name or club in the caption or hashtags; ask people to guess in the comments.`);
 }
 
-/** Today's fixtures again as new posts (8 per post), only for the platforms given (dashboard / one-off request). */
+/** Today's fixtures again as one new post, only for the platforms given (dashboard / one-off request). */
 export async function redoFixtures(env: Env, only: string[]) {
   const date = today(env.TIMEZONE);
   const { results } = await env.DB.prepare("SELECT json FROM matches WHERE status = 'scheduled' AND kickoff > ? ORDER BY kickoff").bind(new Date().toISOString()).all<{ json: string }>();
   const matches = results.map((r) => JSON.parse(r.json) as Match).filter((m) => new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE }).format(new Date(m.kickoff)) === date);
-  const stamp = Date.now();
-  for (let i = 0; i < matches.length; i += 8) {
-    const chunk = matches.slice(i, i + 8);
-    await enqueue(env, "fixtures", `fixtures:${date}:redo${stamp}:${i}`, { date, matches: chunk, only }, describeFixtures(chunk, env.TIMEZONE));
-  }
+  if (matches.length) await enqueue(env, "fixtures", `fixtures:${date}:redo${Date.now()}`, { date, matches, only }, describeFixtures(matches, env.TIMEZONE));
   console.log(`fixtures again: ${matches.length} matches for ${only.join(", ")}`);
 }

@@ -84,17 +84,35 @@ ${potm ? `<div style="margin-top:22px;display:flex;align-items:center;gap:14px">
 ${foot}</div>`);
 }
 
-export function fixturesTemplate(dateLabel: string, matches: Match[], tz: string, a: Assets): string {
+/** The image can only hold about 7 matches; with more, it shows the first ones and says how many more are in the video. */
+export const FIXTURES_IMAGE_MAX = 7;
+export function fixturesForImage(matches: Match[]) {
+  const sorted = [...matches].sort((x, y) => x.kickoff.localeCompare(y.kickoff));
   const byLeague = new Map<string, Match[]>();
-  for (const m of matches) byLeague.set(m.leagueName, [...(byLeague.get(m.leagueName) ?? []), m]);
+  for (const m of sorted) byLeague.set(m.leagueName, [...(byLeague.get(m.leagueName) ?? []), m]);
+  const shown: Match[] = [];
+  let lines = 0;
+  for (const ms of byLeague.values()) for (let j = 0; j < ms.length; j++) {
+    const cost = 1 + (j === 0 ? 1 : 0);
+    if (shown.length >= FIXTURES_IMAGE_MAX || lines + cost > 11) break;
+    shown.push(ms[j]); lines += cost;
+  }
+  return { shown, more: matches.length - shown.length };
+}
+
+export function fixturesTemplate(dateLabel: string, matches: Match[], tz: string, a: Assets): string {
+  const { shown, more } = fixturesForImage(matches);
+  const byLeague = new Map<string, Match[]>();
+  for (const m of shown) byLeague.set(m.leagueName, [...(byLeague.get(m.leagueName) ?? []), m]);
   const time = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
-  const lines = matches.length + byLeague.size, tight = lines > 9;
-  const fs = tight ? 34 : matches.length > 8 ? 36 : 46;
+  const tight = shown.length + byLeague.size + (more ? 1 : 0) > 9;
+  const fs = tight ? 36 : 46;
   const rows = [...byLeague].map(([lg, ms]) => `<div class="lg">${upper(lg)}</div>` + ms.map((m) =>
-    `<div class="row"><div class="c" style="font-weight:700;font-size:${fs}px;text-align:right">${esc(m.home.name)}</div><div class="pill" style="text-align:center;font-size:36px">${time(m.kickoff)}</div><div class="c" style="font-weight:700;font-size:${fs}px">${esc(m.away.name)}</div></div>`).join("")).join("");
+    `<div class="row"><div class="c" style="font-weight:700;font-size:${fs}px;text-align:right">${esc(m.home.name)}</div><div class="pill" style="text-align:center;font-size:36px">${time(m.kickoff)}</div><div class="c" style="font-weight:700;font-size:${fs}px">${esc(m.away.name)}</div></div>`).join("")).join("")
+    + (more ? `<div class="c" style="margin-top:10px;text-align:center;font-weight:800;font-size:40px;color:#7CE21A">+${more} MORE MATCHES IN THE VIDEO</div>` : "");
   return page(`${plainBack(a)}<div class="content">${top(a, "MATCH DAY", dateLabel)}
 <div class="c" style="margin-top:${tight ? 24 : 40}px;font-style:italic;font-weight:900;font-size:${tight ? 88 : 112}px;line-height:1">TODAY'S <span style="color:#7CE21A">MATCHES</span></div>
-<div style="margin-top:${tight ? 16 : 28}px;display:flex;flex-direction:column;gap:${tight ? 6 : 12}px${tight ? ";zoom:.86" : ""}">${rows}</div>
+<div style="margin-top:${tight ? 16 : 28}px;display:flex;flex-direction:column;gap:${tight ? 8 : 12}px">${rows}</div>
 <div style="margin-top:auto"></div>${foot}</div>`);
 }
 
