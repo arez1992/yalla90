@@ -11,6 +11,8 @@ import { potmVideo } from "./graphics/potm";
 import { fixturesVideo, fulltimeVideo, leadersVideo, lineupsVideo, newsVideo, standingsVideo, type VideoPage } from "./graphics/videos";
 import { renderPng, saveImage } from "./graphics/render";
 import { goalVideoHtml, recordVideo, VIDEO_SECONDS } from "./graphics/video";
+import { musicWav, hashSeed } from "./graphics/music";
+const HOOK_SKIP = 0.9;
 import { checkImage } from "./ai/designer";
 import { joinCaption, writeCaptions } from "./ai/writer";
 import { publish, publishTikTok2 } from "./publish/social";
@@ -131,7 +133,10 @@ async function processPost(env: Env, p: PostRow) {
       try {
         const theme = await (tt2 ? tt2Theme(env) : themeFor(env, p.kind, p.template_id));
         const v = await buildVideo(env, p.kind, data, usePhoto, p.key);
-        video = await recordVideo(theme ? applyTheme(v.html, theme) : v.html, Math.round(v.seconds), v.fps ?? 30);
+        // Hook: start after the opening green wipe, so the first frame already shows the post. Plus our own music.
+        const secs = Math.round(v.seconds);
+        const music = env.VIDEO_MUSIC === "off" ? undefined : musicWav(secs, hashSeed(p.key), p.kind === "goal" ? "goal" : "normal");
+        video = await recordVideo(theme ? applyTheme(v.html, theme) : v.html, secs, v.fps ?? 30, 1080, 1920, { skip: p.kind === "goal" ? 1.5 : HOOK_SKIP, music });
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
         await env.MEDIA.put(videoKey, video, { httpMetadata: { contentType: "video/mp4" } });
       } catch (e) { console.warn(`post ${p.id}: video failed, image only:`, String(e)); video = undefined; videoKey = null; }

@@ -12,7 +12,10 @@ Rules: use ONLY the facts given. Never invent scores, minutes, quotes, transfers
 Keep each caption under 280 characters. Use 1-3 fitting emoji at most.
 Write player and club names the way fans in Iraq and Kurdistan usually write them in each language.
 hashtags: exactly 4 tags for the whole post (not per language), without spaces, in English. The first is always #Yalla90.
-Do not put any hashtags inside the ku, ar or en texts.`;
+Do not put any hashtags inside the ku, ar or en texts.
+End each of the three captions with ONE short question to the fans that is easy to answer in a comment
+(for example: who wins and the score, rate the player out of 10, best goal of the day, which match will you watch).
+The question must fit the facts and must never give away a quiz answer.`;
 
 const CAPTION_SCHEMA = {
   type: "OBJECT",

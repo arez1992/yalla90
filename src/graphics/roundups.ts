@@ -26,7 +26,7 @@ const SCENE_CSS = `
 
 function introOutro(total: number, title: string, accent: string, sub: string, end: number) {
   return `<div class="intro" style="${scene(0.7, 4.2)}"><div class="t">${up(title)}<br><span>${up(accent)}</span></div><div class="s">${esc(sub)}</div></div>
-<div class="outro" style="${scene(end, total + 1)}"><div class="t">FOLLOW<br><span>YALLA 90</span></div><div class="s">Football Never Stops ⚽</div></div>`;
+<div class="outro" style="${scene(end, total + 3)}"><div class="t">FOLLOW<br><span>YALLA 90</span></div><div class="s">Football Never Stops ⚽</div></div>`;
 }
 
 /** All of the day's results: intro, one scene per match (score, scorers), a summary list, outro. */

@@ -121,7 +121,11 @@ if(!kids.length)return;var w=document.createElement("div");w.className="safe";ro
   return html.replace("</head>", css + "</head>").replace(/<\/body>/, js + "</body>");
 }
 
-export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 30, width = 1080, height = 1920): Promise<Buffer> {
+/**
+ * Records the page as an MP4. `skip` starts the animation timeline later (so the first frame already shows the
+ * main thing: the hook), and `music` is a WAV file used as the sound track (silent without it).
+ */
+export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 30, width = 1080, height = 1920, opts: { skip?: number; music?: Buffer } = {}): Promise<Buffer> {
   html = safeZone(html);
   const browser = await chromium.launch({ args: ["--no-sandbox"], executablePath: process.env.CHROME_PATH || undefined });
   try {
@@ -131,8 +135,14 @@ export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 3
     await page.waitForTimeout(100); // let the name fit itself
     const dir = await mkdtemp(join(tmpdir(), "y90v-"));
     const file = join(dir, "out.mp4");
+    let audio = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"];
+    if (opts.music) {
+      const { writeFile } = await import("node:fs/promises");
+      await writeFile(join(dir, "music.wav"), opts.music);
+      audio = ["-i", join(dir, "music.wav")];
+    }
     const ff = spawn(FFMPEG, ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-",
-      "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest",
+      ...audio, "-shortest",
       "-c:v", "libx264", "-preset", "medium", "-crf", "27", "-maxrate", "1500k", "-bufsize", "3000k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", file]);
     let err = "";
     ff.stderr.on("data", (d) => { err += d; });
@@ -145,7 +155,7 @@ export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 3
     done.catch(() => {});
     ff.stdin.on("error", (e) => { failed = failed ?? e; });
     for (let f = 0; f < seconds * fps; f++) {
-      const t = (f / fps) * 1000;
+      const t = ((opts.skip ?? 0) + f / fps) * 1000;
       await page.evaluate((ms) => { for (const an of document.getAnimations()) { an.pause(); an.currentTime = ms; } }, t);
       if (failed) break;
       const jpg = await page.screenshot({ type: "jpeg", quality: 92 });
