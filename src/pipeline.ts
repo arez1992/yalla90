@@ -290,9 +290,10 @@ function priority(env: Env, kind: string, data: any): boolean {
 }
 async function fbAllowed(env: Env, kind = "", data?: any): Promise<boolean> {
   const cap = Math.max(10, Math.min(80, Number(env.FB_PER_DAY) || 40));
+  // Tier-1 clubs (Barcelona, Real Madrid...) and the daily videos are never held back (Facebook has no hard limit for these).
+  if (priority(env, kind, data)) return true;
   const r = await fbCount(env, kind, '%"platform":"facebook","ok":true%');
-  // Tier-1 clubs (Barcelona, Real Madrid...) are never held back by the soft limit: up to 80.
-  return (r?.n ?? 0) < (priority(env, kind, data) ? Math.max(cap + 6, 80) : cap);
+  return (r?.n ?? 0) < cap;
 }
 
 /** A published video is not needed any more (keeps the free database small). */
