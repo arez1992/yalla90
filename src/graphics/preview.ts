@@ -15,7 +15,7 @@ export function previewVideo(m: Match, p: Prediction, tz: string, a: Assets, sti
   const scenes: { html: string }[] = [];
   const S = (i: number, last: boolean) => still ? "" : last ? `animation:sceneIn .5s ${(0.7 + i * L).toFixed(2)}s both` : scene(0.7 + i * L, 0.7 + (i + 1) * L);
 
-  scenes.push({ html: `<div class="duel">${crest(a, m.home, "width:250px;height:250px")}<div class="vs c">VS</div>${crest(a, m.away, "width:250px;height:250px")}</div>
+  scenes.push({ html: `<div class="duel">${crest(a, m.home, "width:330px;height:330px")}<div class="vs c">VS</div>${crest(a, m.away, "width:330px;height:330px")}</div>
 <div class="names c"><span>${up(m.home.name)}</span><span>${up(m.away.name)}</span></div>
 <div class="ko"><span class="pill">${esc(time)}</span><div class="kl">Kick-off</div></div>` });
 

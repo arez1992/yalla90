@@ -56,7 +56,7 @@ body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;fo
 .team{display:flex;align-items:center;gap:20px;font-family:'Barlow Condensed';font-weight:700;font-size:46px;width:330px;line-height:1}
 .team.r{justify-content:flex-end;text-align:right}
 .crest{flex:none;width:100px;height:100px;border-radius:50%;border:3px solid #7CE21A;background:#151A14;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed';font-weight:800;font-size:36px;overflow:hidden}
-.crest img{width:76px;height:76px;object-fit:contain}
+.crest img{width:82%;height:82%;object-fit:contain}
 .score{position:relative;font-family:'Barlow Condensed';font-weight:800;font-size:120px;line-height:1;white-space:nowrap;width:260px;height:120px;text-align:center}
 .score div{position:absolute;inset:0}.score span{color:#7CE21A;padding:0 12px}
 .old{animation:out .35s 3.9s both}.new{animation:in .45s 3.95s cubic-bezier(.2,1.6,.4,1) both}
