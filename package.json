@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "setup:browser": "playwright-core install --with-deps chromium",
     "tick": "node --env-file-if-exists=.env --import tsx src/tick.ts",
-    "dashboard": "node --env-file-if-exists=.env --import tsx src/server.ts"
+    "dashboard": "node --env-file-if-exists=.env --import tsx src/server.ts",
+    "dashboard:preview": "esbuild dashboard/preview-entry.ts --bundle --format=iife --global-name=Y90 --platform=browser --outfile=dashboard/preview.js --alias:node:child_process=./dashboard/node-stub.ts --alias:node:fs/promises=./dashboard/node-stub.ts --alias:node:fs=./dashboard/node-stub.ts --alias:node:os=./dashboard/node-stub.ts --alias:node:path=./dashboard/node-stub.ts --alias:node:module=./dashboard/node-stub.ts --alias:playwright-core=./dashboard/node-stub.ts"
   },
   "dependencies": {
     "ffmpeg-static": "^5.3.0",
