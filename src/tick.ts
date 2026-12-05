@@ -9,6 +9,7 @@ const { lineupsJob, matchesNeedingLineups } = await import("./live/lineups");
 const { previewJob } = await import("./live/preview");
 const { potmJob } = await import("./live/potm");
 const { pollJob } = await import("./live/poll");
+const { bigMatchJob } = await import("./live/bigmatch");
 const { statsJob } = await import("./stats");
 const { alert, alertsJob, weeklyReport } = await import("./alerts");
 const { tiktokChannels } = await import("./publish/buffer");
@@ -124,6 +125,7 @@ async function scheduled() {
   }
   // Match previews, a few hours before the day's biggest matches.
   await step("polls", () => pollJob(env));
+  if (!(await quotaUsedUp(env))) await step("big match of the day", () => bigMatchJob(env));
   if (!(await quotaUsedUp(env))) await step("previews", () => previewJob(env));
   if (!(await quotaUsedUp(env))) await step("player of the match", () => potmJob(env));
   // Daily "WHO AM I?" quiz (default 19:00).

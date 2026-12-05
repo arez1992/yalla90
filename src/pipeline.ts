@@ -10,6 +10,7 @@ import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, lead
 import { newsRoundupVideo, newsRoundupVideoB, resultsRoundupVideo, resultsRoundupVideoB, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
 import { previewVideo } from "./graphics/preview";
+import { bigMatchVideo } from "./graphics/bigmatch";
 import { potmVideo } from "./graphics/potm";
 import { fixturesVideo, fulltimeVideo, leadersVideo, lineupsVideo, newsVideo, standingsVideo, type VideoPage } from "./graphics/videos";
 import { renderPng, saveImage } from "./graphics/render";
@@ -357,6 +358,10 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
       const m: Match = d.match;
       return previewVideo(m, d.prediction, env.TIMEZONE, await base([m.home, m.away], { teams: [m.home.name, m.away.name] }, `${m.home.short} VS ${m.away.short}`));
     }
+    case "bigmatch": {
+      const m: Match = d.match;
+      return bigMatchVideo(d, env.TIMEZONE, await base([m.home, m.away], { teams: [m.home.name, m.away.name] }, `${m.home.short} VS ${m.away.short}`));
+    }
     case "quiz": {
       const q: QuizData = d;
       const a = await base([q.team], { teams: [q.leagueName] }, "QUIZ");
@@ -448,7 +453,8 @@ async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed
       if (usePhoto) a.photo = await playerPhoto(env, best.player, best.team.name);
       return potmVideo(m, d.players, a, true).html;
     }
-    case "preview": {
+    case "preview":
+    case "bigmatch": {
       const m: Match = d.match;
       return previewVideo(m, d.prediction, env.TIMEZONE, { logo, crests: await crests(env, [m.home, m.away]), ...(await back([m.home.name, m.away.name])) }, true).html;
     }

@@ -32,6 +32,8 @@ export interface Env {
   GOAL_SOURCE?: string;     // "clubs" (official accounts first) or "api" (API-Football first)
   NEWS_MINUTES?: string;    // check news sources every N minutes
   NEWS_PER_DAY?: string;    // news posts a local day at most (default 10)
+  BIGMATCH?: string;        // "off" stops the daily big match video (FOOTVORA)
+  BIGMATCH_BEFORE?: string; // minutes before kick-off (default 240)
   POLLS_PER_DAY?: string;   // pre-match poll images a day (default 4)
   POLL_BEFORE?: string;     // minutes before kick-off (default 300)
   FB_PER_DAY?: string;      // Facebook posts in 24 hours at most (default 40)

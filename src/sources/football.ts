@@ -149,6 +149,8 @@ export interface Prediction {
   /** Real numbers of this season in the match's competition (from the same request). */
   season?: { home: SeasonStats; away: SeasonStats };
   /** API-Football's strength comparison of the two clubs, in % (home + away = 100). */
+  /** API-Football league id of the fixture. */
+  leagueId?: string;
   comparison?: { att: Side; def: Side; form: Side; h2h: Side; total: Side };
 }
 type Side = { home: number; away: number };
@@ -171,6 +173,7 @@ export async function prediction(env: Env, fixtureId: string): Promise<Predictio
   return {
     percent: { home: pc(r.predictions?.percent?.home), draw: pc(r.predictions?.percent?.draw), away: pc(r.predictions?.percent?.away) },
     advice: String(r.predictions?.advice ?? ""),
+    leagueId: r.league?.id ? String(r.league.id) : undefined,
     comparison: r.comparison?.total ? Object.fromEntries((["att", "def", "form", "h2h", "total"] as const).map((k) => [k, { home: pc(r.comparison?.[k]?.home), away: pc(r.comparison?.[k]?.away) }])) as Prediction["comparison"] : undefined,
     form: { home: last5(r.teams?.home?.league?.form), away: last5(r.teams?.away?.league?.form) },
     season: seasonOf(r.teams?.home?.league) && seasonOf(r.teams?.away?.league) ? { home: seasonOf(r.teams.home.league)!, away: seasonOf(r.teams.away.league)! } : undefined,

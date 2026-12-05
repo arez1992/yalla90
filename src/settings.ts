@@ -24,6 +24,8 @@ const FIELDS = {
   ig_per_day: "IG_PER_DAY",
   fb_per_day: "FB_PER_DAY",
   polls_per_day: "POLLS_PER_DAY",
+  bigmatch: "BIGMATCH",
+  bigmatch_before: "BIGMATCH_BEFORE",
   poll_before: "POLL_BEFORE",
   goal_source: "GOAL_SOURCE",
   fixtures_hour: "FIXTURES_HOUR",
