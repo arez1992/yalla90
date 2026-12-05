@@ -2,7 +2,9 @@ import { accountFits } from "./sources/clubs";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
-import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphics/assets";
+import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf, BUNDLED_LOGO } from "./graphics/assets";
+import { readFileSync } from "node:fs";
+const YALLA_LOGO = `data:image/png;base64,${BUNDLED_LOGO.toString("base64")}`;
 import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
 import { newsRoundupVideo, resultsRoundupVideo, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
@@ -109,7 +111,8 @@ async function processPost(env: Env, p: PostRow) {
     for (let round = 0; round < 2; round++) {
       await mark("images");
       const theme = await (tt2 ? tt2Theme(env) : themeFor(env, p.kind, p.template_id));
-      const html = theme ? applyTheme(await buildHtml(env, p.kind, data, usePhoto, p.key), theme) : await buildHtml(env, p.kind, data, usePhoto, p.key);
+      const raw = await buildHtml(env, p.kind, data, usePhoto, p.key);
+      const html = tt2 ? footvora(applyTheme(raw, theme ?? ALT_THEME)) : theme ? applyTheme(raw, theme) : raw;
       await mark("render");
       png = await renderPng(env, html);
       await mark("quality check (Gemini)");
@@ -138,7 +141,8 @@ async function processPost(env: Env, p: PostRow) {
         // Hook: start after the opening green wipe, so the first frame already shows the post. Plus our own music.
         const secs = Math.round(v.seconds);
         const music = env.VIDEO_MUSIC === "off" ? undefined : musicWav(secs, hashSeed(p.key), p.kind === "goal" ? "goal" : "normal");
-        video = await recordVideo(theme ? applyTheme(v.html, theme) : v.html, secs, v.fps ?? 30, 1080, 1920, { skip: p.kind === "goal" ? 1.5 : HOOK_SKIP, music });
+        const vhtml = tt2 ? footvora(applyTheme(v.html, theme ?? ALT_THEME)) : theme ? applyTheme(v.html, theme) : v.html;
+        video = await recordVideo(vhtml, secs, v.fps ?? 30, 1080, 1920, { skip: p.kind === "goal" ? 1.5 : HOOK_SKIP, music });
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
         await env.MEDIA.put(videoKey, video, { httpMetadata: { contentType: "video/mp4" } });
       } catch (e) { console.warn(`post ${p.id}: video failed, image only:`, String(e)); video = undefined; videoKey = null; }
@@ -460,10 +464,17 @@ function bigMatch(env: Env, m: any): boolean {
 // Chosen kinds are made a second time with another design and a fresh caption,
 // up to TIKTOK2_PER_DAY a day (default 9), 20 minutes apart.
 // Videos the main TikTok also posted (the roundups) go there TIKTOK2_DELAY_HOURS later (default 4).
-const ALT_THEME = {
-  accent: "#FFC21A", accent2: "#6B2BD9", bg: "#0C0A16", text: "#FFFFFF", muted: "#CFC9E0",
-  heading: "Oswald", body: "Inter", background: "diagonal", tagline: "Every Goal · Every Story", radius: 8,
+// The second account is its own brand, FOOTVORA (red / white / black, its own logo).
+export const ALT_THEME = {
+  accent: "#F0222B", accent2: "#7A0A10", bg: "#0B0B0E", text: "#FFFFFF", muted: "#D4D4DA",
+  heading: "Saira Condensed", body: "Inter", background: "diagonal", tagline: "Football News", radius: 10,
 };
+const FOOTVORA_LOGO = `data:image/png;base64,${readFileSync(new URL("./graphics/logo-footvora.png", import.meta.url)).toString("base64")}`;
+/** Yalla 90 logo and name -> FOOTVORA (second TikTok account). */
+export function footvora(html: string): string {
+  return html.split(YALLA_LOGO).join(FOOTVORA_LOGO)
+    .replace(/YALLA<span>90<\/span>/g, "FOOT<span>VORA</span>").replace(/YALLA 90/g, "FOOTVORA");
+}
 // What the second account gets: the day's fixtures, the two long roundups (always, 3 places kept for them),
 // match previews, player of the match and full-time videos (in the places left). No goals, quiz or news.
 const TT2_TOP = new Set(["fixtures", "results_roundup", "news_roundup"]);
