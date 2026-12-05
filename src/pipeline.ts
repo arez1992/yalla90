@@ -465,7 +465,7 @@ function bigMatch(env: Env, m: any): boolean {
 
 // ---------- second TikTok account ----------
 // Chosen kinds are made a second time with another design and a fresh caption,
-// up to TIKTOK2_PER_DAY a day (default 9), 20 minutes apart.
+// up to TIKTOK2_PER_DAY a day (default 12), 20 minutes apart.
 // Videos the main TikTok also posted (the roundups) go there TIKTOK2_DELAY_HOURS later (default 4).
 // The second account is its own brand, FOOTVORA (see graphics/footvora.ts).
 export const ALT_THEME = FOOTVORA_THEME;

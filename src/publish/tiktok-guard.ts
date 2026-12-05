@@ -8,12 +8,13 @@ import type { Env } from "../env";
 import { bufferPostStatus } from "./buffer";
 
 export type TikTokAccount = "main" | "tt2";
-const HARD_MAX = 10;
+// Hard ceilings, whatever the dashboard says: main account 10 a day, second account (FOOTVORA) 12 a day.
+const HARD_MAX: Record<TikTokAccount, number> = { main: 10, tt2: 12 };
 const pauseKey = (a: TikTokAccount) => (a === "main" ? "tiktok_paused_until" : "tiktok2_paused_until");
 
 export function dailyCap(env: Env, a: TikTokAccount): number {
-  const set = Number((a === "main" ? env.TIKTOK_PER_DAY : env.TIKTOK2_PER_DAY) || (a === "main" ? "8" : "9"));
-  return Math.max(0, Math.min(HARD_MAX, Number.isFinite(set) ? set : 8));
+  const set = Number((a === "main" ? env.TIKTOK_PER_DAY : env.TIKTOK2_PER_DAY) || (a === "main" ? "8" : "12"));
+  return Math.max(0, Math.min(HARD_MAX[a], Number.isFinite(set) ? set : 8));
 }
 
 export async function pausedUntil(env: Env, a: TikTokAccount): Promise<number> {

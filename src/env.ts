@@ -40,7 +40,7 @@ export interface Env {
   POTM_PER_DAY?: string;
   TIKTOK_PER_DAY?: string;
   TIKTOK2_CHANNEL?: string;     // Buffer channel id of the second TikTok account (auto-detected)
-  TIKTOK2_PER_DAY?: string;     // posts a day there (default 9)
+  TIKTOK2_PER_DAY?: string;     // posts a day there (default 12, at most 12)
   TIKTOK2_DELAY_HOURS?: string; // roundups go there N hours after the main account (default 4)
   TIKTOK2_TEMPLATE?: string;    // dashboard template id for its design (else a built-in second design)     // TikTok posts a day through Buffer (default 10)       // "player of the match" posts a day (default 4)   // at most N previews a day (default 4)          // daily "who am I?" quiz video
   VIDEO_MUSIC?: string;
