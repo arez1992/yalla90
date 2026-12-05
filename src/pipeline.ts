@@ -14,7 +14,7 @@ import { goalVideoHtml, recordVideo, VIDEO_SECONDS } from "./graphics/video";
 import { musicWav, hashSeed } from "./graphics/music";
 const HOOK_SKIP = 0.9;
 import { checkImage } from "./ai/designer";
-import { joinCaption, writeCaptions } from "./ai/writer";
+import { englishCaption, joinCaption, writeCaptions } from "./ai/writer";
 import { publish, publishTikTok2 } from "./publish/social";
 import { enqueue } from "./queue";
 import { dailyCap, pausedUntil, recordSent, usage } from "./publish/tiktok-guard";
@@ -45,7 +45,7 @@ async function publishReady(env: Env) {
       if (p.key?.startsWith("tt2:")) {
         const v = p.video_key ? await env.MEDIA.get(p.video_key) : null;
         if (!v) throw new Error("video no longer stored");
-        const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
+        const caption = englishCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
         if (Date.now() - Date.parse(p.created_at) > 8 * 3600e3) { await setStatus(env, p.id, "stopped", { error: "second TikTok: too old" }); continue; }
         const gate = await tt2Gate(env, null);
         if (gate === "later") { await setStatus(env, p.id, "ready"); continue; }
@@ -160,7 +160,7 @@ async function processPost(env: Env, p: PostRow) {
       if (tt2) {
         if (!video) { await setStatus(env, p.id, "failed", { error: "second TikTok account needs the video, and the video failed" }); return; }
         if ((await tt2Gate(env, p.publish_at)) !== "ok") { await setStatus(env, p.id, "ready", { error: "waiting for the second TikTok's limits" }); return; }
-        const results = await publishTikTok2(env, video, joinCaption(cap));
+        const results = await publishTikTok2(env, video, englishCaption(cap));
         const ok = results.some((r) => r.ok);
         if (ok) await recordSent(env, "tt2", p.id, results[0].id ?? "");
         await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : results[0]?.error ?? "failed" });

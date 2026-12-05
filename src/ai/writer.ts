@@ -69,6 +69,12 @@ export function hashtagsOf(c: Captions): string[] {
   return ["#Yalla90", ...unique].slice(0, 4);
 }
 
+/** English only (the second TikTok account): the English caption and the hashtags. */
+export function englishCaption(c: Captions): string {
+  const t = (c.en ?? "").replace(/(^|\s)#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+\n/g, "\n").trim();
+  return [t, hashtagsOf(c).join(" ")].join("\n\n");
+}
+
 export function joinCaption(c: Captions): string {
   const strip = (t: string) => (t ?? "").replace(/(^|\s)#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+\n/g, "\n").trim();
   return [strip(c.ku), strip(c.ar), strip(c.en), hashtagsOf(c).join(" ")].join("\n\n");
