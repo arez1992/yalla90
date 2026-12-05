@@ -47,3 +47,17 @@ export function parseRss(xml: string, source: string): NewsItem[] {
     };
   });
 }
+
+/** The text of a news article (its paragraphs), for full details in the caption. Empty when the page cannot be read. */
+export async function articleText(url: string, max = 2500): Promise<string> {
+  if (!/^https?:\/\//.test(url) || /instagram\.com/.test(url)) return "";
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; yalla90-bot/1.0)" }, signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) return "";
+    const html = (await res.text()).replace(/<(script|style|nav|footer|aside|figure)[\s\S]*?<\/\1>/gi, "");
+    const text = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map((m) => m[1].replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x?27;|&#39;|&rsquo;|&lsquo;/g, "'").replace(/&[a-z]+;|&#\d+;/gi, " ").replace(/\s+/g, " ").trim())
+      .filter((t) => t.length > 60).join("\n");
+    return text.slice(0, max);
+  } catch { return ""; }
+}

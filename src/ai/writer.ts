@@ -9,7 +9,10 @@ Write three captions from the same facts:
 - ar: Modern Standard Arabic with a light sports tone.
 - en: English.
 Rules: use ONLY the facts given. Never invent scores, minutes, quotes, transfers or stats.
-Keep each caption under 280 characters. Use 1-3 fitting emoji at most.
+Keep each caption under 280 characters, except news (below). Use 1-3 fitting emoji at most.
+For Post type news: tell the whole story with every important detail in the facts (who, what, when, where, fee,
+contract length, injury and how long out, what was said, what happens next) in 3-5 short sentences,
+up to 600 characters for each language. Fans must not need to look anywhere else for the details.
 Write player and club names the way fans in Iraq and Kurdistan usually write them in each language.
 hashtags: exactly 4 tags for the whole post (not per language), without spaces, in English. The first is always #Yalla90.
 Do not put any hashtags inside the ku, ar or en texts.

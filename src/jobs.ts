@@ -3,7 +3,7 @@ import type { Env } from "./env";
 import type { Match } from "./types";
 import { fixturesOn, leagues, standings, topAssists, topScorers } from "./sources/football";
 import { sportFixturesOn, sportLeagues, sportStandings } from "./sources/sportapi";
-import { latestNews } from "./sources/news";
+import { latestNews, articleText } from "./sources/news";
 import { clubPosts } from "./sources/clubs";
 import { pickNews } from "./ai/writer";
 import { enqueue } from "./queue";
@@ -89,7 +89,10 @@ export async function newsJob(env: Env) {
   for (const p of picks) {
     const item = fresh.find((n) => n.id === p.id);
     if (!item) continue;
-    await enqueue(env, "news", `news:${p.id}`, { headline: p.headline, source: item.source, player: p.player, club: p.club }, `${p.summary}\nSource: ${item.source}`);
+    // Full details for the caption: the club's post or the feed text, plus the article itself when it can be read.
+    const article = await articleText(item.url);
+    const details = [item.summary, article].filter(Boolean).join("\n").slice(0, 3000);
+    await enqueue(env, "news", `news:${p.id}`, { headline: p.headline, source: item.source, player: p.player, club: p.club }, `${p.summary}\nSource: ${item.source}\nDetails (for the caption only; the image shows just the headline, do not reject the image for details not on it):\n${details}`);
   }
 }
 
