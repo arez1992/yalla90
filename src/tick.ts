@@ -2,7 +2,7 @@
 export {};
 if (!process.env.DATABASE_URL) { console.log("Not set up yet: add the DATABASE_URL secret (Neon)."); process.exit(0); }
 const { env } = await import("./server-env");
-const { dailyFixtures, newsJob, weeklyTables, resultsRoundup, newsRoundup, quizJob } = await import("./jobs");
+const { dailyFixtures, newsJob, weeklyTables, resultsRoundup, newsRoundup, quizJob, redoFixtures } = await import("./jobs");
 const { activeMatchCount, liveInterval, watchLive } = await import("./live/watcher");
 const { processQueue } = await import("./pipeline");
 const { lineupsJob, matchesNeedingLineups } = await import("./live/lineups");
@@ -158,6 +158,7 @@ async function requests() {
   await env.DB.prepare("DELETE FROM state WHERE name = 'request'").run();
   console.log("dashboard asked for:", r);
   if (r === "fixtures") await step("fixtures (dashboard)", () => dailyFixtures(env));
+  if (r === "fixtures_instagram") await step("fixtures again (Instagram)", () => redoFixtures(env, ["instagram"]));
   if (r === "tables") await step("tables (dashboard)", () => weeklyTables(env));
   if (r === "news") { await setState(env, "news", String(Date.now())); await step("news (dashboard)", () => newsJob(env)); }
 }

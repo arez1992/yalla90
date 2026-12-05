@@ -145,3 +145,16 @@ export async function quizJob(env: Env) {
     + `this season ${i.goals ?? 0} goals, ${i.assists ?? 0} assists in ${i.apps ?? "?"} games. The answer (revealed at the end of the video only): ${pick.player.name} (${pick.team.name}). `
     + `IMPORTANT for captions: do NOT write the player's name or club in the caption or hashtags; ask people to guess in the comments.`);
 }
+
+/** Today's fixtures again as new posts (8 per post), only for the platforms given (dashboard / one-off request). */
+export async function redoFixtures(env: Env, only: string[]) {
+  const date = today(env.TIMEZONE);
+  const { results } = await env.DB.prepare("SELECT json FROM matches WHERE status = 'scheduled' AND kickoff > ? ORDER BY kickoff").bind(new Date().toISOString()).all<{ json: string }>();
+  const matches = results.map((r) => JSON.parse(r.json) as Match).filter((m) => new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE }).format(new Date(m.kickoff)) === date);
+  const stamp = Date.now();
+  for (let i = 0; i < matches.length; i += 8) {
+    const chunk = matches.slice(i, i + 8);
+    await enqueue(env, "fixtures", `fixtures:${date}:redo${stamp}:${i}`, { date, matches: chunk, only }, describeFixtures(chunk, env.TIMEZONE));
+  }
+  console.log(`fixtures again: ${matches.length} matches for ${only.join(", ")}`);
+}

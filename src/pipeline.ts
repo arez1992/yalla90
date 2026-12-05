@@ -59,7 +59,7 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      const results = await publish(env, img.body, caption, vid?.body, { fbReel: await reelAllowed(env), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at) });
+      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
@@ -162,7 +162,7 @@ async function processPost(env: Env, p: PostRow) {
         if (ok) await dropVideo(env, p.id, videoKey);
         return;
       }
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { fbReel: await reelAllowed(env), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()) });
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
