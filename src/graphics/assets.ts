@@ -153,14 +153,14 @@ const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.im
  * A background photo for a video: the player's photo when there is one, otherwise a photo of one of the clubs
  * (picked by the post key, so each post gets a different one). Undefined when nothing free-licensed was found.
  */
-export async function backdrop(env: Env, seed: string, opts: { player?: Player; playerTeam?: string; teams?: string[] }): Promise<{ src: string; credit: string } | undefined> {
+export async function backdrop(env: Env, seed: string, opts: { player?: Player; playerTeam?: string; teams?: string[]; alwaysPlayer?: boolean }): Promise<{ src: string; credit: string; player?: boolean } | undefined> {
   const n = hash(seed);
-  // Player photo on about two posts in three when there is one, so the look still changes.
-  if (opts.player && n % 3 !== 0) {
+  // Player photo on about two posts in three when there is one, so the look still changes (goals: always).
+  if (opts.player && (opts.alwaysPlayer || n % 3 !== 0)) {
     const src = await playerPhoto(env, opts.player, opts.playerTeam ?? "");
     if (src) {
       const row = await env.DB.prepare("SELECT credit FROM assets WHERE id = ?").bind(`player:${opts.player.id ?? opts.player.name.toLowerCase()}`).first<{ credit: string }>();
-      return { src, credit: row?.credit ?? "Wikimedia Commons" };
+      return { src, credit: row?.credit ?? "Wikimedia Commons", player: true };
     }
   }
   const teams = (opts.teams ?? []).filter(Boolean);

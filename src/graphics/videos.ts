@@ -2,6 +2,7 @@
 // Same colours and fonts as the image templates, so a dashboard theme (applyTheme) restyles them too.
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "../types";
 import type { Assets } from "./templates";
+import type { MatchStats } from "../sources/football";
 
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const up = (s: string) => esc(String(s ?? "").toUpperCase());
@@ -151,7 +152,18 @@ export function fixturesVideo(dateLabel: string, matches: Match[], tz: string, a
 }
 
 // ---------- full time ----------
-export function fulltimeVideo(m: Match, goals: MatchEvent[], potm: string | undefined, a: Assets): VideoPage {
+export function fulltimeVideo(m: Match, goals: MatchEvent[], potm: string | undefined, a: Assets, stats?: MatchStats): VideoPage {
+  // With stats: scorers first, then (from 6.5 s) a match-stats panel in the same place.
+  const ST = 6.5;
+  const fmt = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+  const statRow = (label: string, v: [number, number], i: number, pct = false) => {
+    const sum = v[0] + v[1] || 1, l = Math.round((v[0] / sum) * 100);
+    return `<div class="st in" style="${d(ST + 0.3 + i * 0.18)}"><div class="sv">${fmt(v[0])}${pct ? "%" : ""}</div><div class="sm"><div class="sl">${label}</div><div class="sb"><i style="width:${l}%"></i><b style="width:${100 - l}%"></b></div></div><div class="sv r">${fmt(v[1])}${pct ? "%" : ""}</div></div>`;
+  };
+  const statsHtml = stats ? `<div class="stats" style="animation:fadeIn .4s ${ST.toFixed(2)}s both">${[
+    statRow("POSSESSION", stats.possession, 0, true), statRow("SHOTS", stats.shots, 1), statRow("ON TARGET", stats.onTarget, 2),
+    stats.xg ? statRow("EXPECTED GOALS (xG)", stats.xg, 3) : statRow("CORNERS", stats.corners, 3)].join("")}</div>` : "";
+  const out = stats ? `style="animation:fadeOut .4s ${(ST - 0.5).toFixed(2)}s forwards"` : "";
   const list = (side: "home" | "away", base: number) => goals.filter((g) => g.team === side).map((g, i) =>
     `<div class="in" style="${d(base + i * 0.2)}">${esc(g.player.name)} <span style="color:#7CE21A">${g.minute}'${g.type === "penalty" ? " (P)" : g.type === "own_goal" ? " (OG)" : ""}</span></div>`).join("");
   const winner = m.homeGoals > m.awayGoals ? m.home : m.awayGoals > m.homeGoals ? m.away : null;
@@ -160,8 +172,8 @@ export function fulltimeVideo(m: Match, goals: MatchEvent[], potm: string | unde
 <img class="emblem" src="${emblem}" alt="">
 <div class="ft"><span class="c">FULL TIME</span></div>
 <div class="bar"><div class="team">${crest(a, m.home)}<span>${esc(m.home.name)}</span></div><div class="score c">${m.homeGoals}<span>–</span>${m.awayGoals}</div><div class="team r"><span>${esc(m.away.name)}</span>${crest(a, m.away)}</div></div>
-<div class="goals"><div>${list("home", 3.2)}</div><div style="text-align:right">${list("away", 3.3)}</div></div>
-${potm ? `<div class="potm in" style="${d(4.6)}"><div>PLAYER OF THE MATCH</div><div class="c">${up(potm)}</div></div>` : ""}`,
+<div class="first" ${out}><div class="goals"><div>${list("home", 3.2)}</div><div style="text-align:right">${list("away", 3.3)}</div></div>
+${potm ? `<div class="potm in" style="${d(4.6)}"><div>PLAYER OF THE MATCH</div><div class="c">${up(potm)}</div></div>` : ""}</div>${statsHtml}`,
   `.emblem{position:absolute;left:50%;top:290px;width:460px;height:460px;margin-left:-230px;object-fit:contain;filter:drop-shadow(0 0 70px rgba(124,226,26,.45));animation:pop .8s 1s cubic-bezier(.2,1.4,.4,1) both}
 .ft{position:absolute;left:0;right:0;top:800px;text-align:center;animation:slam .6s 1.6s cubic-bezier(.2,1.5,.4,1) both}
 .ft span{display:inline-block;background:#7CE21A;color:#0A0D0A;font-style:italic;font-weight:900;font-size:130px;line-height:1;padding:6px 40px;border-radius:16px}
@@ -169,7 +181,13 @@ ${potm ? `<div class="potm in" style="${d(4.6)}"><div>PLAYER OF THE MATCH</div><
 .team{display:flex;align-items:center;gap:16px;font-family:'Barlow Condensed';font-weight:700;font-size:44px;width:330px;line-height:1}.team.r{justify-content:flex-end;text-align:right}
 .score{font-weight:800;font-size:124px;line-height:1;white-space:nowrap}.score span{color:#7CE21A;padding:0 12px}
 .goals{position:absolute;left:80px;right:80px;top:1220px;display:grid;grid-template-columns:1fr 1fr;gap:24px;font-size:36px;font-weight:600}.goals>div{display:flex;flex-direction:column;gap:12px}
-.potm{position:absolute;left:0;right:0;top:1560px;text-align:center}.potm div:first-child{font-weight:700;font-size:26px;letter-spacing:4px;color:#7CE21A}.potm .c{font-weight:800;font-size:64px}`, 10);
+.potm{position:absolute;left:0;right:0;top:1560px;text-align:center}.potm div:first-child{font-weight:700;font-size:26px;letter-spacing:4px;color:#7CE21A}.potm .c{font-weight:800;font-size:64px}
+.stats{position:absolute;left:70px;right:70px;top:1200px;display:flex;flex-direction:column;gap:22px}
+.st{display:grid;grid-template-columns:150px 1fr 150px;align-items:center;gap:20px}
+.sv{font-family:'Barlow Condensed';font-weight:800;font-size:64px;line-height:1}.sv.r{text-align:right}
+.sl{text-align:center;font-weight:700;font-size:26px;letter-spacing:3px;color:#C9D1C4;margin-bottom:10px}
+.sb{display:flex;height:16px;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.08)}.sb i{background:#7CE21A}.sb b{background:#fff;opacity:.85}
+@keyframes fadeOut{0%{opacity:1}100%{opacity:0}}`, stats ? 13 : 10);
 }
 
 // ---------- league table ----------

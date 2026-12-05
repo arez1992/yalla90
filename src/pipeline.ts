@@ -12,6 +12,8 @@ import { fixturesVideo, fulltimeVideo, leadersVideo, lineupsVideo, newsVideo, st
 import { renderPng, saveImage } from "./graphics/render";
 import { goalVideoHtml, recordVideo, VIDEO_SECONDS } from "./graphics/video";
 import { musicWav, hashSeed } from "./graphics/music";
+import { matchStats, quotaUsedUp, type MatchStats } from "./sources/football";
+import { apiFootballId } from "./live/lineups";
 const HOOK_SKIP = 0.9;
 import { checkImage } from "./ai/designer";
 import { englishCaption, joinCaption, writeCaptions } from "./ai/writer";
@@ -251,7 +253,7 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
     case "goal": {
       const m: Match = d.match, e: MatchEvent = d.event;
       const side = e.type === "own_goal" ? (e.team === "home" ? m.away : m.home) : e.team === "home" ? m.home : m.away;
-      const a = await base([m.home, m.away], { player: e.type === "own_goal" ? undefined : e.player, playerTeam: side.name, teams: [side.name] }, side.name);
+      const a = await base([m.home, m.away], { player: e.type === "own_goal" ? undefined : e.player, playerTeam: side.name, teams: [side.name], alwaysPlayer: true }, side.name);
       return { html: goalVideoHtml(m, e, a), seconds: VIDEO_SECONDS };
     }
     case "fulltime": {
@@ -259,7 +261,12 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
       const star = topScorerOfWinner(m, goals);
       const winner = m.homeGoals > m.awayGoals ? m.home : m.awayGoals > m.homeGoals ? m.away : null;
       const a = await base([m.home, m.away], { player: star?.player, playerTeam: star ? (star.team === "home" ? m.home.name : m.away.name) : undefined, teams: winner ? [winner.name] : [m.home.name, m.away.name] }, winner?.name ?? "DRAW");
-      return fulltimeVideo(m, goals, d.potm, a);
+      let stats: MatchStats | null = d.stats ?? null;
+      if (!stats && !(await quotaUsedUp(env))) {
+        const id = await apiFootballId(env, m).catch(() => null);
+        if (id) stats = await matchStats(env, id).catch((e) => { console.warn("match stats failed:", String(e)); return null; });
+      }
+      return fulltimeVideo(m, goals, d.potm, a, stats ?? undefined);
     }
     case "fixtures": {
       const ms: Match[] = d.matches;

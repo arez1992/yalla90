@@ -188,6 +188,26 @@ export async function matchPlayers(env: Env, fixtureId: string): Promise<RatedPl
   return out.sort((a, b) => b.rating - a.rating);
 }
 
+export interface MatchStats { possession: [number, number]; shots: [number, number]; onTarget: [number, number]; corners: [number, number]; xg?: [number, number] }
+
+/** Team statistics of a finished fixture (1 request): possession, shots, shots on target, corners, xG. Null when missing. */
+export async function matchStats(env: Env, fixtureId: string): Promise<MatchStats | null> {
+  const rows = await get(env, "/fixtures/statistics", { fixture: fixtureId });
+  if (rows.length < 2) return null;
+  const val = (t: any, type: string) => {
+    const v = (t.statistics ?? []).find((s: any) => String(s.type).toLowerCase() === type.toLowerCase())?.value;
+    return v == null ? NaN : parseFloat(String(v));
+  };
+  const pair = (type: string): [number, number] => [val(rows[0], type), val(rows[1], type)];
+  const out: MatchStats = { possession: pair("Ball Possession"), shots: pair("Total Shots"), onTarget: pair("Shots on Goal"), corners: pair("Corner Kicks") };
+  const xg = pair("expected_goals");
+  if (xg.every((x) => Number.isFinite(x))) out.xg = xg;
+  if (!out.possession.every((x) => Number.isFinite(x)) || !out.shots.every((x) => Number.isFinite(x))) return null;
+  out.onTarget = out.onTarget.map((x) => (Number.isFinite(x) ? x : 0)) as [number, number];
+  out.corners = out.corners.map((x) => (Number.isFinite(x) ? x : 0)) as [number, number];
+  return out;
+}
+
 // ---- mapping ----
 function team(t: any): Team {
   const name: string = t?.name ?? "";

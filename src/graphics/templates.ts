@@ -5,7 +5,7 @@ import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow } from "../types
 export interface Assets {
   logo: string; crests: Record<string, string | undefined>; photo?: string;
   /** Videos: a free-licensed photo behind everything (player, club, stadium), its credit, and a pattern number for variety. */
-  backdrop?: { src: string; credit: string }; variant?: number;
+  backdrop?: { src: string; credit: string; player?: boolean }; variant?: number;
   /** A huge outlined word in the background (GOAL, MATCHDAY, the club name...). */
   word?: string;
 }
