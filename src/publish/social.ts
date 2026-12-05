@@ -126,8 +126,11 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
       catch (e) { console.warn("facebook reel failed, using the image:", err(e)); }
     }
     if (platforms.includes("instagram")) {
-      try { out.push({ platform: "instagram", ok: true, id: `reel:${await instagramReel(env, video, caption)}` }); done.add("instagram"); }
-      catch (e) { console.warn("instagram reel failed, using the image:", err(e)); }
+      // One more try after a short wait: Instagram sometimes answers "ProcessingFailedError" and accepts the same file again.
+      for (let i = 0; i < 2 && !done.has("instagram"); i++) {
+        try { out.push({ platform: "instagram", ok: true, id: `reel:${await instagramReel(env, video, caption)}` }); done.add("instagram"); }
+        catch (e) { console.warn(`instagram reel failed (try ${i + 1})${i ? ", using the image" : ""}:`, err(e)); if (!i) await new Promise((r) => setTimeout(r, 20_000)); }
+      }
     }
     if (platforms.includes("tiktok") && env.BUFFER_API_KEY && !videoUrl) {
       try { videoUrl = await hostVideo(env, video); } catch (e) { console.warn("video link for TikTok failed:", err(e)); }

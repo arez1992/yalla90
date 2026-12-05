@@ -65,7 +65,7 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at) });
+      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
@@ -176,7 +176,7 @@ async function processPost(env: Env, p: PostRow) {
         if (ok) await dropVideo(env, p.id, videoKey);
         return;
       }
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()) });
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
@@ -237,9 +237,11 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
 }
 
 /** Facebook allows 30 reels a day through the API: keep 2 spare, and use the image after that. */
-async function reelAllowed(env: Env): Promise<boolean> {
+/** Facebook takes about 30 reels a day. The last slots are kept for the long videos (1 minute and more), so they are never posted as a still. */
+const LONG_KINDS = new Set(["news_roundup", "results_roundup"]);
+async function reelAllowed(env: Env, kind = ""): Promise<boolean> {
   const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"facebook\",\"ok\":true,\"id\":\"reel:%'").first<{ n: number }>();
-  return (r?.n ?? 0) < 28;
+  return (r?.n ?? 0) < (LONG_KINDS.has(kind) ? 30 : 25);
 }
 
 /** A published video is not needed any more (keeps the free database small). */
