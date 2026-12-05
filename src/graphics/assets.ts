@@ -132,7 +132,10 @@ export async function findPlayerPhotos(name: string, team: string, min = 1080): 
     }
   } catch (e) { console.warn("openverse photo search:", String(e).slice(0, 120)); }
   // Newest first; within the same year, the bigger one.
-  return out.sort((a, b) => Math.floor(yearsAgo(a.taken)) - Math.floor(yearsAgo(b.taken)) || b.width - a.width);
+  // Newest first (by half year); then photos whose title starts with the player's name (usually the player alone,
+  // not a duel with someone else); then the bigger one.
+  const first = (c: PhotoCandidate) => (plainName(c.title.replace(/^File:/, "")).startsWith(words[0] ?? "") ? 0 : 1);
+  return out.sort((a, b) => Math.floor(yearsAgo(a.taken) * 2) - Math.floor(yearsAgo(b.taken) * 2) || first(a) - first(b) || b.width - a.width);
 }
 
 export async function findWikimediaPhoto(name: string, team: string) {
