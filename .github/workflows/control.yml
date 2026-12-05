@@ -21,6 +21,9 @@ concurrency:
 jobs:
   control:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -61,3 +64,8 @@ jobs:
           name: samples
           path: samples/
           if-no-files-found: ignore
+      # The sample sheet is also pushed to the branch "photo-samples" (artifact downloads are not reachable everywhere).
+      - if: inputs.command == 'photo-test'
+        run: |
+          git config user.name "yalla90-bot" && git config user.email "bot@users.noreply.github.com"
+          git checkout --orphan photo-samples && git rm -rq --cached . && git add -f samples/ && git commit -qm "photo samples" && git push -f origin photo-samples
