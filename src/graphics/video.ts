@@ -24,6 +24,7 @@ export function goalVideoHtml(m: Match, e: MatchEvent, a: Assets): string {
   const before = { h: m.homeGoals - (scorerSide === "home" ? 1 : 0), a: m.awayGoals - (scorerSide === "away" ? 1 : 0) };
   const team = scorerSide === "home" ? m.home : m.away;
   const emblem = a.crests[team.id] ?? a.logo;
+  const tn = (n: string) => { const w = Math.max(...n.split(/\s+/).map((x) => x.length)); return `<span class="tn${w > 11 ? " xs" : n.length > 12 || w > 8 ? " s" : ""}">${esc(n)}</span>`; };
   const crest = (id: string, short: string) => `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : esc(short)}</div>`;
   const name = e.player.name.toUpperCase();
   return `<!doctype html><html><head><meta charset="utf-8">
@@ -52,12 +53,13 @@ body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;fo
 .meta{position:absolute;left:0;right:0;top:1340px;display:flex;justify-content:center;align-items:center;gap:22px;animation:fadeUp .5s 2.4s both}
 .pill{background:#7CE21A;color:#0A0D0A;font-family:'Barlow Condensed';font-weight:800;font-size:54px;padding:4px 28px;border-radius:12px}
 .assist{font-weight:600;font-size:38px;color:#d5dccf}
-.bar{position:absolute;left:60px;right:60px;top:1470px;display:flex;align-items:center;justify-content:space-between;background:rgba(10,13,10,.92);border:3px solid rgba(124,226,26,.75);border-radius:22px;padding:24px 34px;animation:barIn .7s 2.9s cubic-bezier(.2,1,.3,1) both}
-.team{display:flex;align-items:center;gap:20px;font-family:'Barlow Condensed';font-weight:700;font-size:46px;width:330px;line-height:1}
+.bar{position:absolute;left:60px;right:60px;top:1470px;display:flex;align-items:center;justify-content:space-between;background:rgba(10,13,10,.92);border:3px solid rgba(124,226,26,.75);border-radius:22px;padding:18px 24px;animation:barIn .7s 2.9s cubic-bezier(.2,1,.3,1) both}
+.team{display:flex;align-items:center;gap:16px;font-family:'Barlow Condensed';font-weight:700;font-size:44px;width:340px;line-height:1}
 .team.r{justify-content:flex-end;text-align:right}
-.crest{flex:none;width:100px;height:100px;border-radius:50%;border:3px solid #7CE21A;background:#151A14;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed';font-weight:800;font-size:36px;overflow:hidden}
-.crest img{width:82%;height:82%;object-fit:contain}
-.score{position:relative;font-family:'Barlow Condensed';font-weight:800;font-size:120px;line-height:1;white-space:nowrap;width:260px;height:120px;text-align:center}
+.tn{min-width:0;overflow:hidden;overflow-wrap:anywhere}.tn.s{font-size:36px}.tn.xs{font-size:26px}
+.crest{flex:none;width:150px;height:150px;border-radius:50%;border:3px solid #7CE21A;background:#151A14;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed';font-weight:800;font-size:36px;overflow:hidden}
+.crest img{width:86%;height:86%;object-fit:contain}
+.score{position:relative;font-family:'Barlow Condensed';font-weight:800;font-size:120px;line-height:1;white-space:nowrap;width:230px;height:120px;text-align:center}
 .score div{position:absolute;inset:0}.score span{color:#7CE21A;padding:0 12px}
 .old{animation:out .35s 3.9s both}.new{animation:in .45s 3.95s cubic-bezier(.2,1.6,.4,1) both}
 .foot{position:absolute;left:70px;right:70px;bottom:80px;display:flex;justify-content:space-between;align-items:center;border-top:3px solid rgba(124,226,26,.5);padding-top:26px;animation:fadeUp .5s 3.3s both}
@@ -87,9 +89,9 @@ ${a.backdrop?.player ? `<div class="pcard"><img class="ph" src="${a.backdrop.src
 <div class="goal">${label}</div>
 <div class="name"><span>${esc(name)}</span></div>
 <div class="meta"><div class="pill">${e.minute}'</div>${e.assist ? `<div class="assist">Assist: ${esc(e.assist.name)}</div>` : ""}</div>
-<div class="bar"><div class="team">${crest(m.home.id, m.home.short)}${esc(m.home.name)}</div>
+<div class="bar"><div class="team">${crest(m.home.id, m.home.short)}${tn(m.home.name)}</div>
 <div class="score"><div class="old">${before.h}<span>–</span>${before.a}</div><div class="new">${m.homeGoals}<span>–</span>${m.awayGoals}</div></div>
-<div class="team r">${esc(m.away.name)}${crest(m.away.id, m.away.short)}</div></div>
+<div class="team r">${tn(m.away.name)}${crest(m.away.id, m.away.short)}</div></div>
 <div class="foot"><div class="l">YALLA<span>90</span></div><div class="r">Football Never Stops</div></div>
 <div class="flash"></div>
 </div><div class="wipe"></div>
