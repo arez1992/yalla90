@@ -29,40 +29,82 @@ function introOutro(total: number, title: string, accent: string, sub: string, e
 <div class="outro" style="${scene(end, total + 3)}"><div class="t">FOLLOW<br><span>YALLA 90</span></div><div class="s">Football Never Stops ⚽</div></div>`;
 }
 
-/** All of the day's results: intro, one scene per match (score, scorers), a summary list, outro. */
-export function resultsRoundupVideo(dateLabel: string, items: RoundupMatch[], a: Assets): VideoPage {
+// ---------- shared: hook, progress bar, outro ----------
+// Built for watch time (TikTok / Reels reward videos people watch to the end):
+// - the first frame already shows the strongest thing (no title card), with a "the best is at the end" teaser;
+// - a progress bar shows how much is left; scenes are short (4.5-7 s);
+// - the strongest item comes last; the video ends with a question for the comments, then FOLLOW.
+const HOOK = 3.6; // seconds
+const PROGRESS_CSS = `
+.prog{position:absolute;left:70px;right:70px;top:1668px;height:12px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden;z-index:8}
+.prog i{display:block;height:100%;background:#7CE21A;transform-origin:left;transform:scaleX(0)}
+@keyframes prog{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
+.hook{position:absolute;left:0;right:0;top:250px;bottom:170px;text-align:center}
+.tag{display:inline-block;background:#7CE21A;color:#0A0D0A;font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:54px;padding:6px 30px;border-radius:12px;animation:pop .45s .15s cubic-bezier(.2,1.6,.4,1) both}
+.tease{position:absolute;left:60px;right:60px;bottom:40px;font-family:'Barlow Condensed';font-weight:800;font-size:60px;line-height:1.05;animation:fadeUp .4s .5s both}
+.tease span{color:#7CE21A}
+.ask{position:absolute;left:70px;right:70px;top:430px;text-align:center}
+.ask .q{font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:132px;line-height:.92}.ask .q span{color:#7CE21A}
+.ask .c2{margin-top:40px;font-size:54px;font-weight:800}
+.ask .f{margin-top:120px;font-family:'Barlow Condensed';font-weight:900;font-size:96px;line-height:1}.ask .f span{color:#7CE21A}
+.counter{position:absolute;left:70px;top:40px;font-family:'Barlow Condensed';font-weight:800;font-size:46px;color:#0A0D0A;background:#7CE21A;padding:0 16px;border-radius:8px;z-index:6}`;
+const progress = (total: number) => `<div class="prog"><i style="animation:prog ${total.toFixed(2)}s linear both"></i></div>`;
+const askOutro = (t0: number, total: number, q1: string, q2: string) =>
+  `<div class="ask" style="${scene(t0, total + 3)}"><div class="q">${up(q1)}<br><span>${up(q2)}</span></div><div class="c2">COMMENT 👇</div><div class="f">FOLLOW <span>YALLA 90</span></div></div>`;
+
+/** How "big" a result is: a wide margin, many goals, an away win. The biggest opens the video (hook) and closes it. */
+function weight({ match: m }: RoundupMatch) {
+  const diff = Math.abs(m.homeGoals - m.awayGoals), tot = m.homeGoals + m.awayGoals;
+  return diff * 1.2 + tot * 0.6 + (m.awayGoals > m.homeGoals ? 1.5 : 0) + (diff === 0 && tot >= 4 ? 1.5 : 0);
+}
+
+/** All of the day's results: hook (biggest result), one short scene per match with the scorer's photo, the biggest last, all results, question. */
+export function resultsRoundupVideo(dateLabel: string, items0: RoundupMatch[], a: Assets): VideoPage {
+  const sorted = [...items0].sort((x, y) => weight(x) - weight(y)); // biggest last
+  const big = sorted[sorted.length - 1];
+  const items = sorted.slice(-12); // at most 12 match scenes; the list shows all
   const n = items.length;
-  const listLen0 = Math.min(12, 4 + n * 0.5);
-  // Always over 1 minute (TikTok rewards videos over 60 s): 64 s or more in total, at most ~90 s.
-  const per = Math.max(5.5, Math.min(16, (64 - 4.2 - listLen0 - 4) / Math.max(1, n)));
-  const start = 4.2;
-  const listAt = start + n * per, listLen = listLen0, end = listAt + listLen, total = end + 4;
-  const scenes = items.map(({ match: m, goals }, i) => {
-    const t0 = start + i * per, t1 = t0 + per;
-    const sc = (side: "home" | "away") => goals.filter((g) => g.team === side).slice(0, 6).map((g, k) =>
-      `<div class="in" style="${d(t0 + 1.4 + k * 0.2)}">${esc(g.player.name)} <b>${g.minute}'${g.type === "penalty" ? " (P)" : g.type === "own_goal" ? " (OG)" : ""}</b></div>`).join("");
-    return `<div class="scene" style="${scene(t0, t1)}">
-<div class="counter">${i + 1}/${n}</div>
-<div class="lgn">${up(m.leagueName)}</div>
-<div class="duel"><div class="side">${crest(a, m.home, "width:200px;height:200px")}<div class="tn">${esc(m.home.name)}</div></div>
-<div class="big c pop" style="${d(t0 + 0.6)}">${m.homeGoals}<span>–</span>${m.awayGoals}</div>
-<div class="side">${crest(a, m.away, "width:200px;height:200px")}<div class="tn">${esc(m.away.name)}</div></div></div>
-<div class="goals"><div>${sc("home")}</div><div style="text-align:right">${sc("away")}</div></div>
-<div class="ftb"><span>FULL TIME</span></div></div>`;
+  const listLen = Math.min(9, 4 + items0.length * 0.35), askLen = 5;
+  // Always over 1 minute: 62-80 s.
+  const per = Math.max(4.5, Math.min(16, (62 - HOOK - listLen - askLen) / Math.max(1, n)));
+  const listAt = HOOK + n * per, askAt = listAt + listLen, total = askAt + askLen;
+  const bm = big.match;
+  const hook = `<div class="hook" style="${scene(0.05, HOOK)}"><div class="tag">BIGGEST RESULT TODAY</div>
+<div class="hd"><div class="side">${crest(a, bm.home, "width:220px;height:220px")}<div class="tn">${esc(bm.home.name)}</div></div>
+<div class="big c pop" style="${d(0.3)}">${bm.homeGoals}<span>–</span>${bm.awayGoals}</div>
+<div class="side">${crest(a, bm.away, "width:220px;height:220px")}<div class="tn">${esc(bm.away.name)}</div></div></div>
+<div class="tease">${items0.length} RESULTS IN 60 SECONDS<br><span>FULL STORY AT THE END 👀</span></div></div>`;
+  const scenes = items.map((it, i) => {
+    const { match: m, goals } = it, photo = (it as any).photo as { src: string; credit: string } | undefined;
+    const t0 = HOOK + i * per, t1 = t0 + per, last = i === n - 1;
+    const sc = (side: "home" | "away") => goals.filter((g) => g.team === side).slice(0, 5).map((g, k) =>
+      `<div class="in" style="${d(t0 + 0.9 + k * 0.15)}">${esc(g.player.name)} <b>${g.minute}'${g.type === "penalty" ? " (P)" : g.type === "own_goal" ? " (OG)" : ""}</b></div>`).join("");
+    return `${photo ? `<img class="bgph" src="${photo.src}" alt="" style="${scene(t0, t1)};object-position:50% 18%"><div class="bgsh" style="${scene(t0, t1)};background:linear-gradient(180deg,rgba(10,13,10,.35) 0%,rgba(10,13,10,.15) 22%,rgba(10,13,10,.8) 46%,#0A0D0A 62%)"></div>` : ""}
+<div class="scene" style="${scene(t0, t1)}">
+<div class="counter">${last ? "BIGGEST" : `${i + 1}/${n}`}</div>
+<div class="ms${photo ? " ph" : ""}"><div class="lgn">${up(m.leagueName)}</div>
+<div class="duel"><div class="side">${crest(a, m.home, "width:170px;height:170px")}<div class="tn">${esc(m.home.name)}</div></div>
+<div class="big c pop" style="${d(t0 + 0.35)}">${m.homeGoals}<span>–</span>${m.awayGoals}</div>
+<div class="side">${crest(a, m.away, "width:170px;height:170px")}<div class="tn">${esc(m.away.name)}</div></div></div>
+<div class="goals"><div>${sc("home")}</div><div style="text-align:right">${sc("away")}</div></div></div>
+${photo ? `<div class="cr">Photo: ${esc(photo.credit)}</div>` : ""}</div>`;
   }).join("");
-  const list = `<div class="scene" style="${scene(listAt, end)}"><div class="lt c">ALL <span>RESULTS</span></div><div class="rl">${items.slice(0, 14).map(({ match: m }, i) =>
-    `<div class="rr inR" style="${d(listAt + 0.5 + i * 0.15)}"><div class="t r">${esc(m.home.name)}</div><div class="sc c">${m.homeGoals} - ${m.awayGoals}</div><div class="t">${esc(m.away.name)}</div></div>`).join("")}</div></div>`;
+  const list = `<div class="scene" style="${scene(listAt, askAt)}"><div class="lt c">ALL <span>RESULTS</span></div><div class="rl">${sorted.slice().reverse().slice(0, 14).map(({ match: m }, i) =>
+    `<div class="rr inR" style="${d(listAt + 0.3 + i * 0.1)}"><div class="t r">${esc(m.home.name)}</div><div class="sc c">${m.homeGoals} - ${m.awayGoals}</div><div class="t">${esc(m.away.name)}</div></div>`).join("")}</div></div>`;
   return {
     fps: 24,
-    ...page(a, "TODAY'S RESULTS", dateLabel, introOutro(total, "TODAY'S", "RESULTS", `${n} matches · ${dateLabel}`, end) + scenes + list,
-      SCENE_CSS + `
-.lgn{text-align:center;font-family:'Barlow Condensed';font-weight:800;font-size:44px;letter-spacing:5px;color:#7CE21A;margin-top:130px}
-.duel{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;margin:80px 50px 0}
-.side{display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center}.side .crest{border-width:5px;font-size:60px}.side .crest img{width:150px;height:150px}
-.tn{font-family:'Barlow Condensed';font-weight:800;font-size:52px;line-height:1}
-.big{font-weight:800;font-size:200px;line-height:1;white-space:nowrap}.big span{color:#7CE21A;padding:0 10px}
-.goals{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin:90px 80px 0;font-size:40px;font-weight:600}.goals>div{display:flex;flex-direction:column;gap:12px}.goals b{color:#7CE21A}
-.ftb{position:absolute;left:0;right:0;bottom:40px;text-align:center}.ftb span{display:inline-block;background:#7CE21A;color:#0A0D0A;font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:60px;padding:4px 30px;border-radius:12px}
+    ...page(a, "TODAY'S RESULTS", dateLabel, hook + scenes + list + askOutro(askAt, total, "WHICH RESULT", "SURPRISED YOU?") + progress(total),
+      SCENE_CSS + PROGRESS_CSS + `
+.hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;margin:150px 40px 0}
+.safe{z-index:5}
+.ms{position:absolute;left:0;right:0;top:330px}.ms.ph{top:640px}
+.lgn{text-align:center;font-family:'Barlow Condensed';font-weight:800;font-size:44px;letter-spacing:5px;color:#7CE21A}
+.duel{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;margin:40px 40px 0}
+.side{display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center}.side .crest{border-width:5px;font-size:56px}.side .crest img{width:78%;height:78%}
+.tn{font-family:'Barlow Condensed';font-weight:800;font-size:50px;line-height:1}
+.big{font-weight:800;font-size:190px;line-height:1;white-space:nowrap}.big span{color:#7CE21A;padding:0 10px}
+.goals{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin:50px 70px 0;font-size:40px;font-weight:600}.goals>div{display:flex;flex-direction:column;gap:10px}.goals b{color:#7CE21A}
+.cr{position:absolute;right:70px;bottom:-60px;font-size:18px;color:rgba(255,255,255,.55)}
 .lt{text-align:center;font-weight:900;font-style:italic;font-size:110px;margin-top:20px}.lt span{color:#7CE21A}
 .rl{margin:30px 50px 0;display:flex;flex-direction:column;gap:10px}
 .rr{display:grid;grid-template-columns:1fr 170px 1fr;align-items:center;gap:14px;background:rgba(255,255,255,.07);border-radius:12px;padding:10px 18px}
@@ -71,31 +113,41 @@ export function resultsRoundupVideo(dateLabel: string, items: RoundupMatch[], a:
   };
 }
 
-/** The day's top stories: intro, one scene per story with its own photo, outro. */
+/** The day's top stories as a countdown (#5 ... #1): hook teaser, one scene per story with its photo, #1 last, question. */
 export function newsRoundupVideo(dateLabel: string, stories: RoundupStory[], a: Assets): VideoPage {
-  const n = stories.length;
-  const per = Math.max(8, Math.min(19, (64 - 4.2 - 4) / Math.max(1, n))); // always over 1 minute
-  const start = 4.2, end = start + n * per, total = end + 4;
-  const scenes = stories.map((s, i) => {
-    const t0 = start + i * per, t1 = t0 + per;
-    const size = s.headline.length > 50 ? 96 : s.headline.length > 32 ? 116 : 136;
-    return `${s.photo ? `<img class="sp" src="${s.photo.src}" alt="" style="${scene(t0, t1)}"><div class="ss" style="${scene(t0, t1)}"></div>` : ""}
+  const n = stories.length; // stories come best first
+  const askLen = 5;
+  const per = Math.max(7, Math.min(18, (62 - HOOK - askLen) / Math.max(1, n))); // reading time; always over 1 minute
+  const askAt = HOOK + n * per, total = askAt + askLen;
+  const order = stories.map((s, i) => ({ s, rank: i + 1 })).reverse(); // #n first, #1 last
+  const strip = stories.filter((s) => s.photo).slice(0, 4);
+  const hook = `<div class="hook" style="${scene(0.05, HOOK)}"><div class="tag">TODAY'S TOP ${n}</div>
+<div class="strip">${strip.map((s, i) => `<div class="tile pop" style="${d(0.2 + i * 0.12)}"><img src="${s.photo!.src}" alt=""></div>`).join("")}</div>
+<div class="h1 c">${up(stories[0]?.headline.split(" ").slice(0, 6).join(" ") ?? "")}…</div>
+<div class="tease">${n} STORIES YOU MISSED<br><span>NO. 1 IS AT THE END 👀</span></div></div>`;
+  const scenes = order.map(({ s, rank }, i) => {
+    const t0 = HOOK + i * per, t1 = t0 + per;
+    const size = s.headline.length > 50 ? 92 : s.headline.length > 32 ? 110 : 130;
+    return `${s.photo ? `<img class="bgph" src="${s.photo.src}" alt="" style="${scene(t0, t1)};object-position:50% 22%"><div class="bgsh" style="${scene(t0, t1)};background:linear-gradient(180deg,rgba(10,13,10,.45) 0%,rgba(10,13,10,.2) 25%,rgba(10,13,10,.85) 52%,#0A0D0A 70%)"></div>` : ""}
 <div class="scene" style="${scene(t0, t1)}">
-<div class="counter">${i + 1}/${n}</div>
+<div class="rank c pop" style="${d(t0 + 0.2)}">#${rank}</div>
 <div class="nb"><div class="pill">${esc(s.source.replace(/\s*\(official Instagram\)/i, "").slice(0, 40))}</div>
 <div class="hl c" style="font-size:${size}px">${up(s.headline)}</div>
-<div class="sm in" style="${d(t0 + 1.2)}">${esc(s.summary.slice(0, 220))}</div></div>
+<div class="sm in" style="${d(t0 + 1.0)}">${esc(s.summary.slice(0, 200))}</div></div>
 ${s.photo ? `<div class="cr">Photo: ${esc(s.photo.credit)}</div>` : ""}</div>`;
   }).join("");
   return {
     fps: 24,
-    ...page(a, "TOP NEWS", dateLabel, introOutro(total, "TODAY'S", "TOP NEWS", `${n} stories · ${dateLabel}`, end) + scenes,
-      SCENE_CSS + `
-.sp{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;filter:saturate(1.1) contrast(1.05)}
-.ss{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,10,.55) 0%,rgba(10,13,10,.25) 25%,rgba(10,13,10,.85) 55%,#0A0D0A 72%)}
+    ...page(a, "TOP NEWS", dateLabel, hook + scenes + askOutro(askAt, total, "WHICH STORY", "IS THE BIGGEST?") + progress(total),
+      SCENE_CSS + PROGRESS_CSS + `
+.safe{z-index:5}
+.strip{display:flex;justify-content:center;gap:18px;margin-top:70px}
+.tile{width:210px;height:300px;border-radius:18px;overflow:hidden;border:4px solid #7CE21A}.tile img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.h1{margin:60px 60px 0;font-weight:800;font-size:76px;line-height:1;filter:blur(16px)}
+.rank{position:absolute;left:60px;top:30px;font-weight:900;font-style:italic;font-size:200px;line-height:1;color:#7CE21A;text-shadow:0 10px 30px rgba(0,0,0,.6)}
 .nb{position:absolute;left:70px;right:70px;bottom:120px}.nb .pill{font-size:34px}
 .hl{margin-top:24px;font-weight:800;line-height:.98}
 .sm{margin-top:26px;font-size:36px;font-weight:600;color:#d5dccf;line-height:1.3}
-.cr{position:absolute;right:70px;bottom:-130px;font-size:18px;color:rgba(255,255,255,.55)}`, total),
+.cr{position:absolute;right:70px;bottom:-60px;font-size:18px;color:rgba(255,255,255,.55)}`, total),
   };
 }

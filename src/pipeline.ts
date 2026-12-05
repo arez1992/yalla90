@@ -320,7 +320,13 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
     case "results_roundup": {
       const items: RoundupMatch[] = d.items;
       const label = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(d.date + "T12:00:00Z"));
-      return resultsRoundupVideo(label, items, await base(items.flatMap((x) => [x.match.home, x.match.away]), { teams: items.slice(0, 3).map((x) => x.match.home.name) }, "RESULTS"));
+      // Each match scene gets the photo of its star (top scorer of the winner, else first scorer), else a club photo.
+      for (const [i, it] of items.entries()) {
+        const star = topScorerOfWinner(it.match, it.goals) ?? it.goals.find((g) => g.type !== "own_goal");
+        const team = star ? (star.team === "home" ? it.match.home : it.match.away) : it.match.homeGoals >= it.match.awayGoals ? it.match.home : it.match.away;
+        (it as any).photo = await backdrop(env, `${seed}:m${i}`, { player: star?.player, playerTeam: team.name, teams: [team.name], alwaysPlayer: true }).catch(() => undefined);
+      }
+      return resultsRoundupVideo(label, items, { logo, crests: await crests(env, items.flatMap((x) => [x.match.home, x.match.away])), variant: variantOf(seed) });
     }
     case "news_roundup": {
       const label = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(d.date + "T12:00:00Z"));
