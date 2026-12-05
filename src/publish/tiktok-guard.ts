@@ -1,6 +1,7 @@
 // Safety rules for both TikTok accounts, so TikTok never blocks them for posting too much through the API:
 //  - a hard ceiling of 10 posts a day per account, whatever the dashboard says;
-//  - 20 minutes between two posts on the same account, and 5 minutes between the two accounts;
+//  - 20 minutes between two posts on the main account, 45 on FOOTVORA (a new account: TikTok holds back
+//    accounts that post often), and 5 minutes between the two accounts;
 //  - only fresh posts (a backlog after a stop is never sent in one go);
 //  - Buffer's result of every post is checked: when TikTok refuses posts ("too many", "wait 24 hours", ...)
 //    that account is paused for 24 hours automatically; 2 other errors in 6 hours pause it for 6 hours.
@@ -29,7 +30,7 @@ export async function usage(env: Env, a: TikTokAccount): Promise<{ n: number; sp
     "SELECT COUNT(*) FILTER (WHERE account = ? AND status <> 'error')::int AS n, MAX(sent_at) FILTER (WHERE account = ?) AS mine, MAX(sent_at) AS any FROM tiktok_sent WHERE sent_at > now() - interval '24 hours'",
   ).bind(a, a).first<{ n: number; mine: string | null; any: string | null }>();
   const since = (t: string | null) => (t ? Date.now() - Date.parse(t) : Infinity);
-  return { n: r?.n ?? 0, spaced: since(r?.mine ?? null) >= 20 * 60e3 && since(r?.any ?? null) >= 5 * 60e3 };
+  return { n: r?.n ?? 0, spaced: since(r?.mine ?? null) >= (a === "tt2" ? 45 : 20) * 60e3 && since(r?.any ?? null) >= 5 * 60e3 };
 }
 
 export async function recordSent(env: Env, a: TikTokAccount, postId: number, bufferId: string) {
