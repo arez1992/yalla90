@@ -1,4 +1,4 @@
-import { bigMatch, isChampionsLeague, wantsVideo } from "./clubs-rank";
+import { bigMatch, isChampionsLeague, matchRank, wantsVideo } from "./clubs-rank";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
@@ -66,7 +66,7 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind), ig: await igAllowed(env, p.kind) });
+      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: await igAllowed(env, p.kind, JSON.parse(p.data)) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await igBlocked(env, results);
@@ -178,7 +178,7 @@ async function processPost(env: Env, p: PostRow) {
         if (ok) await dropVideo(env, p.id, videoKey);
         return;
       }
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind), ig: await igAllowed(env, p.kind) });
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: await igAllowed(env, p.kind, data) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await igBlocked(env, results);
@@ -246,12 +246,13 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
  * account with "User is performing too many actions"): at most IG_PER_DAY posts in 24 hours (default 40), plus up to
  * 6 more kept for the long videos, the quiz and the fixtures. After a block: 3 hours' rest.
  */
-async function igAllowed(env: Env, kind: string): Promise<boolean> {
+async function igAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
   const until = await getState(env, "ig_paused_until");
   if (until && Date.parse(until) > Date.now()) return false;
   const cap = Math.max(5, Math.min(90, Number(env.IG_PER_DAY) || 40));
   const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"instagram\",\"ok\":true%'").first<{ n: number }>();
-  return (r?.n ?? 0) < (FB_ALWAYS.has(kind) ? cap + 6 : cap);
+  if (priority(env, kind, data)) return (r?.n ?? 0) < Math.max(cap + 6, 70); // tier-1 clubs: up to 70 (the API stops at 100)
+  return (r?.n ?? 0) < cap;
 }
 async function igBlocked(env: Env, results: { platform: string; ok: boolean; error?: string }[]) {
   const r = results.find((x) => x.platform === "instagram" && !x.ok && /too many actions|action is blocked|rate limit/i.test(x.error ?? ""));
@@ -283,10 +284,15 @@ async function reelAllowed(env: Env, kind = ""): Promise<boolean> {
   if (kind === "goal") return n < 26 && k < 12;
   return n < 14;
 }
-async function fbAllowed(env: Env, kind = ""): Promise<boolean> {
+/** Posts that always get a place: the roundups, quiz, fixtures, and every post of a tier-1 club's match. */
+function priority(env: Env, kind: string, data: any): boolean {
+  return FB_ALWAYS.has(kind) || (Boolean(data?.match?.home?.name) && matchRank(env, data.match) >= 20);
+}
+async function fbAllowed(env: Env, kind = "", data?: any): Promise<boolean> {
   const cap = Math.max(10, Math.min(80, Number(env.FB_PER_DAY) || 40));
   const r = await fbCount(env, kind, '%"platform":"facebook","ok":true%');
-  return (r?.n ?? 0) < (FB_ALWAYS.has(kind) ? cap + 6 : cap);
+  // Tier-1 clubs (Barcelona, Real Madrid...) are never held back by the soft limit: up to 80.
+  return (r?.n ?? 0) < (priority(env, kind, data) ? Math.max(cap + 6, 80) : cap);
 }
 
 /** A published video is not needed any more (keeps the free database small). */
