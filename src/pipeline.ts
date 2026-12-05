@@ -4,6 +4,7 @@ import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
 import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphics/assets";
 import { footvora, FOOTVORA_THEME } from "./graphics/footvora";
+import { alert } from "./alerts";
 import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
 import { newsRoundupVideo, resultsRoundupVideo, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
@@ -144,7 +145,10 @@ async function processPost(env: Env, p: PostRow) {
         video = await recordVideo(vhtml, secs, v.fps ?? 30, 1080, 1920, { skip: p.kind === "goal" ? 1.5 : HOOK_SKIP, music });
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
         await env.MEDIA.put(videoKey, video, { httpMetadata: { contentType: "video/mp4" } });
-      } catch (e) { console.warn(`post ${p.id}: video failed, image only:`, String(e)); video = undefined; videoKey = null; }
+      } catch (e) {
+        console.warn(`post ${p.id}: video failed, image only:`, String(e)); video = undefined; videoKey = null;
+        await alert(env, "video", `The video of post #${p.id} (${p.kind}) failed, so it went out as an image: ${String(e).slice(0, 200)}`, 6).catch(() => {});
+      }
     }
     await mark("captions (Gemini)");
     const cap = await captions;

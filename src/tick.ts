@@ -9,6 +9,7 @@ const { lineupsJob, matchesNeedingLineups } = await import("./live/lineups");
 const { previewJob } = await import("./live/preview");
 const { potmJob } = await import("./live/potm");
 const { statsJob } = await import("./stats");
+const { alert, alertsJob, weeklyReport } = await import("./alerts");
 const { tiktokChannels } = await import("./publish/buffer");
 const { checkTikTok } = await import("./publish/tiktok-guard");
 
@@ -51,6 +52,7 @@ async function step(name: string, fn: () => Promise<unknown>) {
     errors.push(`${new Date().toISOString().slice(0, 16)} ${name}: ${String((err as Error)?.stack ?? err).slice(0, 600)}`);
     const old = (await getState(env, "errors").catch(() => null)) ?? "";
     await setState(env, "errors", [errors.at(-1), ...old.split("\n---\n")].filter(Boolean).slice(0, 20).join("\n---\n")).catch(() => {});
+    await alert(env, `step:${name}`, `"${name}" failed: ${String((err as Error)?.message ?? err).slice(0, 300)}`, 3).catch(() => {});
     return false;
   }
 }
@@ -108,6 +110,14 @@ async function scheduled() {
   if (Date.now() - Number((await getState(env, "stats")) ?? 0) >= 3 * 3600e3) {
     await setState(env, "stats", String(Date.now()));
     await step("stats", () => statsJob(env));
+  }
+  // Alerts to the owner (Telegram) every 10 minutes; weekly report (default Friday 21:00).
+  if (Date.now() - Number((await getState(env, "alerts_check")) ?? 0) >= 10 * 60e3) {
+    await setState(env, "alerts_check", String(Date.now()));
+    await step("alerts", () => alertsJob(env));
+  }
+  if (weekday === (env.REPORT_DAY ? Number(env.REPORT_DAY) : 5) && hour >= (env.REPORT_HOUR ? Number(env.REPORT_HOUR) : 21) && (await getState(env, "weekly_report_day")) !== today) {
+    if (await step("weekly report", () => weeklyReport(env))) await setState(env, "weekly_report_day", today);
   }
   // Match previews, a few hours before the day's biggest matches.
   if (!(await quotaUsedUp(env))) await step("previews", () => previewJob(env));

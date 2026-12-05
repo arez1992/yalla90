@@ -38,6 +38,8 @@ jobs:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FACEBOOK_PAGE_ID: ${{ vars.FACEBOOK_PAGE_ID }}
           INSTAGRAM_ACCOUNT_ID: ${{ vars.INSTAGRAM_ACCOUNT_ID }}
           BUFFER_ORG_ID: ${{ vars.BUFFER_ORG_ID }}
@@ -54,6 +56,19 @@ jobs:
           MIN_PHOTO_WIDTH: ${{ vars.MIN_PHOTO_WIDTH }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
           CHROME_PATH: /usr/bin/google-chrome
+
+      # If the run itself crashed, tell the owner on Telegram (when set up).
+      - name: Alert on failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+            curl -s -o /dev/null -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+              --data-urlencode "text=⚠️ Yalla 90: the system run crashed. It restarts by itself in 5 minutes. Log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi
 
       # The system is always on: each run lasts about 5.5 hours, then starts the next one right away.
       # (GitHub's own schedule above is only a backup; "concurrency" keeps it to one run at a time.)

@@ -34,6 +34,8 @@ const FIELDS = {
   tiktok2_delay_hours: "TIKTOK2_DELAY_HOURS",
   tiktok2_template: "TIKTOK2_TEMPLATE",
   video_music: "VIDEO_MUSIC",
+  report_day: "REPORT_DAY",
+  report_hour: "REPORT_HOUR",
 } as const;
 
 /** Which keys this run has (true/false only, never the keys), for the dashboard's API page. */
