@@ -98,7 +98,31 @@ document.fonts.ready.then(() => { const n = document.querySelector(".name"), sp 
 }
 
 /** Records an animated page to MP4 (H.264, 30 fps, with a silent audio track so every platform accepts it). */
+/**
+ * Safe zone for Reels and TikTok: their buttons (right side), the caption and username (bottom) and the top bar
+ * cover parts of the video. The logo bar and footer move inside the safe area, and the rest of the content is
+ * scaled into the space between them; backgrounds stay full screen.
+ *   top 220 px, bottom 430 px, left 60 px, right 150 px (1080x1920), the strictest of TikTok and Instagram.
+ */
+export const SAFE = { top: 220, bottom: 430, left: 60, right: 150, scale: 0.73, x: 101, y: 173 };
+export function safeZone(html: string): string {
+  if (!html.includes("data-video") || html.includes('data-safe')) return html;
+  const css = `<style>
+.safe{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0;transform:translate(${SAFE.x}px,${SAFE.y}px) scale(${SAFE.scale})}
+.top{top:${SAFE.top}px!important;left:${SAFE.left}px!important;right:${SAFE.right}px!important}
+.top img{width:120px!important;height:120px!important}
+.foot{bottom:${SAFE.bottom}px!important;left:${SAFE.left}px!important;right:${SAFE.right}px!important;padding-top:14px!important}
+.credit{bottom:${SAFE.bottom - 34}px!important;right:${SAFE.right}px!important;left:${SAFE.left}px!important;max-width:none!important;font-size:16px!important}
+</style>`;
+  const js = `<script data-safe>(function(){var BG={bg:1,bgph:1,grade:1,bgsh:1,orb:1,bigword:1,parts:1,vig:1,grain:1,sweep:1,glow:1,rays:1,spark:1,wipe:1,flash:1,credit:1,top:1,foot:1};
+var root=document.querySelector(".stage")||document.body;var kids=[];
+for(var i=0;i<root.children.length;i++){var el=root.children[i];if(el.tagName==="SCRIPT"||el.tagName==="STYLE")continue;var bg=false;for(var j=0;j<el.classList.length;j++)if(BG[el.classList[j]])bg=true;if(!bg)kids.push(el);}
+if(!kids.length)return;var w=document.createElement("div");w.className="safe";root.insertBefore(w,kids[0]);kids.forEach(function(k){w.appendChild(k);});})();</script>`;
+  return html.replace("</head>", css + "</head>").replace(/<\/body>/, js + "</body>");
+}
+
 export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 30, width = 1080, height = 1920): Promise<Buffer> {
+  html = safeZone(html);
   const browser = await chromium.launch({ args: ["--no-sandbox"], executablePath: process.env.CHROME_PATH || undefined });
   try {
     const page = await browser.newPage({ viewport: { width, height } });
