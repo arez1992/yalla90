@@ -479,7 +479,7 @@ async function tt2Gate(env: Env, publishAt: string | null | undefined): Promise<
 async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string; ok: boolean }[]) {
   try {
     if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off" || p.key.startsWith("tt2:")) return;
-    if (!TT2_KINDS.has(p.kind)) return;
+    if (!TT2_KINDS.has(p.kind) || JSON.parse(p.data).only) return; // a redo for chosen platforms never goes to TikTok 2
     const onMain = results.some((r) => r.platform === "tiktok" && r.ok);
     // Rule: only the two long roundups go to both accounts (4 hours apart); anything else the main TikTok posted never goes to the second one.
     if (onMain && !p.kind.endsWith("_roundup")) return;
