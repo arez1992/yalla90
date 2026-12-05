@@ -515,7 +515,9 @@ const TIKTOK_ALWAYS = new Set(["quiz", "results_roundup", "news_roundup"]);
 async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
   if (await pausedUntil(env, "main")) return false;
   if (!TIKTOK_ALWAYS.has(kind) && !(kind === "goal" && data?.match && matchRank(env, data.match) >= 20)) return false;
-  if (Date.now() - Date.parse(createdAt) > 2 * 3600e3) return false; // never a backlog of old posts
+  // Never a backlog of old posts: a goal only while it is fresh (30 minutes), the quiz and roundups within 2 hours.
+  // Nothing waits for TikTok: when the hour between posts is not over, the post simply skips TikTok.
+  if (Date.now() - Date.parse(createdAt) > (kind === "goal" ? 30 * 60e3 : 2 * 3600e3)) return false;
   const cap = dailyCap(env, "main");
   const u = await usage(env, "main");
   if (!u.spaced) return false;
