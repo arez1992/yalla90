@@ -13,8 +13,9 @@ on:
         description: Post id (only for stop / retry)
         required: false
 
+# photo-test only reads photos and renders a sample: it does not wait for the main run.
 concurrency:
-  group: yalla90
+  group: ${{ inputs.command == 'photo-test' && 'photo-test' || 'yalla90' }}
   cancel-in-progress: false
 
 jobs:
