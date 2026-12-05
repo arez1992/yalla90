@@ -239,3 +239,26 @@ export function applyTheme(html: string, raw: unknown): string {
     .replace("Football Never Stops", esc(t.tagline))
     .replace("</head>", extra);
 }
+
+/**
+ * Hand edits from the dashboard's visual editor: per post kind and format ("goal:v" = goal video, "goal:i" = goal
+ * picture), each clicked part (a CSS selector) can be moved (x, y in px), resized (s, 1 = as designed) or hidden (h).
+ * Uses the separate CSS translate/scale properties, so the designs' own animations keep working.
+ * Goes last in the page, after the theme and the FOOTVORA skin.
+ */
+export type Edit = { x?: number; y?: number; s?: number; h?: boolean };
+export function applyEdits(html: string, raw: unknown, key: string): string {
+  const edits = (raw as { edits?: Record<string, Record<string, Edit>> } | null)?.edits?.[key];
+  if (!edits || typeof edits !== "object") return html;
+  const num = (v: unknown, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+  const css = Object.entries(edits).flatMap(([sel, e]) => {
+    if (!/^[\w\s.#>:()\-\[\]="',]{1,240}$/.test(sel) || !e || typeof e !== "object") return [];
+    const x = num(e.x, -1500, 1500, 0), y = num(e.y, -2000, 2000, 0), s = num(e.s, 0.2, 4, 1);
+    const rules = [x || y ? `translate:${x}px ${y}px!important` : "", s !== 1 ? `scale:${s}!important` : "", e.h ? "visibility:hidden!important" : ""].filter(Boolean);
+    return rules.length ? [`${sel}{${rules.join(";")}}`] : [];
+  }).join("\n");
+  if (!css) return html;
+  const i = html.lastIndexOf("</body>");
+  const tag = `<style data-edits>\n${css}\n</style>`;
+  return i < 0 ? html + tag : html.slice(0, i) + tag + html.slice(i);
+}

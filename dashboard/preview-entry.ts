@@ -1,6 +1,6 @@
 // Browser bundle for the dashboard's template preview: the same templates the system renders, with sample data.
 // Build: npm run dashboard:preview (esbuild; Node modules replaced by dashboard/node-stub.ts)
-import { applyTheme, DEFAULT_THEME, FONTS, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, type Assets } from "../src/graphics/templates";
+import { applyTheme, applyEdits, DEFAULT_THEME, FONTS, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, type Assets } from "../src/graphics/templates";
 import type { Match, MatchEvent } from "../src/types";
 import { fixturesVideo, fulltimeVideo, lineupsVideo, newsVideo, standingsVideo, leadersVideo } from "../src/graphics/videos";
 import { goalVideoHtml, safeZone } from "../src/graphics/video";
@@ -76,6 +76,7 @@ export function sample(kind: string, logo: string, theme: unknown, opts: { video
   if (!html) return "";
   html = applyTheme(html, theme ?? (fv ? FOOTVORA_THEME : undefined));
   if (fv) html = footvoraWith(html, logo, opts.fvLogo || logo);
+  html = applyEdits(html, theme, `${kind}:${html.includes("data-video") ? "v" : "i"}`);
   return html.includes("data-video") ? safeZone(html) : html;
 }
 export const hasImage = (kind: string) => ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news"].includes(kind);

@@ -233,6 +233,26 @@ ${l.coach ? `<div style="font-size:22px;color:#C9D1C4;margin-top:4px">Coach: ${e
     const extra = `<style>${html.includes("<body data-video") ? "" : `.bg{background:${bgCss}!important}`}.bar{border-radius:${t2.radius}px}.row,.pill{border-radius:${Math.round(t2.radius * 0.7)}px}</style></head>`;
     return html.replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]+>/, link).replace(/#7CE21A/gi, t2.accent).replace(/124,226,26/g, a).replace(/#0A0D0A/gi, t2.bg).replace(/10,13,10/g, b).replace(/#d5dccf|#C9D1C4/gi, t2.muted).replace(/color:#fff\b/g, `color:${t2.text}`).replace(/'Barlow Condensed'/g, `'${t2.heading}'`).replace(/font-family:Barlow,sans-serif/, `font-family:'${t2.body}',sans-serif`).replace("Football Never Stops", esc(t2.tagline)).replace("</head>", extra);
   }
+  function applyEdits(html, raw, key) {
+    const edits = raw?.edits?.[key];
+    if (!edits || typeof edits !== "object") return html;
+    const num = (v, lo, hi, d5) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d5;
+    };
+    const css = Object.entries(edits).flatMap(([sel, e]) => {
+      if (!/^[\w\s.#>:()\-\[\]="',]{1,240}$/.test(sel) || !e || typeof e !== "object") return [];
+      const x = num(e.x, -1500, 1500, 0), y = num(e.y, -2e3, 2e3, 0), s = num(e.s, 0.2, 4, 1);
+      const rules = [x || y ? `translate:${x}px ${y}px!important` : "", s !== 1 ? `scale:${s}!important` : "", e.h ? "visibility:hidden!important" : ""].filter(Boolean);
+      return rules.length ? [`${sel}{${rules.join(";")}}`] : [];
+    }).join("\n");
+    if (!css) return html;
+    const i = html.lastIndexOf("</body>");
+    const tag = `<style data-edits>
+${css}
+</style>`;
+    return i < 0 ? html + tag : html.slice(0, i) + tag + html.slice(i);
+  }
 
   // src/graphics/videos.ts
   var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -1163,6 +1183,7 @@ body[data-video] .credit{color:rgba(255,255,255,.6)!important}
     if (!html) return "";
     html = applyTheme(html, theme ?? (fv ? FOOTVORA_THEME : void 0));
     if (fv) html = footvoraWith(html, logo, opts.fvLogo || logo);
+    html = applyEdits(html, theme, `${kind}:${html.includes("data-video") ? "v" : "i"}`);
     return html.includes("data-video") ? safeZone(html) : html;
   }
   var hasImage = (kind) => ["fixtures", "lineups", "goal", "fulltime", "standings", "scorers", "news"].includes(kind);

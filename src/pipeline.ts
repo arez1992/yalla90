@@ -5,7 +5,7 @@ import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./
 import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphics/assets";
 import { footvora, FOOTVORA_THEME } from "./graphics/footvora";
 import { alert } from "./alerts";
-import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
+import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, applyEdits, type Assets } from "./graphics/templates";
 import { newsRoundupVideo, newsRoundupVideoB, resultsRoundupVideo, resultsRoundupVideoB, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
 import { previewVideo } from "./graphics/preview";
@@ -112,7 +112,7 @@ async function processPost(env: Env, p: PostRow) {
       await mark("images");
       const theme = await (tt2 ? tt2Theme(env) : themeFor(env, p.kind, p.template_id));
       const raw = await buildHtml(env, p.kind, data, usePhoto, p.key);
-      const html = tt2 ? footvora(applyTheme(raw, theme ?? ALT_THEME)) : theme ? applyTheme(raw, theme) : raw;
+      const html = applyEdits(tt2 ? footvora(applyTheme(raw, theme ?? ALT_THEME)) : theme ? applyTheme(raw, theme) : raw, theme, `${p.kind}:i`);
       await mark("render");
       png = await renderPng(env, html);
       await mark("quality check (Gemini)");
@@ -141,7 +141,7 @@ async function processPost(env: Env, p: PostRow) {
         // Hook: start after the opening green wipe, so the first frame already shows the post. Plus our own music.
         const secs = Math.round(v.seconds);
         const music = env.VIDEO_MUSIC === "off" ? undefined : musicWav(secs, hashSeed(p.key), p.kind === "goal" ? "goal" : "normal", tt2 ? "b" : "a");
-        const vhtml = tt2 ? footvora(applyTheme(v.html, theme ?? ALT_THEME)) : theme ? applyTheme(v.html, theme) : v.html;
+        const vhtml = applyEdits(tt2 ? footvora(applyTheme(v.html, theme ?? ALT_THEME)) : theme ? applyTheme(v.html, theme) : v.html, theme, `${p.kind}:v`);
         video = await recordVideo(vhtml, secs, v.fps ?? 30, 1080, 1920, { skip: p.kind === "goal" ? 1.5 : HOOK_SKIP, music });
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
         await env.MEDIA.put(videoKey, video, { httpMetadata: { contentType: "video/mp4" } });
