@@ -32,7 +32,7 @@ export interface Env {
   GOAL_SOURCE?: string;     // "clubs" (official accounts first) or "api" (API-Football first)
   NEWS_MINUTES?: string;    // check news sources every N minutes
   NEWS_PER_DAY?: string;    // news posts a local day at most (default 10)
-  POLLS_PER_DAY?: string;   // pre-match poll images a day (default 0 until the design is approved)
+  POLLS_PER_DAY?: string;   // pre-match poll images a day (default 4)
   POLL_BEFORE?: string;     // minutes before kick-off (default 300)
   FB_PER_DAY?: string;      // Facebook posts in 24 hours at most (default 40)
   IG_PER_DAY?: string;      // Instagram posts in 24 hours at most (default 50)

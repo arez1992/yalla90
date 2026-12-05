@@ -10,7 +10,7 @@ const before = (env: Env) => Math.min(720, Math.max(120, Number(env.POLL_BEFORE)
 
 export async function pollJob(env: Env) {
   const now = Date.now();
-  const max = Math.max(0, Number(env.POLLS_PER_DAY || "0"));
+  const max = Math.max(0, Number(env.POLLS_PER_DAY || "4"));
   const done = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE kind = 'poll' AND status <> 'stopped' AND created_at > now() - interval '20 hours'").first<{ n: number }>();
   let left = max - (done?.n ?? 0);
   if (left <= 0) return;
