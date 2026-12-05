@@ -26,6 +26,30 @@ const commands: Record<string, () => Promise<unknown>> = {
   news: () => newsJob(env),
   live: () => watchLive(env),
   queue: () => processQueue(env),
+  // Sample sheet: the photo used now (Wikipedia lead photo) next to the newest photos found, for a few players.
+  "photo-test": async () => {
+    const { findPlayerPhotos, findWikimediaPhoto } = await import("./graphics/assets");
+    const { renderPng } = await import("./graphics/render");
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const players = (arg || "Lamine Yamal|Barcelona,Kylian Mbappe|Real Madrid,Bukayo Saka|Arsenal,Mohamed Salah|Liverpool,Cole Palmer|Chelsea").split(",").map((x) => x.split("|"));
+    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    const cell = (url: string | undefined, label: string) => `<div style="width:210px"><div style="height:280px;background:#222 center/cover no-repeat;${url ? `background-image:url('${url}')` : ""}"></div><div style="font:12px sans-serif;color:#ddd;padding:4px;height:58px;overflow:hidden">${esc(label)}</div></div>`;
+    const rows: string[] = [];
+    const report: unknown[] = [];
+    for (const [name, team] of players) {
+      const old = await findWikimediaPhoto(name, team ?? "").catch(() => null);
+      const found = await findPlayerPhotos(name, team ?? "");
+      report.push({ name, old: old?.url, found: found.slice(0, 5) });
+      rows.push(`<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:14px"><div style="width:110px;font:bold 18px sans-serif;color:#fff">${esc(name)}</div>
+${cell(old?.url, `NOW: Wikipedia lead photo · ${old?.width ?? "-"} px`)}<div style="width:6px;align-self:stretch;background:#7CE21A"></div>
+${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date ?"} · ${f.width}px · ${f.source} · ${f.credit}`)).join("")}</div>`);
+    }
+    const html = `<!doctype html><html><body style="margin:0;padding:20px;background:#0A0D0A;width:1040px">${rows.join("")}</body></html>`;
+    await mkdir("samples", { recursive: true });
+    await writeFile("samples/photos.jpg", Buffer.from(await renderPng(env, html, 370 * players.length + 40)));
+    await writeFile("samples/photos.json", JSON.stringify(report, null, 2));
+    console.log(JSON.stringify(report, null, 2));
+  },
   "buffer-channels": async () => {
     const text = JSON.stringify(await bufferChannels(env), null, 2);
     console.log(text);

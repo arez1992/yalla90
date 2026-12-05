@@ -7,7 +7,7 @@ on:
       command:
         description: What to do
         type: choice
-        options: [status, pause, resume, publish-on, publish-off, stop, retry, fixtures, tables, news, buffer-channels]
+        options: [status, pause, resume, publish-on, publish-off, stop, retry, fixtures, tables, news, buffer-channels, photo-test]
         default: status
       post_id:
         description: Post id (only for stop / retry)
@@ -54,3 +54,9 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           MIN_PHOTO_WIDTH: ${{ vars.MIN_PHOTO_WIDTH }}
           CHROME_PATH: /usr/bin/google-chrome
+      - uses: actions/upload-artifact@v4
+        if: inputs.command == 'photo-test'
+        with:
+          name: samples
+          path: samples/
+          if-no-files-found: ignore

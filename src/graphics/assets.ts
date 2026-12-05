@@ -69,7 +69,7 @@ export async function playerPhoto(env: Env, player: Player, teamName: string): P
   if (hit) return hit.r2_key && (hit.width ?? 0) >= min ? dataUri(env, hit.r2_key) : undefined;
 
   let found: Awaited<ReturnType<typeof findWikimediaPhoto>>;
-  try { found = await findWikimediaPhoto(player.name, teamName); } catch (e) {
+  try { found = (await findPlayerPhotos(player.name, teamName, min))[0] ?? await findWikimediaPhoto(player.name, teamName); } catch (e) {
     console.warn("photo lookup failed:", String(e));
     return undefined; // try again next time
   }
@@ -80,7 +80,62 @@ export async function playerPhoto(env: Env, player: Player, teamName: string): P
   return undefined;
 }
 
-async function findWikimediaPhoto(name: string, team: string) {
+export interface PhotoCandidate { url: string; width: number; height: number; credit: string; taken?: string; source: string; title: string }
+const plainName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const yearsAgo = (d?: string) => (d ? (Date.now() - Date.parse(d)) / (365.25 * 864e5) : 6);
+
+/**
+ * The newest good photos of a player, best first: every free-licensed photo of them on Wikimedia Commons (not only
+ * the Wikipedia lead photo, which is often years old), plus Flickr photos under CC licences found through Openverse.
+ * A photo must be at least `min` px wide and name the player; newer photos rank first, then bigger ones.
+ * Licences: CC0, CC BY, CC BY-SA, public domain only; the credit is shown on the post.
+ */
+export async function findPlayerPhotos(name: string, team: string, min = 1080): Promise<PhotoCandidate[]> {
+  const words = plainName(name).split(/[^a-z]+/).filter((w) => w.length >= 3);
+  const last = words[words.length - 1] ?? "";
+  const named = (t: string) => { const x = plainName(t); return last && x.includes(last); };
+  const out: PhotoCandidate[] = [];
+  // 1. Wikimedia Commons, file search.
+  try {
+    const u = new URL("https://commons.wikimedia.org/w/api.php");
+    u.search = new URLSearchParams({
+      action: "query", format: "json", generator: "search", gsrnamespace: "6", gsrsearch: `"${name}" filetype:bitmap`, gsrlimit: "40",
+      prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: "1350", iiextmetadatafilter: "LicenseShortName|Artist|DateTimeOriginal",
+    }).toString();
+    const res = await fetch(u, { headers: UA, signal: AbortSignal.timeout(20_000) });
+    if (res.ok) {
+      for (const p of Object.values(((await res.json()) as any)?.query?.pages ?? {}) as any[]) {
+        const ii = p.imageinfo?.[0], md = ii?.extmetadata ?? {};
+        const licence: string = md.LicenseShortName?.value ?? "";
+        if (!ii || !/jpeg|png/.test(ii.mime) || ii.width < min || NOT_PHOTO.test(p.title) || !named(p.title) || !ALLOWED_LICENSES.test(licence)) continue;
+        const dt = String(md.DateTimeOriginal?.value ?? "").replace(/<[^>]+>/g, "").match(/(\d{4})(?:[-:](\d{2}))?(?:[-:](\d{2}))?/);
+        const artist = String(md.Artist?.value ?? "").replace(/<[^>]+>/g, "").trim();
+        const small = ii.thumburl && ii.thumbwidth && ii.thumbwidth < ii.width;
+        out.push({ url: small ? ii.thumburl : ii.url, width: small ? ii.thumbwidth : ii.width, height: small ? ii.thumbheight : ii.height,
+          credit: `${artist} / ${licence}`, taken: dt ? `${dt[1]}-${dt[2] ?? "06"}-${dt[3] ?? "15"}` : undefined, source: "commons", title: p.title });
+      }
+    }
+  } catch (e) { console.warn("commons photo search:", String(e).slice(0, 120)); }
+  // 2. Openverse (Flickr and others, CC licences only).
+  try {
+    const u = new URL("https://api.openverse.org/v1/images/");
+    u.search = new URLSearchParams({ q: `${name} ${team}`, license: "by,by-sa,cc0,pdm", page_size: "20", mature: "false" }).toString();
+    const res = await fetch(u, { headers: UA, signal: AbortSignal.timeout(20_000) });
+    if (res.ok) {
+      for (const r of (((await res.json()) as any)?.results ?? []) as any[]) {
+        if (!r.url || (r.width ?? 0) < min || !named(`${r.title ?? ""} ${(r.tags ?? []).map((t: any) => t.name).join(" ")}`) || NOT_PHOTO.test(r.title ?? "")) continue;
+        if (out.some((c) => c.url === r.url)) continue;
+        const dt = String(r.title ?? "").match(/20\d{2}/);
+        out.push({ url: r.url, width: r.width, height: r.height, credit: `${r.creator ?? "unknown"} / CC ${String(r.license).toUpperCase()} ${r.license_version ?? ""}`.trim(),
+          taken: dt ? `${dt[0]}-06-15` : undefined, source: `openverse:${r.source ?? ""}`, title: r.title ?? "" });
+      }
+    }
+  } catch (e) { console.warn("openverse photo search:", String(e).slice(0, 120)); }
+  // Newest first; within the same year, the bigger one.
+  return out.sort((a, b) => Math.floor(yearsAgo(a.taken)) - Math.floor(yearsAgo(b.taken)) || b.width - a.width);
+}
+
+export async function findWikimediaPhoto(name: string, team: string) {
   const q = new URL("https://en.wikipedia.org/w/api.php");
   q.search = new URLSearchParams({
     action: "query", format: "json", generator: "search", gsrsearch: `${name} footballer ${team}`, gsrlimit: "1",
