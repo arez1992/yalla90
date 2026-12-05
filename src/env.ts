@@ -31,9 +31,10 @@ export interface Env {
   /** Schedule (dashboard "Schedule"): times are Baghdad time (TIMEZONE). */
   GOAL_SOURCE?: string;     // "clubs" (official accounts first) or "api" (API-Football first)
   NEWS_MINUTES?: string;    // check news sources every N minutes
-  NEWS_PER_DAY?: string;    // news posts a local day at most (default 16)
+  NEWS_PER_DAY?: string;    // news posts a local day at most (default 8)
+  FB_PER_DAY?: string;      // Facebook posts in 24 hours at most (default 40)
   IG_PER_DAY?: string;      // Instagram posts in 24 hours at most (default 50)
-  NEWS_PER_HOUR?: string;   // news posts in one hour at most (default 2)
+  NEWS_PER_HOUR?: string;   // news posts in one hour at most (default 1)
   FIXTURES_HOUR?: string;   // post today's matches at this hour
   TABLES_DAY?: string;      // 0 Sunday ... 6 Saturday
   TABLES_HOUR?: string;

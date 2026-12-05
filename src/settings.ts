@@ -21,6 +21,7 @@ const FIELDS = {
   news_per_day: "NEWS_PER_DAY",
   news_per_hour: "NEWS_PER_HOUR",
   ig_per_day: "IG_PER_DAY",
+  fb_per_day: "FB_PER_DAY",
   goal_source: "GOAL_SOURCE",
   fixtures_hour: "FIXTURES_HOUR",
   tables_day: "TABLES_DAY",

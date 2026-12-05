@@ -66,11 +66,11 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), ig: await igAllowed(env, p.kind) });
+      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind), ig: await igAllowed(env, p.kind) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await igBlocked(env, results);
-      await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
+      await setStatus(env, p.id, ok ? "published" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : results.length ? "all platforms failed" : "daily limits reached on every platform" });
       if (ok) await dropVideo(env, p.id, p.video_key);
       if (ok) await copyToTikTok2(env, p, results);
     } catch (e) {
@@ -178,11 +178,11 @@ async function processPost(env: Env, p: PostRow) {
         if (ok) await dropVideo(env, p.id, videoKey);
         return;
       }
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), ig: await igAllowed(env, p.kind) });
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind), ig: await igAllowed(env, p.kind) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await igBlocked(env, results);
-      await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
+      await setStatus(env, p.id, ok ? "published" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : results.length ? "all platforms failed" : "daily limits reached on every platform" });
       if (ok) await dropVideo(env, p.id, videoKey);
       if (ok) await copyToTikTok2(env, p, results);
     }
@@ -241,7 +241,6 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
   try { const t = JSON.parse(row.theme); return isFootvora(t) ? null : t; } catch { return null; }
 }
 
-/** Facebook allows 30 reels a day through the API: keep 2 spare, and use the image after that. */
 /**
  * Instagram: at most IG_PER_DAY posts in 24 hours (default 50; the API's hard limit is 100, and near it Instagram
  * blocks the account with "User is performing too many actions"). Goals, lineups and news stop at 40, so the last
@@ -263,20 +262,31 @@ async function igBlocked(env: Env, results: { platform: string; ok: boolean; err
   await alert(env, "ig_block", `Instagram is limiting the account (too many posts). Instagram paused until ${until}; Facebook and TikTok go on.`, 6).catch(() => {});
 }
 
-/** Facebook takes 30 API reels a Page in 24 hours (Reels Publishing API limit); the places are shared out by importance. */
+/**
+ * Facebook schedule. Videos: Facebook takes 30 API reels a Page in a moving 24 hours (Reels Publishing API limit),
+ * shared out by importance: long videos up to 30; results/previews/player of the match/quiz/fixtures up to 28;
+ * goals up to 12 of their own (total under 26); news up to 8 of its own (total under 26); the rest up to 14.
+ * After that a post goes to Facebook as a picture.
+ * All posts: Facebook gives no number for pictures, but many posts a day from an API look like spam and lower
+ * the reach of every post, so the Page takes at most FB_PER_DAY posts in 24 hours (default 40).
+ * The long videos, the quiz and the fixtures always get a place (up to 6 more).
+ */
 const LONG_KINDS = new Set(["news_roundup", "results_roundup"]);
-const REEL_OK = `results LIKE '%"platform":"facebook","ok":true,"id":"reel:%'`;
+const FB_ALWAYS = new Set([...LONG_KINDS, "quiz", "fixtures"]);
+const fbCount = (env: Env, kind: string, like: string) => env.DB.prepare(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = ?)::int AS k FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '${like}'`).bind(kind).first<{ n: number; k: number }>();
 async function reelAllowed(env: Env, kind = ""): Promise<boolean> {
-  const r = await env.DB.prepare(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = ?)::int AS k FROM posts WHERE updated_at > now() - interval '24 hours' AND ${REEL_OK}`).bind(kind).first<{ n: number; k: number }>();
-  // Facebook's limit: 30 API reels per Page in 24 hours. Since goals only come from big matches (club ranking),
-  // news gets a real share: long videos up to 30; results/previews/player of the match/quiz/fixtures up to 28;
-  // news up to 12 of its own (while the total is under 27); goals up to 12 of their own (total under 26); the rest up to 14.
+  const r = await fbCount(env, kind, '%"platform":"facebook","ok":true,"id":"reel:%');
   const n = r?.n ?? 0, k = r?.k ?? 0;
   if (LONG_KINDS.has(kind)) return n < 30;
   if (["fulltime", "preview", "potm", "quiz", "fixtures"].includes(kind)) return n < 28;
-  if (kind === "news") return n < 27 && k < 12;
+  if (kind === "news") return n < 26 && k < 8;
   if (kind === "goal") return n < 26 && k < 12;
   return n < 14;
+}
+async function fbAllowed(env: Env, kind = ""): Promise<boolean> {
+  const cap = Math.max(10, Math.min(80, Number(env.FB_PER_DAY) || 40));
+  const r = await fbCount(env, kind, '%"platform":"facebook","ok":true%');
+  return (r?.n ?? 0) < (FB_ALWAYS.has(kind) ? cap + 6 : cap);
 }
 
 /** A published video is not needed any more (keeps the free database small). */
