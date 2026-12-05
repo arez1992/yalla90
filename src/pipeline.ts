@@ -1,4 +1,4 @@
-import { bigMatch, isChampionsLeague, matchRank, wantsVideo } from "./clubs-rank";
+import { matchRank, wantsVideo } from "./clubs-rank";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
@@ -507,7 +507,7 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
 const TIKTOK_ALWAYS = new Set(["quiz", "results_roundup", "news_roundup"]);
 async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
   if (await pausedUntil(env, "main")) return false;
-  if (!TIKTOK_ALWAYS.has(kind) && !(kind === "goal" && bigMatch(env, data?.match) && wantsVideo(env, kind, data))) return false;
+  if (!TIKTOK_ALWAYS.has(kind) && !(kind === "goal" && data?.match && matchRank(env, data.match) >= 20)) return false;
   if (Date.now() - Date.parse(createdAt) > 2 * 3600e3) return false; // never a backlog of old posts
   const cap = dailyCap(env, "main");
   const u = await usage(env, "main");
@@ -561,7 +561,7 @@ async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: str
     // Its few daily slots go to matches people watch: the big clubs we follow, or the Champions League
     // (not simply the first matches to end).
     const dm = JSON.parse(p.data)?.match;
-    if (!TT2_TOP.has(p.kind) && !(bigMatch(env, dm) || (dm && isChampionsLeague(dm)))) return;
+    if (!TT2_TOP.has(p.kind) && !(dm && matchRank(env, dm) >= 20)) return; // club ranking: tier-1 clubs only
     const cap = dailyCap(env, "tt2");
     const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE 'tt2:%' AND status NOT IN ('failed','stopped') AND created_at > now() - interval '24 hours'").first<{ n: number }>();
     const n = r?.n ?? 0;
