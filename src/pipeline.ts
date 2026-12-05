@@ -510,7 +510,7 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
 
 // TikTok blocks a channel for 24 hours when too many posts come through the API. TikTok only gets
 // the daily quiz, the two long roundups (results, news) and goals of big matches (a club we follow plays),
-// at most TIKTOK_PER_DAY a day (default 8), 20 minutes apart. 3 places a day are kept for the quiz and the roundups.
+// at most TIKTOK_PER_DAY a day (default 8), 1 hour apart. 3 places a day are kept for the quiz and the roundups.
 const TIKTOK_ALWAYS = new Set(["quiz", "results_roundup", "news_roundup"]);
 async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
   if (await pausedUntil(env, "main")) return false;
@@ -523,13 +523,13 @@ async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: strin
 }
 
 /** The quiz and the roundups always go to TikTok: when TikTok was skipped only because a post went out there a few
- * minutes before (20-minute rule), a TikTok-only copy is queued for 25 minutes later instead of losing it. */
+ * minutes before (1-hour rule), a TikTok-only copy is queued for 65 minutes later instead of losing it. */
 async function tiktokLater(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string }[]) {
   if (!TIKTOK_ALWAYS.has(p.kind) || p.key.startsWith("tt2:") || results.some((r) => r.platform === "tiktok")) return;
   const data = JSON.parse(p.data);
   if (data.only || !env.PLATFORMS.split(",").map((x) => x.trim()).includes("tiktok") || (await pausedUntil(env, "main"))) return;
   if ((await usage(env, "main")).n >= dailyCap(env, "main")) return;
-  await enqueue(env, p.kind as PostKind, `${p.key}:tiktok`, { ...data, only: ["tiktok"] }, p.context, new Date(Date.now() + 25 * 60e3));
+  await enqueue(env, p.kind as PostKind, `${p.key}:tiktok`, { ...data, only: ["tiktok"] }, p.context, new Date(Date.now() + 65 * 60e3));
 }
 
 async function recordMain(env: Env, postId: number, results: { platform: string; ok: boolean; id?: string }[]) {
