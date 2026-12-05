@@ -263,11 +263,15 @@ async function igBlocked(env: Env, results: { platform: string; ok: boolean; err
   await alert(env, "ig_block", `Instagram is limiting the account (too many posts). Instagram paused until ${until}; Facebook and TikTok go on.`, 6).catch(() => {});
 }
 
-/** Facebook takes about 30 reels a day. The last slots are kept for the long videos (1 minute and more), so they are never posted as a still. */
+/** Facebook takes 30 API reels a Page in 24 hours (Reels Publishing API limit); the places are shared out by importance. */
 const LONG_KINDS = new Set(["news_roundup", "results_roundup"]);
 async function reelAllowed(env: Env, kind = ""): Promise<boolean> {
   const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"facebook\",\"ok\":true,\"id\":\"reel:%'").first<{ n: number }>();
-  return (r?.n ?? 0) < (LONG_KINDS.has(kind) ? 30 : 25);
+  // Facebook's limit: 30 API reels per Page in 24 hours. The places go to the videos that matter most:
+  // long videos up to 30, results/previews/player of the match/quiz/fixtures up to 26, goals up to 18, the rest up to 8.
+  const n = r?.n ?? 0;
+  const cap = LONG_KINDS.has(kind) ? 30 : ["fulltime", "preview", "potm", "quiz", "fixtures"].includes(kind) ? 26 : kind === "goal" ? 18 : 8;
+  return n < cap;
 }
 
 /** A published video is not needed any more (keeps the free database small). */
