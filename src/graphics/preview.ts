@@ -53,6 +53,9 @@ ${scenes.map((s, i) => (still && i < n - 1) ? "" : `<div class="scene" style="${
 @keyframes sceneIn{0%{opacity:0;transform:translateX(80px)}100%{opacity:1;transform:none}}
 @keyframes sceneOut{0%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-80px)}}
 @keyframes grow{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
-${still ? "*{animation-delay:-60s!important;animation-play-state:paused!important}" : ""}`;
+${still ? `*{animation-delay:-60s!important;animation-play-state:paused!important}
+.title{top:230px!important;font-size:96px!important}.scene{top:460px!important;bottom:150px!important}
+.h{font-size:84px}.bar{margin-top:22px}.bl{font-size:38px}.bl b{font-size:50px}.bt{height:30px}
+.ask{position:static;margin-top:34px;font-size:56px}` : ""}`;
   return { ...page(a, m.leagueName, `${m.home.name} vs ${m.away.name}`, body, css, 0.7 + n * L + 1.5), fps: 30 };
 }

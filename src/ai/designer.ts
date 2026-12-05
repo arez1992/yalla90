@@ -24,13 +24,22 @@ export interface QaResult { ok: boolean; problems: string[]; fix: "none" | "drop
 /** Gemini looks at the image. If Gemini is unavailable, the image (from a fixed, tested template) passes with a note. */
 export async function checkImage(env: Env, png: ArrayBuffer, facts: string): Promise<QaResult & { note?: string }> {
   try {
-    return await geminiJson<QaResult>(
+    const r = await geminiJson<QaResult>(
       env,
       QA_SYSTEM,
       [{ inline_data: { mime_type: "image/jpeg", data: toBase64(png) } }, { text: `Facts:\n${facts}` }],
       QA_SCHEMA,
       { timeoutMs: 45_000, attempts: 2, lite: true }, // the light model, to keep the main model's free quota for captions
     );
+    // The checker sometimes rejects with its own out-of-date football knowledge, or because a photo is missing,
+    // although it is told not to. Those reasons do not count; if nothing else is wrong, the image passes.
+    const IGNORE = /does(n't| not) play for|no longer (plays|at)|plays for|is not an? .{0,30}player|transferred|left the club|photo (is )?(completely )?missing|missing (player )?photo|no (player )?photo/i;
+    if (!r.ok) {
+      const real = r.problems.filter((x) => !IGNORE.test(x));
+      if (!real.length) return { ok: true, problems: [], fix: "none", note: `passed (ignored: ${r.problems.join("; ").slice(0, 200)})` };
+      r.problems = real;
+    }
+    return r;
   } catch (e) {
     console.warn("image check skipped:", String(e).slice(0, 200));
     return { ok: true, problems: [], fix: "none", note: "not checked (Gemini unavailable)" };

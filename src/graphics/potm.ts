@@ -28,7 +28,7 @@ ${rest.map((p, i) => `<div class="row inR" style="${d(R + 0.4 + i * 0.3)}"><b cl
 .ph img{width:100%;height:100%;object-fit:cover;object-position:50% 15%;animation:zoom 12s linear both}
 .ph:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,10,.5),rgba(10,13,10,0) 30%,rgba(10,13,10,.2) 55%,#0A0D0A 96%)}
 .rt{position:absolute;right:70px;top:580px;width:220px;height:220px;border-radius:50%;background:#7CE21A;color:#0A0D0A;font-weight:900;font-size:110px;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 40px rgba(0,0,0,.6);z-index:3}
-.who{position:absolute;left:70px;right:70px;top:1130px}
+.who{position:absolute;left:70px;right:70px;top:${a.photo ? 1130 : 860}px}
 .nm{font-weight:900;font-style:italic;font-size:110px;line-height:.92}
 .tm{display:flex;align-items:center;gap:18px;margin-top:20px;font-size:44px;font-weight:700}
 .st{display:flex;gap:16px;margin-top:40px}.s{flex:1;background:rgba(21,26,20,.9);border-top:6px solid #7CE21A;border-radius:14px;padding:16px;text-align:center}
@@ -39,6 +39,9 @@ ${rest.map((p, i) => `<div class="row inR" style="${d(R + 0.4 + i * 0.3)}"><b cl
 .r2{width:130px;height:130px;border-radius:50%;border:5px solid #7CE21A;display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:900;color:#7CE21A}
 .n2{font-size:50px;font-weight:800}.t2{font-size:32px;color:#C9D1C4;font-weight:600}
 .ask{margin-top:44px;text-align:center;font-weight:800;font-size:60px;color:#7CE21A}
-${still ? "*{animation-delay:-60s!important;animation-play-state:paused!important}" : ""}`;
+${still ? `*{animation-delay:-60s!important;animation-play-state:paused!important}
+.title{top:230px!important;font-size:96px!important}.score{top:250px;font-size:48px}
+.ph{top:400px;height:620px}.rt{top:430px;width:180px;height:180px;font-size:90px}
+.who{top:${a.photo ? 820 : 640}px}.nm{font-size:88px}.tm{font-size:38px;margin-top:12px}.st{margin-top:24px}.s b{font-size:60px}` : ""}`;
   return { ...page(a, m.leagueName, `${m.home.name} vs ${m.away.name}`, body, css, rest.length ? R + 6 : 10), fps: 30 };
 }
