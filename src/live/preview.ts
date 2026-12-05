@@ -35,7 +35,7 @@ export async function previewJob(env: Env) {
       `Match preview: ${m.home.name} vs ${m.away.name} (${m.leagueName}), kick-off ${m.kickoff}.\n`
       + `Form (last 5, oldest first): ${m.home.name} ${p.form.home || "?"}, ${m.away.name} ${p.form.away || "?"}.\n`
       + `Last meetings: ${p.h2h.map((h) => `${h.date} ${h.home} ${h.homeGoals}-${h.awayGoals} ${h.away}`).join("; ") || "none"}.\n`
-      + `Win chances (API-Football model): ${m.home.name} ${p.percent.home}%, draw ${p.percent.draw}%, ${m.away.name} ${p.percent.away}%.\n`
+      + (p.season ? `This season in ${m.leagueName}: ${m.home.name} P${p.season.home.played} W${p.season.home.wins} D${p.season.home.draws} L${p.season.home.losses}, goals ${p.season.home.scored}-${p.season.home.conceded}, clean sheets ${p.season.home.cleanSheets}; ${m.away.name} P${p.season.away.played} W${p.season.away.wins} D${p.season.away.draws} L${p.season.away.losses}, goals ${p.season.away.scored}-${p.season.away.conceded}, clean sheets ${p.season.away.cleanSheets}.\n` : "")
       + `Ask people in the caption to comment their score prediction.`);
   }
 }

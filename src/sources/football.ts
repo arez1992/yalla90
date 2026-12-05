@@ -146,6 +146,17 @@ export interface Prediction {
   advice: string;
   form: { home: string; away: string }; // last 5, e.g. "WWDLW" (oldest first)
   h2h: { date: string; home: string; away: string; homeGoals: number; awayGoals: number }[];
+  /** Real numbers of this season in the match's competition (from the same request). */
+  season?: { home: SeasonStats; away: SeasonStats };
+}
+export interface SeasonStats { played: number; wins: number; draws: number; losses: number; scored: number; conceded: number; cleanSheets: number }
+
+function seasonOf(l: any): SeasonStats | null {
+  const n = (v: unknown) => Number(v ?? 0) || 0;
+  const played = n(l?.fixtures?.played?.total);
+  if (!played) return null;
+  return { played, wins: n(l?.fixtures?.wins?.total), draws: n(l?.fixtures?.draws?.total), losses: n(l?.fixtures?.loses?.total),
+    scored: n(l?.goals?.for?.total?.total), conceded: n(l?.goals?.against?.total?.total), cleanSheets: n(l?.clean_sheet?.total) };
 }
 
 /** API-Football's prediction for a fixture (1 request): win chances, recent form, and the last meetings. */
@@ -158,6 +169,7 @@ export async function prediction(env: Env, fixtureId: string): Promise<Predictio
     percent: { home: pc(r.predictions?.percent?.home), draw: pc(r.predictions?.percent?.draw), away: pc(r.predictions?.percent?.away) },
     advice: String(r.predictions?.advice ?? ""),
     form: { home: last5(r.teams?.home?.league?.form), away: last5(r.teams?.away?.league?.form) },
+    season: seasonOf(r.teams?.home?.league) && seasonOf(r.teams?.away?.league) ? { home: seasonOf(r.teams.home.league)!, away: seasonOf(r.teams.away.league)! } : undefined,
     h2h: (r.h2h ?? []).filter((x: any) => x.goals?.home !== null && x.goals?.home !== undefined)
       .sort((a: any, b: any) => Date.parse(b.fixture?.date) - Date.parse(a.fixture?.date)).slice(0, 5)
       .map((x: any) => ({ date: String(x.fixture?.date ?? "").slice(0, 10), home: x.teams?.home?.name ?? "", away: x.teams?.away?.name ?? "", homeGoals: Number(x.goals.home), awayGoals: Number(x.goals.away) })),
