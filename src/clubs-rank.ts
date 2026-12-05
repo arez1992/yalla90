@@ -65,12 +65,12 @@ export function bigMatch(env: Env, m: any): boolean {
 /** Kinds of one match that only big matches get. The rest of the matches still show in the daily roundups. */
 const BIG_ONLY = new Set<PostKind>(["lineups"]);
 
-/** Should this match post go out? Lineups: big matches only. Goals, full time, preview, poll, player of the match: any ranked club. */
+/** Should this match post go out? Lineups: big matches only. Goals: tier-1 clubs only. Full time, preview, poll, player of the match: any ranked club. */
 export function worthPosting(env: Env, kind: PostKind, data: any): boolean {
   const m = data?.match;
   if (!m?.home?.name) return true;
   if (BIG_ONLY.has(kind)) return bigMatch(env, m);
-  if (kind === "goal") return matchRank(env, m) >= 10; // tier 1: video, tier 2: picture (see wantsVideo)
+  if (kind === "goal") return matchRank(env, m) >= 20; // only when a tier-1 club plays (as video)
   if (kind === "fulltime" || kind === "preview" || kind === "potm" || kind === "poll") return matchRank(env, m) >= 10 || isChampionsLeague(m);
   return true;
 }
