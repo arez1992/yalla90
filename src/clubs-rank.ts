@@ -69,6 +69,7 @@ const BIG_ONLY = new Set<PostKind>(["lineups"]);
 export function worthPosting(env: Env, kind: PostKind, data: any): boolean {
   const m = data?.match;
   if (!m?.home?.name) return true;
+  if (isChampionsLeague(m)) return true; // every Champions League match gets everything (as video)
   if (BIG_ONLY.has(kind)) return bigMatch(env, m);
   if (kind === "goal") return matchRank(env, m) >= 10; // tier 1: video, tier 2: picture (see wantsVideo)
   if (kind === "fulltime" || kind === "preview" || kind === "potm" || kind === "poll") return matchRank(env, m) >= 10 || isChampionsLeague(m);
@@ -77,13 +78,14 @@ export function worthPosting(env: Env, kind: PostKind, data: any): boolean {
 
 /**
  * Video or picture (the user's plan): goals and full time are videos when a tier-1 club plays and pictures for
- * tier-2 clubs; the poll is always a picture; everything else (lineups, fixtures, roundups, preview stats...) is a video.
+ * tier-2 clubs (Champions League: always video); the poll is always a picture; everything else (lineups, fixtures, roundups, preview stats...) is a video.
  */
 export function wantsVideo(env: Env, kind: string, data: any): boolean {
   if (kind === "poll") return false;
   if (kind === "goal" || kind === "fulltime") {
     const m = data?.match;
     if (!m?.home?.name) return true;
+    if (isChampionsLeague(m)) return true; // Champions League: always video
     return Math.max(clubTier(env, m.home.name), clubTier(env, m.away.name)) === 2;
   }
   return true;
