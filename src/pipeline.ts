@@ -558,8 +558,7 @@ async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: str
     // Rule: only the two long roundups go to both accounts (4 hours apart); anything else the main TikTok posted never goes to the second one.
     if (onMain && !p.kind.endsWith("_roundup")) return;
     if (await pausedUntil(env, "tt2")) return;
-    // Its few daily slots go to matches people watch: the big clubs we follow, or the Champions League
-    // (not simply the first matches to end).
+    // Its few daily slots go to matches people watch: tier-1 clubs of the club ranking (not simply the first matches to end).
     const dm = JSON.parse(p.data)?.match;
     if (!TT2_TOP.has(p.kind) && !(dm && matchRank(env, dm) >= 20)) return; // club ranking: tier-1 clubs only
     const cap = dailyCap(env, "tt2");
