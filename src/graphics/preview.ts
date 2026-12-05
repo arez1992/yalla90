@@ -17,7 +17,7 @@ export function previewVideo(m: Match, p: Prediction, tz: string, a: Assets, sti
 
   scenes.push({ html: `<div class="duel">${crest(a, m.home, "width:250px;height:250px")}<div class="vs c">VS</div>${crest(a, m.away, "width:250px;height:250px")}</div>
 <div class="names c"><span>${up(m.home.name)}</span><span>${up(m.away.name)}</span></div>
-<div class="ko"><span class="pill">${esc(time)}</span><div class="kl">Kick-off (Baghdad time)</div></div>` });
+<div class="ko"><span class="pill">${esc(time)}</span><div class="kl">Kick-off · Baghdad (UTC+3)</div></div>` });
 
   const dots = (f: string) => (f || "").split("").map((c) => `<i class="f ${c}">${c}</i>`).join("") || `<span class="kl">no data</span>`;
   if (p.form.home || p.form.away) scenes.push({ html: `<div class="h c">FORM <span>LAST 5</span></div>

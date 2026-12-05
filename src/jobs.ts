@@ -30,16 +30,16 @@ export async function dailyFixtures(env: Env) {
   }
   if (matches.length === 0) return;
   matches.sort((a, b) => a.kickoff.localeCompare(b.kickoff));
-  // One image fits about 10 matches; split if more.
-  for (let i = 0; i < matches.length; i += 10) {
-    const chunk = matches.slice(i, i + 10);
+  // One image fits 8 matches comfortably; split if more.
+  for (let i = 0; i < matches.length; i += 8) {
+    const chunk = matches.slice(i, i + 8);
     await enqueue(env, "fixtures", `fixtures:${date}:${i}`, { date, matches: chunk }, describeFixtures(chunk, env.TIMEZONE));
   }
 }
 
 function describeFixtures(ms: Match[], tz: string) {
   const t = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
-  return "Today's matches (Baghdad time):\n" + ms.map((m) => `${m.leagueName}: ${m.home.name} vs ${m.away.name} at ${t(m.kickoff)}`).join("\n");
+  return "Today's matches (times shown on the video, UTC+3). Do NOT mention Baghdad or any time zone in the caption.\n" + ms.map((m) => `${m.leagueName}: ${m.home.name} vs ${m.away.name} at ${t(m.kickoff)}`).join("\n");
 }
 
 export async function weeklyTables(env: Env) {

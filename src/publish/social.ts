@@ -110,7 +110,7 @@ async function instagramReel(env: Env, video: Buffer, caption: string): Promise<
  * Publishes to every chosen platform. With a video (goal clip) each platform gets the video first,
  * and falls back to the image if the video fails there.
  */
-export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean } = {}): Promise<PublishResult[]> {
+export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean; fbReel?: boolean } = {}): Promise<PublishResult[]> {
   if (!env.FACEBOOK_PAGE_ACCESS_TOKEN) throw new Error("FACEBOOK_PAGE_ACCESS_TOKEN is not set");
   const platforms = env.PLATFORMS.split(",").map((s) => s.trim()).filter((p) => p !== "tiktok" || opts.tiktok !== false);
   const out: PublishResult[] = [];
@@ -119,13 +119,17 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
   const done = new Set<Platform>();
 
   if (video) {
-    if (platforms.includes("facebook")) {
+    // Facebook allows about 30 reels a day: past that, Facebook gets the image and the others still get the video.
+    if (platforms.includes("facebook") && opts.fbReel !== false) {
       try { const r = await facebookReel(env, video, caption); videoUrl = r.url; out.push({ platform: "facebook", ok: true, id: `reel:${r.id}` }); done.add("facebook"); }
       catch (e) { console.warn("facebook reel failed, using the image:", err(e)); }
     }
     if (platforms.includes("instagram")) {
       try { out.push({ platform: "instagram", ok: true, id: `reel:${await instagramReel(env, video, caption)}` }); done.add("instagram"); }
       catch (e) { console.warn("instagram reel failed, using the image:", err(e)); }
+    }
+    if (platforms.includes("tiktok") && env.BUFFER_API_KEY && !videoUrl) {
+      try { videoUrl = await hostVideo(env, video); } catch (e) { console.warn("video link for TikTok failed:", err(e)); }
     }
     if (platforms.includes("tiktok") && env.BUFFER_API_KEY && videoUrl) {
       try { out.push({ platform: "tiktok", ok: true, id: `video:${await postToTikTok(env, { video: videoUrl }, caption)}` }); done.add("tiktok"); }
@@ -167,21 +171,25 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
 export async function publishTikTok2(env: Env, video: Buffer, caption: string): Promise<PublishResult[]> {
   if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off") return [{ platform: "tiktok2" as Platform, ok: false, error: "no second TikTok channel" }];
   try {
-    const form = new FormData();
-    form.append("source", new Blob([new Uint8Array(video)], { type: "video/mp4" }), "video.mp4");
-    form.append("published", "false");
-    form.append("no_story", "true");
-    const r = await graph(env, `/${await pageId(env)}/videos`, form);
-    let url: string | undefined;
-    for (let i = 0; i < 24 && !url; i++) {
-      await sleep(5000);
-      const s = await graph(env, `/${r.id}`, { fields: "source,status" }, "GET");
-      if (s.status?.video_status === "error") throw new Error("Facebook could not process the video");
-      if (s.source && s.status?.video_status === "ready") url = s.source;
-    }
-    if (!url) throw new Error("no public video link in time");
+    const url = await hostVideo(env, video);
     return [{ platform: "tiktok2" as Platform, ok: true, id: `video:${await postToTikTok(env, { video: url }, caption, env.TIKTOK2_CHANNEL)}` }];
   } catch (e) {
     return [{ platform: "tiktok2" as Platform, ok: false, error: String(e).slice(0, 300) }];
   }
+}
+
+/** Uploads the video to the Facebook Page unpublished (not shown on the Page), only to get a public link for Buffer. */
+async function hostVideo(env: Env, video: Buffer): Promise<string> {
+  const form = new FormData();
+  form.append("source", new Blob([new Uint8Array(video)], { type: "video/mp4" }), "video.mp4");
+  form.append("published", "false");
+  form.append("no_story", "true");
+  const r = await graph(env, `/${await pageId(env)}/videos`, form);
+  for (let i = 0; i < 24; i++) {
+    await sleep(5000);
+    const s = await graph(env, `/${r.id}`, { fields: "source,status" }, "GET");
+    if (s.status?.video_status === "error") throw new Error("Facebook could not process the video");
+    if (s.source && s.status?.video_status === "ready") return s.source;
+  }
+  throw new Error("no public video link in time");
 }
