@@ -242,17 +242,16 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
 }
 
 /**
- * Instagram: at most IG_PER_DAY posts in 24 hours (default 50; the API's hard limit is 100, and near it Instagram
- * blocks the account with "User is performing too many actions"). Goals, lineups and news stop at 40, so the last
- * places are kept for results, previews, player of the match and the long videos. After a block: 3 hours' rest.
+ * Instagram: the same plan as Facebook (the API's hard limit is 100 posts in 24 hours, and near it Instagram blocks the
+ * account with "User is performing too many actions"): at most IG_PER_DAY posts in 24 hours (default 40), plus up to
+ * 6 more kept for the long videos, the quiz and the fixtures. After a block: 3 hours' rest.
  */
-const IG_LOW = new Set(["goal", "lineups", "news"]);
 async function igAllowed(env: Env, kind: string): Promise<boolean> {
   const until = await getState(env, "ig_paused_until");
   if (until && Date.parse(until) > Date.now()) return false;
-  const cap = Math.max(5, Math.min(90, Number(env.IG_PER_DAY) || 50));
+  const cap = Math.max(5, Math.min(90, Number(env.IG_PER_DAY) || 40));
   const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"instagram\",\"ok\":true%'").first<{ n: number }>();
-  return (r?.n ?? 0) < (IG_LOW.has(kind) ? cap - 10 : cap);
+  return (r?.n ?? 0) < (FB_ALWAYS.has(kind) ? cap + 6 : cap);
 }
 async function igBlocked(env: Env, results: { platform: string; ok: boolean; error?: string }[]) {
   const r = results.find((x) => x.platform === "instagram" && !x.ok && /too many actions|action is blocked|rate limit/i.test(x.error ?? ""));
