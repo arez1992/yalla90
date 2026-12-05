@@ -2,9 +2,8 @@ import { accountFits } from "./sources/clubs";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
-import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf, BUNDLED_LOGO } from "./graphics/assets";
-import { readFileSync } from "node:fs";
-const YALLA_LOGO = `data:image/png;base64,${BUNDLED_LOGO.toString("base64")}`;
+import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphics/assets";
+import { footvora, FOOTVORA_THEME } from "./graphics/footvora";
 import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
 import { newsRoundupVideo, resultsRoundupVideo, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
@@ -464,17 +463,8 @@ function bigMatch(env: Env, m: any): boolean {
 // Chosen kinds are made a second time with another design and a fresh caption,
 // up to TIKTOK2_PER_DAY a day (default 9), 20 minutes apart.
 // Videos the main TikTok also posted (the roundups) go there TIKTOK2_DELAY_HOURS later (default 4).
-// The second account is its own brand, FOOTVORA (red / white / black, its own logo).
-export const ALT_THEME = {
-  accent: "#F0222B", accent2: "#7A0A10", bg: "#0B0B0E", text: "#FFFFFF", muted: "#D4D4DA",
-  heading: "Saira Condensed", body: "Inter", background: "diagonal", tagline: "Football News", radius: 10,
-};
-const FOOTVORA_LOGO = `data:image/png;base64,${readFileSync(new URL("./graphics/logo-footvora.png", import.meta.url)).toString("base64")}`;
-/** Yalla 90 logo and name -> FOOTVORA (second TikTok account). */
-export function footvora(html: string): string {
-  return html.split(YALLA_LOGO).join(FOOTVORA_LOGO)
-    .replace(/YALLA<span>90<\/span>/g, "FOOT<span>VORA</span>").replace(/YALLA 90/g, "FOOTVORA");
-}
+// The second account is its own brand, FOOTVORA (see graphics/footvora.ts).
+export const ALT_THEME = FOOTVORA_THEME;
 // What the second account gets: the day's fixtures, the two long roundups (always, 3 places kept for them),
 // match previews, player of the match and full-time videos (in the places left). No goals, quiz or news.
 const TT2_TOP = new Set(["fixtures", "results_roundup", "news_roundup"]);
