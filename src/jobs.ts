@@ -80,12 +80,12 @@ export async function newsJob(env: Env) {
   const { results: recent } = await env.DB.prepare("SELECT data FROM posts WHERE kind = 'news' AND created_at > now() - interval '2 days' ORDER BY id DESC LIMIT 60").all<{ data: string }>();
   const recentHeadlines = recent.map((r) => String(JSON.parse(r.data).headline ?? "")).filter(Boolean);
   const picks = await pickNews(env, fresh, recentHeadlines);
-  // Limit: at most NEWS_PER_HOUR (default 2) an hour and NEWS_PER_DAY (default 12) in 24 hours; the most important first.
+  // Limit: at most NEWS_PER_HOUR (default 2) an hour and NEWS_PER_DAY (default 16) a local day; the most important first.
   // Failed posts do not count; the day is the local calendar day (from midnight), not the last 24 hours.
   const count = async (since: Date) => Number((await env.DB.prepare("SELECT count(*) AS n FROM posts WHERE kind = 'news' AND status <> 'failed' AND created_at > ?").bind(since.toISOString()).first<{ n: number }>())?.n ?? 0);
   const now = new Date(), local = new Date(now.toLocaleString("en-US", { timeZone: env.TIMEZONE }));
   const midnight = new Date(now.getTime() - ((local.getHours() * 60 + local.getMinutes()) * 60 + local.getSeconds()) * 1000);
-  const room = Math.max(0, Math.min((Number(env.NEWS_PER_HOUR) || 2) - (await count(new Date(now.getTime() - 3600e3))), (Number(env.NEWS_PER_DAY) || 12) - (await count(midnight))));
+  const room = Math.max(0, Math.min((Number(env.NEWS_PER_HOUR) || 2) - (await count(new Date(now.getTime() - 3600e3))), (Number(env.NEWS_PER_DAY) || 16) - (await count(midnight))));
   if (picks.length > room) console.log(`news: limit reached, posting ${room} of ${picks.length} picks`);
   picks.splice(room);
   // Marked as seen only after Gemini answered, so a failed run looks at them again.

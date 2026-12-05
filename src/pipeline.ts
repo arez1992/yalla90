@@ -265,13 +265,18 @@ async function igBlocked(env: Env, results: { platform: string; ok: boolean; err
 
 /** Facebook takes 30 API reels a Page in 24 hours (Reels Publishing API limit); the places are shared out by importance. */
 const LONG_KINDS = new Set(["news_roundup", "results_roundup"]);
+const REEL_OK = `results LIKE '%"platform":"facebook","ok":true,"id":"reel:%'`;
 async function reelAllowed(env: Env, kind = ""): Promise<boolean> {
-  const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"facebook\",\"ok\":true,\"id\":\"reel:%'").first<{ n: number }>();
-  // Facebook's limit: 30 API reels per Page in 24 hours. The places go to the videos that matter most:
-  // long videos up to 30, results/previews/player of the match/quiz/fixtures up to 26, goals up to 18, the rest up to 8.
-  const n = r?.n ?? 0;
-  const cap = LONG_KINDS.has(kind) ? 30 : ["fulltime", "preview", "potm", "quiz", "fixtures"].includes(kind) ? 26 : kind === "goal" ? 18 : 8;
-  return n < cap;
+  const r = await env.DB.prepare(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = ?)::int AS k FROM posts WHERE updated_at > now() - interval '24 hours' AND ${REEL_OK}`).bind(kind).first<{ n: number; k: number }>();
+  // Facebook's limit: 30 API reels per Page in 24 hours. Since goals only come from big matches (club ranking),
+  // news gets a real share: long videos up to 30; results/previews/player of the match/quiz/fixtures up to 28;
+  // news up to 12 of its own (while the total is under 27); goals up to 12 of their own (total under 26); the rest up to 14.
+  const n = r?.n ?? 0, k = r?.k ?? 0;
+  if (LONG_KINDS.has(kind)) return n < 30;
+  if (["fulltime", "preview", "potm", "quiz", "fixtures"].includes(kind)) return n < 28;
+  if (kind === "news") return n < 27 && k < 12;
+  if (kind === "goal") return n < 26 && k < 12;
+  return n < 14;
 }
 
 /** A published video is not needed any more (keeps the free database small). */
