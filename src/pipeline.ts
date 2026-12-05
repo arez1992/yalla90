@@ -68,6 +68,7 @@ async function publishReady(env: Env) {
       const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: await igAllowed(env, p.kind, JSON.parse(p.data)) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
+      await tiktokLater(env, p, results);
       await igBlocked(env, results);
       await setStatus(env, p.id, ok ? "published" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : results.length ? "all platforms failed" : "daily limits reached on every platform" });
       if (ok) await dropVideo(env, p.id, p.video_key);
@@ -180,6 +181,7 @@ async function processPost(env: Env, p: PostRow) {
       const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: await igAllowed(env, p.kind, data) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
+      await tiktokLater(env, p, results);
       await igBlocked(env, results);
       await setStatus(env, p.id, ok ? "published" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : results.length ? "all platforms failed" : "daily limits reached on every platform" });
       if (ok) await dropVideo(env, p.id, videoKey);
@@ -512,6 +514,16 @@ async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: strin
   const u = await usage(env, "main");
   if (!u.spaced) return false;
   return TIKTOK_ALWAYS.has(kind) ? u.n < cap : u.n < Math.max(0, cap - 3);
+}
+
+/** The quiz and the roundups always go to TikTok: when TikTok was skipped only because a post went out there a few
+ * minutes before (20-minute rule), a TikTok-only copy is queued for 25 minutes later instead of losing it. */
+async function tiktokLater(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string }[]) {
+  if (!TIKTOK_ALWAYS.has(p.kind) || p.key.startsWith("tt2:") || results.some((r) => r.platform === "tiktok")) return;
+  const data = JSON.parse(p.data);
+  if (data.only || !env.PLATFORMS.split(",").map((x) => x.trim()).includes("tiktok") || (await pausedUntil(env, "main"))) return;
+  if ((await usage(env, "main")).n >= dailyCap(env, "main")) return;
+  await enqueue(env, p.kind as PostKind, `${p.key}:tiktok`, { ...data, only: ["tiktok"] }, p.context, new Date(Date.now() + 25 * 60e3));
 }
 
 async function recordMain(env: Env, postId: number, results: { platform: string; ok: boolean; id?: string }[]) {
