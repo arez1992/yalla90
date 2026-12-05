@@ -113,7 +113,7 @@ export function fixturesVideo(dateLabel: string, matches: Match[], tz: string, a
     return row;
   }).join("");
   return page(a, "MATCH DAY", dateLabel, `<div class="title">TODAY'S<br><span>MATCHES</span></div>
-<div class="list">${rows}<div class="tz in" style="${d(1.6 + i * 0.22)}">Kick-off times: Baghdad (UTC+3)</div></div>`,
+<div class="list">${rows}</div>`,
   `.list{position:absolute;left:60px;right:60px;top:600px;display:flex;flex-direction:column;gap:12px}
 .lg{font-family:'Barlow Condensed';font-weight:700;font-size:32px;letter-spacing:4px;color:#7CE21A;margin-top:8px}
 .row{display:grid;grid-template-columns:1fr 160px 1fr;align-items:center;gap:16px;background:rgba(255,255,255,.07);border-radius:14px;padding:14px 20px}

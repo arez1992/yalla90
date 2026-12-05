@@ -39,7 +39,7 @@ export async function dailyFixtures(env: Env) {
 
 function describeFixtures(ms: Match[], tz: string) {
   const t = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
-  return "Today's matches (times shown on the video, UTC+3). Do NOT mention Baghdad or any time zone in the caption.\n" + ms.map((m) => `${m.leagueName}: ${m.home.name} vs ${m.away.name} at ${t(m.kickoff)}`).join("\n");
+  return "Today's matches (kick-off times). Do NOT mention Baghdad, UTC or any time zone in the caption.\n" + ms.map((m) => `${m.leagueName}: ${m.home.name} vs ${m.away.name} at ${t(m.kickoff)}`).join("\n");
 }
 
 export async function weeklyTables(env: Env) {
