@@ -79,6 +79,11 @@ export async function newsJob(env: Env) {
   const { results: recent } = await env.DB.prepare("SELECT data FROM posts WHERE kind = 'news' AND created_at > now() - interval '2 days' ORDER BY id DESC LIMIT 60").all<{ data: string }>();
   const recentHeadlines = recent.map((r) => String(JSON.parse(r.data).headline ?? "")).filter(Boolean);
   const picks = await pickNews(env, fresh, recentHeadlines);
+  // Limit: at most NEWS_PER_HOUR (default 2) an hour and NEWS_PER_DAY (default 12) in 24 hours; the most important first.
+  const count = async (h: number) => Number((await env.DB.prepare(`SELECT count(*) AS n FROM posts WHERE kind = 'news' AND created_at > now() - interval '${h} hours'`).first<{ n: number }>())?.n ?? 0);
+  const room = Math.max(0, Math.min((Number(env.NEWS_PER_HOUR) || 2) - (await count(1)), (Number(env.NEWS_PER_DAY) || 12) - (await count(24))));
+  if (picks.length > room) console.log(`news: limit reached, posting ${room} of ${picks.length} picks`);
+  picks.splice(room);
   // Marked as seen only after Gemini answered, so a failed run looks at them again.
   for (const n of fresh) await env.DB.prepare("INSERT INTO seen_news (id) VALUES (?) ON CONFLICT (id) DO NOTHING").bind(n.id).run();
   for (const p of picks) {

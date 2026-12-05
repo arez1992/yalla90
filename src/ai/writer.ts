@@ -99,7 +99,8 @@ Skip: goals, live scores, line-ups, half-time and full-time results (these are p
 rumours, betting, sponsors, merchandise, tickets, birthdays, opinion and non-football.
 Skip any item that tells the same story as another item in the list (keep only one) or as an "Already posted" headline.
 For each pick, give a short English headline (max 8 words) for the image, a one-line English summary of the facts,
-and the main player and/or club the story is about (empty string if none).`;
+and the main player and/or club the story is about (empty string if none).
+List the picks from the most important to the least important (big clubs, big transfers and big names first).`;
 
 const NEWS_SCHEMA = {
   type: "OBJECT",

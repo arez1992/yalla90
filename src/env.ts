@@ -28,6 +28,8 @@ export interface Env {
   /** Schedule (dashboard "Schedule"): times are Baghdad time (TIMEZONE). */
   GOAL_SOURCE?: string;     // "clubs" (official accounts first) or "api" (API-Football first)
   NEWS_MINUTES?: string;    // check news sources every N minutes
+  NEWS_PER_DAY?: string;    // news posts in 24 hours at most (default 12)
+  NEWS_PER_HOUR?: string;   // news posts in one hour at most (default 2)
   FIXTURES_HOUR?: string;   // post today's matches at this hour
   TABLES_DAY?: string;      // 0 Sunday ... 6 Saturday
   TABLES_HOUR?: string;
