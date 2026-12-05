@@ -228,12 +228,14 @@ async function goalProblem(env: Env, id: number, key: string, data: any): Promis
 }
 
 /** The template chosen for this post, else the newest active template for its kind, else the built-in design. */
+/** The two accounts never share designs: FOOTVORA templates (theme._skin = "footvora") are only for the second TikTok account. */
+const isFootvora = (t: unknown) => (t as { _skin?: string } | null)?._skin === "footvora";
 async function themeFor(env: Env, kind: string, templateId: number | null): Promise<unknown | null> {
   const row = templateId
     ? await env.DB.prepare("SELECT theme FROM templates WHERE id = ?").bind(templateId).first<{ theme: string }>()
-    : await env.DB.prepare("SELECT theme FROM templates WHERE active AND (kinds = 'all' OR ',' || kinds || ',' LIKE ?) ORDER BY updated_at DESC LIMIT 1").bind(`%,${kind},%`).first<{ theme: string }>();
+    : await env.DB.prepare("SELECT theme FROM templates WHERE active AND theme NOT LIKE '%\"_skin\":\"footvora\"%' AND (kinds = 'all' OR ',' || kinds || ',' LIKE ?) ORDER BY updated_at DESC LIMIT 1").bind(`%,${kind},%`).first<{ theme: string }>();
   if (!row) return null;
-  try { return JSON.parse(row.theme); } catch { return null; }
+  try { const t = JSON.parse(row.theme); return isFootvora(t) ? null : t; } catch { return null; }
 }
 
 /** Facebook allows 30 reels a day through the API: keep 2 spare, and use the image after that. */
@@ -486,7 +488,7 @@ async function tt2Theme(env: Env): Promise<unknown> {
   const id = Number(env.TIKTOK2_TEMPLATE);
   if (id) {
     const row = await env.DB.prepare("SELECT theme FROM templates WHERE id = ?").bind(id).first<{ theme: string }>();
-    try { if (row) return JSON.parse(row.theme); } catch { /* fall back */ }
+    try { if (row) { const t = JSON.parse(row.theme); if (isFootvora(t)) return t; } } catch { /* fall back */ }
   }
   return ALT_THEME;
 }

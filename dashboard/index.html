@@ -297,19 +297,30 @@ async function renderTemplates() {
     { id: -1, name: "دیزاینی FOOTVORA (ئەکاونتی دووەمی تیک تۆک)", kinds: "all", theme: JSON.stringify({ ...Y90.FOOTVORA_THEME, _skin: FV }), active: !tt2Id() },
   ];
   const isOn = (t) => skinOf(themeOf(t)) ? tt2Id() === String(t.id) : t.active;
-  box.innerHTML = `<div class="bar"><button class="pri" id="newTpl">+ تێمپلەیتی نوێ</button><span class="hint">هەموو جۆرەکانی پۆست و ڤیدیۆ لێرەن. دیزاینێک کۆپی بکە، دەستکاری بکە و پاشەکەوت و چالاکی بکە. تێمپلەیتی چالاک بۆ پۆستە نوێیەکان بەکار دێت؛ ئەگەر هیچ چالاک نەبێت، دیزاینی بنەڕەت بەکار دێت.</span></div>
-  <div class="tpls">${[...builtIn, ...templates].map((t) => { const fv = skinOf(themeOf(t)); return `
+  const tile = (t) => { const fv = skinOf(themeOf(t)); return `
     <article class="post" data-t="${Number(t.id)}"><div class="frame"></div><div class="body">
       <div class="meta"><strong style="color:var(--ink)">${esc(t.name)}</strong>${isOn(t) ? '<span class="badge">● چالاکە</span>' : ""}</div>
-      <div class="hint">${fv ? "ئەکاونتی دووەمی تیک تۆک (FOOTVORA)" : "ئەکاونتی یەکەم (Yalla 90)"} · ${t.kinds === "all" ? "هەموو جۆرەکان" : esc(String(t.kinds).split(",").map((k) => KINDS_KU[k] || k).join("، "))}</div>
+      <div class="hint">${t.kinds === "all" ? "هەموو جۆرەکان" : esc(String(t.kinds).split(",").map((k) => KINDS_KU[k] || k).join("، "))}</div>
       ${t.id > 0 ? `<div class="acts"><button data-ta="${isOn(t) ? "off" : "on"}" class="${isOn(t) ? "" : "pri"}">${isOn(t) ? "ناچالاککردن" : "چالاککردن"}</button><button data-ta="edit">دەستکاری</button><button data-ta="copy">کۆپی</button><button class="warn" data-ta="del">سڕینەوە</button></div>` : `<div class="acts"><button data-ta="copy" class="pri">کۆپی بکە و دەستکاری بکە</button></div>`}
-    </div></article>`; }).join("")}</div>`;
+    </div></article>`; };
+  const mine = templates.filter((t) => !skinOf(themeOf(t))), fvs = templates.filter((t) => skinOf(themeOf(t)));
+  box.innerHTML = `<p class="hint">دیزاینەکانی هەردوو ئەکاونت بە تەواوی جیان: دیزاینی Yalla 90 هەرگیز لە FOOTVORA بەکار نایەت و بە پێچەوانەشەوە. دیزاینێک کۆپی بکە، دەستکاری بکە و پاشەکەوت و چالاکی بکە.</p>
+  <h2>ئەکاونتی یەکەم: Yalla 90 (فەیسبووک، ئینستاگرام، تیک تۆک)</h2>
+  <div class="bar"><button class="pri" data-new="">+ تێمپلەیتی نوێی Yalla 90</button><span class="hint">ئەگەر هیچ چالاک نەبێت، دیزاینی بنەڕەت بەکار دێت.</span></div>
+  <div class="tpls">${[builtIn[0], ...mine].map(tile).join("")}</div>
+  <h2 style="margin-top:28px">ئەکاونتی دووەمی تیک تۆک: FOOTVORA</h2>
+  <div class="bar"><button class="pri" data-new="${FV}">+ تێمپلەیتی نوێی FOOTVORA</button><span class="hint">تەنها یەک دیزاین لێرە چالاک دەبێت. ئەگەر هیچ چالاک نەبێت، دیزاینی بنەڕەتی FOOTVORA بەکار دێت.</span></div>
+  <div class="tpls">${[builtIn[1], ...fvs].map(tile).join("")}</div>`;
   const all = [...builtIn, ...templates];
   for (const el of box.querySelectorAll("[data-t]")) {
     const id = Number(el.dataset.t), t = all.find((x) => Number(x.id) === id);
     frame(await sampleOf("goal", themeOf(t), false), el.querySelector(".frame"));
   }
-  $("#newTpl").onclick = () => { editing = { id: 0, name: "تێمپلەیتی نوێ", kinds: "all", theme: { ...Y90.DEFAULT_THEME } }; renderEditor(); };
+  for (const b of box.querySelectorAll("[data-new]")) b.onclick = () => {
+    const fv = b.dataset.new === FV;
+    editing = { id: 0, name: fv ? "FOOTVORA نوێ" : "تێمپلەیتی نوێ", kinds: "all", theme: fv ? { ...Y90.DEFAULT_THEME, ...Y90.FOOTVORA_THEME, _skin: FV } : { ...Y90.DEFAULT_THEME } };
+    renderEditor();
+  };
 }
 async function tplAction(id, a) {
   const t = templates.find((x) => Number(x.id) === id);
@@ -336,8 +347,8 @@ function renderEditor() {
     ${ai ? `<div><h2>دیزاین بە AI</h2><p class="hint">بە کوردی بنووسە چ شێوەیەکت دەوێت، بۆ نموونە: "ڕەنگی شین و زێڕی، فۆنتی گەورە و ئەستوور، وەک ڕیال مەدرید". دواتر خۆت دەتوانیت دەستکاری بکەیت.</p>
       <textarea id="aiText" placeholder="وەسفی دیزاینەکە…"></textarea><div class="addrow"><button class="pri" id="aiGo">دروستی بکە</button></div></div>` : ""}
     <div><h2>ناو</h2><input type="text" id="tName" value="${esc(e.name)}"></div>
-    <div><h2>بۆ کام ئەکاونت</h2><select id="tAcct"><option value="">ئەکاونتی یەکەم: Yalla 90 (فەیسبووک، ئینستاگرام، تیک تۆک)</option><option value="${FV}" ${skinOf(th) ? "selected" : ""}>ئەکاونتی دووەمی تیک تۆک: FOOTVORA (شێوازی سوور و سپی)</option></select></div>
-    <div><h2>بۆ کام پۆستانە</h2><div class="checks"><label><input type="checkbox" id="kAll" ${kinds ? "" : "checked"}>هەمووی</label>${Object.entries(KINDS_KU).map(([k, n]) => `<label><input type="checkbox" name="kind" value="${k}" ${kinds && kinds.has(k) ? "checked" : ""} ${kinds ? "" : "disabled"}>${n}</label>`).join("")}</div></div>
+    <div><h2>ئەکاونت</h2><p class="hint" style="font-size:15px">${skinOf(th) ? "ئەکاونتی دووەمی تیک تۆک: FOOTVORA" : "ئەکاونتی یەکەم: Yalla 90 (فەیسبووک، ئینستاگرام، تیک تۆک)"}. ئەم دیزاینە تەنها بۆ ئەم ئەکاونتەیە.</p></div>
+    <div ${skinOf(th) ? "hidden" : ""}><h2>بۆ کام پۆستانە</h2><div class="checks"><label><input type="checkbox" id="kAll" ${kinds ? "" : "checked"}>هەمووی</label>${Object.entries(KINDS_KU).map(([k, n]) => `<label><input type="checkbox" name="kind" value="${k}" ${kinds && kinds.has(k) ? "checked" : ""} ${kinds ? "" : "disabled"}>${n}</label>`).join("")}</div></div>
     <div><h2>ڕەنگەکان</h2><div class="colors">${color("accent", "ڕەنگی سەرەکی")}${color("accent2", "ڕەنگی دووەم")}${color("bg", "باکگراوند")}${color("text", "نووسین")}${color("muted", "نووسینی بچووک")}</div></div>
     <div><h2>فۆنت</h2><div class="addrow"><label style="flex:1">ناونیشان<select id="fHead">${HEAD_FONTS.map((f) => `<option ${f === th.heading ? "selected" : ""}>${f}</option>`).join("")}</select></label><label style="flex:1">نووسین<select id="fBody">${BODY_FONTS.map((f) => `<option ${f === th.body ? "selected" : ""}>${f}</option>`).join("")}</select></label></div></div>
     <div><h2>باکگراوند</h2><select id="bgStyle">${Object.entries(BGS).map(([k, n]) => `<option value="${k}" ${k === th.background ? "selected" : ""}>${n}</option>`).join("")}</select></div>
@@ -352,7 +363,6 @@ function renderEditor() {
   <div class="ed" id="edBox"><b>گۆڕینی شوێن و قەبارە</b><span class="hint">کلیک لەسەر هەر بەشێکی نموونەکە بکە (نووسین، لۆگۆ، خانە…)، پاشان بیجوڵێنە بە ڕاکێشان، یان قەبارە و شوێنەکەی لێرە بگۆڕە. گۆڕانکارییەکان تەنها بۆ ئەم جۆرە (${KINDS_KU[previewKind]}) و ئەم شێوەیەن (وێنە یان ڤیدیۆ).</span><div id="edSel"></div></div><p class="hint">ئەمە نموونەیە بە زانیاری تاقیکاری. ڕەنگە فۆنتەکان لێرە کەمێک جیاواز بن، وێنەی ڕاستەقینە فۆنتی دروستی هەیە.</p></div></div>`;
   const read = () => {
     for (const i of document.querySelectorAll("[data-c]")) th[i.dataset.c] = i.value;
-    if ($("#tAcct").value === FV) th._skin = FV; else delete th._skin;
     th.heading = $("#fHead").value; th.body = $("#fBody").value; th.background = $("#bgStyle").value; th.radius = Number($("#radius").value); th.tagline = $("#tagline").value;
     e.name = $("#tName").value;
     e.kinds = $("#kAll").checked ? "all" : [...document.querySelectorAll("input[name=kind]:checked")].map((i) => i.value).join(",") || "all";
@@ -598,7 +608,7 @@ function renderSettings() {
           <label>ئەکاونتی دووەم<span><select id="tt2Ch"><option value="">${auto ? "خۆکار: " + esc(auto.name) : "هیچ"}</option>${others.map((c) => `<option value="${esc(c.id)}" ${s.tiktok2_channel === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="off" ${s.tiktok2_channel === "off" ? "selected" : ""}>کوژاوە</option></select></span></label>
           <label>ئەکاونتی دووەم، زۆرترین پۆست لە ڕۆژێکدا<span><input type="number" id="tt2Max" min="0" max="12" value="${esc(s.tiktok2_per_day || 12)}"></span></label>
           <div class="hint">کۆی هەواڵ و کۆی ئەنجامەکان: تەنها ئەم دوو ڤیدیۆیە دەچن بۆ هەردوو ئەکاونت، هەمیشە ٤ کاتژمێر جیاواز. هیچ ڤیدیۆیەکی تری ئەکاونتی یەکەم ناچێت بۆ ئەکاونتی دووەم.</div>
-          <label>دیزاینی ئەکاونتی دووەم<span><select id="tt2Tpl"><option value="">دیزاینی FOOTVORA (بنەڕەت)</option>${templates.map((t) => `<option value="${Number(t.id)}" ${String(s.tiktok2_template) === String(t.id) ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></span></label>`;
+          <label>دیزاینی ئەکاونتی دووەم<span><select id="tt2Tpl"><option value="">دیزاینی FOOTVORA (بنەڕەت)</option>${templates.filter((t) => skinOf(themeOf(t))).map((t) => `<option value="${Number(t.id)}" ${String(s.tiktok2_template) === String(t.id) ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></span></label>`;
         })()}
         ${(() => {
           const until = (k) => { const t = Date.parse(state[k] || ""); return t > Date.now() ? new Date(t).toLocaleString("en-GB", { timeZone: "Asia/Baghdad", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
