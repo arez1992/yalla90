@@ -58,6 +58,11 @@ body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;fo
 .pcard .ph{width:100%;height:100%;object-fit:cover;object-position:50% 18%;border-radius:30px;border:6px solid #7CE21A;box-shadow:0 0 90px rgba(124,226,26,.55),0 30px 60px rgba(0,0,0,.6);filter:saturate(1.1) contrast(1.06)}
 .pcard .badge{position:absolute;right:-30px;top:-30px;width:180px;height:180px;object-fit:contain;filter:drop-shadow(0 8px 20px rgba(0,0,0,.7))}
 .goal{position:absolute;left:0;right:0;top:880px;text-align:center;font-family:'Barlow Condensed';font-style:italic;font-weight:900;font-size:${label === "GOAL!" ? 330 : 230}px;line-height:.85;color:#7CE21A;letter-spacing:-6px;text-shadow:0 12px 0 rgba(0,0,0,.35);animation:slam .7s .85s cubic-bezier(.2,1.6,.4,1) both}
+/* The word keeps moving to the end: a heartbeat pulse with a glow (1.3 s a beat, starts once it has landed). */
+.goal .beat{display:inline-block;animation:beat 1.3s 1.6s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1) rotate(0);text-shadow:0 12px 0 rgba(0,0,0,.35),0 0 0 transparent}
+18%{transform:scale(1.09) rotate(-1.5deg);text-shadow:0 12px 0 rgba(0,0,0,.35),0 0 60px currentColor}
+36%{transform:scale(.98) rotate(.8deg)}55%{transform:scale(1.05) rotate(-.6deg);text-shadow:0 12px 0 rgba(0,0,0,.35),0 0 36px currentColor}}
 .name{position:absolute;left:60px;right:60px;top:1180px;text-align:center;white-space:nowrap;font-family:'Barlow Condensed';font-weight:800;font-size:${name.length > 18 ? 104 : 132}px;line-height:.95;overflow:hidden}
 .name span{display:inline-block;animation:rise .6s 1.9s cubic-bezier(.2,.9,.3,1) both}
 .meta{position:absolute;left:0;right:0;top:1340px;display:flex;justify-content:center;align-items:center;gap:22px;animation:fadeUp .5s 2.4s both}
@@ -96,7 +101,7 @@ body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;fo
 ${Array.from({ length: 28 }, (_, i) => { const ang = (i / 28) * Math.PI * 2, d = 380 + (i % 5) * 90; return `<div class="spark" style="left:540px;top:1000px;--x:${Math.round(Math.cos(ang) * d)}px;--y:${Math.round(Math.sin(ang) * d)}px;animation-delay:${(0.95 + (i % 4) * 0.04).toFixed(2)}s"></div>`; }).join("")}
 <div class="top"><img src="${a.logo}" alt=""><div class="league"><div class="a">${esc(m.leagueName.toUpperCase())}</div><div class="b">${esc(m.round ?? "")}</div></div></div>
 ${a.backdrop?.player ? `<div class="pcard"><img class="ph" src="${a.backdrop.src}" alt=""><img class="badge" src="${emblem}" alt=""></div>` : `<img class="emblem" src="${emblem}" alt="">`}
-<div class="goal">${label}</div>
+<div class="goal"><span class="beat">${label}</span></div>
 <div class="name"><span>${esc(name)}</span></div>
 <div class="meta"><div class="pill">${e.minute}'</div>${e.assist ? `<div class="assist">Assist: ${esc(e.assist.name)}</div>` : ""}</div>
 <div class="bar"><div class="team">${crest(m.home.id, m.home.short)}${tn(m.home.name)}</div>
