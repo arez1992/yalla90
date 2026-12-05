@@ -10,7 +10,17 @@ export interface Assets {
   word?: string;
 }
 
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const clean = (s: unknown) => {
+  let t = String(s ?? "").replace(/&(apos|#0?39|quot|amp|lt|gt);/g, (_, e) => ({ apos: "'", "#39": "'", "#039": "'", quot: '"', amp: "&", lt: "<", gt: ">" } as Record<string, string>)[e] ?? _);
+  // Names that arrive as UTF-8 read as Latin-1 ("MaksimoviÄ‡" -> "Maksimović").
+  if (/[ÃÄÅÆÐÑ][\u0080-\u00BF\u0152-\u2122]/.test(t)) {
+    const cp: Record<string, number> = {"\u20ac":128,"\u201a":130,"\u0192":131,"\u201e":132,"\u2026":133,"\u2020":134,"\u2021":135,"\u02c6":136,"\u2030":137,"\u0160":138,"\u2039":139,"\u0152":140,"\u017d":142,"\u2018":145,"\u2019":146,"\u201c":147,"\u201d":148,"\u2022":149,"\u2013":150,"\u2014":151,"\u02dc":152,"\u2122":153,"\u0161":154,"\u203a":155,"\u0153":156,"\u017e":158,"\u0178":159};
+    const bytes = [...t].map((c) => cp[c] ?? c.charCodeAt(0));
+    if (bytes.every((b) => b < 256)) { const u = new TextDecoder("utf-8", { fatal: true }); try { t = u.decode(new Uint8Array(bytes)); } catch { /* keep */ } }
+  }
+  return t;
+};
+const esc = (s: unknown) => clean(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 const CSS = `*{box-sizing:border-box}body{margin:0;width:1080px;height:1350px;overflow:hidden;background:#0A0D0A;color:#fff;font-family:Barlow,sans-serif}
 .c{font-family:'Barlow Condensed',sans-serif}.card{position:relative;width:1080px;height:1350px;overflow:hidden}
@@ -43,7 +53,7 @@ const foot = `<div class="foot"><div class="l">YALLA<span>90</span></div><div cl
 const crest = (a: Assets, id: string, short: string) =>
   `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : esc(short)}</div>`;
 const scoreBar = (m: Match, a: Assets) =>
-  `<div class="bar"><div class="team">${crest(a, m.home.id, m.home.short)}${esc(m.home.name)}</div><div class="score">${m.homeGoals}<span>–</span>${m.awayGoals}</div><div class="team" style="justify-content:flex-end">${esc(m.away.name)}${crest(a, m.away.id, m.away.short)}</div></div>`;
+  `<div class="bar"><div class="team">${crest(a, m.home.id, m.home.short)}${fitName(m.home.name)}</div><div class="score">${m.homeGoals}<span>–</span>${m.awayGoals}</div><div class="team" style="justify-content:flex-end;text-align:right">${fitName(m.away.name)}${crest(a, m.away.id, m.away.short)}</div></div>`;
 const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
 /** Background without a player photo: pattern, then (when found) a colour-graded club/stadium photo, a huge outlined word, vignette and grain. */
 const plainBack = (a: Assets) => `<div class="bg"></div>${a.backdrop ? `<img src="${a.backdrop.src}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;filter:saturate(1.15) contrast(1.1)">
@@ -261,4 +271,11 @@ export function applyEdits(html: string, raw: unknown, key: string): string {
   const i = html.lastIndexOf("</body>");
   const tag = `<style data-edits>\n${css}\n</style>`;
   return i < 0 ? html + tag : html.slice(0, i) + tag + html.slice(i);
+}
+
+/** A team name that fits its box: long names get a smaller size (relative to the box's own text size) and may wrap. */
+export function fitName(name: string): string {
+  const w = Math.max(...clean(name).split(/\s+/).map((x) => x.length));
+  const k = w > 11 ? 0.62 : clean(name).length > 12 || w > 8 ? 0.8 : 1;
+  return `<span style="min-width:0;overflow-wrap:anywhere;line-height:1.05${k < 1 ? `;font-size:${k}em` : ""}">${esc(name)}</span>`;
 }

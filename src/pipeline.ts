@@ -5,6 +5,7 @@ import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./
 import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphics/assets";
 import { footvora, FOOTVORA_THEME } from "./graphics/footvora";
 import { alert } from "./alerts";
+import { getState, setState } from "./state";
 import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, applyEdits, type Assets } from "./graphics/templates";
 import { newsRoundupVideo, newsRoundupVideoB, resultsRoundupVideo, resultsRoundupVideoB, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
@@ -65,9 +66,10 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at) });
+      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), ig: await igAllowed(env, p.kind) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
+      await igBlocked(env, results);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, p.video_key);
       if (ok) await copyToTikTok2(env, p, results);
@@ -176,9 +178,10 @@ async function processPost(env: Env, p: PostRow) {
         if (ok) await dropVideo(env, p.id, videoKey);
         return;
       }
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()) });
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), ig: await igAllowed(env, p.kind) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
+      await igBlocked(env, results);
       await setStatus(env, p.id, ok ? "published" : "failed", { results: JSON.stringify(results), error: ok ? null : "all platforms failed" });
       if (ok) await dropVideo(env, p.id, videoKey);
       if (ok) await copyToTikTok2(env, p, results);
@@ -239,6 +242,27 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
 }
 
 /** Facebook allows 30 reels a day through the API: keep 2 spare, and use the image after that. */
+/**
+ * Instagram: at most IG_PER_DAY posts in 24 hours (default 50; the API's hard limit is 100, and near it Instagram
+ * blocks the account with "User is performing too many actions"). Goals, lineups and news stop at 40, so the last
+ * places are kept for results, previews, player of the match and the long videos. After a block: 3 hours' rest.
+ */
+const IG_LOW = new Set(["goal", "lineups", "news"]);
+async function igAllowed(env: Env, kind: string): Promise<boolean> {
+  const until = await getState(env, "ig_paused_until");
+  if (until && Date.parse(until) > Date.now()) return false;
+  const cap = Math.max(5, Math.min(90, Number(env.IG_PER_DAY) || 50));
+  const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"instagram\",\"ok\":true%'").first<{ n: number }>();
+  return (r?.n ?? 0) < (IG_LOW.has(kind) ? cap - 10 : cap);
+}
+async function igBlocked(env: Env, results: { platform: string; ok: boolean; error?: string }[]) {
+  const r = results.find((x) => x.platform === "instagram" && !x.ok && /too many actions|action is blocked|rate limit/i.test(x.error ?? ""));
+  if (!r) return;
+  const until = new Date(Date.now() + 3 * 3600e3).toISOString();
+  await setState(env, "ig_paused_until", until);
+  await alert(env, "ig_block", `Instagram is limiting the account (too many posts). Instagram paused until ${until}; Facebook and TikTok go on.`, 6).catch(() => {});
+}
+
 /** Facebook takes about 30 reels a day. The last slots are kept for the long videos (1 minute and more), so they are never posted as a still. */
 const LONG_KINDS = new Set(["news_roundup", "results_roundup"]);
 async function reelAllowed(env: Env, kind = ""): Promise<boolean> {

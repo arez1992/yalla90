@@ -14,7 +14,17 @@ import type { Match, MatchEvent } from "../types";
 import type { Assets } from "./templates";
 import { backLayer } from "./videos";
 
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const clean = (s: unknown) => {
+  let t = String(s ?? "").replace(/&(apos|#0?39|quot|amp|lt|gt);/g, (_, e) => ({ apos: "'", "#39": "'", "#039": "'", quot: '"', amp: "&", lt: "<", gt: ">" } as Record<string, string>)[e] ?? _);
+  // Names that arrive as UTF-8 read as Latin-1 ("MaksimoviÄ‡" -> "Maksimović").
+  if (/[ÃÄÅÆÐÑ][\u0080-\u00BF\u0152-\u2122]/.test(t)) {
+    const cp: Record<string, number> = {"\u20ac":128,"\u201a":130,"\u0192":131,"\u201e":132,"\u2026":133,"\u2020":134,"\u2021":135,"\u02c6":136,"\u2030":137,"\u0160":138,"\u2039":139,"\u0152":140,"\u017d":142,"\u2018":145,"\u2019":146,"\u201c":147,"\u201d":148,"\u2022":149,"\u2013":150,"\u2014":151,"\u02dc":152,"\u2122":153,"\u0161":154,"\u203a":155,"\u0153":156,"\u017e":158,"\u0178":159};
+    const bytes = [...t].map((c) => cp[c] ?? c.charCodeAt(0));
+    if (bytes.every((b) => b < 256)) { const u = new TextDecoder("utf-8", { fatal: true }); try { t = u.decode(new Uint8Array(bytes)); } catch { /* keep */ } }
+  }
+  return t;
+};
+const esc = (s: unknown) => clean(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export const VIDEO_SECONDS = 9;
 

@@ -2,9 +2,20 @@
 // Same colours and fonts as the image templates, so a dashboard theme (applyTheme) restyles them too.
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "../types";
 import type { Assets } from "./templates";
+import { fitName } from "./templates";
 import type { MatchStats } from "../sources/football";
 
-export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const clean = (s: unknown) => {
+  let t = String(s ?? "").replace(/&(apos|#0?39|quot|amp|lt|gt);/g, (_, e) => ({ apos: "'", "#39": "'", "#039": "'", quot: '"', amp: "&", lt: "<", gt: ">" } as Record<string, string>)[e] ?? _);
+  // Names that arrive as UTF-8 read as Latin-1 ("MaksimoviÄ‡" -> "Maksimović").
+  if (/[ÃÄÅÆÐÑ][\u0080-\u00BF\u0152-\u2122]/.test(t)) {
+    const cp: Record<string, number> = {"\u20ac":128,"\u201a":130,"\u0192":131,"\u201e":132,"\u2026":133,"\u2020":134,"\u2021":135,"\u02c6":136,"\u2030":137,"\u0160":138,"\u2039":139,"\u0152":140,"\u017d":142,"\u2018":145,"\u2019":146,"\u201c":147,"\u201d":148,"\u2022":149,"\u2013":150,"\u2014":151,"\u02dc":152,"\u2122":153,"\u0161":154,"\u203a":155,"\u0153":156,"\u017e":158,"\u0178":159};
+    const bytes = [...t].map((c) => cp[c] ?? c.charCodeAt(0));
+    if (bytes.every((b) => b < 256)) { const u = new TextDecoder("utf-8", { fatal: true }); try { t = u.decode(new Uint8Array(bytes)); } catch { /* keep */ } }
+  }
+  return t;
+};
+export const esc = (s: unknown) => clean(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const up = (s: string) => esc(String(s ?? "").toUpperCase());
 const d = (s: number) => `animation-delay:${s.toFixed(2)}s`;
 
@@ -171,7 +182,7 @@ export function fulltimeVideo(m: Match, goals: MatchEvent[], potm: string | unde
   return page(a, m.leagueName, m.venue ?? m.round ?? "", `
 <img class="emblem" src="${emblem}" alt="">
 <div class="ft"><span class="c">FULL TIME</span></div>
-<div class="bar"><div class="team">${crest(a, m.home)}<span>${esc(m.home.name)}</span></div><div class="score c">${m.homeGoals}<span>–</span>${m.awayGoals}</div><div class="team r"><span>${esc(m.away.name)}</span>${crest(a, m.away)}</div></div>
+<div class="bar"><div class="team">${crest(a, m.home)}${fitName(m.home.name)}</div><div class="score c">${m.homeGoals}<span>–</span>${m.awayGoals}</div><div class="team r">${fitName(m.away.name)}${crest(a, m.away)}</div></div>
 <div class="first" ${out}><div class="goals"><div>${list("home", 3.2)}</div><div style="text-align:right">${list("away", 3.3)}</div></div>
 ${potm ? `<div class="potm in" style="${d(4.6)}"><div>PLAYER OF THE MATCH</div><div class="c">${up(potm)}</div></div>` : ""}</div>${statsHtml}`,
   `.emblem{position:absolute;left:50%;top:290px;width:460px;height:460px;margin-left:-230px;object-fit:contain;filter:drop-shadow(0 0 70px rgba(124,226,26,.45));animation:pop .8s 1s cubic-bezier(.2,1.4,.4,1) both}

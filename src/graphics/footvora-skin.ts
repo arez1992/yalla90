@@ -24,6 +24,8 @@ body[data-video] .league .b{margin-top:6px;color:#fff;white-space:nowrap;overflo
 body[data-video] .title{text-align:center;font-style:normal;text-transform:uppercase;letter-spacing:2px}
 body[data-video]:has(.who) .title,body[data-video]:has(.clues) .title{text-align:left}
 body[data-video] .foot{bottom:290px!important}
+/* pictures (no safe zone): the band would cover the content at the bottom */
+body[data-video]:not(:has(.safe)) .foot{display:none!important}
 body[data-video] .title span{display:inline-block;background:${RED};color:#fff;padding:0 24px;margin-top:10px;transform:skewX(-10deg)}
 body[data-video] .row,body[data-video] .rr{background:#fff!important;color:${INK}!important;border-radius:0!important;border-left:12px solid ${RED};box-shadow:0 10px 24px rgba(0,0,0,.45)}
 body[data-video] .row .t,body[data-video] .rr .t,body[data-video] .rr .sc{color:${INK}!important}

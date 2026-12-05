@@ -110,9 +110,10 @@ async function instagramReel(env: Env, video: Buffer, caption: string): Promise<
  * Publishes to every chosen platform. With a video (goal clip) each platform gets the video first,
  * and falls back to the image if the video fails there.
  */
-export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean; fbReel?: boolean; only?: string[] } = {}): Promise<PublishResult[]> {
+export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean; fbReel?: boolean; ig?: boolean; only?: string[] } = {}): Promise<PublishResult[]> {
   if (!env.FACEBOOK_PAGE_ACCESS_TOKEN) throw new Error("FACEBOOK_PAGE_ACCESS_TOKEN is not set");
   const platforms = env.PLATFORMS.split(",").map((s) => s.trim()).filter((p) => p !== "tiktok" || opts.tiktok !== false)
+    .filter((p) => p !== "instagram" || opts.ig !== false)
     .filter((p) => !opts.only?.length || opts.only.includes(p));
   const out: PublishResult[] = [];
   const err = (e: unknown) => String(e).slice(0, 300);

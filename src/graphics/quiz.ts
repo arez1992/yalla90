@@ -51,6 +51,9 @@ ${still ? `<div class="ask c">COMMENT YOUR ANSWER 👇</div>` : `
 @keyframes tick{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.8)}}
 @keyframes unveil{0%{opacity:0;transform:scale(1.15)}100%{opacity:1;transform:none}}
 @keyframes gone{0%{opacity:1}100%{opacity:0}}
-${still ? "*{animation-delay:-60s!important;animation-play-state:paused!important}" : ""}`;
+${still ? `*{animation-delay:-60s!important;animation-play-state:paused!important}
+.ph{top:250px;width:400px;height:480px}
+.clues{top:780px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.clue{padding:14px 22px}.clue .v{font-size:40px}
+.ask{bottom:200px;font-size:58px}` : ""}`;
   return { ...page(a, "QUIZ", q.leagueName, body, css, total), fps: 30 };
 }

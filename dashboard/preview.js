@@ -50,7 +50,22 @@ var Y90 = (() => {
   });
 
   // src/graphics/templates.ts
-  var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var clean = (s) => {
+    let t2 = String(s ?? "").replace(/&(apos|#0?39|quot|amp|lt|gt);/g, (_, e) => ({ apos: "'", "#39": "'", "#039": "'", quot: '"', amp: "&", lt: "<", gt: ">" })[e] ?? _);
+    if (/[ÃÄÅÆÐÑ][\u0080-\u00BF\u0152-\u2122]/.test(t2)) {
+      const cp = { "\u20AC": 128, "\u201A": 130, "\u0192": 131, "\u201E": 132, "\u2026": 133, "\u2020": 134, "\u2021": 135, "\u02C6": 136, "\u2030": 137, "\u0160": 138, "\u2039": 139, "\u0152": 140, "\u017D": 142, "\u2018": 145, "\u2019": 146, "\u201C": 147, "\u201D": 148, "\u2022": 149, "\u2013": 150, "\u2014": 151, "\u02DC": 152, "\u2122": 153, "\u0161": 154, "\u203A": 155, "\u0153": 156, "\u017E": 158, "\u0178": 159 };
+      const bytes = [...t2].map((c) => cp[c] ?? c.charCodeAt(0));
+      if (bytes.every((b) => b < 256)) {
+        const u = new TextDecoder("utf-8", { fatal: true });
+        try {
+          t2 = u.decode(new Uint8Array(bytes));
+        } catch {
+        }
+      }
+    }
+    return t2;
+  };
+  var esc = (s) => clean(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var CSS = `*{box-sizing:border-box}body{margin:0;width:1080px;height:1350px;overflow:hidden;background:#0A0D0A;color:#fff;font-family:Barlow,sans-serif}
 .c{font-family:'Barlow Condensed',sans-serif}.card{position:relative;width:1080px;height:1350px;overflow:hidden}
 .bg{position:absolute;inset:0;background:radial-gradient(ellipse 70% 45% at 50% 0%,rgba(124,226,26,.25),transparent 70%),#0A0D0A}
@@ -77,7 +92,7 @@ var Y90 = (() => {
   var top = (a, line1, line2) => `<div class="top"><img src="${a.logo}" alt=""><div class="league"><div class="a">${esc(line1)}</div><div class="b">${esc(line2)}</div></div></div>`;
   var foot = `<div class="foot"><div class="l">YALLA<span>90</span></div><div class="r">Football Never Stops</div></div>`;
   var crest = (a, id, short) => `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : esc(short)}</div>`;
-  var scoreBar = (m2, a) => `<div class="bar"><div class="team">${crest(a, m2.home.id, m2.home.short)}${esc(m2.home.name)}</div><div class="score">${m2.homeGoals}<span>\u2013</span>${m2.awayGoals}</div><div class="team" style="justify-content:flex-end">${esc(m2.away.name)}${crest(a, m2.away.id, m2.away.short)}</div></div>`;
+  var scoreBar = (m2, a) => `<div class="bar"><div class="team">${crest(a, m2.home.id, m2.home.short)}${fitName(m2.home.name)}</div><div class="score">${m2.homeGoals}<span>\u2013</span>${m2.awayGoals}</div><div class="team" style="justify-content:flex-end;text-align:right">${fitName(m2.away.name)}${crest(a, m2.away.id, m2.away.short)}</div></div>`;
   var GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
   var plainBack = (a) => `<div class="bg"></div>${a.backdrop ? `<img src="${a.backdrop.src}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;filter:saturate(1.15) contrast(1.1)">
 <div style="position:absolute;inset:0;background:linear-gradient(160deg,rgba(124,226,26,.35),rgba(10,13,10,.2) 55%);mix-blend-mode:color"></div>
@@ -253,9 +268,29 @@ ${css}
 </style>`;
     return i < 0 ? html + tag : html.slice(0, i) + tag + html.slice(i);
   }
+  function fitName(name) {
+    const w = Math.max(...clean(name).split(/\s+/).map((x) => x.length));
+    const k = w > 11 ? 0.62 : clean(name).length > 12 || w > 8 ? 0.8 : 1;
+    return `<span style="min-width:0;overflow-wrap:anywhere;line-height:1.05${k < 1 ? `;font-size:${k}em` : ""}">${esc(name)}</span>`;
+  }
 
   // src/graphics/videos.ts
-  var esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var clean2 = (s) => {
+    let t2 = String(s ?? "").replace(/&(apos|#0?39|quot|amp|lt|gt);/g, (_, e) => ({ apos: "'", "#39": "'", "#039": "'", quot: '"', amp: "&", lt: "<", gt: ">" })[e] ?? _);
+    if (/[ÃÄÅÆÐÑ][\u0080-\u00BF\u0152-\u2122]/.test(t2)) {
+      const cp = { "\u20AC": 128, "\u201A": 130, "\u0192": 131, "\u201E": 132, "\u2026": 133, "\u2020": 134, "\u2021": 135, "\u02C6": 136, "\u2030": 137, "\u0160": 138, "\u2039": 139, "\u0152": 140, "\u017D": 142, "\u2018": 145, "\u2019": 146, "\u201C": 147, "\u201D": 148, "\u2022": 149, "\u2013": 150, "\u2014": 151, "\u02DC": 152, "\u2122": 153, "\u0161": 154, "\u203A": 155, "\u0153": 156, "\u017E": 158, "\u0178": 159 };
+      const bytes = [...t2].map((c) => cp[c] ?? c.charCodeAt(0));
+      if (bytes.every((b) => b < 256)) {
+        const u = new TextDecoder("utf-8", { fatal: true });
+        try {
+          t2 = u.decode(new Uint8Array(bytes));
+        } catch {
+        }
+      }
+    }
+    return t2;
+  };
+  var esc2 = (s) => clean2(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var up = (s) => esc2(String(s ?? "").toUpperCase());
   var d = (s) => `animation-delay:${s.toFixed(2)}s`;
   var CSS2 = `*{box-sizing:border-box;margin:0}
@@ -420,7 +455,7 @@ ${body}
       `
 <img class="emblem" src="${emblem}" alt="">
 <div class="ft"><span class="c">FULL TIME</span></div>
-<div class="bar"><div class="team">${crest2(a, m2.home)}<span>${esc2(m2.home.name)}</span></div><div class="score c">${m2.homeGoals}<span>\u2013</span>${m2.awayGoals}</div><div class="team r"><span>${esc2(m2.away.name)}</span>${crest2(a, m2.away)}</div></div>
+<div class="bar"><div class="team">${crest2(a, m2.home)}${fitName(m2.home.name)}</div><div class="score c">${m2.homeGoals}<span>\u2013</span>${m2.awayGoals}</div><div class="team r">${fitName(m2.away.name)}${crest2(a, m2.away)}</div></div>
 <div class="first" ${out}><div class="goals"><div>${list("home", 3.2)}</div><div style="text-align:right">${list("away", 3.3)}</div></div>
 ${potm ? `<div class="potm in" style="${d(4.6)}"><div>PLAYER OF THE MATCH</div><div class="c">${up(potm)}</div></div>` : ""}</div>${statsHtml}`,
       `.emblem{position:absolute;left:50%;top:290px;width:460px;height:460px;margin-left:-230px;object-fit:contain;filter:drop-shadow(0 0 70px rgba(124,226,26,.45));animation:pop .8s 1s cubic-bezier(.2,1.4,.4,1) both}
@@ -560,7 +595,22 @@ ${lineups.slice(0, 2).map(panel).join("")}`,
       return "ffmpeg";
     }
   })();
-  var esc3 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var clean3 = (s) => {
+    let t2 = String(s ?? "").replace(/&(apos|#0?39|quot|amp|lt|gt);/g, (_, e) => ({ apos: "'", "#39": "'", "#039": "'", quot: '"', amp: "&", lt: "<", gt: ">" })[e] ?? _);
+    if (/[ÃÄÅÆÐÑ][\u0080-\u00BF\u0152-\u2122]/.test(t2)) {
+      const cp = { "\u20AC": 128, "\u201A": 130, "\u0192": 131, "\u201E": 132, "\u2026": 133, "\u2020": 134, "\u2021": 135, "\u02C6": 136, "\u2030": 137, "\u0160": 138, "\u2039": 139, "\u0152": 140, "\u017D": 142, "\u2018": 145, "\u2019": 146, "\u201C": 147, "\u201D": 148, "\u2022": 149, "\u2013": 150, "\u2014": 151, "\u02DC": 152, "\u2122": 153, "\u0161": 154, "\u203A": 155, "\u0153": 156, "\u017E": 158, "\u0178": 159 };
+      const bytes = [...t2].map((c) => cp[c] ?? c.charCodeAt(0));
+      if (bytes.every((b) => b < 256)) {
+        const u = new TextDecoder("utf-8", { fatal: true });
+        try {
+          t2 = u.decode(new Uint8Array(bytes));
+        } catch {
+        }
+      }
+    }
+    return t2;
+  };
+  var esc3 = (s) => clean3(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   function goalVideoHtml(m2, e, a) {
     const label = e.type === "own_goal" ? "OWN GOAL" : e.type === "penalty" ? "PENALTY" : "GOAL!";
     const scorerSide = e.type === "own_goal" ? e.team === "home" ? "away" : "home" : e.team;
@@ -1055,7 +1105,10 @@ ${still ? `<div class="ask c">COMMENT YOUR ANSWER \u{1F447}</div>` : `
 @keyframes tick{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.8)}}
 @keyframes unveil{0%{opacity:0;transform:scale(1.15)}100%{opacity:1;transform:none}}
 @keyframes gone{0%{opacity:1}100%{opacity:0}}
-${still ? "*{animation-delay:-60s!important;animation-play-state:paused!important}" : ""}`;
+${still ? `*{animation-delay:-60s!important;animation-play-state:paused!important}
+.ph{top:250px;width:400px;height:480px}
+.clues{top:780px;display:grid;grid-template-columns:1fr 1fr;gap:16px}.clue{padding:14px 22px}.clue .v{font-size:40px}
+.ask{bottom:200px;font-size:58px}` : ""}`;
     return { ...page2(a, "QUIZ", q.leagueName, body, css, total), fps: 30 };
   }
 
@@ -1092,6 +1145,8 @@ body[data-video] .league .b{margin-top:6px;color:#fff;white-space:nowrap;overflo
 body[data-video] .title{text-align:center;font-style:normal;text-transform:uppercase;letter-spacing:2px}
 body[data-video]:has(.who) .title,body[data-video]:has(.clues) .title{text-align:left}
 body[data-video] .foot{bottom:290px!important}
+/* pictures (no safe zone): the band would cover the content at the bottom */
+body[data-video]:not(:has(.safe)) .foot{display:none!important}
 body[data-video] .title span{display:inline-block;background:${RED};color:#fff;padding:0 24px;margin-top:10px;transform:skewX(-10deg)}
 body[data-video] .row,body[data-video] .rr{background:#fff!important;color:${INK2}!important;border-radius:0!important;border-left:12px solid ${RED};box-shadow:0 10px 24px rgba(0,0,0,.45)}
 body[data-video] .row .t,body[data-video] .rr .t,body[data-video] .rr .sc{color:${INK2}!important}
