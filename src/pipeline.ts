@@ -6,7 +6,7 @@ import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphic
 import { footvora, FOOTVORA_THEME } from "./graphics/footvora";
 import { alert } from "./alerts";
 import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, applyTheme, type Assets } from "./graphics/templates";
-import { newsRoundupVideo, resultsRoundupVideo, type RoundupMatch } from "./graphics/roundups";
+import { newsRoundupVideo, newsRoundupVideoB, resultsRoundupVideo, resultsRoundupVideoB, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
 import { previewVideo } from "./graphics/preview";
 import { potmVideo } from "./graphics/potm";
@@ -326,7 +326,7 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
         const team = star ? (star.team === "home" ? it.match.home : it.match.away) : it.match.homeGoals >= it.match.awayGoals ? it.match.home : it.match.away;
         (it as any).photo = await backdrop(env, `${seed}:m${i}`, { player: star?.player, playerTeam: team.name, teams: [team.name], alwaysPlayer: true }).catch(() => undefined);
       }
-      return resultsRoundupVideo(label, items, { logo, crests: await crests(env, items.flatMap((x) => [x.match.home, x.match.away])), variant: variantOf(seed) });
+      return (seed.startsWith("tt2:") ? resultsRoundupVideoB : resultsRoundupVideo)(label, items, { logo, crests: await crests(env, items.flatMap((x) => [x.match.home, x.match.away])), variant: variantOf(seed) });
     }
     case "news_roundup": {
       const label = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(d.date + "T12:00:00Z"));
@@ -336,7 +336,7 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
         const photo = await backdrop(env, `${seed}:${i}`, { player: s.player ? { name: s.player } : undefined, playerTeam: s.club ?? "", teams: s.club ? [s.club] : [] }).catch(() => undefined);
         stories.push({ headline: s.headline, summary: s.summary, source: s.source, photo });
       }
-      return newsRoundupVideo(label, stories, { logo, crests: {}, variant: variantOf(seed) });
+      return (seed.startsWith("tt2:") ? newsRoundupVideoB : newsRoundupVideo)(label, stories, { logo, crests: {}, variant: variantOf(seed) });
     }
     default:
       throw new Error(`no video for ${kind}`);
