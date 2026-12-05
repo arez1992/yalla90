@@ -115,6 +115,8 @@ const LEAGUES = [
   ["پریمیەرلیگ", "39", "17"], ["لالیگا", "140", "8"], ["بوندسلیگا", "78", "35"], ["سێریا ئا", "135", "23"], ["لیگ ١", "61", "34"],
   ["چامپیۆنزلیگ", "2", "7"], ["یۆروپا لیگ", "3", "679"], ["کۆنفرانس لیگ", "848", "17015"],
 ];
+const BIG1 = "Real Madrid,Barcelona/Barça,Atletico Madrid/Atlético de Madrid/Atl. Madrid,Manchester United/Man Utd/Man United,Manchester City/Man City,Liverpool,Arsenal,Chelsea,Tottenham/Spurs,Bayern/Bayern München/Bayern Munich,Dortmund/Borussia Dortmund,Juventus,=Milan/AC Milan,=Inter/Internazionale/Inter Milan,Napoli,Paris Saint-Germain/PSG/Paris SG";
+const BIG2 = "Newcastle,Aston Villa,Sevilla,Real Sociedad,Villarreal,=Athletic Club/Athletic Bilbao,Real Betis/Betis,Leverkusen,RB Leipzig/Leipzig,=Roma/AS Roma,Lazio,Atalanta,Marseille,Monaco,Lyon/Lyonnais,Benfica,Porto,Sporting CP/Sporting Lisbon,Ajax,PSV,Galatasaray,Celtic";
 const DEFAULTS = { leagues: "39,140,78,135,61,2,3,848", sportapi_leagues: "17,8,35,23,34,7,679,17015", platforms: "facebook,instagram,tiktok", live_poll_minutes: "3",
   club_accounts: "fcbarcelona,realmadrid,atleticodemadrid,manchesterunited,liverpoolfc,chelseafc,arsenal,mancity,spursofficial,fcbayern,bvb09,juventus,acmilan,inter,officialsscnapoli,psg", news_feeds: "" };
 const STATUS = { queued: "لە ڕیزدایە", rendering: "دروست دەکرێت", ready: "ئامادەیە", approved: "پەسەندکراوە", publishing: "بڵاو دەکرێتەوە", published: "بڵاوکراوە", failed: "شکستی هێنا", stopped: "ڕاگیراوە", held: "پێویستی بە پشکنینە" };
@@ -588,6 +590,9 @@ function renderSettings() {
     <div><h2>پلاتفۆرمەکان</h2><div class="checks">${["facebook", "instagram", "tiktok"].map((p) => `<label><input type="checkbox" name="pl" value="${p}" ${pl.has(p) ? "checked" : ""}>${p}</label>`).join("")}</div></div>
     <div><h2>یانەکان (ئەکاونتی فەرمی ئینستاگرام)</h2><p class="hint">هەواڵ و گۆڵی یەدەک لەم ئەکاونتانەوە وەردەگیرێت.</p><div class="chips" id="clubChips"></div>
       <div class="addrow"><input type="text" id="clubName" dir="ltr" placeholder="instagram.com/… یان ناوی ئەکاونت، بۆ نموونە: alnassr"><button id="clubAdd">+ زیادکردنی یانە</button></div></div>
+    <div><h2>ڕیزبەندیی یانەکان</h2><p class="hint">گۆڵ و پێکهاتەی یاریزانان تەنها بۆ یارییە گەورەکان بڵاو دەکرێنەوە: یانەیەکی پلە ١ یاری بکات، یان دوو یانەی پلە ٢، یان یانەیەکی پلە ٢ لە چامپیۆنزلیگ. کۆتایی یاری، پێشبینی و باشترین یاریزان: تەنها ئەگەر یانەیەکی پلە ١ یان ٢ یاری بکات (چامپیۆنزلیگ هەمووی). یارییەکانی تر تەنها لە کۆکراوەی ئەنجامەکاندا دەردەکەون، و لە «ڕاگیراو» دەتوانیت دەستی بڵاوی بکەیتەوە. ناوەکان بە کۆما جیا بکەرەوە، ناوی تری هەمان یانە بە «/».</p>
+      <label style="display:block">پلە ١ (یانە گەورەکان)<textarea id="big1" dir="ltr">${esc(s.big_clubs || BIG1)}</textarea></label>
+      <label style="display:block;margin-top:6px">پلە ٢<textarea id="big2" dir="ltr">${esc(s.big_clubs2 || BIG2)}</textarea></label></div>
     <div><h2>سەرچاوەی هەواڵ (RSS)</h2><p class="hint">لینکەکان بە کۆما جیا بکەرەوە، یان بەتاڵی بهێڵەوە.</p><textarea id="feeds" dir="ltr">${esc(s.news_feeds)}</textarea></div>
     <div><h2>کات و خشتە</h2><p class="hint">هەموو کاتەکان بە کاتی بەغدایە. ${afLine()}</p>
       <div class="sched">
@@ -663,6 +668,8 @@ async function saveSettings() {
     sportapi_leagues: leagueList.filter((l) => l.sp).map((l) => l.sp).join(","),
     platforms: [...document.querySelectorAll('input[name=pl]:checked')].map((i) => i.value).join(","),
     club_accounts: clubList.join(","),
+    big_clubs: $("#big1").value.split(/\s*[,\n]\s*/).filter(Boolean).join(",") === BIG1 ? "" : $("#big1").value.split(/\s*[,\n]\s*/).filter(Boolean).join(","),
+    big_clubs2: $("#big2").value.split(/\s*[,\n]\s*/).filter(Boolean).join(",") === BIG2 ? "" : $("#big2").value.split(/\s*[,\n]\s*/).filter(Boolean).join(","),
     news_feeds: $("#feeds").value.split(/[\s,]+/).filter(Boolean).join(","),
     live_poll_minutes: String(Math.min(15, Math.max(1, Number($("#poll").value) || 3))),
     goal_source: $("#goalSrc").value,

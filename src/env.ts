@@ -23,6 +23,9 @@ export interface Env {
   BUFFER_ORG_ID: string;
   BUFFER_TIKTOK_CHANNEL_ID: string;
   CLUB_ACCOUNTS: string;
+  /** Club ranking (see clubs-rank.ts): tier 1 and tier 2 clubs, names separated by commas. Empty = the built-in lists. */
+  BIG_CLUBS?: string;
+  BIG_CLUBS2?: string;
   LIVE_POLL_MINUTES: string;
   NEWS_FEEDS: string;
   /** Schedule (dashboard "Schedule"): times are Baghdad time (TIMEZONE). */

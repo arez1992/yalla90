@@ -1,4 +1,4 @@
-import { accountFits } from "./sources/clubs";
+import { bigMatch, isChampionsLeague } from "./clubs-rank";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
@@ -494,13 +494,6 @@ async function recordMain(env: Env, postId: number, results: { platform: string;
   if (t) await recordSent(env, "main", postId, t.id ?? "");
 }
 
-/** A big match: one of the clubs whose official accounts we follow is playing. */
-function bigMatch(env: Env, m: any): boolean {
-  if (!m?.home?.name) return false;
-  const clubs = env.CLUB_ACCOUNTS.split(",").map((s) => s.trim()).filter(Boolean);
-  return [m.home.name, m.away.name].some((t: string) => clubs.some((c) => accountFits(c, t)));
-}
-
 // ---------- second TikTok account ----------
 // Chosen kinds are made a second time with another design and a fresh caption,
 // up to TIKTOK2_PER_DAY a day (default 12), 20 minutes apart.
@@ -542,7 +535,7 @@ async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: str
     // Its few daily slots go to matches people watch: the big clubs we follow, or the Champions League
     // (not simply the first matches to end).
     const dm = JSON.parse(p.data)?.match;
-    if (!TT2_TOP.has(p.kind) && !(bigMatch(env, dm) || dm?.league === "2")) return;
+    if (!TT2_TOP.has(p.kind) && !(bigMatch(env, dm) || (dm && isChampionsLeague(dm)))) return;
     const cap = dailyCap(env, "tt2");
     const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE 'tt2:%' AND status NOT IN ('failed','stopped') AND created_at > now() - interval '24 hours'").first<{ n: number }>();
     const n = r?.n ?? 0;

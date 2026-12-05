@@ -8,6 +8,7 @@ import { clubPosts } from "./sources/clubs";
 import { pickNews } from "./ai/writer";
 import { enqueue } from "./queue";
 import { fixturesForImage } from "./graphics/templates";
+import { matchRank } from "./clubs-rank";
 
 const today = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()); // YYYY-MM-DD
 
@@ -117,6 +118,8 @@ export async function resultsRoundup(env: Env) {
     const goals = ft ? (JSON.parse(ft.data).goals ?? []) : [];
     items.push({ match: m, goals });
   }
+  // Biggest matches first (club ranking), the video shows 14 at most.
+  items.sort((a, b) => matchRank(env, b.match) - matchRank(env, a.match));
   if (items.length < 3) { console.log(`results roundup: only ${items.length} finished matches, skipped`); return; }
   await enqueue(env, "results_roundup", `results_roundup:${day}`, { date: day, items: items.slice(0, 14) },
     `All results of ${day} (long video):\n` + items.map(({ match: m }) => `${m.leagueName}: ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name}`).join("\n") + COVER_NOTE);

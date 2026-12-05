@@ -34,6 +34,8 @@ export const env: Env = {
   BUFFER_ORG_ID: e.BUFFER_ORG_ID || "",
   BUFFER_TIKTOK_CHANNEL_ID: e.BUFFER_TIKTOK_CHANNEL_ID || "",
   CLUB_ACCOUNTS: e.CLUB_ACCOUNTS || "fcbarcelona,realmadrid,atleticodemadrid,manchesterunited,liverpoolfc,chelseafc,arsenal,mancity,spursofficial,fcbayern,bvb09,juventus,acmilan,inter,officialsscnapoli,psg",
+  BIG_CLUBS: e.BIG_CLUBS || "",
+  BIG_CLUBS2: e.BIG_CLUBS2 || "",
   LIVE_POLL_MINUTES: e.LIVE_POLL_MINUTES || "3",
   NEWS_FEEDS: e.NEWS_FEEDS || "",
   LEAGUES: e.LEAGUES || "39,140,78,135,61,2,3,848",

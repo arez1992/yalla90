@@ -4,6 +4,7 @@ import type { Match } from "../types";
 import { fixturesOn, lineups } from "../sources/football";
 import { getState, setState } from "../state";
 import { enqueue } from "../queue";
+import { worthPosting } from "../clubs-rank";
 import { nameScore } from "./watcher";
 
 // Per match, while the lineup is not out yet (1 API-Football request each). Both set in the dashboard's schedule.
@@ -27,6 +28,7 @@ export async function lineupsJob(env: Env) {
     if (Date.now() - (tries[row.id] ?? 0) < tryEvery(env)) continue;
     tries[row.id] = Date.now();
     const m = JSON.parse(row.json) as Match;
+    if (!worthPosting(env, "lineups", { match: m })) continue; // small match: no API calls spent on it
     const fixture = await apiFootballId(env, m);
     if (!fixture) continue;
     const ls = await lineups(env, fixture);

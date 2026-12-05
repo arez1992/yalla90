@@ -10,6 +10,8 @@ const FIELDS = {
   leagues: "LEAGUES",
   sportapi_leagues: "SPORTAPI_LEAGUES",
   club_accounts: "CLUB_ACCOUNTS",
+  big_clubs: "BIG_CLUBS",
+  big_clubs2: "BIG_CLUBS2",
   platforms: "PLATFORMS",
   live_poll_minutes: "LIVE_POLL_MINUTES",
   news_feeds: "NEWS_FEEDS",

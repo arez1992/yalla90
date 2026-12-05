@@ -3,23 +3,22 @@
 import type { Env } from "../env";
 import type { Match } from "../types";
 import { matchPlayers } from "../sources/football";
-import { accountFits } from "../sources/clubs";
+import { matchRank, worthPosting } from "../clubs-rank";
 import { enqueue } from "../queue";
 import { apiFootballId } from "./lineups";
 
 export async function potmJob(env: Env) {
   const max = Math.max(0, Number(env.POTM_PER_DAY || "4"));
-  const done = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE kind = 'potm' AND created_at > now() - interval '20 hours'").first<{ n: number }>();
+  const done = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE kind = 'potm' AND status <> 'stopped' AND created_at > now() - interval '20 hours'").first<{ n: number }>();
   let left = max - (done?.n ?? 0);
   if (left <= 0) return;
   const { results } = await env.DB.prepare(
     "SELECT m.id, m.json, m.home_goals, m.away_goals FROM matches m WHERE m.status = 'finished' AND m.kickoff > ? AND m.updated_at < now() - interval '20 minutes' AND m.updated_at > now() - interval '4 hours' AND NOT EXISTS (SELECT 1 FROM posts p WHERE p.key = 'potm:' || m.id)",
   ).bind(new Date(Date.now() - 8 * 3600e3).toISOString()).all<{ id: string; json: string; home_goals: number; away_goals: number }>();
   if (!results.length) return;
-  const clubs = env.CLUB_ACCOUNTS.split(",").map((s) => s.trim()).filter(Boolean);
   const leagueOrder = env.LEAGUES.split(",").map((s) => s.trim());
-  const rank = (m: Match) => [m.home.name, m.away.name].filter((t) => clubs.some((c) => accountFits(c, t))).length * 100 - Math.max(0, leagueOrder.indexOf(m.league));
-  const ms = results.map((r) => ({ ...(JSON.parse(r.json) as Match), id: r.id, homeGoals: r.home_goals, awayGoals: r.away_goals })).sort((a, b) => rank(b) - rank(a));
+  const rank = (m: Match) => matchRank(env, m) * 100 - Math.max(0, leagueOrder.indexOf(m.league));
+  const ms = results.map((r) => ({ ...(JSON.parse(r.json) as Match), id: r.id, homeGoals: r.home_goals, awayGoals: r.away_goals })).filter((m) => worthPosting(env, "potm", { match: m })).sort((a, b) => rank(b) - rank(a));
   for (const m of ms) {
     if (left <= 0) break;
     const fid = await apiFootballId(env, m);
