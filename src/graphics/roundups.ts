@@ -36,12 +36,12 @@ function introOutro(total: number, title: string, accent: string, sub: string, e
 // - the strongest item comes last; the video ends with a question for the comments, then FOLLOW.
 const HOOK = 3.6; // seconds
 const PROGRESS_CSS = `
-.prog{position:absolute;left:70px;right:70px;top:1668px;height:12px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden;z-index:8}
+.prog{position:absolute;left:70px;right:70px;top:1628px;height:12px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden;z-index:8}
 .prog i{display:block;height:100%;background:#7CE21A;transform-origin:left;transform:scaleX(0)}
 @keyframes prog{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
 .hook{position:absolute;left:0;right:0;top:250px;bottom:170px;text-align:center}
 .tag{display:inline-block;background:#7CE21A;color:#0A0D0A;font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:54px;padding:6px 30px;border-radius:12px;animation:pop .45s .15s cubic-bezier(.2,1.6,.4,1) both}
-.tease{position:absolute;left:60px;right:60px;bottom:40px;font-family:'Barlow Condensed';font-weight:800;font-size:60px;line-height:1.05;animation:fadeUp .4s .5s both}
+.tease{position:absolute;left:60px;right:60px;bottom:130px;font-family:'Barlow Condensed';font-weight:800;font-size:60px;line-height:1.05;animation:fadeUp .4s .5s both}
 .tease span{color:#7CE21A}
 .ask{position:absolute;left:70px;right:70px;top:430px;text-align:center}
 .ask .q{font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:132px;line-height:.92}.ask .q span{color:#7CE21A}
