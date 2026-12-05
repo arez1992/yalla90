@@ -25,7 +25,7 @@ body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;fo
 .foot .l{font-family:'Barlow Condensed';font-weight:800;font-size:46px;letter-spacing:3px}.foot .l span{color:#7CE21A}.foot .r{font-weight:600;font-size:30px;color:#C9D1C4;font-style:italic}
 .pill{background:#7CE21A;color:#0A0D0A;font-family:'Barlow Condensed';font-weight:800;font-size:44px;padding:4px 22px;border-radius:10px;display:inline-block}
 .crest{flex:none;width:84px;height:84px;border-radius:50%;border:3px solid #7CE21A;background:#151A14;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed';font-weight:800;font-size:30px;overflow:hidden}
-.crest img{width:64px;height:64px;object-fit:contain}
+.crest img{width:82%;height:82%;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.45))}
 .in{animation:fadeUp .5s both}.inR{animation:slideR .5s cubic-bezier(.2,1,.3,1) both}.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes wipe{0%{transform:scaleX(0)}45%{transform:scaleX(1);transform-origin:left}55%{transform:scaleX(1);transform-origin:right}100%{transform:scaleX(0);transform-origin:right}}
 @keyframes slam{0%{transform:scale(2.6);opacity:0}100%{transform:none;opacity:1}}
@@ -134,7 +134,7 @@ export function fixturesVideo(dateLabel: string, matches: Match[], tz: string, a
       const delay = d(t0 + 0.15 + k++ * 0.12);
       if (l.head) return `<div class="lg in" style="${delay}">${up(l.head)}</div>`;
       const m = l.m!;
-      return `<div class="row inR" style="${delay}"><div class="t r">${esc(m.home.name)}${crest(a, m.home, "width:64px;height:64px")}</div><div class="pill">${time(m.kickoff)}</div><div class="t">${crest(a, m.away, "width:64px;height:64px")}${esc(m.away.name)}</div></div>`;
+      return `<div class="row inR" style="${delay}"><div class="t r">${esc(m.home.name)}${crest(a, m.home, "width:76px;height:76px")}</div><div class="pill">${time(m.kickoff)}</div><div class="t">${crest(a, m.away, "width:76px;height:76px")}${esc(m.away.name)}</div></div>`;
     }).join("");
     const counter = pages.length > 1 ? `<div class="pg">${pi + 1}/${pages.length}</div>` : "";
     return `<div class="list" style="${pi === pages.length - 1 ? `animation:sceneIn .5s ${t0.toFixed(2)}s both` : `animation:sceneIn .5s ${t0.toFixed(2)}s both,sceneOut .45s ${(t1 - 0.45).toFixed(2)}s forwards`}">${counter}${lines}</div>`;
@@ -146,7 +146,7 @@ export function fixturesVideo(dateLabel: string, matches: Match[], tz: string, a
 .lg{font-family:'Barlow Condensed';font-weight:700;font-size:32px;letter-spacing:4px;color:#7CE21A;height:46px;line-height:46px}
 .row{display:grid;grid-template-columns:1fr 160px 1fr;align-items:center;gap:16px;background:rgba(255,255,255,.07);border-radius:14px;padding:14px 20px;min-height:64px}
 .row .pill{text-align:center;font-size:38px}.t{display:flex;align-items:center;gap:14px;font-family:'Barlow Condensed';font-weight:700;font-size:44px;line-height:1}.t.r{justify-content:flex-end;text-align:right}
-.t .crest img{width:48px;height:48px}
+.t .crest img{width:82%;height:82%}
 @keyframes sceneIn{0%{opacity:0;transform:translateX(80px)}100%{opacity:1;transform:none}}
 @keyframes sceneOut{0%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-80px)}}`, seconds);
 }
@@ -199,7 +199,7 @@ export function standingsVideo(leagueName: string, rows: StandingRow[], a: Asset
 .hd,.srow{display:grid;grid-template-columns:60px 76px 1fr 80px 90px 100px;align-items:center;gap:10px;padding:0 20px;text-align:center}
 .hd{font-size:24px;font-weight:700;letter-spacing:2px;color:#C9D1C4}.hd div:nth-child(3){text-align:left}
 .srow{background:rgba(255,255,255,.06);border-radius:12px;padding:12px 20px;font-size:34px;font-weight:600}.srow.cl{background:rgba(124,226,26,.14)}
-.srow .crest img{width:46px;height:46px}.rk{font-weight:800;color:#7CE21A;font-size:40px}.nm{text-align:left;font-weight:700;font-size:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pts{font-weight:800;font-size:44px}`, 11);
+.srow .crest img{width:82%;height:82%}.rk{font-weight:800;color:#7CE21A;font-size:40px}.nm{text-align:left;font-weight:700;font-size:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pts{font-weight:800;font-size:44px}`, 11);
 }
 
 // ---------- top scorers / assists ----------

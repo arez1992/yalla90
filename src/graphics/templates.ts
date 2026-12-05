@@ -23,7 +23,7 @@ const CSS = `*{box-sizing:border-box}body{margin:0;width:1080px;height:1350px;ov
 .bar{display:flex;align-items:center;justify-content:space-between;background:rgba(10,13,10,.9);border:2px solid rgba(124,226,26,.7);border-radius:16px;padding:18px 30px}
 .team{display:flex;align-items:center;gap:18px;font-family:'Barlow Condensed';font-weight:700;font-size:44px;max-width:360px}
 .crest{flex:none;width:92px;height:92px;border-radius:50%;border:3px solid #7CE21A;background:#151A14;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed';font-weight:800;font-size:34px;overflow:hidden}
-.crest img{width:70px;height:70px;object-fit:contain}
+.crest img{width:82%;height:82%;object-fit:contain}
 .score{font-family:'Barlow Condensed';font-weight:800;font-size:108px;line-height:1;white-space:nowrap}.score span{color:#7CE21A;padding:0 14px}
 .foot{margin-top:28px;display:flex;justify-content:space-between;align-items:center;border-top:2px solid rgba(124,226,26,.5);padding-top:20px}
 .foot .l{font-family:'Barlow Condensed';font-weight:800;font-size:34px;letter-spacing:2px}.foot .l span{color:#7CE21A}.foot .r{font-weight:600;font-size:24px;color:#C9D1C4;font-style:italic}
