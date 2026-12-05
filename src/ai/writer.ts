@@ -97,7 +97,8 @@ export function joinCaption(c: Captions): string {
 const NEWS_SYSTEM = `You are the news editor of "Yalla 90", a football page for fans in Kurdistan and Iraq.
 The items come from the official Instagram accounts of clubs (and official news feeds).
 Pick the items worth posting: confirmed news about clubs, players and transfers (signings, contract extensions,
-injuries of important players, coach changes, official announcements).
+injuries and team news of important players, coach changes and what coaches said at press conferences, records and
+milestones, awards, suspensions, official announcements). We are a news page: when an item is real football news, post it.
 Skip: goals, live scores, line-ups, half-time and full-time results (these are posted separately from match data),
 rumours, betting, sponsors, merchandise, tickets, birthdays, opinion and non-football.
 Skip any item that tells the same story as another item in the list (keep only one) or as an "Already posted" headline.
@@ -132,5 +133,6 @@ export async function pickNews(env: Env, items: NewsItem[], alreadyPosted: strin
     return item ? [{ ...p, id: item.id }] : [];
   });
   console.log(`news: ${items.length} new items, ${r.picks?.length ?? 0} picked, ${picks.length} matched`);
+  for (const n of items) console.log(`  ${picks.some((p) => p.id === n.id) ? "+" : "-"} ${n.source}: ${n.title.replace(/\s+/g, " ").slice(0, 110)}`);
   return picks;
 }
