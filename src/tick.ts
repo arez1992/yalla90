@@ -17,7 +17,8 @@ const { checkTikTok } = await import("./publish/tiktok-guard");
 // second TikTok account later never changes where the main posts go; the other one becomes the second account.
 let tiktokChecked = 0, tiktokMain = "", tiktokOther = "";
 async function syncTikTok() {
-  if (env.BUFFER_API_KEY && Date.now() - tiktokChecked > 3600e3) {
+  // Hourly; every 10 minutes while no second account is found, so a newly connected account is picked up soon.
+  if (env.BUFFER_API_KEY && Date.now() - tiktokChecked > (tiktokOther || env.TIKTOK2_CHANNEL ? 3600e3 : 600e3)) {
     tiktokChecked = Date.now();
     try {
       const list = await tiktokChannels(env);
@@ -30,6 +31,7 @@ async function syncTikTok() {
       tiktokMain = main;
       const others = list.filter((c) => c.id !== main);
       tiktokOther = others.length === 1 ? others[0].id : "";
+      if (tiktokOther) console.log(`second TikTok account found in Buffer: ${others[0].name}`);
     } catch (e) { console.warn("buffer channels:", String(e).slice(0, 200)); }
   }
   if (tiktokMain) env.BUFFER_TIKTOK_CHANNEL_ID = tiktokMain;
