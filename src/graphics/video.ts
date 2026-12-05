@@ -109,14 +109,14 @@ document.fonts.ready.then(() => { const n = document.querySelector(".name"), sp 
  * scaled into the space between them; backgrounds stay full screen.
  *   top 220 px, bottom 430 px, left 60 px, right 150 px (1080x1920), the strictest of TikTok and Instagram.
  */
-export const SAFE = { top: 220, bottom: 430, left: 60, right: 150, scale: 0.73, x: 101, y: 173 };
+export const SAFE = { top: 220, bottom: 430, left: 60, right: 150, scale: 0.82, x: 70, y: 150 };
 export function safeZone(html: string): string {
   if (!html.includes("data-video") || html.includes('data-safe')) return html;
   const css = `<style>
 .safe{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0;transform:translate(${SAFE.x}px,${SAFE.y}px) scale(${SAFE.scale})}
 .top{top:${SAFE.top}px!important;left:${SAFE.left}px!important;right:${SAFE.right}px!important}
 .top img{width:120px!important;height:120px!important}
-.foot{bottom:${SAFE.bottom}px!important;left:${SAFE.left}px!important;right:${SAFE.right}px!important;padding-top:14px!important}
+.foot{bottom:${SAFE.bottom}px!important;left:${SAFE.left}px!important;right:${SAFE.right}px!important;padding-top:14px!important}${html.includes("data-footvora") ? "" : "\nbody[data-video] .foot{display:none!important}"}
 .credit{bottom:${SAFE.bottom - 34}px!important;right:${SAFE.right}px!important;left:${SAFE.left}px!important;max-width:none!important;font-size:16px!important}
 </style>`;
   const js = `<script data-safe>(function(){var BG={bg:1,bgph:1,grade:1,bgsh:1,orb:1,bigword:1,parts:1,vig:1,grain:1,sweep:1,glow:1,rays:1,spark:1,wipe:1,flash:1,credit:1,top:1,foot:1};
