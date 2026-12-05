@@ -88,12 +88,13 @@ export function fixturesTemplate(dateLabel: string, matches: Match[], tz: string
   const byLeague = new Map<string, Match[]>();
   for (const m of matches) byLeague.set(m.leagueName, [...(byLeague.get(m.leagueName) ?? []), m]);
   const time = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
-  const fs = matches.length > 8 ? 36 : 46;
+  const lines = matches.length + byLeague.size, tight = lines > 9;
+  const fs = tight ? 34 : matches.length > 8 ? 36 : 46;
   const rows = [...byLeague].map(([lg, ms]) => `<div class="lg">${upper(lg)}</div>` + ms.map((m) =>
     `<div class="row"><div class="c" style="font-weight:700;font-size:${fs}px;text-align:right">${esc(m.home.name)}</div><div class="pill" style="text-align:center;font-size:36px">${time(m.kickoff)}</div><div class="c" style="font-weight:700;font-size:${fs}px">${esc(m.away.name)}</div></div>`).join("")).join("");
   return page(`${plainBack(a)}<div class="content">${top(a, "MATCH DAY", dateLabel)}
-<div class="c" style="margin-top:40px;font-style:italic;font-weight:900;font-size:112px;line-height:1">TODAY'S <span style="color:#7CE21A">MATCHES</span></div>
-<div style="margin-top:28px;display:flex;flex-direction:column;gap:12px">${rows}</div>
+<div class="c" style="margin-top:${tight ? 24 : 40}px;font-style:italic;font-weight:900;font-size:${tight ? 88 : 112}px;line-height:1">TODAY'S <span style="color:#7CE21A">MATCHES</span></div>
+<div style="margin-top:${tight ? 16 : 28}px;display:flex;flex-direction:column;gap:${tight ? 6 : 12}px${tight ? ";zoom:.86" : ""}">${rows}</div>
 <div style="margin-top:auto"></div>${foot}</div>`);
 }
 
