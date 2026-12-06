@@ -47,6 +47,7 @@ export interface Env {
   LINEUPS_EVERY?: string;
   RESULTS_ROUNDUP_HOUR?: string; // long video with all of the day's results
   QUIZ_HOUR?: string;
+  QUIZ2_HOUR?: string; // second daily quiz (default 12, "off" = none)
   NEWS_START_HOUR?: string; // local hour news starts (default 10)
   NEWS_VIDEOS?: string; // news videos a day (default 10; the rest are pictures)
   PLAYER_NAMES?: string; // "Full Name=Short; ..." names to show for players (see names.ts)

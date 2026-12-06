@@ -143,6 +143,10 @@ async function scheduled() {
   if (hour >= (env.TT2_QUIZ_HOUR ? Number(env.TT2_QUIZ_HOUR) : 23) && (await getState(env, "tt2_quiz")) !== today && !(await quotaUsedUp(env))) {
     if (await step("FOOTVORA quiz", () => quizJob(env, true))) await setState(env, "tt2_quiz", today);
   }
+  // Second daily quiz (default 12:00), other players than the evening one (players are not used again for 60 days).
+  if (env.QUIZ2_HOUR !== "off" && hour >= (env.QUIZ2_HOUR ? Number(env.QUIZ2_HOUR) : 12) && (await getState(env, "quiz2")) !== today && !(await quotaUsedUp(env))) {
+    if (await step("midday quiz", () => quizJob(env, false, true))) await setState(env, "quiz2", today);
+  }
   const lastNews = Number((await getState(env, "news")) ?? 0);
   if (Date.now() - lastNews >= newsEvery() - 30e3) {
     await setState(env, "news", String(Date.now()));

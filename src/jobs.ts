@@ -156,7 +156,7 @@ export async function newsRoundup(env: Env) {
  * not one used in the last 60 days. Clues first, a countdown, then the answer.
  */
 /** tt2: FOOTVORA's own quiz (other leagues and players than Yalla 90's, posted only there). */
-export async function quizJob(env: Env, tt2 = false) {
+export async function quizJob(env: Env, tt2 = false, second = false) {
   if (tt2 && (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off" || env.QUIZ_ROUNDS === "off")) return;
   const ls = leagues(env);
   if (!ls.length) return;
@@ -165,15 +165,15 @@ export async function quizJob(env: Env, tt2 = false) {
   // is only used when not enough well-known players with a good photo are found (QUIZ_ROUNDS=off: always the old one).
   if (env.QUIZ_ROUNDS !== "off") {
     const { quizRoundsData } = await import("./live/players");
-    const q = await quizRoundsData(env, { shift: tt2 ? 3 : 0 });
+    const q = await quizRoundsData(env, { shift: tt2 ? 3 : second ? 1 : 0 });
     if (q) {
-      await enqueue(env, "quiz", `${tt2 ? "tt2:" : ""}quiz:${day}`, q,
+      await enqueue(env, "quiz", `${tt2 ? "tt2:" : ""}quiz:${day}${second ? ":2" : ""}`, q,
         `QUIZ POST "Guess the player" with 3 rounds: a blurred photo gets sharper with every clue (league, nationality, age and position, this season's goals). `
         + `The answers (revealed in the video only): ${q.rounds.map((r) => `${r.player.name} (${r.team.name})`).join(", ")}. `
         + `IMPORTANT for captions: do NOT write any of these players' names or clubs in the caption or hashtags; ask people to comment how many they got (0/3 to 3/3).`);
       return;
     }
-  }  if (tt2) return; // FOOTVORA only gets the long quiz
+  }  if (tt2 || second) return; // FOOTVORA and the midday quiz: only the long quiz
 
   const n = Math.floor(Date.now() / 86400e3);
   const league = ls[n % ls.length];
