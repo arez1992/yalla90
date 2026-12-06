@@ -253,9 +253,15 @@ async function igAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
   const until = await getState(env, "ig_paused_until");
   if (until && Date.parse(until) > Date.now()) return false;
   const cap = Math.max(5, Math.min(90, Number(env.IG_PER_DAY) || 40));
-  const r = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"instagram\",\"ok\":true%'").first<{ n: number }>();
-  if (priority(env, kind, data)) return (r?.n ?? 0) < Math.max(cap + 6, 70); // tier-1 clubs: up to 70 (the API stops at 100)
-  return (r?.n ?? 0) < cap;
+  const r = await env.DB.prepare("SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = 'news')::int AS k, MAX(updated_at) AS last FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"instagram\",\"ok\":true%'").first<{ n: number; k: number; last: string | Date | null }>();
+  const n = r?.n ?? 0;
+  // Never in bursts (yesterday's block came after many posts close together): 6 minutes between Instagram posts.
+  if (r?.last && Date.now() - new Date(r.last).getTime() < 6 * 60e3) return false;
+  const hard = Math.max(cap + 6, 80); // the API stops at 100 in 24 hours
+  if (priority(env, kind, data)) return n < hard; // tier-1 clubs and the daily videos
+  // News has its own daily number (NEWS_PER_DAY), so a busy match day never pushes the news out.
+  if (kind === "news") return n < hard && (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 10);
+  return n < cap;
 }
 async function igBlocked(env: Env, results: { platform: string; ok: boolean; error?: string }[]) {
   const r = results.find((x) => x.platform === "instagram" && !x.ok && /too many actions|action is blocked|rate limit/i.test(x.error ?? ""));
@@ -296,6 +302,8 @@ async function fbAllowed(env: Env, kind = "", data?: any): Promise<boolean> {
   // Tier-1 clubs (Barcelona, Real Madrid...) and the daily videos are never held back (Facebook has no hard limit for these).
   if (priority(env, kind, data)) return true;
   const r = await fbCount(env, kind, '%"platform":"facebook","ok":true%');
+  // News has its own daily number (NEWS_PER_DAY, default 10): big match days no longer push the news out.
+  if (kind === "news") return (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 10);
   return (r?.n ?? 0) < cap;
 }
 
