@@ -69,6 +69,7 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
+      if (await tiktokSpacingWait(env, p.kind, JSON.parse(p.data), p.created_at)) continue; // stays ready, next tick
       let igWas: "ok" | "wait" | "cap" = "ok";
       const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: (igWas = await igState(env, p.kind, JSON.parse(p.data))) === "ok", videoOnly: videoOnly(p.kind, JSON.parse(p.data)) });
       const ok = results.some((r) => r.ok);
@@ -198,6 +199,7 @@ async function processPost(env: Env, p: PostRow) {
         if (ok) await dropVideo(env, p.id, videoKey);
         return;
       }
+      if (await tiktokSpacingWait(env, p.kind, data, new Date().toISOString())) { await setStatus(env, p.id, "ready", { error: "waiting for TikTok spacing (25 minutes)" }); return; }
       let igWas: "ok" | "wait" | "cap" = "ok";
       const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: (igWas = await igState(env, p.kind, data)) === "ok", videoOnly: videoOnly(p.kind, data) });
       const ok = results.some((r) => r.ok);
@@ -655,6 +657,19 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
  * ones share what is left (default 12 - 3 = 9). Goals and full time only for big clubs' matches. Videos only.
  */
 const TIKTOK_LONG = (kind: string, data: any) => videoOnly(kind, data);
+/** A TikTok-only post held back only by the 25-minute spacing waits (stays ready) instead of being stopped (6 Dec: the
+ * news roundup was lost this way, 24.8 minutes after the Juventus video). */
+async function tiktokSpacingWait(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
+  const only: string[] | undefined = data?.only;
+  if (!only || only.length !== 1 || only[0] !== "tiktok") return false;
+  if (await tiktokAllowed(env, kind, data, createdAt)) return false;
+  if ((await pausedUntil(env, "main")) || !takes(env, "tiktok", kind)) return false;
+  const long = TIKTOK_LONG(kind, data);
+  if (Date.now() - Date.parse(createdAt) > (kind === "goal" ? 30 : long ? 120 : 60) * 60e3) return false;
+  const u = await usage(env, "main");
+  return !u.spaced && u.n < dailyCap(env, "main") + (long ? 1 : 0);
+}
+
 async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
   if (await pausedUntil(env, "main")) return false;
   if (!takes(env, "tiktok", kind)) return false;
