@@ -282,7 +282,9 @@ export async function igState(env: Env, kind: string, data?: any): Promise<"ok" 
   const n = r?.n ?? 0;
   // Never in bursts (yesterday's block came after many posts close together): 6 minutes between Instagram posts.
   if (r?.last && Date.now() - new Date(r.last).getTime() < 6 * 60e3) return "wait";
-  const hard = Math.max(cap + 6, 80); // the API stops at 100 in 24 hours
+  // Too many API posts a day made Meta restrict the account (92 on 5 Dec): IG_PER_DAY is the real number, with
+  // 5 more only for the priority posts (tier-1 clubs, daily videos).
+  const hard = cap + 5;
   if (priority(env, kind, data)) return n < hard ? "ok" : "cap"; // tier-1 clubs and the daily videos
   // News has its own daily number (NEWS_PER_DAY), so a busy match day never pushes the news out.
   if (kind === "news") return n < hard && (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 20) ? "ok" : "cap";
