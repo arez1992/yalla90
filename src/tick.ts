@@ -12,6 +12,7 @@ const { potmJob } = await import("./live/potm");
 const { pollJob } = await import("./live/poll");
 const { bigMatchJob } = await import("./live/bigmatch");
 const { topicJob } = await import("./live/topic");
+const { accountPlan, takes } = await import("./plan");
 const { watchdogJob } = await import("./live/watchdog");
 const { statsJob } = await import("./stats");
 const { alert, alertsJob, weeklyReport } = await import("./alerts");
@@ -154,10 +155,11 @@ async function scheduled() {
   // FOOTVORA's own quiz and comparison: other players, other times (defaults 12:00 and 23:00).
   // FOOTVORA plan (owner, 6 Dec): 4 videos a day, all over 1 minute: 14:00 comparison, 18:00 topic of the day,
   // 23:00 the day's results, 01:00 quiz (3 questions, only the first answered).
-  if (hour >= (env.TT2_COMPARE_HOUR ? Number(env.TT2_COMPARE_HOUR) : 14) && (await getState(env, "tt2_compare")) !== today && !(await quotaUsedUp(env))) {
+  const fv = accountPlan(env).tiktok2, fvAt = (k: string) => (fv.kinds.includes(k) ? fv.hours?.[k] ?? 99 : 99);
+  if (hour >= fvAt("compare") && (await getState(env, "tt2_compare")) !== today && !(await quotaUsedUp(env))) {
     await tt2Slot("FOOTVORA comparison", "tt2_compare", `tt2:compare:${today}`, today, () => compareJob(env, true));
   }
-  if (hour >= (env.TT2_QUIZ_HOUR ? Number(env.TT2_QUIZ_HOUR) : 1) && (await getState(env, "tt2_quiz")) !== today && !(await quotaUsedUp(env))) {
+  if (hour >= fvAt("quiz") && (await getState(env, "tt2_quiz")) !== today && !(await quotaUsedUp(env))) {
     await tt2Slot("FOOTVORA quiz", "tt2_quiz", `tt2:quiz:${today}`, today, () => quizJob(env, true));
   }
   // Second daily quiz (default 12:00), other players than the evening one (players are not used again for 60 days).
@@ -165,10 +167,10 @@ async function scheduled() {
     if (await step("midday quiz", () => quizJob(env, false, true))) await setState(env, "quiz2", today);
   }
   // FOOTVORA topic of the day (default 18:00) and the day's results (default 23:00).
-  if (hour >= (env.TT2_TOPIC_HOUR ? Number(env.TT2_TOPIC_HOUR) : 18) && (await getState(env, "tt2_topic")) !== today) {
+  if (hour >= fvAt("topic") && (await getState(env, "tt2_topic")) !== today) {
     await tt2Slot("FOOTVORA topic of the day", "tt2_topic", `tt2:topic:${today}`, today, () => topicJob(env, today));
   }
-  if (hour >= (env.TT2_RESULTS_HOUR ? Number(env.TT2_RESULTS_HOUR) : 23) && (await getState(env, "tt2_results")) !== today) {
+  if (hour >= fvAt("results_roundup") && (await getState(env, "tt2_results")) !== today) {
     await tt2Slot("FOOTVORA results roundup", "tt2_results", `tt2:results_roundup:${today}`, today, () => resultsRoundup(env, true));
   }
   // Hourly self-check: what is missing on a platform is sent again while fresh; the owner hears only of what it cannot fix.

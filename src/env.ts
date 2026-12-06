@@ -62,6 +62,7 @@ export interface Env {
   PREVIEWS_PER_DAY?: string;
   POTM_PER_DAY?: string;
   TIKTOK_PER_DAY?: string;
+  ACCOUNT_PLAN?: string;        // JSON from the dashboard (src/plan.ts)
   TT2_COPIES?: string;          // "on": Yalla 90 posts are also copied to FOOTVORA (off since 6 Dec: FOOTVORA has its own 4 videos)
   TT2_TOPIC_HOUR?: string;      // FOOTVORA topic of the day (default 18)
   TT2_RESULTS_HOUR?: string;    // FOOTVORA results roundup (default 23)

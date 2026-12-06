@@ -85,7 +85,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px;border-radius:10p
 <body>
 <header>
   <div class="brand"><h1>YALLA <b>90</b> · داشبۆرد</h1><span class="state" id="state">پەیوەست دەبێت بە Neon…</span></div>
-  <nav id="nav"><a href="#posts">پۆستەکان</a><a href="#templates">تێمپلەیتەکان</a><a href="#stats">ئامار</a><a href="#learn">فێربوون</a><a href="#settings">ڕێکخستنەکان</a><a href="#keys">کلیلەکانی API</a></nav>
+  <nav id="nav"><a href="#posts">پۆستەکان</a><a href="#templates">تێمپلەیتەکان</a><a href="#stats">ئامار</a><a href="#learn">فێربوون</a><a href="#accounts">ئەکاونتەکان</a><a href="#settings">ڕێکخستنەکان</a><a href="#keys">کلیلەکانی API</a></nav>
 </header>
 <main>
   <section id="v-posts">
@@ -95,6 +95,7 @@ select{font:inherit;font-size:16px;min-height:44px;padding:8px;border-radius:10p
   <section id="v-templates" hidden><div id="tpl"></div></section>
   <section id="v-stats" hidden><div class="form" id="stats" style="max-width:1000px"></div></section>
   <section id="v-learn" hidden><div class="form" id="learn" style="max-width:900px"></div></section>
+  <section id="v-accounts" hidden><div class="form" id="accounts"></div></section>
   <section id="v-settings" hidden><div class="form" id="form"></div></section>
   <section id="v-keys" hidden><div class="form" id="keys"></div></section>
 </main>
@@ -611,8 +612,7 @@ function renderSettings() {
           const auto = others.length === 1 ? others[0] : null;
           return `<div class="hint" style="margin-top:6px"><b>ئەکاونتی دووەمی تیک تۆک</b>: یارییەکانی ڕۆژ، هەردوو کۆکراوەکە، پێشبینی، باشترین یاریزان و کۆتایی یاری، بە دیزاینێکی تر و کاپشنێکی تازە. ${ch.length < 2 ? "هێشتا تەنها یەک ئەکاونتی تیک تۆک لە Buffer هەیە: ئەکاونتی دووەم لە Buffer زیاد بکە، سیستەم خۆی دەیدۆزێتەوە (لە ماوەی یەک کاتژمێردا)." : ""}</div>
           <label>ئەکاونتی دووەم<span><select id="tt2Ch"><option value="">${auto ? "خۆکار: " + esc(auto.name) : "هیچ"}</option>${others.map((c) => `<option value="${esc(c.id)}" ${s.tiktok2_channel === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="off" ${s.tiktok2_channel === "off" ? "selected" : ""}>کوژاوە</option></select></span></label>
-          <label>ئەکاونتی دووەم، زۆرترین پۆست لە ڕۆژێکدا<span><input type="number" id="tt2Max" min="0" max="12" value="${esc(s.tiktok2_per_day || 12)}"></span></label>
-          <div class="hint">کۆی هەواڵ و کۆی ئەنجامەکان: تەنها ئەم دوو ڤیدیۆیە دەچن بۆ هەردوو ئەکاونت، هەمیشە ٤ کاتژمێر جیاواز. هیچ ڤیدیۆیەکی تری ئەکاونتی یەکەم ناچێت بۆ ئەکاونتی دووەم.</div>
+          <div class="hint">جۆری پۆست، کات و ژمارەی پۆستی هەردوو تیک تۆک لە بەشی <a href="#accounts">ئەکاونتەکان</a>.</div>
           <label>دیزاینی ئەکاونتی دووەم<span><select id="tt2Tpl"><option value="">دیزاینی FOOTVORA (بنەڕەت)</option>${templates.filter((t) => skinOf(themeOf(t))).map((t) => `<option value="${Number(t.id)}" ${String(s.tiktok2_template) === String(t.id) ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></span></label>`;
         })()}
         ${(() => {
@@ -620,7 +620,6 @@ function renderSettings() {
           const a = until("tiktok_paused_until"), b = until("tiktok2_paused_until");
           return `<div class="hint">🛡️ پاراستنی تیک تۆک: هەر ئەکاونتێک زۆرترین ١٠ پۆست لە ڕۆژێکدا، ٢٠ خولەک لە نێوان پۆستەکان، پۆستی کۆن نانێردرێت، و ئەگەر تیک تۆک پۆستێکی ڕەت کردەوە ئەکاونتەکە خۆکار ڕادەگیرێت.${a ? `<br><b class="no">تیک تۆکی یەکەم ڕاگیراوە تا ${esc(a)}</b>` : ""}${b ? `<br><b class="no">تیک تۆکی دووەم ڕاگیراوە تا ${esc(b)}</b>` : ""}</div>`;
         })()}
-        <label>تیک تۆک، زۆرترین پۆست لە ڕۆژێکدا (پرسیار، کۆکراوەکان، گۆڵی یارییە گەورەکان)<span><input type="number" id="ttMax" min="0" max="10" value="${esc(s.tiktok_per_day || 8)}"></span></label>
         <label>باشترین یاریزانی یاری، زۆرترین لە ڕۆژێکدا<span><input type="number" id="potmMax" min="0" max="10" value="${esc(s.potm_per_day ?? 4)}"></span></label>
         <label>ڤیدیۆی پرسیار (یاریزانەکە کێیە؟)، ڕۆژانە<span><input type="number" id="quizHour" min="0" max="23" value="${esc(s.quiz_hour ?? 19)}">:00</span></label>
         <label>ڤیدیۆی کۆکراوەی هەواڵەکان (~٧٠ چرکە)، ڕۆژانە<span><input type="number" id="newsRHour" min="0" max="23" value="${esc(s.news_roundup_hour ?? 14)}">:00</span></label>
@@ -683,9 +682,7 @@ async function saveSettings() {
     preview_before: String(Math.min(360, Math.max(60, Number($("#pvBefore").value) || 180))),
     previews_per_day: String(Math.min(10, Math.max(0, Number($("#pvMax").value) || 0))),
     tiktok2_channel: $("#tt2Ch").value,
-    tiktok2_per_day: String(Math.min(12, Math.max(0, Number($("#tt2Max").value) || 0))),
     tiktok2_template: $("#tt2Tpl").value,
-    tiktok_per_day: String(Math.min(10, Math.max(0, Number($("#ttMax").value) || 0))),
     potm_per_day: String(Math.min(10, Math.max(0, Number($("#potmMax").value) || 0))),
     quiz_hour: String(Math.min(23, Math.max(0, Number($("#quizHour").value) || 0))),
     news_roundup_hour: String(Math.min(23, Math.max(0, Number($("#newsRHour").value) || 0))),
@@ -705,16 +702,76 @@ function renderKeys() {
     <div><h2>زیادکردن یان گۆڕینی کلیلێک</h2><p class="hint">١. ئەم لینکە بکەرەوە: <a href="https://github.com/arez1992/yalla90/settings/secrets/actions">GitHub Secrets</a><br>٢. بۆ کلیلی نوێ: New repository secret، ناوەکە ڕێک وەک خشتەکە بنووسە.<br>٣. بۆ گۆڕین: ✏️ لە تەنیشت ناوەکە.<br>٤. بۆ سڕینەوە: 🗑. لە run‌ـی داهاتوودا کار دەکات.</p></div>`;
 }
 
+// ---------- accounts: what each account gets (settings.account_plan; read by the system: src/plan.ts) ----------
+const KIND_KU = { goal: "گۆڵ", fulltime: "کۆتایی یاری", lineups: "پێکهاتەی یاریزانان", preview: "پێشبینیی یاری", poll: "ڕاپرسی", potm: "باشترین یاریزانی یاری",
+  news: "هەواڵ", fixtures: "یارییەکانی ئەمڕۆ", standings: "ڕیزبەندی", scorers: "گۆڵکەران", assists: "پاسی گۆڵ",
+  results_roundup: "کۆکراوەی ئەنجامەکان (ڤیدیۆی درێژ)", news_roundup: "کۆکراوەی هەواڵەکان (ڤیدیۆی درێژ)", quiz: "کویز: یاریزانەکە کێیە؟",
+  compare: "بەراوردی یاریزانان", topic: "بابەتی ڕۆژ (شیکردنەوە + پرسیار)", bigmatch: "یاریی گەورەی ڕۆژ" };
+const ALL_KINDS = ["goal", "fulltime", "lineups", "preview", "poll", "potm", "news", "fixtures", "standings", "scorers", "assists", "results_roundup", "news_roundup", "quiz", "compare", "topic", "bigmatch"];
+const TT2_KINDS = ["compare", "topic", "results_roundup", "quiz"];
+const PLAN_DEFAULT = {
+  instagram: { kinds: ALL_KINDS.filter((k) => !["topic", "bigmatch"].includes(k)) },
+  facebook: { kinds: ALL_KINDS.filter((k) => !["topic", "bigmatch"].includes(k)) },
+  tiktok: { kinds: ["goal", "fulltime", "results_roundup", "news_roundup", "compare"], perDay: 12 },
+  tiktok2: { kinds: [...TT2_KINDS], perDay: 4, hours: { compare: 14, topic: 18, results_roundup: 23, quiz: 1 } },
+};
+const ACCOUNTS = [["instagram", "Yalla 90 · ئینستاگرام"], ["facebook", "Yalla 90 · فەیسبووک"], ["tiktok", "Yalla 90 · تیک تۆک"], ["tiktok2", "FOOTVORA · تیک تۆک"]];
+let acct = "instagram", planDraft = null;
+function planNow() {
+  const s = current(), p = s.account_plan || {};
+  return Object.fromEntries(Object.entries(PLAN_DEFAULT).map(([a, d]) => [a, { ...d, ...(p[a] || {}), hours: { ...(d.hours || {}), ...((p[a] || {}).hours || {}) } }]));
+}
+function renderAccounts() {
+  if (!planDraft) planDraft = planNow();
+  const s = current(), p = planDraft[acct], tt = acct === "tiktok" || acct === "tiktok2";
+  const kinds = acct === "tiktok2" ? TT2_KINDS : ALL_KINDS;
+  const hourOf = (k) => acct === "tiktok2" ? p.hours?.[k] ?? "" : { results_roundup: s.results_roundup_hour ?? 1, news_roundup: s.news_roundup_hour ?? 21, compare: s.compare_hour ?? 15, quiz: s.quiz_hour ?? 19 }[k];
+  const timed = (k) => acct === "tiktok2" || (acct === "tiktok" && ["results_roundup", "news_roundup", "compare", "quiz"].includes(k));
+  $("#accounts").innerHTML = `
+    <div><h2>ئەکاونت هەڵبژێرە</h2><div class="chips">${ACCOUNTS.map(([id, n]) => `<button class="${id === acct ? "pri" : ""}" data-acct="${id}">${n}</button>`).join(" ")}</div></div>
+    <div><h2>جۆری پۆستەکان بۆ ${esc(ACCOUNTS.find(([id]) => id === acct)[1])}</h2>
+      <p class="hint">${acct === "tiktok2" ? "FOOTVORA تەنها ڤیدیۆی خۆی دەکات، هەموو سەروو ١ خولەک. کاتی هەر ڤیدیۆیەک لێرە دیاری بکە (کاتی بەغدا)." : acct === "tiktok" ? "گۆڵ و کۆتایی یاری تەنها بۆ یارییەکانی یانە گەورەکان. ڤیدیۆ درێژەکان هەمیشە جێگایان هەیە، ئەوانی تر لە ژمارەی ماوە." : "تەنها ئەو جۆرانەی هەڵیان دەبژێریت بۆ ئەم ئەکاونتە دەچن."}</p>
+      <div class="checks" style="flex-direction:column;align-items:stretch">${kinds.map((k) => `<label style="justify-content:space-between"><span style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-kind="${k}" ${p.kinds.includes(k) ? "checked" : ""}>${esc(KIND_KU[k] || k)}</span>${timed(k) ? `<span>کاتژمێر <input type="number" min="0" max="23" data-hour="${k}" value="${esc(hourOf(k))}" style="width:64px">:00</span>` : ""}</label>`).join("")}</div></div>
+    ${tt ? `<div class="sched"><h2>ژمارەی پۆست لە ڕۆژێکدا</h2><label>زۆرترین<span><input type="number" id="perDay" min="0" max="12" value="${esc(p.perDay ?? "")}"> پۆست</span></label>${acct === "tiktok" ? `<p class="hint">کاتی ڤیدیۆ درێژەکان بۆ فەیسبووک و ئینستاگرامیش هەمان کاتە.</p>` : ""}</div>` : ""}
+    <div><p class="hint">🛡️ یاسا جێگیرەکان، هەرچی لێرە هەڵبژێریت: تیک تۆک تەنها ڤیدیۆ وەردەگرێت. FOOTVORA تەنها ڤیدیۆی سەروو ١ خولەک. ڤیدیۆ هەرگیز بە وێنە نانێردرێت.${(() => { const u = (k) => { const t = Date.parse(state[k] || ""); return t > Date.now() ? new Date(t).toLocaleString("en-GB", { timeZone: "Asia/Baghdad", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
+        const ig = u("ig_paused_until"), fv = u("tiktok2_paused_until");
+        return `${ig ? `<br><b class="no">ئینستاگرام ڕاگیراوە تا ${esc(ig)}</b>` : ""}${fv ? `<br><b class="no">FOOTVORA ڕاگیراوە تا ${esc(fv)}</b>` : ""}`; })()}</p>
+      <button class="pri" id="accSave">پاشەکەوتکردن</button> <span class="hint">لە ماوەی ١٥ خولەکدا کار دەکات.</span></div>`;
+  $("#accounts").onclick = (e) => { const b = e.target.closest("[data-acct]"); if (b) { readAccountForm(); acct = b.dataset.acct; renderAccounts(); } };
+  $("#accSave").onclick = saveAccounts;
+}
+function readAccountForm() {
+  const p = planDraft[acct];
+  p.kinds = [...document.querySelectorAll("#accounts [data-kind]")].filter((i) => i.checked).map((i) => i.dataset.kind);
+  const pd = $("#perDay"); if (pd) p.perDay = Math.min(12, Math.max(0, Number(pd.value) || 0));
+  for (const i of document.querySelectorAll("#accounts [data-hour]")) {
+    const h = Math.min(23, Math.max(0, Number(i.value) || 0));
+    if (acct === "tiktok2") { p.hours = { ...(p.hours || {}), [i.dataset.hour]: h }; }
+    else planDraft._hours = { ...(planDraft._hours || {}), [i.dataset.hour]: h };
+  }
+}
+async function saveAccounts() {
+  readAccountForm();
+  const { _hours, ...plan } = planDraft;
+  const s = { ...current(), account_plan: plan };
+  const map = { results_roundup: "results_roundup_hour", news_roundup: "news_roundup_hour", compare: "compare_hour", quiz: "quiz_hour" };
+  for (const [k, h] of Object.entries(_hours || {})) if (map[k]) s[map[k]] = String(h);
+  if (plan.tiktok2.perDay < plan.tiktok2.kinds.length) return toast("ژمارەی پۆستی FOOTVORA کەمترە لە ژمارەی ڤیدیۆ هەڵبژێردراوەکان.");
+  try { await sql(`INSERT INTO state (name, value) VALUES ('settings', ${lit(JSON.stringify(s))}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`); await loadState(); planDraft = null; renderAccounts(); toast("پاشەکەوت کرا."); }
+  catch (e) { toast("هەڵە: " + e.message); }
+}
+
 // ---------- routing ----------
 function route() {
-  const v = ["posts", "templates", "stats", "learn", "settings", "keys"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "posts";
-  for (const s of ["posts", "templates", "stats", "learn", "settings", "keys"]) $("#v-" + s).hidden = s !== v;
+  const v = ["posts", "templates", "stats", "learn", "accounts", "settings", "keys"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "posts";
+  for (const s of ["posts", "templates", "stats", "learn", "accounts", "settings", "keys"]) $("#v-" + s).hidden = s !== v;
   for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + v);
   if (v === "settings") loadTemplates().catch(() => {}).then(renderSettings);
   if (v === "templates") renderTemplates();
   if (v === "learn") renderLearn();
   if (v === "stats") renderStats();
   if (v === "keys") renderKeys();
+  if (v === "accounts") renderAccounts();
 }
 window.addEventListener("hashchange", route);
 $("#filters").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;

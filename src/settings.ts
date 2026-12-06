@@ -59,6 +59,7 @@ const FIELDS = {
   report_hour: "REPORT_HOUR",
 } as const;
 
+
 /** Which keys this run has (true/false only, never the keys), for the dashboard's API page. */
 const KEYS = ["DATABASE_URL", "API_FOOTBALL_KEY", "SPORTAPI_KEY", "GEMINI_API_KEY", "FACEBOOK_PAGE_ACCESS_TOKEN", "BUFFER_API_KEY", "OPENAI_API_KEY", "NEON_API_KEY"];
 
@@ -72,6 +73,14 @@ export async function applySettings(env: Env) {
         if (typeof v === "string" || typeof v === "number") (env as unknown as Record<string, string>)[field] = String(v).trim();
       }
       if (Array.isArray(s.league_list)) await applyLeagues(env, s, s.league_list as LeagueItem[]);
+      // Accounts page: one JSON for what each account gets; the TikTok numbers and FOOTVORA hours come from it.
+      if (s.account_plan && typeof s.account_plan === "object") {
+        env.ACCOUNT_PLAN = JSON.stringify(s.account_plan);
+        const { accountPlan } = await import("./plan");
+        const p = accountPlan(env);
+        if (p.tiktok.perDay !== undefined) env.TIKTOK_PER_DAY = String(p.tiktok.perDay);
+        if (p.tiktok2.perDay !== undefined) env.TIKTOK2_PER_DAY = String(p.tiktok2.perDay);
+      }
     } catch (e) { console.warn("settings ignored:", String(e)); }
   }
   const keys = Object.fromEntries(KEYS.map((k) => [k, Boolean(process.env[k])]));

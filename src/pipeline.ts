@@ -24,6 +24,7 @@ import { checkImage } from "./ai/designer";
 import { englishCaption, joinCaption, writeCaptions } from "./ai/writer";
 import { publish, publishTikTok2, metaUsage, metaUsageAt } from "./publish/social";
 import { enqueue } from "./queue";
+import { takes, accountPlan } from "./plan";
 import { dailyCap, pausedUntil, recordSent, usage } from "./publish/tiktok-guard";
 import type { PostKind } from "./types";
 
@@ -93,6 +94,7 @@ async function setStatus(env: Env, id: number, status: string, extra: Record<str
 async function processPost(env: Env, p: PostRow) {
   const tt2 = p.key.startsWith("tt2:");
   // Second TikTok account: 20 minutes between its posts; try again a little later.
+  if (tt2 && !takes(env, "tiktok2", p.kind)) { await setStatus(env, p.id, "stopped", { error: "FOOTVORA: this kind is not chosen for FOOTVORA (dashboard, Accounts)" }); return; }
   if (tt2) {
     const gate = await tt2Gate(env, p.publish_at);
     if (gate === "later") { await env.DB.prepare("UPDATE posts SET publish_at = now() + interval '10 minutes' WHERE id = ? AND status = 'queued'").bind(p.id).run(); return; }
@@ -276,6 +278,7 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
  */
 /** Instagram now? "ok"; "wait" = paused by Meta or too soon after the last post (try again later); "cap" = the day's number is used. */
 export async function igState(env: Env, kind: string, data?: any): Promise<"ok" | "wait" | "cap"> {
+  if (!takes(env, "instagram", kind)) return "cap"; // not chosen for Instagram (dashboard, Accounts)
   const until = await getState(env, "ig_paused_until");
   if (until && Date.parse(until) > Date.now()) return "wait";
   // Meta's hourly budget for the app nearly used (seen on the last answer, under 20 minutes ago): wait instead of failing.
@@ -368,6 +371,7 @@ function priority(env: Env, kind: string, data: any): boolean {
   return FB_ALWAYS.has(kind) || (Boolean(data?.match?.home?.name) && matchRank(env, data.match) >= 20);
 }
 async function fbAllowed(env: Env, kind = "", data?: any): Promise<boolean> {
+  if (!takes(env, "facebook", kind)) return false; // not chosen for Facebook (dashboard, Accounts)
   const cap = Math.max(10, Math.min(80, Number(env.FB_PER_DAY) || 40));
   // Tier-1 clubs (Barcelona, Real Madrid...) and the daily videos are never held back (Facebook has no hard limit for these).
   if (priority(env, kind, data)) return true;
@@ -646,27 +650,30 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
 // the daily quiz, the two long roundups (results, news) and goals of big matches (a club we follow plays),
 // at most TIKTOK_PER_DAY a day (default 8), 1 hour apart. 3 places a day are kept for the quiz and the roundups.
 /**
- * Yalla 90 TikTok (owner's plan, 6 Dec): only goals and full time of the big clubs' matches (up to 9 a day) and
- * 3 long videos a day: the results roundup, the news roundup and the player comparison. Nothing else.
+ * Yalla 90 TikTok: the kinds chosen in the dashboard (Accounts; default: goals and full time of the big clubs' matches,
+ * results roundup, news roundup, comparison) and its number per day. Long videos always get their place; the short
+ * ones share what is left (default 12 - 3 = 9). Goals and full time only for big clubs' matches. Videos only.
  */
-const TIKTOK_ALWAYS = new Set(["compare", "results_roundup", "news_roundup"]);
-const TIKTOK_SHORT = Number(process.env.TIKTOK_SHORT_PER_DAY) || 9;
+const TIKTOK_LONG = (kind: string, data: any) => videoOnly(kind, data);
 async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
   if (await pausedUntil(env, "main")) return false;
-  const short = (kind === "goal" || kind === "fulltime") && Boolean(data?.match) && matchRank(env, data.match) >= 20;
-  if (!TIKTOK_ALWAYS.has(kind) && !short) return false;
-  // Never a backlog of old posts: a goal only while fresh (30 minutes), full time 1 hour, the long videos 2 hours.
-  if (Date.now() - Date.parse(createdAt) > (kind === "goal" ? 30 : kind === "fulltime" ? 60 : 120) * 60e3) return false;
+  if (!takes(env, "tiktok", kind)) return false;
+  const long = TIKTOK_LONG(kind, data);
+  if ((kind === "goal" || kind === "fulltime") && !(data?.match && matchRank(env, data.match) >= 20)) return false;
+  // Never a backlog of old posts: a goal only while fresh (30 minutes), other short posts 1 hour, the long videos 2 hours.
+  if (Date.now() - Date.parse(createdAt) > (kind === "goal" ? 30 : long ? 120 : 60) * 60e3) return false;
   const u = await usage(env, "main");
   if (!u.spaced) return false;
-  if (short) return u.short < TIKTOK_SHORT && u.n < dailyCap(env, "main");
-  return u.n < dailyCap(env, "main") + 1; // a long video always gets its place
+  const cap = dailyCap(env, "main");
+  if (long) return u.n < cap + 1; // a long video always gets its place
+  const longChosen = accountPlan(env).tiktok.kinds.filter((k) => TIKTOK_LONG(k, k === "quiz" ? { rounds: [1] } : {})).length;
+  return u.short < Math.max(0, cap - longChosen) && u.n < cap;
 }
 
 /** The quiz and the roundups always go to TikTok: when TikTok was skipped only because a post went out there a few
  * minutes before (1-hour rule), a TikTok-only copy is queued for 65 minutes later instead of losing it. */
 async function tiktokLater(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string }[]) {
-  if (!TIKTOK_ALWAYS.has(p.kind) || p.key.startsWith("tt2:") || results.some((r) => r.platform === "tiktok")) return;
+  if (!takes(env, "tiktok", p.kind) || !TIKTOK_LONG(p.kind, JSON.parse(p.data)) || p.key.startsWith("tt2:") || results.some((r) => r.platform === "tiktok")) return;
   const data = JSON.parse(p.data);
   if (data.only || !env.PLATFORMS.split(",").map((x) => x.trim()).includes("tiktok") || (await pausedUntil(env, "main"))) return;
   if ((await usage(env, "main")).n >= dailyCap(env, "main")) return;

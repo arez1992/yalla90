@@ -6,6 +6,7 @@ import { getState, setState } from "../state";
 import { enqueue } from "../queue";
 import { alert } from "../alerts";
 import { stillFresh } from "../pipeline";
+import { accountPlan, takes } from "../plan";
 
 interface Row { id: number; key: string; kind: string; data: string; context: string; status: string; results: string | null; error: string | null; created_at: string }
 
@@ -46,7 +47,7 @@ export async function watchdogJob(env: Env, today: string, hour: number) {
 
   // 1b. Yalla 90 TikTok's 3 long videos of the day (results roundup, news roundup, comparison): on TikTok, or a
   //     TikTok-only copy (sent within its daily number; 25 minutes between TikTok posts).
-  for (const key of [`results_roundup:${today}`, `news_roundup:${today}`, `compare:${today}`]) {
+  for (const key of [`results_roundup:${today}`, `news_roundup:${today}`, `compare:${today}`].filter((k) => takes(env, "tiktok", k.split(":")[0]))) {
     const r = await env.DB.prepare("SELECT id, kind, data, context, status, results, created_at::text AS created_at FROM posts WHERE key = ?").bind(key).first<Row>();
     if (!r || r.status !== "published" || (r.results ?? "").includes('"platform":"tiktok","ok":true')) continue;
     if (Date.now() - Date.parse(r.created_at) > 8 * 3600e3) continue;
@@ -60,6 +61,7 @@ export async function watchdogJob(env: Env, today: string, hour: number) {
   // 2. The daily videos: made and sent? (Each job is tried again every cycle until it works; here a failed post
   //    gets one more go, and a missing one is reported.)
   const h = (v: string | undefined, d: number) => (v ? Number(v) : d);
+  const fv = accountPlan(env).tiktok2;
   const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86400e3).toISOString().slice(0, 10);
   const plan: [string, number, string][] = [
     [`quiz:${today}:2`, h(env.QUIZ2_HOUR === "off" ? "99" : env.QUIZ2_HOUR, 12), "midday quiz"],
@@ -67,10 +69,12 @@ export async function watchdogJob(env: Env, today: string, hour: number) {
     [`quiz:${today}`, h(env.QUIZ_HOUR, 19), "evening quiz"],
     [`news_roundup:${today}`, h(env.NEWS_ROUNDUP_HOUR, 14), "news roundup"],
     // FOOTVORA's 4 daily videos (owner's plan, 6 Dec).
-    [`tt2:compare:${today}`, h(env.TT2_COMPARE_HOUR, 14), "FOOTVORA comparison"],
-    [`tt2:topic:${today}`, h(env.TT2_TOPIC_HOUR, 18), "FOOTVORA topic of the day"],
-    [`tt2:results_roundup:${yesterday}`, -1, "FOOTVORA results roundup (last night)"], // checked from 01:00
-    [`tt2:quiz:${today}`, h(env.TT2_QUIZ_HOUR, 1), "FOOTVORA quiz"],
+    // FOOTVORA's own videos, at the hours chosen in the dashboard (Accounts).
+    ...(fv.kinds.includes("compare") ? [[`tt2:compare:${today}`, fv.hours?.compare ?? 14, "FOOTVORA comparison"] as [string, number, string]] : []),
+    ...(fv.kinds.includes("topic") ? [[`tt2:topic:${today}`, fv.hours?.topic ?? 18, "FOOTVORA topic of the day"] as [string, number, string]] : []),
+    ...(fv.kinds.includes("results_roundup") && (fv.hours?.results_roundup ?? 23) >= 22 ? [[`tt2:results_roundup:${yesterday}`, -1, "FOOTVORA results roundup (last night)"] as [string, number, string]] : []),
+    ...(fv.kinds.includes("results_roundup") && (fv.hours?.results_roundup ?? 23) < 22 ? [[`tt2:results_roundup:${today}`, fv.hours?.results_roundup ?? 23, "FOOTVORA results roundup"] as [string, number, string]] : []),
+    ...(fv.kinds.includes("quiz") ? [[`tt2:quiz:${today}`, fv.hours?.quiz ?? 1, "FOOTVORA quiz"] as [string, number, string]] : []),
   ];
   const retried = new Set(((await getState(env, "watchdog_retried")) ?? "").split(",").filter(Boolean));
   const tt2Paused = Date.parse((await getState(env, "tiktok2_paused_until")) ?? "") > Date.now();
