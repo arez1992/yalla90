@@ -216,6 +216,8 @@ async function cycle(full: boolean): Promise<{ live: boolean; soon: boolean }> {
   // A run that was killed half way leaves posts in 'rendering': give them another go.
   await env.DB.prepare("UPDATE posts SET status = 'queued', updated_at = now() WHERE status = 'rendering' AND updated_at < now() - interval '20 minutes' AND attempts < 3").run();
   await requests();
+  // Before the clock jobs: FOOTVORA's jobs need the second TikTok channel (found in Buffer), also in a fresh run.
+  await syncTikTok();
   if (full) await scheduled();
   const live = (await activeMatchCount(env)) > 0;
   if (live) {
@@ -229,7 +231,6 @@ async function cycle(full: boolean): Promise<{ live: boolean; soon: boolean }> {
   // Lineups: about an hour before kick-off.
   const soon = (await matchesNeedingLineups(env)).length > 0;
   if (soon && !(await quotaUsedUp(env))) await step("lineups", () => lineupsJob(env));
-  await syncTikTok();
   if (env.BUFFER_API_KEY) await step("tiktok check", () => checkTikTok(env));
   await step("queue", () => processQueue(env));
   return { live, soon };
