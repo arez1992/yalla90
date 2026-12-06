@@ -4,6 +4,7 @@
 import type { Env } from "../env";
 import type { LeaderRow, Lineup, Match, MatchEvent, MatchStatus, StandingRow, Team } from "../types";
 import { getState, setState } from "../state";
+import { commonName } from "../names";
 
 const BASE = "https://v3.football.api-sports.io";
 
@@ -86,12 +87,14 @@ export async function findLeague(env: Env, name: string): Promise<{ id: string; 
 /** Starting elevens (published about an hour before kick-off; empty until then). */
 export async function lineups(env: Env, fixtureId: string): Promise<Lineup[]> {
   const rows = await get(env, "/fixtures/lineups", { fixture: fixtureId });
-  return rows.map((r) => ({
+  const out: Lineup[] = rows.map((r) => ({
     team: team(r.team),
     formation: r.formation ?? undefined,
     coach: r.coach?.name ?? undefined,
     players: (r.startXI ?? []).map((x: any) => ({ name: x.player?.name ?? "", number: x.player?.number ?? undefined, pos: x.player?.pos ?? undefined, grid: x.player?.grid ?? undefined })),
   }));
+  for (const l of out) for (const p of l.players) p.name = await commonName(env, p.name);
+  return out;
 }
 
 export async function liveMatches(env: Env): Promise<Match[]> {
@@ -108,7 +111,13 @@ export async function matchById(env: Env, id: string): Promise<Match | null> {
 
 export async function matchEvents(env: Env, m: Match): Promise<MatchEvent[]> {
   const rows = m.rawEvents ?? await get(env, "/fixtures/events", { fixture: m.id });
-  return rows.map((r) => mapEvent(m, r)).filter((e): e is MatchEvent => e !== null);
+  const evs = rows.map((r) => mapEvent(m, r)).filter((e): e is MatchEvent => e !== null);
+  // Names as fans know them ("Gavi", not "Pablo Martín Páez Gavira").
+  for (const e of evs as any[]) {
+    if (e.player?.name) e.player.name = await commonName(env, e.player.name);
+    if (e.assist?.name) e.assist.name = await commonName(env, e.assist.name);
+  }
+  return evs;
 }
 
 export async function standings(env: Env, league: string): Promise<{ leagueName: string; rows: StandingRow[] }> {
@@ -197,7 +206,7 @@ export async function matchPlayers(env: Env, fixtureId: string): Promise<RatedPl
       const rating = Number(s.games?.rating);
       if (!rating) continue;
       out.push({
-        player: { id: String(p.player?.id ?? ""), name: p.player?.name ?? "", photo: p.player?.photo }, team: team(t.team), rating,
+        player: { id: String(p.player?.id ?? ""), name: await commonName(env, p.player?.name ?? ""), photo: p.player?.photo }, team: team(t.team), rating,
         minutes: Number(s.games?.minutes ?? 0), position: String(s.games?.position ?? ""),
         goals: Number(s.goals?.total ?? 0), assists: Number(s.goals?.assists ?? 0), shots: Number(s.shots?.on ?? 0),
         keyPasses: Number(s.passes?.key ?? 0), dribbles: Number(s.dribbles?.success ?? 0), tackles: Number(s.tackles?.total ?? 0), saves: Number(s.goals?.saves ?? 0),

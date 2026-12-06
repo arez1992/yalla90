@@ -36,6 +36,7 @@ const FIELDS = {
   results_roundup_hour: "RESULTS_ROUNDUP_HOUR",
   news_roundup_hour: "NEWS_ROUNDUP_HOUR",
   quiz_hour: "QUIZ_HOUR",
+  player_names: "PLAYER_NAMES",
   quiz_rounds: "QUIZ_ROUNDS",
   compare: "COMPARE",
   compare_hour: "COMPARE_HOUR",

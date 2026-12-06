@@ -47,6 +47,7 @@ export interface Env {
   LINEUPS_EVERY?: string;
   RESULTS_ROUNDUP_HOUR?: string; // long video with all of the day's results
   QUIZ_HOUR?: string;
+  PLAYER_NAMES?: string; // "Full Name=Short; ..." names to show for players (see names.ts)
   QUIZ_ROUNDS?: string; // "off": the old one-player quiz
   COMPARE?: string; // "off": no daily player comparison
   COMPARE_HOUR?: string; // default 15
