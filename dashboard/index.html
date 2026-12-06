@@ -775,7 +775,7 @@ function route() {
   if (v === "learn") renderLearn();
   if (v === "stats") renderStats();
   if (v === "keys") renderKeys();
-  if (v === "accounts") renderAccounts();
+  if (v === "accounts") { planDraft = null; renderAccounts(); } // always from the saved settings (not a draft made before they loaded)
 }
 window.addEventListener("hashchange", route);
 $("#filters").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
