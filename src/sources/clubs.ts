@@ -1,4 +1,4 @@
-// Watches official club Instagram accounts through Meta's Business Discovery API
+// Watches Instagram accounts (official clubs, plus news accounts such as @fabriziorom and @transfermarkt_official) through Meta's Business Discovery API
 // Only captions and links are read; photos are never reused.
 import type { Env } from "../env";
 import type { NewsItem } from "../types";
@@ -19,7 +19,7 @@ export async function clubPosts(env: Env, teams?: string[]): Promise<NewsItem[]>
         if (!m.caption) continue;
         // Only fairly recent posts (last 3 hours).
         if (Date.now() - Date.parse(m.timestamp) > 3 * 3600e3) continue;
-        out.push({ id: `ig:${m.id}`, source: `@${user} (official Instagram)`, title: m.caption.split("\n")[0].slice(0, 200), summary: m.caption.slice(0, 1000), url: m.permalink, publishedAt: m.timestamp });
+        out.push({ id: `ig:${m.id}`, source: `@${user} (Instagram)`, title: m.caption.split("\n")[0].slice(0, 200), summary: m.caption.slice(0, 1000), url: m.permalink, publishedAt: m.timestamp });
       }
     } catch (e) {
       console.warn("club account failed", user, e);
