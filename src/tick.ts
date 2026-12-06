@@ -17,7 +17,7 @@ const { watchdogJob } = await import("./live/watchdog");
 const { statsJob } = await import("./stats");
 const { alert, alertsJob, weeklyReport } = await import("./alerts");
 const { tiktokChannels } = await import("./publish/buffer");
-const { checkTikTok } = await import("./publish/tiktok-guard");
+const { checkTikTok, pausedUntil } = await import("./publish/tiktok-guard");
 
 // TikTok channels in Buffer (checked hourly). The account in use now is remembered as the main one, so adding a
 // second TikTok account later never changes where the main posts go; the other one becomes the second account.
@@ -155,7 +155,9 @@ async function scheduled() {
   // FOOTVORA's own quiz and comparison: other players, other times (defaults 12:00 and 23:00).
   // FOOTVORA plan (owner, 6 Dec): 4 videos a day, all over 1 minute: 14:00 comparison, 18:00 topic of the day,
   // 23:00 the day's results, 01:00 quiz (3 questions, only the first answered).
-  const fv = accountPlan(env).tiktok2, fvAt = (k: string) => (fv.kinds.includes(k) ? fv.hours?.[k] ?? 99 : 99);
+  // While FOOTVORA is paused (owner: until Wed 9 Dec 9 AM) its videos are not even made.
+  const fvPaused = (await pausedUntil(env, "tt2")) > 0;
+  const fv = accountPlan(env).tiktok2, fvAt = (k: string) => (!fvPaused && fv.kinds.includes(k) ? fv.hours?.[k] ?? 99 : 99);
   if (hour >= fvAt("compare") && (await getState(env, "tt2_compare")) !== today && !(await quotaUsedUp(env))) {
     await tt2Slot("FOOTVORA comparison", "tt2_compare", `tt2:compare:${today}`, today, () => compareJob(env, true));
   }
