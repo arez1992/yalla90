@@ -26,18 +26,25 @@ const byFame = (env: Env) => (x: LeaderRow, y: LeaderRow) => clubTier(env, y.tea
 export async function quizRoundsData(env: Env, opts: { league?: string; mark?: boolean } = {}): Promise<QuizRoundsData | null> {
   const ls = domestic(env);
   if (!ls.length) return null;
-  const league = opts.league ?? ls[dayNo() % ls.length];
-  const sc = await topScorers(env, league);
+  // Well-known players only (tier-1 clubs), from up to 3 leagues (1 request each), so people can really guess them.
+  const n = dayNo();
+  const order = opts.league ? [opts.league] : [0, 1, 2].map((k) => ls[(n + k * 2) % ls.length]).filter((l, i, all) => all.indexOf(l) === i);
   const u = await used(env, "quiz_used");
-  const pool = sc.rows.slice(0, 20).filter((r) => r.info?.nationality && fresh(u, r.player.id ?? r.player.name, 60)).sort(byFame(env));
   const rounds: QuizRoundsData["rounds"] = [];
-  for (const r of pool) {
+  for (const league of order) {
     if (rounds.length >= 3) break;
-    // Only players with a good photo: the blurred photo is the game.
-    if (!(await playerPhotoCredit(env, r.player, r.team.name).catch(() => undefined))) continue;
-    rounds.push({ player: r.player, team: r.team, leagueName: sc.leagueName, info: r.info! });
+    const sc = await topScorers(env, league);
+    const pool = sc.rows.slice(0, 20).filter((r) => r.info?.nationality && clubTier(env, r.team.name) === 2 && fresh(u, r.player.id ?? r.player.name, 60)).sort(byFame(env));
+    let fromThis = 0;
+    for (const r of pool) {
+      // At most 2 from one league, so the "league" clue helps; only players with a good photo (the photo is the game).
+      if (rounds.length >= 3 || fromThis >= 2) break;
+      if (!(await playerPhotoCredit(env, r.player, r.team.name).catch(() => undefined))) continue;
+      rounds.push({ player: r.player, team: r.team, leagueName: sc.leagueName, info: r.info! });
+      fromThis++;
+    }
   }
-  if (rounds.length < 3) { console.log(`quiz rounds: only ${rounds.length} players with a photo in league ${league}`); return null; }
+  if (rounds.length < 3) { console.log(`quiz rounds: only ${rounds.length} well-known players with a photo`); return null; }
   // Easiest last: the most famous player is the final round.
   rounds.reverse();
   if (opts.mark !== false) {

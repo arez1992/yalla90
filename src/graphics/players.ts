@@ -114,17 +114,17 @@ export function quizRoundsVideo(q: QuizRoundsData, a: Assets, still = false): Vi
 .chal{text-align:center;margin-top:90px;font-weight:900;font-style:italic;font-size:84px}.chal span{color:#7CE21A}
 .rnd{display:flex;align-items:center;justify-content:space-between;padding:0 70px}.rnd .pill{font-size:52px}
 .dots{display:flex;gap:16px}.dots i{width:30px;height:30px;border-radius:50%;border:4px solid #7CE21A}.dots i.d{background:#7CE21A}.dots i.n{background:#7CE21A;box-shadow:0 0 0 8px rgba(124,226,26,.3)}
-.qframe{position:absolute;left:150px;right:150px;top:110px;height:860px;border-radius:34px;border:6px solid #7CE21A;overflow:hidden;box-shadow:0 0 80px rgba(124,226,26,.35)}
+.qframe{position:absolute;left:130px;right:130px;top:110px;height:960px;border-radius:34px;border:6px solid #7CE21A;overflow:hidden;box-shadow:0 0 80px rgba(124,226,26,.35)}
 .qph{inset:0}.qph:after{background:linear-gradient(180deg,transparent 70%,rgba(10,13,10,.6))}
 .qm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:460px;color:#7CE21A;text-shadow:0 0 60px rgba(0,0,0,.7);z-index:3}
 .fl{position:absolute;inset:0;background:#fff;z-index:4}
-.cd{position:absolute;right:110px;top:700px;width:220px;height:220px;z-index:5}
+.cd{position:absolute;right:90px;top:800px;width:220px;height:220px;z-index:5}
 .cd b{position:absolute;inset:0;border-radius:50%;background:#7CE21A;color:#0A0D0A;font-size:170px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .cd svg{position:absolute;inset:-14px;width:248px;height:248px;transform:rotate(-90deg)}.cd circle{fill:none;stroke:#fff;stroke-width:10;stroke-dasharray:578;stroke-linecap:round}
-.clues{position:absolute;left:70px;right:70px;top:1010px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.clues{position:absolute;left:70px;right:70px;top:1110px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .clue{background:rgba(21,26,20,.92);border-left:10px solid #7CE21A;border-radius:16px;padding:16px 24px;min-height:150px}
 .clue .k{font-weight:800;font-size:30px;letter-spacing:3px;color:#7CE21A}.clue .v{font-weight:700;font-size:44px;line-height:1.08;margin-top:6px}
-.ans{position:absolute;left:70px;right:70px;top:1010px;text-align:center}
+.ans{position:absolute;left:70px;right:70px;top:1110px;text-align:center}
 .ans .lbl{font-weight:800;font-size:56px;letter-spacing:6px;color:#7CE21A}.ans .nm{font-weight:900;font-style:italic;font-size:128px;line-height:.92;margin-top:6px}
 .ans .tm{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:30px;font-weight:700;font-size:48px}
 .row3{display:flex;justify-content:center;gap:30px;margin-top:80px}.th2{position:relative;width:290px;height:370px;border-radius:24px;border:4px solid #7CE21A}
@@ -165,7 +165,7 @@ export function compareVideo(d: CompareData, a: Assets, still = false): VideoPag
 
   // 1. Hook: the two of them, face to face.
   scenes.push({ len: 6, html: `<div class="big" style="font-size:120px;${at("slamIn", 0.6, 0.1)}">WHO'S <span>BETTER?</span></div>
-<div class="sub" style="margin-top:10px">This season · all competitions</div>
+<div class="sub" style="margin-top:10px">This season · club competitions</div>
 <div class="duo"><div class="ph hl" style="${at("fromL", 0.6, 0.3)}">${img(pa, "animation:kb 6s 0s linear both")}</div><div class="ph hr" style="${at("fromR", 0.6, 0.3)}">${img(pb, "animation:kb 6s 0s linear both")}</div>
 <div class="vsb c" style="${at("slamIn", 0.5, 0.9)}">VS</div>
 <div class="hn l c" style="${at("rise", 0.5, 1.1)}">${up(lastName(A.player.name))}</div><div class="hn r c" style="${at("rise", 0.5, 1.25)}">${up(lastName(B.player.name))}</div></div>` });

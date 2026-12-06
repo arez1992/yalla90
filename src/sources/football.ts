@@ -290,11 +290,14 @@ export async function playerSeason(env: Env, id: string): Promise<PlayerSeason |
   const rows = await get(env, "/players", { id, season: currentSeason() });
   const r = rows[0];
   if (!r?.statistics?.length) return null;
-  const st: any[] = r.statistics;
   const n = (v: unknown) => Number(v ?? 0) || 0;
+  // Club football only: no national team (a summer World Cup is in the same "season"), no friendlies.
+  const club = (r.statistics as any[]).filter((s) => !s.team?.national && !/friendl|nations|world cup|euro\b|copa am|qualif|africa cup|asian cup/i.test(`${s.league?.name ?? ""} ${s.league?.country ?? ""}`) && s.league?.country !== "World" || /champions league|europa|conference|club world/i.test(s.league?.name ?? ""));
+  // The club (and league) where he played most minutes this season; only that club's competitions are added up.
+  const main = [...club].sort((x, y) => n(y.games?.minutes) - n(x.games?.minutes))[0];
+  if (!main) return null;
+  const st = club.filter((s) => s.team?.id === main.team?.id);
   const sum = (f: (s: any) => unknown) => st.reduce((t, s) => t + n(f(s)), 0);
-  // The club (and league) where he played most minutes this season.
-  const main = [...st].sort((x, y) => n(y.games?.minutes) - n(x.games?.minutes))[0];
   const minutes = sum((s) => s.games?.minutes);
   const rated = st.filter((s) => n(s.games?.rating) > 0 && n(s.games?.minutes) > 0);
   const rm = rated.reduce((t, s) => t + n(s.games?.minutes), 0);
