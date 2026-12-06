@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write   # video links for TikTok (release "media")
   actions: write
 
 jobs:
@@ -29,6 +29,7 @@ jobs:
         run: npm run tick
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
           API_FOOTBALL_PROXY: ${{ secrets.API_FOOTBALL_PROXY }}
           PROXY_SECRET: ${{ secrets.PROXY_SECRET }}

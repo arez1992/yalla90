@@ -209,8 +209,41 @@ export async function publishTikTok2(env: Env, video: Buffer, caption: string): 
   }
 }
 
-/** Uploads the video to the Facebook Page unpublished (not shown on the Page), only to get a public link for Buffer. */
+/**
+ * A public link to the video for Buffer (TikTok). First a GitHub release file of this (public) repository, so TikTok
+ * no longer depends on Facebook (on 6 Dec Facebook limited the Page's uploads and every TikTok video failed with it);
+ * Facebook (unpublished upload) only when GitHub is not available.
+ */
 async function hostVideo(env: Env, video: Buffer): Promise<string> {
+  try { return await hostOnGitHub(video); }
+  catch (e) { console.warn("video link on GitHub failed, trying Facebook:", String(e).slice(0, 200)); }
+  return hostOnFacebook(env, video);
+}
+
+const GH = "https://api.github.com";
+async function hostOnGitHub(video: Buffer): Promise<string> {
+  const token = process.env.GITHUB_TOKEN, repo = process.env.GITHUB_REPOSITORY;
+  if (!token || !repo) throw new Error("no GitHub token");
+  const h = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  let rel = await fetch(`${GH}/repos/${repo}/releases/tags/media`, { headers: h });
+  if (rel.status === 404) {
+    rel = await fetch(`${GH}/repos/${repo}/releases`, { method: "POST", headers: h, body: JSON.stringify({ tag_name: "media", name: "media (videos for TikTok, deleted after 2 days)", body: "Files used only as links for Buffer/TikTok.", prerelease: true }) });
+  }
+  if (!rel.ok) throw new Error(`release: ${rel.status} ${(await rel.text()).slice(0, 150)}`);
+  const r = (await rel.json()) as { id: number; assets?: { id: number; created_at: string }[] };
+  // Old files away (2 days), so the release stays small.
+  for (const a of (r.assets ?? []).filter((a) => Date.now() - Date.parse(a.created_at) > 2 * 86400e3).slice(0, 10))
+    await fetch(`${GH}/repos/${repo}/releases/assets/${a.id}`, { method: "DELETE", headers: h }).catch(() => {});
+  const name = `v-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`;
+  const up = await fetch(`https://uploads.github.com/repos/${repo}/releases/${r.id}/assets?name=${name}`, {
+    method: "POST", headers: { ...h, "Content-Type": "video/mp4" }, body: new Uint8Array(video),
+  });
+  if (!up.ok) throw new Error(`upload: ${up.status} ${(await up.text()).slice(0, 150)}`);
+  return ((await up.json()) as { browser_download_url: string }).browser_download_url;
+}
+
+/** Uploads the video to the Facebook Page unpublished (not shown on the Page), only to get a public link for Buffer. */
+async function hostOnFacebook(env: Env, video: Buffer): Promise<string> {
   const form = new FormData();
   form.append("source", new Blob([new Uint8Array(video)], { type: "video/mp4" }), "video.mp4");
   form.append("published", "false");
