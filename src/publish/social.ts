@@ -97,8 +97,8 @@ async function instagramReel(env: Env, video: Buffer, caption: string): Promise<
     body: new Uint8Array(video),
   });
   if (!up.ok) throw new Error(`Instagram reel upload: ${up.status} ${(await up.text()).slice(0, 200)}`);
-  for (let i = 0; i < 30; i++) { // up to 2.5 minutes
-    await sleep(5000);
+  for (let i = 0; i < 20; i++) { // up to 3 minutes; not too many calls (Meta counts every call against the app's hourly limit)
+    await sleep(9000);
     const s = await graph(env, `/${c.id}`, { fields: "status_code,status" }, "GET");
     if (s.status_code === "FINISHED") return (await graph(env, `/${ig}/media_publish`, { creation_id: c.id })).id;
     if (s.status_code === "ERROR" || s.status_code === "EXPIRED") throw new Error(`Instagram reel ${s.status_code}: ${s.status ?? ""}`);
@@ -110,7 +110,7 @@ async function instagramReel(env: Env, video: Buffer, caption: string): Promise<
  * Publishes to every chosen platform. With a video (goal clip) each platform gets the video first,
  * and falls back to the image if the video fails there.
  */
-export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean; fbReel?: boolean; fb?: boolean; ig?: boolean; only?: string[] } = {}): Promise<PublishResult[]> {
+export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean; fbReel?: boolean; fb?: boolean; ig?: boolean; only?: string[]; videoOnly?: boolean } = {}): Promise<PublishResult[]> {
   if (!env.FACEBOOK_PAGE_ACCESS_TOKEN) throw new Error("FACEBOOK_PAGE_ACCESS_TOKEN is not set");
   const platforms = env.PLATFORMS.split(",").map((s) => s.trim()).filter((p) => p !== "tiktok" || opts.tiktok !== false)
     .filter((p) => p !== "instagram" || opts.ig !== false)
@@ -144,6 +144,9 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
   }
   const left = platforms.filter((p) => !done.has(p as Platform));
   if (!left.length) return out;
+  // Long videos (quiz, comparison, roundups): a still picture alone makes no sense ("in this video..."), so a platform
+  // whose video failed gets nothing now (the pipeline tries Instagram again later).
+  if (video && opts.videoOnly) return [...out, ...left.map((p) => ({ platform: p as Platform, ok: false, error: "the video failed; a long video is never posted as a picture" }))];
 
   // Images: Facebook first; it also gives the public image link the others need.
   // If Facebook is switched off (or already has the reel), the photo is uploaded unpublished just to get the link.

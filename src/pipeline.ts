@@ -67,10 +67,11 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: await igAllowed(env, p.kind, JSON.parse(p.data)) });
+      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: await igAllowed(env, p.kind, JSON.parse(p.data)), videoOnly: videoOnly(p.kind, JSON.parse(p.data)) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await tiktokLater(env, p, results);
+      await igLater(env, p, results).catch((e) => console.warn("instagram later:", String(e)));
       await igBlocked(env, results);
       await setStatus(env, p.id, ok ? "published" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : results.length ? "all platforms failed" : "daily limits reached on every platform" });
       if (ok) await dropVideo(env, p.id, p.video_key);
@@ -180,10 +181,11 @@ async function processPost(env: Env, p: PostRow) {
         if (ok) await dropVideo(env, p.id, videoKey);
         return;
       }
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: await igAllowed(env, p.kind, data) });
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: await igAllowed(env, p.kind, data), videoOnly: videoOnly(p.kind, data) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await tiktokLater(env, p, results);
+      await igLater(env, p, results).catch((e) => console.warn("instagram later:", String(e)));
       await igBlocked(env, results);
       await setStatus(env, p.id, ok ? "published" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : results.length ? "all platforms failed" : "daily limits reached on every platform" });
       if (ok) await dropVideo(env, p.id, videoKey);
@@ -264,9 +266,10 @@ async function igAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
   return n < cap;
 }
 async function igBlocked(env: Env, results: { platform: string; ok: boolean; error?: string }[]) {
-  const r = results.find((x) => x.platform === "instagram" && !x.ok && /too many actions|action is blocked|rate limit/i.test(x.error ?? ""));
+  const r = results.find((x) => x.platform === "instagram" && !x.ok && /too many actions|action is blocked|rate limit|request limit/i.test(x.error ?? ""));
   if (!r) return;
-  const until = new Date(Date.now() + 3 * 3600e3).toISOString();
+  // Meta's hourly limit for the app ("Application request limit reached"): 1 hour; a block of the account: 3 hours.
+  const until = new Date(Date.now() + (/request limit/i.test(r.error ?? "") ? 1 : 3) * 3600e3).toISOString();
   await setState(env, "ig_paused_until", until);
   await alert(env, "ig_block", `Instagram is limiting the account (too many posts). Instagram paused until ${until}; Facebook and TikTok go on.`, 6).catch(() => {});
 }
@@ -282,6 +285,16 @@ async function igBlocked(env: Env, results: { platform: string; ok: boolean; err
  * The long videos, the quiz and the fixtures always get a place (up to 6 more).
  */
 const LONG_KINDS = new Set(["news_roundup", "results_roundup"]);
+/** Long videos: never posted as a still picture when the video fails (the 3-round quiz, the comparison, the roundups). */
+const videoOnly = (kind: string, data: any) => LONG_KINDS.has(kind) || kind === "compare" || kind === "bigmatch" || (kind === "quiz" && Boolean(data?.rounds));
+
+/** A long video Instagram did not take (its hourly limit, a processing error): an Instagram-only copy 70 minutes later. */
+async function igLater(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string; ok: boolean }[]) {
+  const data = JSON.parse(p.data);
+  if (!videoOnly(p.kind, data) || data.only || p.key.startsWith("tt2:") || p.key.endsWith(":ig")) return;
+  if (!results.some((r) => r.platform === "instagram" && !r.ok)) return;
+  await enqueue(env, p.kind as PostKind, `${p.key}:ig`, { ...data, only: ["instagram"] }, p.context, new Date(Date.now() + 70 * 60e3));
+}
 const FB_ALWAYS = new Set([...LONG_KINDS, "quiz", "compare", "fixtures"]);
 const fbCount = (env: Env, kind: string, like: string) => env.DB.prepare(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = ?)::int AS k FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '${like}'`).bind(kind).first<{ n: number; k: number }>();
 async function reelAllowed(env: Env, kind = ""): Promise<boolean> {

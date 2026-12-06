@@ -72,7 +72,15 @@ export async function newsJob(env: Env) {
   // News starts at NEWS_START_HOUR local time (default 10:00) and runs until midnight.
   const hourNow = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: env.TIMEZONE }).format(new Date())) % 24;
   if (hourNow < (env.NEWS_START_HOUR ? Number(env.NEWS_START_HOUR) : 10)) return;
-  const items = [...(await latestNews(env)), ...(await clubPosts(env))];
+  // Instagram accounts every 30 minutes only: each account is one Meta call, and Meta limits the app's calls per hour
+  // (too many and posting to Instagram fails with "Application request limit reached").
+  const lastIg = Number((await env.DB.prepare("SELECT value FROM state WHERE name = 'club_posts_at'").first<{ value: string }>())?.value ?? 0);
+  let fromIg: Awaited<ReturnType<typeof clubPosts>> = [];
+  if (Date.now() - lastIg >= 30 * 60e3) {
+    await env.DB.prepare("INSERT INTO state (name, value) VALUES ('club_posts_at', ?) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()").bind(String(Date.now())).run();
+    fromIg = await clubPosts(env);
+  }
+  const items = [...(await latestNews(env)), ...fromIg];
   const fresh = [];
   for (const n of items) {
     const seen = await env.DB.prepare("SELECT 1 FROM seen_news WHERE id = ?").bind(n.id).first();
