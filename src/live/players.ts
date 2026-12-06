@@ -67,6 +67,9 @@ export async function compareData(env: Env, opts: { leagues?: [string, string]; 
   return null;
 }
 
+/** Why the last comparison found no pair (for the run log and the dashboard). */
+export const compareWhy: string[] = [];
+
 async function comparePair(env: Env, [l1, l2]: [string, string], u: Record<string, string>, mark?: boolean): Promise<CompareData | null> {
   const pick = async (league: string) => {
     const sc = await topScorers(env, league);
@@ -76,9 +79,9 @@ async function comparePair(env: Env, [l1, l2]: [string, string], u: Record<strin
     return null;
   };
   const [x, y] = [await pick(l1), await pick(l2)];
-  if (!x?.player.id || !y?.player.id) { console.log("compare: no pair with photos"); return null; }
+  if (!x?.player.id || !y?.player.id) { compareWhy.push(`${l1}/${l2}: no player with a photo (${x?.player.name ?? "-"} / ${y?.player.name ?? "-"})`); return null; }
   const [a, b] = [await playerSeason(env, x.player.id), await playerSeason(env, y.player.id)];
-  if (!a || !b) return null;
+  if (!a || !b) { compareWhy.push(`${l1}/${l2}: no season numbers (${x.player.name} / ${y.player.name})`); return null; }
   // Same photo key as the scorers list (player id), so the photo found above is used.
   a.player = { ...x.player, ...a.player }; b.player = { ...y.player, ...b.player };
   if (mark !== false) {

@@ -216,8 +216,17 @@ export async function redoFixtures(env: Env, only: string[]) {
 export async function compareJob(env: Env, tt2 = false) {
   if (env.COMPARE === "off" || (tt2 && (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off"))) return;
   const { compareData, compareCategories } = await Promise.all([import("./live/players"), import("./graphics/players")]).then(([x, y]) => ({ ...x, ...y }));
-  const c = await compareData(env, { shift: tt2 ? 2 : 0 });
-  if (!c) return;
+  const { compareWhy } = await import("./live/players");
+  compareWhy.length = 0;
+  // FOOTVORA: other leagues than Yalla 90's; failing that, the same leagues with other players (used ones are skipped).
+  const c = (await compareData(env, { shift: tt2 ? 2 : 0 })) ?? (tt2 ? await compareData(env, { shift: 0 }) : null);
+  if (!c) {
+    const why = compareWhy.join("; ") || "no leagues";
+    const { setState } = await import("./state");
+    await setState(env, `${tt2 ? "tt2_" : ""}compare_why`, `${new Date().toISOString().slice(0, 16)} ${why}`);
+    console.warn(`comparison: no pair found (${why.slice(0, 300)})`); // the hourly check reports a missing video
+    return;
+  }
   const day = localDay(env.TIMEZONE, new Date());
   const cats = compareCategories(c);
   const wa = cats.filter((k) => k.a > k.b).length, wb = cats.filter((k) => k.b > k.a).length;
