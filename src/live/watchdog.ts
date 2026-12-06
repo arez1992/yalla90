@@ -23,6 +23,8 @@ export async function watchdogJob(env: Env, today: string, hour: number) {
   ).all<{ key: string }>();
   const have = new Set(copies.map((c) => c.key));
   const until = Date.parse((await getState(env, "ig_paused_until")) ?? "") || 0;
+  // Instagram restricted by Meta: no catch-up copies (more tries make the restriction last longer).
+  const igRest = until > Date.now() + 2 * 3600e3;
   let at = Math.max(Date.now() + 5 * 60e3, until + 2 * 60e3);
   for (const p of rows) {
     const data = JSON.parse(p.data);
@@ -31,7 +33,7 @@ export async function watchdogJob(env: Env, today: string, hour: number) {
     try { res = JSON.parse(p.results ?? "[]"); } catch { /* no results */ }
     const ig = res.find((r) => r.platform === "instagram");
     // Missing entirely: left out at the time (a pause or the 6-minute gap); a used daily number is checked again before sending.
-    if ((!ig || !ig.ok) && !have.has(`${p.key}:ig`)) {
+    if (!igRest && (!ig || !ig.ok) && !have.has(`${p.key}:ig`)) {
       await enqueue(env, p.kind as PostKind, `${p.key}:ig`, { ...data, only: ["instagram"] }, p.context, new Date(at));
       at += 8 * 60e3;
       fixed.push(`#${p.id} ${p.kind} → Instagram`);

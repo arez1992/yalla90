@@ -294,8 +294,11 @@ async function igAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
 async function igBlocked(env: Env, results: { platform: string; ok: boolean; error?: string }[]) {
   const r = results.find((x) => x.platform === "instagram" && !x.ok && /too many actions|action is blocked|rate limit|request limit/i.test(x.error ?? ""));
   if (!r) return;
-  // Meta's hourly limit for the app ("Application request limit reached"): 1 hour; a block of the account: 3 hours.
-  const until = new Date(Date.now() + (/request limit/i.test(r.error ?? "") ? 1 : 3) * 3600e3).toISOString();
+  // Code 4 / 2207051 ("We restrict certain activity to protect our community", shown as "Application request limit
+  // reached"): Instagram's anti-spam restriction on the account, not a call limit. Every new try makes it last
+  // longer, so Instagram rests 12 hours. Meta's hourly call limit for the app: 1 hour; other blocks: 3 hours.
+  const spam = /2207051/.test(r.error ?? "");
+  const until = new Date(Date.now() + (spam ? 12 : /request limit/i.test(r.error ?? "") ? 1 : 3) * 3600e3).toISOString();
   await setState(env, "ig_paused_until", until);
   await alert(env, "ig_block", `Instagram is limiting the account (too many posts). Instagram paused until ${until}; Facebook and TikTok go on.`, 6).catch(() => {});
 }
@@ -337,8 +340,8 @@ export async function missedLater(env: Env, p: { key: string; kind: string; data
   const data = JSON.parse(p.data);
   if (data.only || p.key.startsWith("tt2:") || p.kind === "goal") return;
   const ig = results.find((r) => r.platform === "instagram");
-  if ((ig && !ig.ok) || (!ig && igWas === "wait")) {
-    const until = Date.parse((await getState(env, "ig_paused_until")) ?? "") || 0;
+  const until = Date.parse((await getState(env, "ig_paused_until")) ?? "") || 0;
+  if (until < Date.now() + 2 * 3600e3 && ((ig && !ig.ok) || (!ig && igWas === "wait"))) {
     await enqueue(env, p.kind as PostKind, `${p.key}:ig`, { ...data, only: ["instagram"] }, p.context, new Date(Math.max(Date.now() + 15 * 60e3, until + 2 * 60e3)));
   }
   if (results.some((r) => r.platform === "facebook" && !r.ok))
@@ -629,10 +632,10 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
 const TIKTOK_ALWAYS = new Set(["quiz", "compare", "results_roundup", "news_roundup"]);
 async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
   if (await pausedUntil(env, "main")) return false;
-  if (!TIKTOK_ALWAYS.has(kind) && !(kind === "goal" && data?.match && matchRank(env, data.match) >= 20)) return false;
+  if (!TIKTOK_ALWAYS.has(kind) && !((kind === "goal" || kind === "lineups") && data?.match && matchRank(env, data.match) >= 20)) return false;
   // Never a backlog of old posts: a goal only while it is fresh (30 minutes), the quiz and roundups within 2 hours.
   // Nothing waits for TikTok: when the hour between posts is not over, the post simply skips TikTok.
-  if (Date.now() - Date.parse(createdAt) > (kind === "goal" ? 30 * 60e3 : 2 * 3600e3)) return false;
+  if (Date.now() - Date.parse(createdAt) > (kind === "goal" || kind === "lineups" ? 30 * 60e3 : 2 * 3600e3)) return false;
   const cap = dailyCap(env, "main");
   const u = await usage(env, "main");
   if (!u.spaced) return false;
