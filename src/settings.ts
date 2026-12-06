@@ -63,7 +63,14 @@ const FIELDS = {
 /** Which keys this run has (true/false only, never the keys), for the dashboard's API page. */
 const KEYS = ["DATABASE_URL", "API_FOOTBALL_KEY", "SPORTAPI_KEY", "GEMINI_API_KEY", "FACEBOOK_PAGE_ACCESS_TOKEN", "BUFFER_API_KEY", "OPENAI_API_KEY", "NEON_API_KEY"];
 
+let baseline: Record<string, string | undefined> | null = null;
+/** Runs at the start of every cycle: the dashboard's saved settings always win, with no re-save or deploy needed.
+ * A setting taken out of the dashboard goes back to its GitHub value (or the default) instead of keeping the old one. */
 export async function applySettings(env: Env) {
+  const e = env as unknown as Record<string, string | undefined>;
+  const own = [...Object.values(FIELDS), "ACCOUNT_PLAN", "TIKTOK_PER_DAY", "TIKTOK2_PER_DAY", "AF_ONLY_LEAGUES"];
+  if (!baseline) baseline = Object.fromEntries(own.map((k) => [k, e[k]]));
+  for (const k of own) { if (baseline[k] === undefined) delete e[k]; else e[k] = baseline[k]; }
   const raw = await getState(env, "settings");
   if (raw) {
     try {

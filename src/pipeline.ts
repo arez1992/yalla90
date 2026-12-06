@@ -292,11 +292,12 @@ export async function igState(env: Env, kind: string, data?: any): Promise<"ok" 
   if (r?.last && Date.now() - new Date(r.last).getTime() < 6 * 60e3) return "wait";
   // Too many API posts a day made Meta restrict the account (92 on 5 Dec): IG_PER_DAY is the real number, with
   // 5 more only for the priority posts (tier-1 clubs, daily videos).
-  const hard = cap + 5;
-  if (priority(env, kind, data)) return n < hard ? "ok" : "cap"; // tier-1 clubs and the daily videos
-  // News has its own daily number (NEWS_PER_DAY), so a busy match day never pushes the news out.
-  if (kind === "news") return n < hard && (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 20) ? "ok" : "cap";
-  return n < cap ? "ok" : "cap";
+  // Owner's rule (6 Dec): the dashboard number is never passed, not even for priority posts.
+  if (n >= cap) return "cap";
+  // The last places of the number are kept for tier-1 clubs and the daily videos.
+  if (!priority(env, kind, data) && n >= cap - Math.min(5, Math.floor(cap / 4))) return "cap";
+  if (kind === "news" && (r?.k ?? 0) >= (Number(env.NEWS_PER_DAY) || 20)) return "cap";
+  return "ok";
 }
 async function igAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
   return (await igState(env, kind, data)) === "ok";
@@ -375,12 +376,13 @@ function priority(env: Env, kind: string, data: any): boolean {
 async function fbAllowed(env: Env, kind = "", data?: any): Promise<boolean> {
   if (!takes(env, "facebook", kind)) return false; // not chosen for Facebook (dashboard, Accounts)
   const cap = Math.max(10, Math.min(80, Number(env.FB_PER_DAY) || 40));
-  // Tier-1 clubs (Barcelona, Real Madrid...) and the daily videos are never held back (Facebook has no hard limit for these).
-  if (priority(env, kind, data)) return true;
+  // Owner's rule (6 Dec): the dashboard number is never passed, not even for tier-1 clubs or the daily videos.
   const r = await fbCount(env, kind, '%"platform":"facebook","ok":true%');
-  // News has its own daily number (NEWS_PER_DAY, default 20): big match days no longer push the news out.
+  if ((r?.n ?? 0) >= cap) return false;
+  // The last places of the number are kept for tier-1 clubs and the daily videos.
+  if (!priority(env, kind, data) && (r?.n ?? 0) >= cap - Math.min(5, Math.floor(cap / 4))) return false;
   if (kind === "news") return (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 20);
-  return (r?.n ?? 0) < cap;
+  return true;
 }
 
 /** A published video is not needed any more (keeps the free database small). */
@@ -667,7 +669,7 @@ async function tiktokSpacingWait(env: Env, kind: string, data: any, createdAt: s
   const long = TIKTOK_LONG(kind, data);
   if (Date.now() - Date.parse(createdAt) > (kind === "goal" ? 30 : long ? 120 : 60) * 60e3) return false;
   const u = await usage(env, "main");
-  return !u.spaced && u.n < dailyCap(env, "main") + (long ? 1 : 0);
+  return !u.spaced && u.n < dailyCap(env, "main");
 }
 
 async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
@@ -680,7 +682,7 @@ async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: strin
   const u = await usage(env, "main");
   if (!u.spaced) return false;
   const cap = dailyCap(env, "main");
-  if (long) return u.n < cap + 1; // a long video always gets its place
+  if (long) return u.n < cap; // a long video always gets its place, inside the dashboard number
   const longChosen = accountPlan(env).tiktok.kinds.filter((k) => TIKTOK_LONG(k, k === "quiz" ? { rounds: [1] } : {})).length;
   return u.short < Math.max(0, cap - longChosen) && u.n < cap;
 }

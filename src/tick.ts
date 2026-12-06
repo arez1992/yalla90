@@ -11,7 +11,7 @@ const { previewJob } = await import("./live/preview");
 const { potmJob } = await import("./live/potm");
 const { pollJob } = await import("./live/poll");
 const { bigMatchJob } = await import("./live/bigmatch");
-const { topicJob } = await import("./live/topic");
+const { topicJob, mainTopicJob } = await import("./live/topic");
 const { accountPlan, takes } = await import("./plan");
 const { watchdogJob } = await import("./live/watchdog");
 const { statsJob } = await import("./stats");
@@ -169,6 +169,11 @@ async function scheduled() {
   // FOOTVORA topic of the day (default 18:00) and the day's results (default 23:00).
   if (hour >= fvAt("topic") && (await getState(env, "tt2_topic")) !== today) {
     await tt2Slot("FOOTVORA topic of the day", "tt2_topic", `tt2:topic:${today}`, today, () => topicJob(env, today));
+  }
+  // Yalla 90's topic of the day, only when chosen for one of its accounts (dashboard, Accounts), at the same hour as FOOTVORA's.
+  const mainTopic = (["instagram", "facebook", "tiktok"] as const).some((a) => takes(env, a, "topic"));
+  if (mainTopic && hour >= (fv.hours?.topic ?? 18) && hour < 23 && (await getState(env, "topic_main")) !== today) {
+    if (await step("topic of the day (Yalla 90)", () => mainTopicJob(env, today))) await setState(env, "topic_main", today);
   }
   if (hour >= fvAt("results_roundup") && (await getState(env, "tt2_results")) !== today) {
     await tt2Slot("FOOTVORA results roundup", "tt2_results", `tt2:results_roundup:${today}`, today, () => resultsRoundup(env, true));

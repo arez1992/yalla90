@@ -32,6 +32,12 @@ export async function topicJob(env: Env, day: string) {
   await enqueue(env, "topic", `tt2:topic:${day}`, r.data, r.context);
 }
 
+/** Yalla 90's own topic of the day (Instagram, Facebook, TikTok when chosen on the dashboard): another club than FOOTVORA's. */
+export async function mainTopicJob(env: Env, day: string) {
+  const r = await topicData(env, true);
+  await enqueue(env, "topic", `topic:${day}`, r.data, r.context);
+}
+
 /** The topic (mark: remember the club so it is not used again for 5 days). */
 export async function topicData(env: Env, mark = false): Promise<{ data: TopicData; context: string }> {
   const { results } = await env.DB.prepare("SELECT data, context FROM posts WHERE kind = 'news' AND key NOT LIKE '%:%:%:ig' AND created_at > now() - interval '36 hours' ORDER BY id DESC LIMIT 60").all<{ data: string; context: string }>();

@@ -101,8 +101,33 @@ export async function watchdogJob(env: Env, today: string, hour: number) {
   ).first<{ n: number }>();
   if (stuck?.n) problems.push(`${stuck.n} posts waiting in the queue for over 3 hours`);
 
+  // Dashboard rule (owner, 6 Dec): every account posts only the kinds, and never more than the number, chosen for it.
+  try { problems.push(...(await planBreaches(env))); } catch (e) { console.warn("plan check:", String(e).slice(0, 200)); }
+
   const line = `${new Date().toISOString().slice(0, 16)} fixed: ${fixed.length ? fixed.join("; ") : "nothing needed"}${problems.length ? ` | could not fix: ${problems.join("; ")}` : ""}`;
   console.log("watchdog:", line);
   await setState(env, "watchdog", line);
   if (problems.length) await alert(env, "watchdog", `Hourly check found something it could not fix:\n${problems.join("\n")}`, 3);
+}
+
+/** What went out in the last hour against the dashboard's Accounts settings (kinds and daily numbers). */
+async function planBreaches(env: Env): Promise<string[]> {
+  const out: string[] = [];
+  const meta = [["instagram", Number(env.IG_PER_DAY) || 40], ["facebook", Number(env.FB_PER_DAY) || 40]] as const;
+  for (const [a, cap] of meta) {
+    const like = `%"platform":"${a}","ok":true%`;
+    const { results } = await env.DB.prepare(`SELECT id, kind FROM posts WHERE updated_at > now() - interval '65 minutes' AND results LIKE '${like}'`).all<{ id: number; kind: string }>();
+    const wrong = results.filter((r) => !takes(env, a, r.kind));
+    if (wrong.length) out.push(`${a}: ${wrong.length} posts of a kind not chosen for it (#${wrong.map((r) => r.id).join(",")})`);
+    const day = await env.DB.prepare(`SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '${like}'`).first<{ n: number }>();
+    if (results.length && (day?.n ?? 0) > cap) out.push(`${a}: ${day?.n} posts in 24 hours, the dashboard number is ${cap}`);
+  }
+  for (const [acc, plan, cap] of [["main", "tiktok", Number(env.TIKTOK_PER_DAY) || 12], ["tt2", "tiktok2", Number(env.TIKTOK2_PER_DAY) || 4]] as const) {
+    const { results } = await env.DB.prepare("SELECT p.id, p.kind FROM tiktok_sent t JOIN posts p ON p.id = t.post_id WHERE t.account = ? AND t.status <> 'error' AND t.sent_at > now() - interval '65 minutes'").bind(acc).all<{ id: number; kind: string }>();
+    const wrong = results.filter((r) => !takes(env, plan, r.kind));
+    if (wrong.length) out.push(`${plan}: ${wrong.length} videos of a kind not chosen for it (#${wrong.map((r) => r.id).join(",")})`);
+    const day = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM tiktok_sent WHERE account = ? AND status <> 'error' AND sent_at > now() - interval '24 hours'").bind(acc).first<{ n: number }>();
+    if (results.length && (day?.n ?? 0) > cap) out.push(`${plan}: ${day?.n} videos in 24 hours, the dashboard number is ${cap}`);
+  }
+  return out;
 }

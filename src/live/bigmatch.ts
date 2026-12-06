@@ -7,6 +7,7 @@ import { prediction, standings, topScorers } from "../sources/football";
 import { matchRank } from "../clubs-rank";
 import { enqueue } from "../queue";
 import { getState, setState } from "../state";
+import { takes } from "../plan";
 import { apiFootballId } from "./lineups";
 import type { BigMatchData } from "../graphics/bigmatch";
 
@@ -14,7 +15,10 @@ const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerC
 const same = (a: string, b: string) => { const x = plain(a), y = plain(b); return x === y || x.includes(y) || y.includes(x); };
 
 export async function bigMatchJob(env: Env) {
-  if (env.BIGMATCH !== "on" || !env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off") return;
+  // Yalla 90 accounts get it when it is chosen for them on the dashboard (Accounts); FOOTVORA only with BIGMATCH=on.
+  const main = (["instagram", "facebook", "tiktok"] as const).some((a) => takes(env, a, "bigmatch"));
+  const tt2 = env.BIGMATCH === "on" && !!env.TIKTOK2_CHANNEL && env.TIKTOK2_CHANNEL !== "off" && takes(env, "tiktok2", "bigmatch");
+  if (!main && !tt2) return;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE }).format(new Date());
   if ((await getState(env, "bigmatch_day")) === today) return;
   const now = Date.now(), before = Math.min(480, Math.max(120, Number(env.BIGMATCH_BEFORE) || 240)) * 60e3;
@@ -45,10 +49,11 @@ export async function bigMatchJob(env: Env) {
     } catch (e) { console.warn("big match: scorers", String(e).slice(0, 120)); }
   }
   await setState(env, "bigmatch_day", today);
-  await enqueue(env, "bigmatch", `tt2:bigmatch:${m.id}`, d,
-    `Big match of the day (long video): ${m.home.name} vs ${m.away.name} (${m.leagueName}), kick-off ${m.kickoff}.\n`
+  const context = `Big match of the day (long video): ${m.home.name} vs ${m.away.name} (${m.leagueName}), kick-off ${m.kickoff}.\n`
     + `Form: ${m.home.name} ${p.form.home || "?"}, ${m.away.name} ${p.form.away || "?"}.\n`
     + (d.table ? `Table: ${m.home.name} rank ${d.table.home!.rank}, ${d.table.home!.points} pts, ${m.away.name} rank ${d.table.away!.rank}, ${d.table.away!.points} pts.\n` : "")
     + `Data model (API-Football) win chances: ${m.home.name} ${p.percent.home}%, draw ${p.percent.draw}%, ${m.away.name} ${p.percent.away}%.\n`
-    + `Write a caption that builds excitement and asks fans to comment their score. Say the chances come from a data model, not a guarantee.\n(Second TikTok account: write a fresh caption.)\n(Image check: the image is only the cover of a long video: it shows this season's numbers; the rest is in the video. Do not reject it for things that are not on it.)`);
+    + `Write a caption that builds excitement and asks fans to comment their score. Say the chances come from a data model, not a guarantee.\n(Image check: the image is only the cover of a long video: it shows this season's numbers; the rest is in the video. Do not reject it for things that are not on it.)`;
+  if (main) await enqueue(env, "bigmatch", `bigmatch:${m.id}`, d, context);
+  if (tt2) await enqueue(env, "bigmatch", `tt2:bigmatch:${m.id}`, d, context + "\n(Second TikTok account: write a fresh caption.)");
 }
