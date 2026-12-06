@@ -102,7 +102,11 @@ export async function playerPhotoCredit(env: Env, player: Player, teamName: stri
 export async function findPlayerPhotos(name: string, team: string, min = 1080): Promise<PhotoCandidate[]> {
   const words = plainName(name).split(/[^a-z]+/).filter((w) => w.length >= 3);
   const last = words[words.length - 1] ?? "";
-  const named = (t: string) => { const x = plainName(t); return last && x.includes(last); };
+  // Every part of the name (not only the surname: "João Pedro" found other people called Pedro), and a football
+  // context (football words or the club's name in the title, description, categories or tags).
+  const named = (t: string) => { const x = plainName(t); return Boolean(last) && words.every((w) => x.includes(w)); };
+  const clubWords = plainName(team).split(/[^a-z]+/).filter((w) => w.length >= 4 && !["club", "football", "city", "united"].includes(w));
+  const football = (t: string) => { const x = plainName(t); return /football|soccer|futbol|futebol|calcio|fussball|voetbal|premier|liga|league|bundesliga|ligue|serie a|uefa|fifa|\bfc\b|\bcf\b|\bsc\b|\bac\b|stadium|stadion|estadio|match|training/.test(x) || clubWords.some((w) => x.includes(w)); };
   const out: PhotoCandidate[] = [];
   let failed = 0; // searches that did not answer (rate limit, time-out): then "nothing found" is not remembered
   // 1. Wikimedia Commons, file search.
@@ -110,14 +114,15 @@ export async function findPlayerPhotos(name: string, team: string, min = 1080): 
     const u = new URL("https://commons.wikimedia.org/w/api.php");
     u.search = new URLSearchParams({
       action: "query", format: "json", generator: "search", gsrnamespace: "6", gsrsearch: `"${name}" filetype:bitmap`, gsrlimit: "40",
-      prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: "1350", iiextmetadatafilter: "LicenseShortName|Artist|DateTimeOriginal",
+      prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: "1350", iiextmetadatafilter: "LicenseShortName|Artist|DateTimeOriginal|ImageDescription|Categories",
     }).toString();
     const res = await fetch(u, { headers: UA, signal: AbortSignal.timeout(20_000) });
     if (res.ok) {
       for (const p of Object.values(((await res.json()) as any)?.query?.pages ?? {}) as any[]) {
         const ii = p.imageinfo?.[0], md = ii?.extmetadata ?? {};
         const licence: string = md.LicenseShortName?.value ?? "";
-        if (!ii || !/jpeg|png/.test(ii.mime) || ii.width < min || NOT_PHOTO.test(p.title) || !named(p.title) || !ALLOWED_LICENSES.test(licence)) continue;
+        const about = `${p.title} ${String(md.ImageDescription?.value ?? "").replace(/<[^>]+>/g, " ")} ${md.Categories?.value ?? ""}`;
+        if (!ii || !/jpeg|png/.test(ii.mime) || ii.width < min || NOT_PHOTO.test(p.title) || !named(p.title) || !football(about) || !ALLOWED_LICENSES.test(licence)) continue;
         const dt = String(md.DateTimeOriginal?.value ?? "").replace(/<[^>]+>/g, "").match(/(\d{4})(?:[-:](\d{2}))?(?:[-:](\d{2}))?/);
         const artist = String(md.Artist?.value ?? "").replace(/<[^>]+>/g, "").trim();
         const small = ii.thumburl && ii.thumbwidth && ii.thumbwidth < ii.width;
@@ -133,7 +138,8 @@ export async function findPlayerPhotos(name: string, team: string, min = 1080): 
     const res = await fetch(u, { headers: UA, signal: AbortSignal.timeout(20_000) });
     if (res.ok) {
       for (const r of (((await res.json()) as any)?.results ?? []) as any[]) {
-        if (!r.url || (r.width ?? 0) < min || !named(`${r.title ?? ""} ${(r.tags ?? []).map((t: any) => t.name).join(" ")}`) || NOT_PHOTO.test(r.title ?? "")) continue;
+        const about = `${r.title ?? ""} ${(r.tags ?? []).map((t: any) => t.name).join(" ")}`;
+        if (!r.url || (r.width ?? 0) < min || !named(about) || !football(about) || NOT_PHOTO.test(r.title ?? "")) continue;
         if (out.some((c) => c.url === r.url)) continue;
         const dt = String(r.title ?? "").match(/20\d{2}/);
         out.push({ url: r.url, width: r.width, height: r.height, credit: `${r.creator ?? "unknown"} / CC ${String(r.license).toUpperCase()} ${r.license_version ?? ""}`.trim(),
