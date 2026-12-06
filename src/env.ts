@@ -47,6 +47,11 @@ export interface Env {
   LINEUPS_EVERY?: string;
   RESULTS_ROUNDUP_HOUR?: string; // long video with all of the day's results
   QUIZ_HOUR?: string;
+  QUIZ_ROUNDS?: string; // "off": the old one-player quiz
+  COMPARE?: string; // "off": no daily player comparison
+  COMPARE_HOUR?: string; // default 15
+  TT2_COMPARE_HOUR?: string; // FOOTVORA comparison, default 12
+  TT2_QUIZ_HOUR?: string; // FOOTVORA quiz, default 23
   PREVIEW_BEFORE?: string;     // match preview N minutes before kick-off (default 180)
   PREVIEWS_PER_DAY?: string;
   POTM_PER_DAY?: string;

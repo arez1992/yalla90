@@ -40,9 +40,9 @@ export async function writeCaptions(env: Env, kind: string, context: string): Pr
  * "Send it to a friend": shares by direct message are the strongest signal on Instagram and TikTok for reaching
  * people who do not follow yet. Always on quizzes, on about every third post of the other kinds that people share.
  */
-const SHARE_KINDS = new Set(["quiz", "goal", "fulltime", "potm", "preview", "results_roundup", "news_roundup", "fixtures"]);
+const SHARE_KINDS = new Set(["quiz", "compare", "goal", "fulltime", "potm", "preview", "results_roundup", "news_roundup", "fixtures"]);
 function shareLine(kind: string): string {
-  if (!SHARE_KINDS.has(kind) || (kind !== "quiz" && Math.random() > 0.35)) return "";
+  if (!SHARE_KINDS.has(kind) || (kind !== "quiz" && kind !== "compare" && Math.random() > 0.35)) return "";
   return `\n\nExtra for this post: after the question, add one short line asking fans to SEND this post to a friend or TAG a friend
 who would care (for example a friend who supports one of the clubs named, or a friend to challenge on the quiz). Natural and fun, in each language.`;
 }

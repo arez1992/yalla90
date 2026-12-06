@@ -23,11 +23,11 @@ const fresh = (u: Record<string, string>, id: string, days: number) => !(u[id] &
 /** Famous first: tier-1 clubs, then tier 2, then the scorers list order. */
 const byFame = (env: Env) => (x: LeaderRow, y: LeaderRow) => clubTier(env, y.team.name) - clubTier(env, x.team.name) || x.rank - y.rank;
 
-export async function quizRoundsData(env: Env, opts: { league?: string; mark?: boolean } = {}): Promise<QuizRoundsData | null> {
+export async function quizRoundsData(env: Env, opts: { league?: string; mark?: boolean; shift?: number } = {}): Promise<QuizRoundsData | null> {
   const ls = domestic(env);
   if (!ls.length) return null;
   // Well-known players only (tier-1 clubs), from up to 3 leagues (1 request each), so people can really guess them.
-  const n = dayNo();
+  const n = dayNo() + (opts.shift ?? 0);
   const order = opts.league ? [opts.league] : [0, 1, 2].map((k) => ls[(n + k * 2) % ls.length]).filter((l, i, all) => all.indexOf(l) === i);
   const u = await used(env, "quiz_used");
   const rounds: QuizRoundsData["rounds"] = [];
@@ -54,10 +54,10 @@ export async function quizRoundsData(env: Env, opts: { league?: string; mark?: b
   return { rounds };
 }
 
-export async function compareData(env: Env, opts: { leagues?: [string, string]; mark?: boolean } = {}): Promise<CompareData | null> {
+export async function compareData(env: Env, opts: { leagues?: [string, string]; mark?: boolean; shift?: number } = {}): Promise<CompareData | null> {
   const ls = domestic(env);
   if (ls.length < 2) return null;
-  const n = dayNo();
+  const n = dayNo() + (opts.shift ?? 0);
   const [l1, l2] = opts.leagues ?? [ls[n % ls.length], ls[(n + 1 + (Math.floor(n / ls.length) % (ls.length - 1))) % ls.length]];
   const u = await used(env, "compare_used");
   const pick = async (league: string) => {

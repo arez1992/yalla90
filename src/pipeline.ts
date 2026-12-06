@@ -2,13 +2,14 @@ import { clubTier, matchRank, wantsVideo } from "./clubs-rank";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
-import { backdrop, brandLogo, playerPhoto, teamLogo, variantOf } from "./graphics/assets";
+import { backdrop, brandLogo, playerPhoto, playerPhotoCredit, teamLogo, variantOf } from "./graphics/assets";
 import { footvora, FOOTVORA_THEME } from "./graphics/footvora";
 import { alert } from "./alerts";
 import { getState, setState } from "./state";
 import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, pollTemplate, applyTheme, applyEdits, type Assets } from "./graphics/templates";
 import { newsRoundupVideo, newsRoundupVideoB, resultsRoundupVideo, resultsRoundupVideoB, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
+import { quizRoundsVideo, compareVideo, type QuizRoundsData, type CompareData } from "./graphics/players";
 import { previewVideo } from "./graphics/preview";
 import { bigMatchVideo } from "./graphics/bigmatch";
 import { potmVideo } from "./graphics/potm";
@@ -155,7 +156,7 @@ async function processPost(env: Env, p: PostRow) {
     }
     await mark("captions (Gemini)");
     const cap = await captions;
-    if (p.kind === "quiz") hideAnswer(cap, data.player?.name ?? "");
+    if (p.kind === "quiz") for (const r of data.rounds ?? [data]) hideAnswer(cap, r.player?.name ?? "");
     await mark("publish");
     // Goal filter: a goal with a doubtful score, or found too late, is kept for the dashboard instead of auto-publishing.
     const problem = p.kind === "goal" && !tt2 ? await goalProblem(env, p.id, p.key, data) : null;
@@ -275,13 +276,13 @@ async function igBlocked(env: Env, results: { platform: string; ok: boolean; err
  * The long videos, the quiz and the fixtures always get a place (up to 6 more).
  */
 const LONG_KINDS = new Set(["news_roundup", "results_roundup"]);
-const FB_ALWAYS = new Set([...LONG_KINDS, "quiz", "fixtures"]);
+const FB_ALWAYS = new Set([...LONG_KINDS, "quiz", "compare", "fixtures"]);
 const fbCount = (env: Env, kind: string, like: string) => env.DB.prepare(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = ?)::int AS k FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '${like}'`).bind(kind).first<{ n: number; k: number }>();
 async function reelAllowed(env: Env, kind = ""): Promise<boolean> {
   const r = await fbCount(env, kind, '%"platform":"facebook","ok":true,"id":"reel:%');
   const n = r?.n ?? 0, k = r?.k ?? 0;
   if (LONG_KINDS.has(kind)) return n < 30;
-  if (["fulltime", "preview", "potm", "quiz", "fixtures", "standings", "scorers", "assists", "lineups"].includes(kind)) return n < 28;
+  if (["fulltime", "preview", "potm", "quiz", "compare", "fixtures", "standings", "scorers", "assists", "lineups"].includes(kind)) return n < 28;
   if (kind === "news") return n < 26 && k < 8;
   if (kind === "goal") return n < 26 && k < 12;
   return n < 14;
@@ -363,11 +364,25 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
       return bigMatchVideo(d, env.TIMEZONE, await base([m.home, m.away], { teams: [m.home.name, m.away.name] }, `${m.home.short} VS ${m.away.short}`));
     }
     case "quiz": {
+      if (d.rounds) {
+        const q: QuizRoundsData = d;
+        const a = await base(q.rounds.map((r) => r.team), {}, "QUIZ");
+        a.photos = await Promise.all(q.rounds.map((r) => playerPhotoCredit(env, r.player, r.team.name)));
+        a.backdrop = undefined; // nothing behind that could give an answer away
+        return quizRoundsVideo(q, a);
+      }
       const q: QuizData = d;
       const a = await base([q.team], { teams: [q.leagueName] }, "QUIZ");
       a.photo = await playerPhoto(env, q.player, q.team.name);
       a.backdrop = undefined; // the photo is the silhouette: no background photo that could give the answer away
       return quizVideo(q, a);
+    }
+    case "compare": {
+      const c: CompareData = d;
+      const a = await base([c.a.team, c.b.team], {}, "VS");
+      a.photos = [await playerPhotoCredit(env, c.a.player, c.a.team.name), await playerPhotoCredit(env, c.b.player, c.b.team.name)];
+      a.backdrop = undefined;
+      return compareVideo(c, a);
     }
     case "news": {
       const a = await base([], { player: d.player ? { name: d.player } : undefined, playerTeam: d.club ?? "", teams: d.club ? [d.club] : [] }, d.club || "NEWS");
@@ -462,7 +477,18 @@ async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed
       const m: Match = d.match;
       return pollTemplate(m, env.TIMEZONE, { logo, crests: await crests(env, [m.home, m.away]), ...(await back([m.home.name, m.away.name])) });
     }
+    case "compare": {
+      const c: CompareData = d;
+      const a: Assets = { logo, crests: await crests(env, [c.a.team, c.b.team]), variant: variantOf(seed),
+        photos: [await playerPhotoCredit(env, c.a.player, c.a.team.name), await playerPhotoCredit(env, c.b.player, c.b.team.name)] };
+      return compareVideo(c, a, true).html;
+    }
     case "quiz": {
+      if (d.rounds) {
+        const q: QuizRoundsData = d;
+        const a: Assets = { logo, crests: {}, variant: variantOf(seed), photos: await Promise.all(q.rounds.map((r) => playerPhotoCredit(env, r.player, r.team.name))) };
+        return quizRoundsVideo(q, a, true).html;
+      }
       const q: QuizData = d;
       const a: Assets = { logo, crests: await crests(env, [q.team]), variant: variantOf(seed) };
       a.photo = await playerPhoto(env, q.player, q.team.name);
@@ -511,7 +537,7 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
 // TikTok blocks a channel for 24 hours when too many posts come through the API. TikTok only gets
 // the daily quiz, the two long roundups (results, news) and goals of big matches (a club we follow plays),
 // at most TIKTOK_PER_DAY a day (default 8), 1 hour apart. 3 places a day are kept for the quiz and the roundups.
-const TIKTOK_ALWAYS = new Set(["quiz", "results_roundup", "news_roundup"]);
+const TIKTOK_ALWAYS = new Set(["quiz", "compare", "results_roundup", "news_roundup"]);
 async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
   if (await pausedUntil(env, "main")) return false;
   if (!TIKTOK_ALWAYS.has(kind) && !(kind === "goal" && data?.match && matchRank(env, data.match) >= 20)) return false;
@@ -548,6 +574,9 @@ export const ALT_THEME = FOOTVORA_THEME;
 // What the second account gets: the day's fixtures, the two long roundups (always, 3 places kept for them),
 // match previews, player of the match and full-time videos (in the places left). No goals or quiz; one news video a day (the first tier-1 club story).
 const TT2_TOP = new Set(["fixtures", "results_roundup", "news_roundup"]);
+// Daily long videos that go to both TikTok accounts, the second one 4 hours after the main one.
+// (The quiz and the comparison are not copied: FOOTVORA gets its own, with other players, at other times; see jobs.ts.)
+const BOTH_TIKTOKS = new Set(["results_roundup", "news_roundup"]);
 const TT2_KINDS = new Set([...TT2_TOP, "preview", "potm", "fulltime", "news"]);
 
 async function tt2Theme(env: Env): Promise<unknown> {
@@ -575,7 +604,7 @@ async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: str
     if (!TT2_KINDS.has(p.kind) || JSON.parse(p.data).only) return; // a redo for chosen platforms never goes to TikTok 2
     const onMain = results.some((r) => r.platform === "tiktok" && r.ok);
     // Rule: only the two long roundups go to both accounts (4 hours apart); anything else the main TikTok posted never goes to the second one.
-    if (onMain && !p.kind.endsWith("_roundup")) return;
+    if (onMain && !BOTH_TIKTOKS.has(p.kind)) return;
     if (await pausedUntil(env, "tt2")) return;
     // Its few daily slots go to matches people watch: tier-1 clubs of the club ranking (not simply the first matches to end).
     const dm = JSON.parse(p.data)?.match;
@@ -595,7 +624,7 @@ async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: str
     // kick-off for posts about a match that has not started (previews, lineups, fixtures).
     const data = JSON.parse(p.data);
     // The two roundups: exactly 4 hours after the main account. Everything else here is not on the main account: right away.
-    let delay = p.kind.endsWith("_roundup") ? 4 * 3600e3 : 0;
+    let delay = BOTH_TIKTOKS.has(p.kind) ? 4 * 3600e3 : 0;
     const kicks = [data?.match?.kickoff, ...((data?.matches ?? []) as { kickoff?: string }[]).map((m) => m.kickoff)].map((k) => Date.parse(k ?? "")).filter((t) => t > Date.now());
     if (kicks.length) delay = Math.max(0, Math.min(delay, Math.min(...kicks) - 30 * 60e3 - Date.now()));
     await enqueue(env, p.kind as PostKind, `tt2:${p.key}`, data,

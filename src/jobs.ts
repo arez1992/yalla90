@@ -147,10 +147,26 @@ export async function newsRoundup(env: Env) {
  * Daily "WHO AM I?" quiz: a player from a followed league's top scorers (1 API-Football request),
  * not one used in the last 60 days. Clues first, a countdown, then the answer.
  */
-export async function quizJob(env: Env) {
+/** tt2: FOOTVORA's own quiz (other leagues and players than Yalla 90's, posted only there). */
+export async function quizJob(env: Env, tt2 = false) {
+  if (tt2 && (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off" || env.QUIZ_ROUNDS === "off")) return;
   const ls = leagues(env);
   if (!ls.length) return;
   const day = localDay(env.TIMEZONE, new Date());
+  // The long version (~70 s): 3 well-known players, the photo gets sharper with every clue. The old one-player quiz
+  // is only used when not enough well-known players with a good photo are found (QUIZ_ROUNDS=off: always the old one).
+  if (env.QUIZ_ROUNDS !== "off") {
+    const { quizRoundsData } = await import("./live/players");
+    const q = await quizRoundsData(env, { shift: tt2 ? 3 : 0 });
+    if (q) {
+      await enqueue(env, "quiz", `${tt2 ? "tt2:" : ""}quiz:${day}`, q,
+        `QUIZ POST "Guess the player" with 3 rounds: a blurred photo gets sharper with every clue (league, nationality, age and position, this season's goals). `
+        + `The answers (revealed in the video only): ${q.rounds.map((r) => `${r.player.name} (${r.team.name})`).join(", ")}. `
+        + `IMPORTANT for captions: do NOT write any of these players' names or clubs in the caption or hashtags; ask people to comment how many they got (0/3 to 3/3).`);
+      return;
+    }
+  }  if (tt2) return; // FOOTVORA only gets the long quiz
+
   const n = Math.floor(Date.now() / 86400e3);
   const league = ls[n % ls.length];
   const sc = await topScorers(env, league);
@@ -175,4 +191,22 @@ export async function redoFixtures(env: Env, only: string[]) {
   const matches = results.map((r) => JSON.parse(r.json) as Match).filter((m) => new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE }).format(new Date(m.kickoff)) === date);
   if (matches.length) await enqueue(env, "fixtures", `fixtures:${date}:redo${Date.now()}`, { date, matches, only }, describeFixtures(matches, env.TIMEZONE));
   console.log(`fixtures again: ${matches.length} matches for ${only.join(", ")}`);
+}
+
+/**
+ * Daily "WHO'S BETTER?" video (~70 s): the best tier-1 scorer of two leagues compared on this season's club numbers
+ * (4 API-Football requests). COMPARE=off turns it off.
+ */
+export async function compareJob(env: Env, tt2 = false) {
+  if (env.COMPARE === "off" || (tt2 && (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off"))) return;
+  const { compareData, compareCategories } = await Promise.all([import("./live/players"), import("./graphics/players")]).then(([x, y]) => ({ ...x, ...y }));
+  const c = await compareData(env, { shift: tt2 ? 2 : 0 });
+  if (!c) return;
+  const day = localDay(env.TIMEZONE, new Date());
+  const cats = compareCategories(c);
+  const wa = cats.filter((k) => k.a > k.b).length, wb = cats.filter((k) => k.b > k.a).length;
+  await enqueue(env, "compare", `${tt2 ? "tt2:" : ""}compare:${day}`, c,
+    `PLAYER COMPARISON "Who's better?" this season (club competitions, API-Football numbers): ${c.a.player.name} (${c.a.team.name}, ${c.a.leagueName}) vs ${c.b.player.name} (${c.b.team.name}, ${c.b.leagueName}). `
+    + cats.map((k) => `${k.label.toLowerCase()}: ${k.a} vs ${k.b}`).join("; ")
+    + `. Categories won: ${wa}-${wb}. Ask people to comment 1 (${c.a.player.name}) or 2 (${c.b.player.name}).`);
 }

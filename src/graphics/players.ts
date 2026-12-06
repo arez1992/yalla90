@@ -25,6 +25,7 @@ const SHARED_CSS = `
 .ph{position:absolute;overflow:hidden;background:#151A14}
 .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;filter:contrast(1.08) saturate(1.12)}
 .ph:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(10,13,10,.85))}
+.big,.chal,.ws,.sc,.cn,.score,.cat,.wn,.hn{text-shadow:0 4px 22px rgba(0,0,0,.85)}
 .big{font-family:'Barlow Condensed';font-weight:900;font-style:italic;line-height:.88;text-align:center}.big span{color:#7CE21A}
 .sub{text-align:center;font-weight:700;font-size:40px;color:#C9D1C4}
 @keyframes sceneIn{0%{opacity:0;transform:translateX(80px)}100%{opacity:1;transform:none}}

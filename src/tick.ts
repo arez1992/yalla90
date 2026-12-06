@@ -2,7 +2,7 @@
 export {};
 if (!process.env.DATABASE_URL) { console.log("Not set up yet: add the DATABASE_URL secret (Neon)."); process.exit(0); }
 const { env } = await import("./server-env");
-const { dailyFixtures, newsJob, weeklyTables, resultsRoundup, newsRoundup, quizJob, redoFixtures } = await import("./jobs");
+const { dailyFixtures, newsJob, weeklyTables, resultsRoundup, newsRoundup, quizJob, compareJob, redoFixtures } = await import("./jobs");
 const { activeMatchCount, liveInterval, watchLive } = await import("./live/watcher");
 const { processQueue } = await import("./pipeline");
 const { lineupsJob, matchesNeedingLineups } = await import("./live/lineups");
@@ -131,6 +131,17 @@ async function scheduled() {
   // Daily "WHO AM I?" quiz (default 19:00).
   if (hour >= (env.QUIZ_HOUR ? Number(env.QUIZ_HOUR) : 19) && (await getState(env, "quiz")) !== today) {
     if (await step("quiz", () => quizJob(env))) await setState(env, "quiz", today);
+  }
+  // Daily "WHO'S BETTER?" player comparison (default 15:00).
+  if (hour >= (env.COMPARE_HOUR ? Number(env.COMPARE_HOUR) : 15) && (await getState(env, "compare")) !== today && !(await quotaUsedUp(env))) {
+    if (await step("player comparison", () => compareJob(env))) await setState(env, "compare", today);
+  }
+  // FOOTVORA's own quiz and comparison: other players, other times (defaults 12:00 and 23:00).
+  if (hour >= (env.TT2_COMPARE_HOUR ? Number(env.TT2_COMPARE_HOUR) : 12) && (await getState(env, "tt2_compare")) !== today && !(await quotaUsedUp(env))) {
+    if (await step("FOOTVORA comparison", () => compareJob(env, true))) await setState(env, "tt2_compare", today);
+  }
+  if (hour >= (env.TT2_QUIZ_HOUR ? Number(env.TT2_QUIZ_HOUR) : 23) && (await getState(env, "tt2_quiz")) !== today && !(await quotaUsedUp(env))) {
+    if (await step("FOOTVORA quiz", () => quizJob(env, true))) await setState(env, "tt2_quiz", today);
   }
   const lastNews = Number((await getState(env, "news")) ?? 0);
   if (Date.now() - lastNews >= newsEvery() - 30e3) {
