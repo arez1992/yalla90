@@ -69,6 +69,9 @@ export async function weeklyTables(env: Env) {
 }
 
 export async function newsJob(env: Env) {
+  // News starts at NEWS_START_HOUR local time (default 10:00) and runs until midnight.
+  const hourNow = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: env.TIMEZONE }).format(new Date())) % 24;
+  if (hourNow < (env.NEWS_START_HOUR ? Number(env.NEWS_START_HOUR) : 10)) return;
   const items = [...(await latestNews(env)), ...(await clubPosts(env))];
   const fresh = [];
   for (const n of items) {
@@ -80,29 +83,34 @@ export async function newsJob(env: Env) {
   const { results: recent } = await env.DB.prepare("SELECT data FROM posts WHERE kind = 'news' AND created_at > now() - interval '2 days' ORDER BY id DESC LIMIT 60").all<{ data: string }>();
   const recentHeadlines = recent.map((r) => String(JSON.parse(r.data).headline ?? "")).filter(Boolean);
   const picks = await pickNews(env, fresh, recentHeadlines);
-  // Limit: at most NEWS_PER_HOUR (default 1) an hour and NEWS_PER_DAY (default 10) a local day; the most important first.
+  // Limit: at most NEWS_PER_HOUR (default 2) an hour and NEWS_PER_DAY (default 20) a local day; the most important first.
   // Failed posts do not count; the day is the local calendar day (from midnight), not the last 24 hours.
   const count = async (since: Date) => Number((await env.DB.prepare("SELECT count(*) AS n FROM posts WHERE kind = 'news' AND status <> 'failed' AND created_at > ?").bind(since.toISOString()).first<{ n: number }>())?.n ?? 0);
   const now = new Date(), local = new Date(now.toLocaleString("en-US", { timeZone: env.TIMEZONE }));
   const midnight = new Date(now.getTime() - ((local.getHours() * 60 + local.getMinutes()) * 60 + local.getSeconds()) * 1000);
-  const room = Math.max(0, Math.min((Number(env.NEWS_PER_HOUR) || 1) - (await count(new Date(now.getTime() - 3600e3))), (Number(env.NEWS_PER_DAY) || 10) - (await count(midnight))));
-  // Big clubs first (club ranking). Stories about other clubs: at most NEWS_SMALL_PER_DAY a day (default 3).
+  const room = Math.max(0, Math.min((Number(env.NEWS_PER_HOUR) || 2) - (await count(new Date(now.getTime() - 3600e3))), (Number(env.NEWS_PER_DAY) || 20) - (await count(midnight))));
+  // Big clubs first (club ranking). Stories about other clubs: at most NEWS_SMALL_PER_DAY a day (default 6).
   const tierOf = (p: { club: string }) => (p.club ? clubTier(env, p.club) : 1);
   picks.sort((a, b) => tierOf(b) - tierOf(a));
   const { results: today } = await env.DB.prepare("SELECT data FROM posts WHERE kind = 'news' AND status <> 'failed' AND created_at > ?").bind(midnight.toISOString()).all<{ data: string }>();
-  let small = Math.max(0, Number(env.NEWS_SMALL_PER_DAY ?? "3") - today.filter((r) => tierOf({ club: String(JSON.parse(r.data).club ?? "") }) === 0).length);
+  let small = Math.max(0, Number(env.NEWS_SMALL_PER_DAY ?? "6") - today.filter((r) => tierOf({ club: String(JSON.parse(r.data).club ?? "") }) === 0).length);
   for (let i = picks.length - 1; i >= 0; i--) if (tierOf(picks[i]) === 0) { if (small > 0 && i < room) small--; else { console.log(`news: skipped (small club): ${picks[i].headline}`); picks.splice(i, 1); } }
   if (picks.length > room) console.log(`news: limit reached, posting ${room} of ${picks.length} picks`);
   picks.splice(room);
   // Marked as seen only after Gemini answered, so a failed run looks at them again.
   for (const n of fresh) await env.DB.prepare("INSERT INTO seen_news (id) VALUES (?) ON CONFLICT (id) DO NOTHING").bind(n.id).run();
+  // Half as videos, half as pictures (NEWS_VIDEOS a day, default 10), taking turns: video, picture, video...
+  let made = today.length, videos = today.filter((r) => JSON.parse(r.data).video !== false).length;
+  const maxVideos = env.NEWS_VIDEOS ? Number(env.NEWS_VIDEOS) : 10;
   for (const p of picks) {
     const item = fresh.find((n) => n.id === p.id);
     if (!item) continue;
     // Full details for the caption: the club's post or the feed text, plus the article itself when it can be read.
     const article = await articleText(item.url);
     const details = [item.summary, article].filter(Boolean).join("\n").slice(0, 3000);
-    await enqueue(env, "news", `news:${p.id}`, { headline: p.headline, source: item.source, player: p.player, club: p.club }, `${p.summary}\nSource: ${item.source}\nDetails (for the caption only; the image shows just the headline, do not reject the image for details not on it):\n${details}`);
+    const video = videos < maxVideos && (made % 2 === 0 || made - videos >= (Number(env.NEWS_PER_DAY) || 20) - maxVideos);
+    made++; if (video) videos++;
+    await enqueue(env, "news", `news:${p.id}`, { headline: p.headline, source: item.source, player: p.player, club: p.club, video }, `${p.summary}\nSource: ${item.source}\nDetails (for the caption only; the image shows just the headline, do not reject the image for details not on it):\n${details}`);
   }
 }
 

@@ -81,6 +81,7 @@ export function worthPosting(env: Env, kind: PostKind, data: any): boolean {
  */
 export function wantsVideo(env: Env, kind: string, data: any): boolean {
   if (kind === "poll") return false;
+  if (kind === "news") return data?.video !== false; // half the news as pictures (jobs.ts)
   if (kind === "goal" || kind === "fulltime") {
     const m = data?.match;
     if (!m?.home?.name) return true;

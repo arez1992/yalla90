@@ -260,7 +260,7 @@ async function igAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
   const hard = Math.max(cap + 6, 80); // the API stops at 100 in 24 hours
   if (priority(env, kind, data)) return n < hard; // tier-1 clubs and the daily videos
   // News has its own daily number (NEWS_PER_DAY), so a busy match day never pushes the news out.
-  if (kind === "news") return n < hard && (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 10);
+  if (kind === "news") return n < hard && (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 20);
   return n < cap;
 }
 async function igBlocked(env: Env, results: { platform: string; ok: boolean; error?: string }[]) {
@@ -289,7 +289,7 @@ async function reelAllowed(env: Env, kind = ""): Promise<boolean> {
   const n = r?.n ?? 0, k = r?.k ?? 0;
   if (LONG_KINDS.has(kind)) return n < 30;
   if (["fulltime", "preview", "potm", "quiz", "compare", "fixtures", "standings", "scorers", "assists", "lineups"].includes(kind)) return n < 28;
-  if (kind === "news") return n < 26 && k < 8;
+  if (kind === "news") return n < 26 && k < 10;
   if (kind === "goal") return n < 26 && k < 12;
   return n < 14;
 }
@@ -302,8 +302,8 @@ async function fbAllowed(env: Env, kind = "", data?: any): Promise<boolean> {
   // Tier-1 clubs (Barcelona, Real Madrid...) and the daily videos are never held back (Facebook has no hard limit for these).
   if (priority(env, kind, data)) return true;
   const r = await fbCount(env, kind, '%"platform":"facebook","ok":true%');
-  // News has its own daily number (NEWS_PER_DAY, default 10): big match days no longer push the news out.
-  if (kind === "news") return (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 10);
+  // News has its own daily number (NEWS_PER_DAY, default 20): big match days no longer push the news out.
+  if (kind === "news") return (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 20);
   return (r?.n ?? 0) < cap;
 }
 

@@ -31,7 +31,7 @@ export interface Env {
   /** Schedule (dashboard "Schedule"): times are Baghdad time (TIMEZONE). */
   GOAL_SOURCE?: string;     // "clubs" (official accounts first) or "api" (API-Football first)
   NEWS_MINUTES?: string;    // check news sources every N minutes
-  NEWS_PER_DAY?: string;    // news posts a local day at most (default 10)
+  NEWS_PER_DAY?: string;    // news posts a local day at most (default 20)
   BIGMATCH?: string;        // "off" stops the daily big match video (FOOTVORA)
   BIGMATCH_BEFORE?: string; // minutes before kick-off (default 240)
   POLLS_PER_DAY?: string;   // pre-match poll images a day (default 4)
@@ -39,7 +39,7 @@ export interface Env {
   FB_PER_DAY?: string;      // Facebook posts in 24 hours at most (default 40)
   IG_PER_DAY?: string;      // Instagram posts in 24 hours at most (default 40)
   NEWS_SMALL_PER_DAY?: string; // news about clubs outside the club ranking, a local day (default 3)
-  NEWS_PER_HOUR?: string;   // news posts in one hour at most (default 1)
+  NEWS_PER_HOUR?: string;   // news posts in one hour at most (default 2)
   FIXTURES_HOUR?: string;   // post today's matches at this hour
   TABLES_DAY?: string;      // 0 Sunday ... 6 Saturday
   TABLES_HOUR?: string;
@@ -47,6 +47,8 @@ export interface Env {
   LINEUPS_EVERY?: string;
   RESULTS_ROUNDUP_HOUR?: string; // long video with all of the day's results
   QUIZ_HOUR?: string;
+  NEWS_START_HOUR?: string; // local hour news starts (default 10)
+  NEWS_VIDEOS?: string; // news videos a day (default 10; the rest are pictures)
   PLAYER_NAMES?: string; // "Full Name=Short; ..." names to show for players (see names.ts)
   QUIZ_ROUNDS?: string; // "off": the old one-player quiz
   COMPARE?: string; // "off": no daily player comparison
