@@ -133,7 +133,8 @@ async function processPost(env: Env, p: PostRow) {
       await mark("render");
       png = await renderPng(env, html);
       await mark("quality check (Gemini)");
-      const qa = await checkImage(env, png, p.context);
+      // A copy for one platform (":ig", ":fb", ":tiktok"): the original already passed the check.
+      const qa = /:(ig|fb|tiktok)$/.test(p.key) ? { ok: true as const, note: "copy of a checked post", problems: [] as string[], fix: undefined } : await checkImage(env, png, p.context);
       if (qa.ok) { note = qa.note ?? ""; break; }
       note = qa.problems.join("; ");
       if (qa.fix === "drop_photo" && usePhoto) { usePhoto = false; png = null; continue; }

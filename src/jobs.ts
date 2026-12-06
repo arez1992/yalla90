@@ -76,7 +76,10 @@ export async function newsJob(env: Env) {
   // (too many and posting to Instagram fails with "Application request limit reached").
   const lastIg = Number((await env.DB.prepare("SELECT value FROM state WHERE name = 'club_posts_at'").first<{ value: string }>())?.value ?? 0);
   let fromIg: Awaited<ReturnType<typeof clubPosts>> = [];
-  if (Date.now() - lastIg >= 30 * 60e3) {
+  // Every hour, and not while Instagram is paused by Meta or has posts waiting: publishing comes first.
+  const igPaused = Date.parse((await env.DB.prepare("SELECT value FROM state WHERE name = 'ig_paused_until'").first<{ value: string }>())?.value ?? "") > Date.now();
+  const igWaiting = await env.DB.prepare("SELECT 1 FROM posts WHERE status = 'queued' AND key ~ ':ig$' LIMIT 1").first();
+  if (Date.now() - lastIg >= 60 * 60e3 && !igPaused && !igWaiting) {
     await env.DB.prepare("INSERT INTO state (name, value) VALUES ('club_posts_at', ?) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()").bind(String(Date.now())).run();
     fromIg = await clubPosts(env);
   }

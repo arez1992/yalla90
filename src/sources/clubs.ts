@@ -2,7 +2,7 @@
 // Only captions and links are read; photos are never reused.
 import type { Env } from "../env";
 import type { NewsItem } from "../types";
-import { noteUsage, readingAllowed } from "../publish/social";
+import { noteUsage, readingAllowed, metaUsage } from "../publish/social";
 
 /** Recent posts of the official club accounts; with teams given, only the accounts of those clubs (fewer Meta calls). */
 export async function clubPosts(env: Env, teams?: string[]): Promise<NewsItem[]> {
@@ -29,6 +29,7 @@ export async function clubPosts(env: Env, teams?: string[]): Promise<NewsItem[]>
       console.warn("club account failed", user, e);
     }
   }
+  console.log(`instagram accounts: ${users.length} read, Meta app usage now ${metaUsage}%`);
   return out;
 }
 
