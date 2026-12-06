@@ -155,9 +155,10 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
         report[name] = { seconds: mp4Seconds(mp4), overOneMinute: mp4Seconds(mp4) > 60 };
       } catch (e) { report[name] = { error: String(e).slice(0, 300) }; }
     };
-    const c = await compareData(env, { mark: false, shift: 2 }).catch(() => null);
-    if (c) await make("comparison", "compare", c); else report.comparison = { error: "no pair found" };
-    const t = await topicData(env, false).catch((e) => { report.topic = { error: String(e) }; return null; });
+    const only = (k: string) => !arg || arg === k; // e.g. "footvora-sample quiz": just that one
+    const c = only("comparison") ? await compareData(env, { mark: false, shift: 2 }).catch(() => null) : null;
+    if (!only("comparison")) { /* skipped */ } else if (c) await make("comparison", "compare", c); else report.comparison = { error: "no pair found" };
+    const t = only("topic") ? await topicData(env, false).catch((e) => { report.topic = { error: String(e) }; return null; }) : null;
     if (t) { await make("topic", "topic", t.data); (report.topic as any).title = t.data.title; }
     const { results: rows } = await env.DB.prepare("SELECT json, home_goals, away_goals FROM matches WHERE status = 'finished' AND kickoff >= ? ORDER BY kickoff").bind(new Date(Date.now() - 30 * 3600e3).toISOString()).all<{ json: string; home_goals: number; away_goals: number }>();
     const items = [];
@@ -168,9 +169,9 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
     }
     const { matchRank } = await import("./clubs-rank");
     items.sort((a, b) => matchRank(env, b.match) - matchRank(env, a.match));
-    if (items.length >= 3) await make("results", "results_roundup", { date: new Date().toISOString().slice(0, 10), items: items.slice(0, 14) }); else report.results = { error: "fewer than 3 finished matches" };
-    const q = await quizRoundsData(env, { mark: false, shift: 3 }).catch(() => null);
-    if (q) { q.reveal = 1; await make("quiz", "quiz", q); (report as any).quizPlayers = q.rounds.map((r) => r.player.name); } else report.quiz = { error: "no players found" };
+    if (!only("results")) { /* skipped */ } else if (items.length >= 3) await make("results", "results_roundup", { date: new Date().toISOString().slice(0, 10), items: items.slice(0, 14) }); else report.results = { error: "fewer than 3 finished matches" };
+    const q = only("quiz") ? await quizRoundsData(env, { mark: false, shift: 3 }).catch(() => null) : null;
+    if (!only("quiz")) { /* skipped */ } else if (q) { q.reveal = 1; await make("quiz", "quiz", q); (report as any).quizPlayers = q.rounds.map((r) => r.player.name); } else report.quiz = { error: "no players found" };
     await writeFile("samples/footvora.json", JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report, null, 2));
   },

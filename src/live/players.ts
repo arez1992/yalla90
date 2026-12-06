@@ -28,21 +28,31 @@ export async function quizRoundsData(env: Env, opts: { league?: string; mark?: b
   if (!ls.length) return null;
   // Well-known players only (tier-1 clubs), from up to 3 leagues (1 request each), so people can really guess them.
   const n = dayNo() + (opts.shift ?? 0);
-  const order = opts.league ? [opts.league] : [0, 1, 2].map((k) => ls[(n + k * 2) % ls.length]).filter((l, i, all) => all.indexOf(l) === i);
+  // Today's 3 leagues first, then every other league; if still short, tier-2 clubs too, then players last used
+  // 21+ days ago (3 quizzes a day use up the best-known players quickly; a day must never go without its quiz).
+  const first = opts.league ? [opts.league] : [0, 1, 2].map((k) => ls[(n + k * 2) % ls.length]);
+  const order = [...first, ...(opts.league ? [] : ls)].filter((l, i, all) => all.indexOf(l) === i);
   const u = await used(env, "quiz_used");
   const rounds: QuizRoundsData["rounds"] = [];
-  for (const league of order) {
-    if (rounds.length >= 3) break;
-    const sc = await topScorers(env, league);
-    const pool = sc.rows.slice(0, 20).filter((r) => r.info?.nationality && clubTier(env, r.team.name) === 2 && fresh(u, r.player.id ?? r.player.name, 60)).sort(byFame(env));
-    let fromThis = 0;
-    for (const r of pool) {
-      // At most 2 from one league, so the "league" clue helps; only players with a good photo (the photo is the game).
-      if (rounds.length >= 3 || fromThis >= 2) break;
-      if (!(await playerPhotoCredit(env, r.player, r.team.name).catch(() => undefined))) continue;
-      rounds.push({ player: r.player, team: r.team, leagueName: sc.leagueName, info: r.info! });
-      fromThis++;
+  const stages: [number, number][] = [[2, 60], [1, 60], [1, 21]]; // [lowest club tier, days before a player comes back]
+  const tables = new Map<string, Awaited<ReturnType<typeof topScorers>>>();
+  for (const [tier, days] of stages) {
+    for (const league of order) {
+      if (rounds.length >= 3) break;
+      let sc = tables.get(league);
+      if (!sc) { sc = await topScorers(env, league).catch(() => undefined); if (!sc) continue; tables.set(league, sc); }
+      const pool = sc.rows.slice(0, 20).filter((r) => r.info?.nationality && clubTier(env, r.team.name) >= tier && fresh(u, r.player.id ?? r.player.name, days)
+        && !rounds.some((x) => x.player.id === r.player.id)).sort(byFame(env));
+      let fromThis = rounds.filter((x) => x.leagueName === sc!.leagueName).length;
+      for (const r of pool) {
+        // At most 2 from one league, so the "league" clue helps; only players with a good photo (the photo is the game).
+        if (rounds.length >= 3 || fromThis >= 2) break;
+        if (!(await playerPhotoCredit(env, r.player, r.team.name).catch(() => undefined))) continue;
+        rounds.push({ player: r.player, team: r.team, leagueName: sc.leagueName, info: r.info! });
+        fromThis++;
+      }
     }
+    if (rounds.length >= 3) break;
   }
   if (rounds.length < 3) { console.log(`quiz rounds: only ${rounds.length} well-known players with a photo`); return null; }
   // Easiest last: the most famous player is the final round.
