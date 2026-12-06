@@ -57,9 +57,17 @@ export async function quizRoundsData(env: Env, opts: { league?: string; mark?: b
 export async function compareData(env: Env, opts: { leagues?: [string, string]; mark?: boolean; shift?: number } = {}): Promise<CompareData | null> {
   const ls = domestic(env);
   if (ls.length < 2) return null;
-  const n = dayNo() + (opts.shift ?? 0);
-  const [l1, l2] = opts.leagues ?? [ls[n % ls.length], ls[(n + 1 + (Math.floor(n / ls.length) % (ls.length - 1))) % ls.length]];
   const u = await used(env, "compare_used");
+  // No pair with photos in today's two leagues: the next pair of leagues (a day never goes without its video).
+  for (let k = 0; k < (opts.leagues ? 1 : Math.min(4, ls.length)); k++) {
+    const n = dayNo() + (opts.shift ?? 0) + k * 3;
+    const r = await comparePair(env, opts.leagues ?? [ls[n % ls.length], ls[(n + 1 + (Math.floor(n / ls.length) % (ls.length - 1))) % ls.length]], u, opts.mark);
+    if (r) return r;
+  }
+  return null;
+}
+
+async function comparePair(env: Env, [l1, l2]: [string, string], u: Record<string, string>, mark?: boolean): Promise<CompareData | null> {
   const pick = async (league: string) => {
     const sc = await topScorers(env, league);
     for (const r of sc.rows.slice(0, 15).filter((r) => clubTier(env, r.team.name) > 0 && fresh(u, r.player.id ?? r.player.name, 21)).sort(byFame(env))) {
@@ -73,7 +81,7 @@ export async function compareData(env: Env, opts: { leagues?: [string, string]; 
   if (!a || !b) return null;
   // Same photo key as the scorers list (player id), so the photo found above is used.
   a.player = { ...x.player, ...a.player }; b.player = { ...y.player, ...b.player };
-  if (opts.mark !== false) {
+  if (mark !== false) {
     u[x.player.id] = u[y.player.id] = new Date().toISOString();
     await setState(env, "compare_used", JSON.stringify(u));
   }
