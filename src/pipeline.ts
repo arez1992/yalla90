@@ -400,7 +400,8 @@ export async function buildVideo(env: Env, kind: string, d: any, usePhoto: boole
     }
     case "fulltime": {
       const m: Match = d.match, goals: MatchEvent[] = d.goals;
-      const star = topScorerOfWinner(m, goals);
+      // noPlayer: a club/stadium photo instead of a player (set by hand when the player photo was wrong).
+      const star = d.noPlayer ? null : topScorerOfWinner(m, goals);
       const winner = m.homeGoals > m.awayGoals ? m.home : m.awayGoals > m.homeGoals ? m.away : null;
       const a = await base([m.home, m.away], { player: star?.player, playerTeam: star ? (star.team === "home" ? m.home.name : m.away.name) : undefined, teams: winner ? [winner.name] : [m.home.name, m.away.name] }, winner?.name ?? "DRAW");
       let stats: MatchStats | null = d.stats ?? null;
@@ -530,7 +531,7 @@ export async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolea
     case "fulltime": {
       const m: Match = d.match, goals: MatchEvent[] = d.goals;
       const a: Assets = { logo, crests: await crests(env, [m.home, m.away]) };
-      const star = topScorerOfWinner(m, goals);
+      const star = d.noPlayer ? null : topScorerOfWinner(m, goals);
       if (usePhoto && star) a.photo = await playerPhoto(env, star.player, star.team === "home" ? m.home.name : m.away.name);
       if (!a.photo) Object.assign(a, await back([m.home.name, m.away.name]));
       return fulltimeTemplate(m, goals, d.potm, a);
