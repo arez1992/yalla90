@@ -2,7 +2,7 @@
 // in 4-6 short points, ending with a question for the comments ("Why is Man United struggling?").
 // TT2_TOPIC_HOUR (default 18 local). A club is not used again for 5 days.
 import type { Env } from "../env";
-import { geminiJson } from "../ai/gemini";
+import { openaiFirstJson } from "../ai/gemini";
 import { clubTier } from "../clubs-rank";
 import { teamByName } from "../graphics/assets";
 import { enqueue } from "../queue";
@@ -40,7 +40,7 @@ export async function topicData(env: Env, mark = false): Promise<{ data: TopicDa
   const fresh = (club: string) => !(recent[club] && Date.now() - Date.parse(recent[club]) < 5 * 86400e3);
   const stories = results.map((r) => ({ ...JSON.parse(r.data), context: r.context })).filter((n) => n.club && clubTier(env, n.club) > 0 && fresh(n.club));
   if (!stories.length) throw new Error("topic of the day: no big-club story in the last 36 hours");
-  const t = await geminiJson<{ title: string; club: string; points: { head: string; text: string; stat?: string }[]; question: string; options: string[] }>(env, SYSTEM,
+  const t = await openaiFirstJson<{ title: string; club: string; points: { head: string; text: string; stat?: string }[]; question: string; options: string[] }>(env, SYSTEM,
     [{ text: "Today's stories:\n" + stories.slice(0, 30).map((n) => `- ${n.headline} (club: ${n.club})\n  ${String(n.context ?? "").split("\n")[0].slice(0, 300)}`).join("\n") }], SCHEMA);
   const points = (t.points ?? []).filter((p) => p.head && p.text).slice(0, 6)
     .map((p) => ({ head: p.head.slice(0, 30), text: p.text.slice(0, 140), stat: p.stat && p.stat.length <= 8 ? p.stat : undefined }));

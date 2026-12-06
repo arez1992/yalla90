@@ -6,6 +6,20 @@ type Part = { text: string } | { inline_data: { mime_type: string; data: string 
 // A model whose daily free quota is used up (429 "exceeded your current quota") is skipped for the rest of the run.
 const outOfQuota = new Set<string>();
 
+/**
+ * Content choices (FOOTVORA topics, comparisons, quiz): OpenAI first (owner's paid key, better writing), Gemini when
+ * OpenAI fails. Model: OPENAI_TOPIC_MODEL (default gpt-6.2-sol).
+ */
+export async function openaiFirstJson<T>(env: Env, system: string, parts: Part[], schema: object): Promise<T> {
+  if (process.env.OPENAI_API_KEY) {
+    try {
+      const r = await openaiFallback<T>(env, system, parts, schema, new Error("OpenAI first"), process.env.OPENAI_TOPIC_MODEL || "gpt-6.2-sol");
+      return r;
+    } catch (e) { console.warn("OpenAI failed, Gemini instead:", String(e).slice(0, 200)); }
+  }
+  return geminiJson<T>(env, system, parts, schema, { attempts: 4 });
+}
+
 export async function geminiJson<T>(env: Env, system: string, parts: Part[], schema: object, opts: { timeoutMs?: number; attempts?: number; lite?: boolean } = {}): Promise<T> {
   const [a, b] = opts.lite ? ["gemini-flash-lite-latest", env.GEMINI_MODEL] : [env.GEMINI_MODEL, "gemini-flash-lite-latest"];
   const all = [a, b, a, b].filter((m) => !outOfQuota.has(m));
@@ -31,10 +45,10 @@ export async function geminiJson<T>(env: Env, system: string, parts: Part[], sch
  * When Gemini is busy or out of free quota, and an OPENAI_API_KEY is set, OpenAI answers instead (paid, but the
  * cheapest model costs a few cents a day here). Text only: the image check is skipped rather than paid for.
  */
-async function openaiFallback<T>(env: Env, system: string, parts: Part[], schema: object, geminiError: unknown): Promise<T> {
+async function openaiFallback<T>(env: Env, system: string, parts: Part[], schema: object, geminiError: unknown, modelOverride?: string): Promise<T> {
   const key = process.env.OPENAI_API_KEY;
   if (!key || parts.some((p) => "inline_data" in p)) throw geminiError;
-  const model = process.env.OPENAI_MODEL || "gpt-6-luna";
+  const model = modelOverride || process.env.OPENAI_MODEL || "gpt-6-luna";
   const text = parts.map((p) => ("text" in p ? p.text : "")).join("\n");
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -51,7 +65,7 @@ async function openaiFallback<T>(env: Env, system: string, parts: Part[], schema
   });
   const body = (await res.json()) as any;
   if (!res.ok) throw new Error(`OpenAI ${model}: ${body?.error?.message ?? res.status} (after Gemini: ${String(geminiError).slice(0, 120)})`);
-  console.log(`OpenAI ${model} answered (Gemini unavailable)`);
+  console.log(`OpenAI ${model} answered`);
   return JSON.parse(body.choices?.[0]?.message?.content ?? "{}") as T;
 }
 

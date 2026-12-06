@@ -140,6 +140,12 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
     const { mkdir, writeFile } = await import("node:fs/promises");
     await mkdir("samples", { recursive: true });
     const report: Record<string, unknown> = {};
+    // Is the OpenAI key there and working? (model and answer only, never the key)
+    try {
+      const { openaiFirstJson } = await import("./ai/gemini");
+      report.openaiKeySet = Boolean(process.env.OPENAI_API_KEY);
+      report.openai = await openaiFirstJson<{ ok: string }>(env, "Answer with JSON {\"ok\":\"yes\"}.", [{ text: "test" }], { type: "OBJECT", properties: { ok: { type: "STRING" } } });
+    } catch (e) { report.openai = { error: String(e).slice(0, 200) }; }
     const make = async (name: string, kind: string, data: unknown) => {
       try {
         const v = await buildVideo(env, kind, data, true, `tt2:${name}`);
@@ -153,7 +159,7 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
     if (c) await make("comparison", "compare", c); else report.comparison = { error: "no pair found" };
     const t = await topicData(env, false).catch((e) => { report.topic = { error: String(e) }; return null; });
     if (t) { await make("topic", "topic", t.data); (report.topic as any).title = t.data.title; }
-    const { results: rows } = await env.DB.prepare("SELECT json, home_goals, away_goals FROM matches WHERE status = 'finished' AND kickoff > now() - interval '30 hours' ORDER BY kickoff").all<{ json: string; home_goals: number; away_goals: number }>();
+    const { results: rows } = await env.DB.prepare("SELECT json, home_goals, away_goals FROM matches WHERE status = 'finished' AND kickoff >= ? ORDER BY kickoff").bind(new Date(Date.now() - 30 * 3600e3).toISOString()).all<{ json: string; home_goals: number; away_goals: number }>();
     const items = [];
     for (const r of rows) {
       const m = { ...JSON.parse(r.json), homeGoals: r.home_goals, awayGoals: r.away_goals, status: "finished" };
