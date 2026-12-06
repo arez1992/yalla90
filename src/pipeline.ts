@@ -398,7 +398,8 @@ export async function buildVideo(env: Env, kind: string, d: any, usePhoto: boole
       const a = await base(club ? [club] : [], { teams: d.club ? [d.club] : [] }, d.club || "NEWS");
       if (d.player) {
         const p = await playerPhotoCredit(env, { name: d.player }, d.club ?? "");
-        if (p) { a.photo = p.src; a.backdrop = undefined; a.photos = [p]; }
+        // The person full screen as the background (same look as before, with the photo credit).
+        if (p) { a.backdrop = { src: p.src, credit: p.credit, player: true }; return newsVideo(d.headline, d.source, a); }
       }
       return newsVideo(d.headline, d.source, a, club ? a.crests[club.id] : undefined);
     }
