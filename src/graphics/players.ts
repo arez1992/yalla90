@@ -283,16 +283,16 @@ export function topicVideo(d: TopicData, a: Assets, still = false): VideoPage {
   const words = up(d.title).split(/\s+/);
   const size = d.title.length > 46 ? 116 : d.title.length > 30 ? 134 : 156;
   const hook = `${d.subject ? `<div class="tc" style="${at("pop", 0.5, 0.2)}">${crest(a, d.subject, "width:280px;height:280px;border-width:6px")}</div>` : ""}
-<div class="big tt" style="font-size:${size}px">${words.map((w, i) => `<span style="display:inline-block;color:${i === words.length - 1 ? "#7CE21A" : "#fff"};${at("slamIn", 0.45, 0.6 + i * 0.12)}">${w}</span>`).join(" ")}</div>
-<div class="sub tsub" style="${at("rise", 0.5, 1.4 + words.length * 0.12)}">${pts.length} REASONS · WATCH TO THE END</div>`;
+<div class="big tt" style="font-size:${size}px">${words.map((w, i) => `<span style="display:inline-block;color:${i === words.length - 1 ? "#7CE21A" : "#fff"};${at("slamIn", 0.45, 0.05 + i * 0.1)}">${w}</span>`).join(" ")}</div>
+<div class="sub tsub" style="${at("rise", 0.5, 0.6 + words.length * 0.1)}">${pts.length} REASONS · WATCH TO THE END</div>`;
   const css = `${SHARED_CSS}
 .tc{position:absolute;left:0;right:0;top:90px;display:flex;justify-content:center}.tc .crest{box-shadow:0 0 80px rgba(124,226,26,.45)}
 .tt{position:absolute;left:60px;right:60px;top:470px}.tsub{position:absolute;left:0;right:0;top:1060px;font-size:46px;color:#7CE21A;font-weight:900;letter-spacing:4px}
 .pn{position:absolute;left:70px;top:60px;display:flex;align-items:center;gap:24px}.pn b{width:130px;height:130px;border-radius:50%;background:#7CE21A;color:#0A0D0A;font-weight:900;font-size:96px;display:flex;align-items:center;justify-content:center}
 .pn span{font-weight:800;font-size:40px;letter-spacing:4px;color:#C9D1C4}
 .pst{position:absolute;left:60px;right:60px;top:300px;text-align:center;font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:250px;line-height:1;color:#7CE21A;text-shadow:0 8px 40px rgba(0,0,0,.8)}
-.ph2{position:absolute;left:70px;right:70px;font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:104px;line-height:.95;text-shadow:0 4px 22px rgba(0,0,0,.85)}
-.ptx{position:absolute;left:70px;right:70px;font-weight:700;font-size:52px;line-height:1.18;background:rgba(10,13,10,.78);border-left:12px solid #7CE21A;border-radius:18px;padding:26px 32px}
+.ph2{position:absolute;left:70px;right:70px;font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:124px;line-height:.95;text-shadow:0 4px 22px rgba(0,0,0,.85)}
+.ptx{position:absolute;left:70px;right:70px;font-weight:700;font-size:60px;line-height:1.2;background:rgba(10,13,10,.78);border-left:12px solid #7CE21A;border-radius:18px;padding:26px 32px}
 .bar{position:absolute;left:70px;right:70px;bottom:20px;height:12px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden}.bar i{display:block;height:100%;background:#7CE21A;transform-origin:left}
 .tq{position:absolute;left:60px;right:60px;top:120px}
 .to{position:absolute;left:70px;right:70px;top:760px;display:grid;grid-template-columns:1fr 1fr;gap:22px}
@@ -306,7 +306,7 @@ export function topicVideo(d: TopicData, a: Assets, still = false): VideoPage {
   const scenes: { html: string; len: number }[] = [{ len: 5.2, html: hook }];
   pts.forEach((p, i) => {
     const hasStat = Boolean(p.stat);
-    const headTop = hasStat ? 600 : 330, textTop = hasStat ? 880 : 640;
+    const headTop = hasStat ? 600 : 420, textTop = hasStat ? 900 : 760;
     scenes.push({ len: per, html: `<div class="pn" style="${at("fromL", 0.5, 0.1)}"><b>${i + 1}</b><span>OF ${pts.length}</span></div>
 ${hasStat ? `<div class="pst" style="${at("slamIn", 0.6, 0.4)}">${esc(p.stat!)}</div>` : ""}
 <div class="ph2" style="top:${headTop}px;${at("rise", 0.5, hasStat ? 1.1 : 0.5)}">${up(p.head)}</div>

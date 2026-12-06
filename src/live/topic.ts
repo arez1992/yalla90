@@ -14,7 +14,7 @@ Pick the ONE story about a big club or star player that fans will discuss most (
 Write a title that is a question or a strong statement (max 42 characters), e.g. "WHY IS MAN UNITED STRUGGLING?".
 Then 5 points explaining it (4 if the stories do not give enough). Each point: "head" (max 26 characters), "text" (one or two sentences, max 120 characters),
 and optionally "stat": a short number from the stories (max 7 characters, e.g. "14TH", "3 WINS", "£80M"). Use ONLY facts found in the stories; never invent numbers.
-End with "question": a fair debate question for the comments (max 60 characters) and exactly 4 short answers (max 18 characters each).
+End with "question": a fair, grammatically correct debate question for the comments (max 60 characters) and exactly 4 short answers (max 18 characters each).
 "club" is the club's usual English name as written in the news. Never insulting, no rumours presented as facts.`;
 const SCHEMA = {
   type: "OBJECT",
