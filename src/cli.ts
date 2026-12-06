@@ -83,6 +83,28 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
     await writeFile("samples/videos.json", JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report, null, 2));
   },
+  // The latest news posts rendered again with the current design (picture sheet + one video), into samples/.
+  "news-sample": async () => {
+    const { buildHtml, buildVideo } = await import("./pipeline");
+    const { renderPng } = await import("./graphics/render");
+    const { recordVideo, HOOK_SKIP } = await import("./graphics/video");
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir("samples", { recursive: true });
+    const { results } = await env.DB.prepare("SELECT key, data FROM posts WHERE kind = 'news' ORDER BY id DESC LIMIT 6").all<{ key: string; data: string }>();
+    const cells: string[] = [];
+    for (const r of results) {
+      const d = JSON.parse(r.data);
+      const png = Buffer.from(await renderPng(env, await buildHtml(env, "news", d, true, r.key)));
+      cells.push(`<img src="data:image/png;base64,${png.toString("base64")}" style="width:340px;height:425px">`);
+      console.log("news sample:", d.headline, "|", d.player, "|", d.club);
+    }
+    await writeFile("samples/news.jpg", Buffer.from(await renderPng(env, `<!doctype html><body style="margin:0;background:#000;display:flex;flex-wrap:wrap;gap:6px;width:1080px">${cells.join("")}</body>`, 870)));
+    const first = results.find((r) => JSON.parse(r.data).player) ?? results[0];
+    if (first) {
+      const v = await buildVideo(env, "news", JSON.parse(first.data), true, first.key);
+      await writeFile("samples/news.mp4", await recordVideo(v.html, Math.round(v.seconds), v.fps ?? 30, 1080, 1920, { skip: HOOK_SKIP }));
+    }
+  },
   "buffer-channels": async () => {
     const text = JSON.stringify(await bufferChannels(env), null, 2);
     console.log(text);

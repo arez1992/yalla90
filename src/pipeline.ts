@@ -2,7 +2,7 @@ import { clubTier, matchRank, wantsVideo } from "./clubs-rank";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
-import { backdrop, brandLogo, playerPhoto, playerPhotoCredit, teamLogo, variantOf } from "./graphics/assets";
+import { backdrop, brandLogo, playerPhoto, playerPhotoCredit, teamByName, teamLogo, variantOf } from "./graphics/assets";
 import { footvora, FOOTVORA_THEME } from "./graphics/footvora";
 import { alert } from "./alerts";
 import { getState, setState } from "./state";
@@ -315,7 +315,7 @@ async function dropVideo(env: Env, id: number, key: string | null) {
 }
 
 /** The animated version of a post (same data and images as the picture). */
-async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, seed: string): Promise<VideoPage> {
+export async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, seed: string): Promise<VideoPage> {
   const logo = await brandLogo(env);
   const base = async (crestTeams: Team[], bg: Parameters<typeof backdrop>[2], word?: string): Promise<Assets> => ({
     logo, crests: await crests(env, crestTeams), variant: variantOf(seed), word,
@@ -393,8 +393,14 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
       return compareVideo(c, a);
     }
     case "news": {
-      const a = await base([], { player: d.player ? { name: d.player } : undefined, playerTeam: d.club ?? "", teams: d.club ? [d.club] : [] }, d.club || "NEWS");
-      return newsVideo(d.headline, d.source, a);
+      // The person of the story (player or coach) big; else the club's crest over a club/stadium photo.
+      const club = await teamByName(env, d.club ?? "");
+      const a = await base(club ? [club] : [], { teams: d.club ? [d.club] : [] }, d.club || "NEWS");
+      if (d.player) {
+        const p = await playerPhotoCredit(env, { name: d.player }, d.club ?? "");
+        if (p) { a.photo = p.src; a.backdrop = undefined; a.photos = [p]; }
+      }
+      return newsVideo(d.headline, d.source, a, club ? a.crests[club.id] : undefined);
     }
     case "lineups": {
       const m: Match = d.match, ls: Lineup[] = d.lineups;
@@ -432,7 +438,7 @@ export async function crests(env: Env, teams: Team[]) {
   return out;
 }
 
-async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed = ""): Promise<string> {
+export async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed = ""): Promise<string> {
   const logo = await brandLogo(env);
   // Club or stadium photo, pattern and big word behind posts that have no player photo (same choice as the video).
   const back = async (teams: string[], word?: string) => ({ variant: variantOf(seed), word,
@@ -503,10 +509,11 @@ async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolean, seed
       return quizVideo(q, a, true).html;
     }
     case "news": {
-      const a: Assets = { logo, crests: {} };
-      if (usePhoto && d.player) a.photo = await playerPhoto(env, { name: d.player }, d.club ?? "");
+      const club = await teamByName(env, d.club ?? "");
+      const a: Assets = { logo, crests: club ? await crests(env, [club]) : {} };
+      if (usePhoto && d.player) { const p = await playerPhotoCredit(env, { name: d.player }, d.club ?? ""); if (p) { a.photo = p.src; a.photos = [p]; } }
       if (!a.photo) Object.assign(a, await back(d.club ? [d.club] : [], d.club));
-      return newsTemplate(d.headline, d.source, a);
+      return newsTemplate(d.headline, d.source, a, club ? a.crests[club.id] : undefined);
     }
     case "lineups": {
       const m: Match = d.match, ls: Lineup[] = d.lineups;

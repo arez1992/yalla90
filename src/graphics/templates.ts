@@ -65,7 +65,7 @@ ${a.word ? `<div class="c" style="position:absolute;left:-20px;top:${[820, 300, 
 <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%)"></div>
 <style>.grain{position:absolute;inset:0;background-image:${GRAIN};opacity:.07;mix-blend-mode:overlay;z-index:4;pointer-events:none}</style><div class="grain"></div>
 ${a.backdrop ? `<div style="position:absolute;right:64px;bottom:14px;font-size:16px;color:rgba(255,255,255,.5);z-index:5;white-space:nowrap">Photo: ${esc(a.backdrop.credit)}</div>` : ""}`;
-const background = (a: Assets) => (a.photo ? `<img class="photo" src="${a.photo}" alt=""><div class="shade"></div>` : plainBack(a));
+const background = (a: Assets) => (a.photo ? `<img class="photo" src="${a.photo}" alt=""><div class="shade"></div>${a.photos?.[0] ? `<div style="position:absolute;right:64px;bottom:14px;font-size:16px;color:rgba(255,255,255,.5);z-index:5;white-space:nowrap">Photo: ${esc(a.photos[0].credit)}</div>` : ""}` : plainBack(a));
 // No usable player photo: a large crest (or the Yalla 90 logo) on pitch stripes fills the upper area instead.
 const emblemFill = (a: Assets, emblem?: string) => a.photo ? "" : `<div style="position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(124,226,26,.06) 0 120px,transparent 120px 240px)"></div>
 <img src="${emblem ?? a.logo}" alt="" style="position:absolute;left:50%;top:180px;transform:translateX(-50%);width:420px;height:420px;object-fit:contain;filter:drop-shadow(0 0 60px rgba(124,226,26,.35))">

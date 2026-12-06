@@ -14,7 +14,8 @@ const ALLOWED_LICENSES = /^(cc0|cc by(-sa)?( \d\.\d)?|public domain|pd)/i;
 interface AssetRow { id: string; r2_key: string | null; width: number | null }
 
 async function cached(env: Env, id: string): Promise<AssetRow | null> {
-  return env.DB.prepare("SELECT id, r2_key, width FROM assets WHERE id = ? AND checked_at > now() - interval '30 days'").bind(id).first<AssetRow>();
+  // Found images are kept 30 days; "nothing found" only 3 days, so a new photo (or a search that failed) is tried again soon.
+  return env.DB.prepare("SELECT id, r2_key, width FROM assets WHERE id = ? AND checked_at > now() - CASE WHEN r2_key IS NULL THEN interval '3 days' ELSE interval '30 days' END").bind(id).first<AssetRow>();
 }
 
 async function store(env: Env, id: string, kind: string, url: string | null, width: number | null, height: number | null, source: string, credit: string) {
@@ -103,6 +104,7 @@ export async function findPlayerPhotos(name: string, team: string, min = 1080): 
   const last = words[words.length - 1] ?? "";
   const named = (t: string) => { const x = plainName(t); return last && x.includes(last); };
   const out: PhotoCandidate[] = [];
+  let failed = 0; // searches that did not answer (rate limit, time-out): then "nothing found" is not remembered
   // 1. Wikimedia Commons, file search.
   try {
     const u = new URL("https://commons.wikimedia.org/w/api.php");
@@ -122,8 +124,8 @@ export async function findPlayerPhotos(name: string, team: string, min = 1080): 
         out.push({ url: small ? ii.thumburl : ii.url, width: small ? ii.thumbwidth : ii.width, height: small ? ii.thumbheight : ii.height,
           credit: `${artist} / ${licence}`, taken: dt ? `${dt[1]}-${dt[2] ?? "06"}-${dt[3] ?? "15"}` : undefined, source: "commons", title: p.title });
       }
-    }
-  } catch (e) { console.warn("commons photo search:", String(e).slice(0, 120)); }
+    } else { failed++; console.warn("commons photo search:", res.status); }
+  } catch (e) { failed++; console.warn("commons photo search:", String(e).slice(0, 120)); }
   // 2. Openverse (Flickr and others, CC licences only).
   try {
     const u = new URL("https://api.openverse.org/v1/images/");
@@ -137,11 +139,12 @@ export async function findPlayerPhotos(name: string, team: string, min = 1080): 
         out.push({ url: r.url, width: r.width, height: r.height, credit: `${r.creator ?? "unknown"} / CC ${String(r.license).toUpperCase()} ${r.license_version ?? ""}`.trim(),
           taken: dt ? `${dt[0]}-06-15` : undefined, source: `openverse:${r.source ?? ""}`, title: r.title ?? "" });
       }
-    }
-  } catch (e) { console.warn("openverse photo search:", String(e).slice(0, 120)); }
+    } else { failed++; console.warn("openverse photo search:", res.status); }
+  } catch (e) { failed++; console.warn("openverse photo search:", String(e).slice(0, 120)); }
   // Newest first; within the same year, the bigger one.
   // Newest first (by half year); then photos whose title starts with the player's name (usually the player alone,
   // not a duel with someone else); then the bigger one.
+  if (!out.length && failed) throw new Error(`photo search did not answer (${failed}x)`); // not remembered as "no photo"
   const first = (c: PhotoCandidate) => (plainName(c.title.replace(/^File:/, "")).startsWith(words[0] ?? "") ? 0 : 1);
   return out.sort((a, b) => Math.floor(yearsAgo(a.taken) * 2) - Math.floor(yearsAgo(b.taken) * 2) || first(a) - first(b) || b.width - a.width);
 }
@@ -191,6 +194,7 @@ async function clubPhotoList(env: Env, team: string): Promise<Candidate[]> {
   const hit = await env.DB.prepare("SELECT value FROM state WHERE name = ? AND updated_at > now() - interval '14 days'").bind(name).first<{ value: string }>();
   if (hit) return JSON.parse(hit.value);
   const out: Candidate[] = [];
+  let failed = 0;
   for (const q of [`${team} stadium`, `${team} football match`, `${team} players`]) {
     if (out.length >= 12) break;
     const u = new URL("https://commons.wikimedia.org/w/api.php");
@@ -200,7 +204,7 @@ async function clubPhotoList(env: Env, team: string): Promise<Candidate[]> {
     }).toString();
     try {
       const res = await fetch(u, { headers: UA, signal: AbortSignal.timeout(15_000) });
-      if (!res.ok) continue;
+      if (!res.ok) { failed++; continue; }
       const pages: any[] = Object.values(((await res.json()) as any)?.query?.pages ?? {});
       for (const p of pages) {
         const ii = p.imageinfo?.[0];
@@ -210,8 +214,9 @@ async function clubPhotoList(env: Env, team: string): Promise<Candidate[]> {
         const artist = String(ii.extmetadata?.Artist?.value ?? "").replace(/<[^>]+>/g, "").trim().slice(0, 40);
         out.push({ url: ii.thumburl ?? ii.url, width: ii.thumbwidth ?? ii.width, credit: `${artist || "Wikimedia Commons"} / ${licence}`, stadium: q.endsWith(" stadium") });
       }
-    } catch (e) { console.warn("commons search failed:", String(e)); }
+    } catch (e) { failed++; console.warn("commons search failed:", String(e)); }
   }
+  if (!out.length && failed) return out; // the search did not answer: try again next time instead of remembering "none"
   await env.DB.prepare("INSERT INTO state (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()").bind(name, JSON.stringify(out)).run();
   return out;
 }
@@ -251,3 +256,13 @@ export async function backdrop(env: Env, seed: string, opts: { player?: Player; 
 }
 
 export const variantOf = (seed: string) => hash(seed + "v") % 5;
+
+/** A club as a Team (id, logo) from its name, taken from earlier posts (no API request); undefined if never seen. */
+export async function teamByName(env: Env, name: string): Promise<Team | undefined> {
+  if (!name) return undefined;
+  const row = await env.DB.prepare("SELECT data FROM posts WHERE data LIKE ? ORDER BY id DESC LIMIT 1").bind(`%"name":${JSON.stringify(name)}%`).first<{ data: string }>();
+  if (!row) return undefined;
+  let found: Team | undefined;
+  JSON.parse(row.data, (_k, v) => { if (!found && v && typeof v === "object" && v.name === name && v.id && "short" in v) found = v as Team; return v; });
+  return found;
+}

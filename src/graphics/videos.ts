@@ -234,8 +234,9 @@ ${first ? `<div class="hero">${a.photo ? `<img class="ph" src="${a.photo}" alt="
 export function newsVideo(headline: string, source: string, a: Assets, emblem?: string): VideoPage {
   const words = headline.toUpperCase().split(/\s+/);
   const size = headline.length > 60 ? 92 : headline.length > 40 ? 112 : 132;
-  const media = a.backdrop ? "" : a.photo ? `<img class="ph" src="${a.photo}" alt=""><div class="shade"></div>`
-    : `<img class="em" src="${emblem ?? a.logo}" alt="">`;
+  // The person's photo full screen; else the club crest (or our logo) big, over the club photo when there is one.
+  const media = a.photo ? `<img class="ph" src="${a.photo}" alt=""><div class="shade"></div>${a.photos?.[0] ? `<div class="credit">Photo: ${esc(a.photos[0].credit)}</div>` : ""}`
+    : a.backdrop && !emblem ? "" : `<img class="em" src="${emblem ?? a.logo}" alt="">`;
   return page(a, "BREAKING NEWS", source, `${media}
 <div class="nw"><div class="pill pop" style="${d(1.4)}">NEWS</div>
 <div class="c hl">${words.map((w, i) => `<span class="in" style="${d(1.8 + i * 0.12)}">${esc(w)}</span>`).join(" ")}</div></div>`,
