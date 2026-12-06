@@ -146,7 +146,10 @@ export async function findPlayerPhotos(name: string, team: string, min = 1080): 
   // not a duel with someone else); then the bigger one.
   if (!out.length && failed) throw new Error(`photo search did not answer (${failed}x)`); // not remembered as "no photo"
   const first = (c: PhotoCandidate) => (plainName(c.title.replace(/^File:/, "")).startsWith(words[0] ?? "") ? 0 : 1);
-  return out.sort((a, b) => Math.floor(yearsAgo(a.taken) * 2) - Math.floor(yearsAgo(b.taken) * 2) || first(a) - first(b) || b.width - a.width);
+  // Club kit first: a photo from a national-team match (Laporte in a Spain shirt on an Athletic post) only when no
+  // club photo exists.
+  const intl = (c: PhotoCandidate) => (NATIONAL.test(c.title) ? 1 : 0);
+  return out.sort((a, b) => intl(a) - intl(b) || Math.floor(yearsAgo(a.taken) * 2) - Math.floor(yearsAgo(b.taken) * 2) || first(a) - first(b) || b.width - a.width);
 }
 
 export async function findWikimediaPhoto(name: string, team: string) {
@@ -186,6 +189,7 @@ export async function findWikimediaPhoto(name: string, team: string) {
 // Free-licensed photos (CC0 / CC BY / CC BY-SA / public domain) from Wikimedia Commons, so every video can have
 // a different real photo behind it without copyright problems. The credit is shown on the video, as the licences ask.
 interface Candidate { url: string; width: number; credit: string; stadium?: boolean }
+const NATIONAL = /national|selecci|seleç|nationalmannschaft|world cup|wm 20|euro 20|uefa euro|nations league|copa am[eé]rica|africa cup|asian cup|gold cup|friendly|qualif|\b(spain|españa|france|germany|deutschland|england|italy|italia|portugal|brazil|brasil|argentina|netherlands|belgium|croatia|uruguay|colombia|morocco|senegal|nigeria|ghana|egypt|japan|korea|usa|mexico|norway|sweden|denmark|poland|switzerland|austria|serbia|turkey|türkiye|ukraine|scotland|wales|ireland)\b/i;
 const NOT_PHOTO = /logo|crest|badge|emblem|kit|shirt|jersey|map|diagram|chart|svg|signature|flag|icon|ticket|coat of arms/i;
 
 /** Up to 12 photo candidates for a club (stadium, team, matches); the list is kept for 14 days. */

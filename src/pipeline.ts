@@ -165,8 +165,9 @@ async function processPost(env: Env, p: PostRow) {
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
         await env.MEDIA.put(videoKey, video, { httpMetadata: { contentType: "video/mp4" } });
       } catch (e) {
-        console.warn(`post ${p.id}: video failed, image only:`, String(e)); video = undefined; videoKey = null;
-        await alert(env, "video", `The video of post #${p.id} (${p.kind}) failed, so it went out as an image: ${String(e).slice(0, 200)}`, 6).catch(() => {});
+        // Rule (owner, 6 Dec): a post meant as a video is never sent as a picture. The post is made again from the
+        // start (up to 3 tries); after that it fails and the owner is told.
+        throw new Error(`video failed (never posted as a picture): ${String(e).slice(0, 300)}`);
       }
     }
     await mark("captions (Gemini)");
@@ -215,6 +216,7 @@ async function processPost(env: Env, p: PostRow) {
   } catch (e) {
     const retry = p.attempts + 1 < 3;
     await setStatus(env, p.id, retry ? "queued" : "failed", { error: `${stage}: ${String(e)}`.slice(0, 500) });
+    if (!retry && stage === "video") await alert(env, `video:${p.id}`, `Post #${p.id} (${p.kind}): the video failed 3 times, so it was not posted: ${String(e).slice(0, 200)}`, 6).catch(() => {});
   }
 }
 

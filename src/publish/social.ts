@@ -166,7 +166,7 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
     }
     if (platforms.includes("tiktok") && env.BUFFER_API_KEY && videoUrl) {
       try { out.push({ platform: "tiktok", ok: true, id: `video:${await postToTikTok(env, { video: videoUrl }, caption)}` }); done.add("tiktok"); }
-      catch (e) { console.warn("tiktok video failed, using the image:", err(e)); }
+      catch (e) { console.warn("tiktok video failed:", err(e)); }
     }
   }
   const left = platforms.filter((p) => !done.has(p as Platform));
@@ -190,13 +190,8 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
     try { out.push({ platform: "instagram", ok: true, id: await instagram(env, url, caption) }); }
     catch (e) { out.push({ platform: "instagram", ok: false, error: err(e) }); }
   }
-  if (left.includes("tiktok")) {
-    if (!env.BUFFER_API_KEY) out.push({ platform: "tiktok", ok: false, skipped: true, error: "Buffer is not configured" });
-    else {
-      try { out.push({ platform: "tiktok", ok: true, id: await postToTikTok(env, { image: url }, caption) }); }
-      catch (e) { out.push({ platform: "tiktok", ok: false, error: err(e) }); }
-    }
-  }
+  // TikTok takes videos only (owner's rule): never a picture there.
+  if (left.includes("tiktok")) out.push({ platform: "tiktok", ok: false, skipped: true, error: video ? "the TikTok video failed (TikTok gets videos only)" : "no video (TikTok gets videos only)" });
   return out;
 }
 
