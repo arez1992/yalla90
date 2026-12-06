@@ -69,8 +69,9 @@ export async function watchdogJob(env: Env, today: string, hour: number) {
     [`tt2:question:${today}`, h(env.TT2_QUESTION_HOUR, 18), "FOOTVORA fan question"],
   ];
   const retried = new Set(((await getState(env, "watchdog_retried")) ?? "").split(",").filter(Boolean));
+  const tt2Paused = Date.parse((await getState(env, "tiktok2_paused_until")) ?? "") > Date.now();
   for (const [key, due, name] of plan) {
-    if (hour < due + 2) continue;
+    if (hour < due + 2 || (tt2Paused && key.startsWith("tt2:"))) continue;
     const r = await env.DB.prepare("SELECT id, status, error FROM posts WHERE key = ?").bind(key).first<{ id: number; status: string; error: string | null }>();
     if (!r) { problems.push(`${name} was not made today`); continue; }
     if (r.status === "failed" || (r.status === "stopped" && /video|render|record/i.test(r.error ?? ""))) {
