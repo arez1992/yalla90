@@ -1,7 +1,7 @@
 // Analytics for the dashboard: follower counts (Facebook Page, Instagram) once a day, and views / likes /
 // comments / shares of each published post on Facebook, Instagram and TikTok (TikTok through Buffer).
 import type { Env } from "./env";
-import { graph, pageId } from "./publish/social";
+import { graph, pageId, readingAllowed, metaUsage } from "./publish/social";
 import { bufferPostMetrics } from "./publish/buffer";
 
 interface M { views?: number; likes?: number; comments?: number; shares?: number }
@@ -24,9 +24,11 @@ export async function statsJob(env: Env) {
   const { results } = await env.DB.prepare(
     `SELECT id, results FROM posts WHERE status = 'published' AND results IS NOT NULL AND updated_at > now() - interval '14 days'
      AND (metrics_at IS NULL OR (metrics_at < now() - interval '6 hours' AND updated_at > now() - interval '2 days') OR metrics_at < now() - interval '24 hours')
-     ORDER BY metrics_at NULLS FIRST LIMIT 40`,
+     ORDER BY metrics_at NULLS FIRST LIMIT 12`,
   ).all<{ id: number; results: string }>();
   for (const p of results) {
+    // Meta counts every call against the app's hourly budget; publishing comes first.
+    if (!readingAllowed()) { console.log(`stats: Meta usage ${metaUsage}%, the rest next time`); break; }
     const out: Record<string, M> = {};
     for (const r of JSON.parse(p.results) as { platform: string; ok: boolean; id?: string }[]) {
       if (!r.ok || !r.id) continue;

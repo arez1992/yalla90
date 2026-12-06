@@ -98,8 +98,9 @@ async function facebookReel(env: Env, video: Buffer, caption: string): Promise<{
   } catch (e) { console.warn("facebook reel cover skipped:", String(e).slice(0, 200)); }
   await graph(env, `/${page}/video_reels`, { video_id: start.video_id, upload_phase: "finish", video_state: "PUBLISHED", description: caption });
   let url: string | undefined;
-  for (let i = 0; i < 24; i++) { // up to 2 minutes
-    await sleep(5000);
+  await sleep(15000);
+  for (let i = 0; i < 16; i++) { // up to 3 minutes, few calls (Meta's hourly budget)
+    if (i) await sleep(10000);
     const s = await graph(env, `/${start.video_id}`, { fields: "status,source" }, "GET");
     const st = s.status?.video_status;
     if (st === "error" || st === "upload_failed" || st === "expired") throw new Error(`Facebook reel ${st}: ${JSON.stringify(s.status?.processing_phase?.error ?? "")}`);
@@ -119,8 +120,9 @@ async function instagramReel(env: Env, video: Buffer, caption: string): Promise<
     body: new Uint8Array(video),
   });
   if (!up.ok) throw new Error(`Instagram reel upload: ${up.status} ${(await up.text()).slice(0, 200)}`);
-  for (let i = 0; i < 20; i++) { // up to 3 minutes; not too many calls (Meta counts every call against the app's hourly limit)
-    await sleep(9000);
+  await sleep(20000);
+  for (let i = 0; i < 14; i++) { // up to 3.5 minutes; not too many calls (Meta counts every call against the app's hourly limit)
+    if (i) await sleep(14000);
     const s = await graph(env, `/${c.id}`, { fields: "status_code,status" }, "GET");
     if (s.status_code === "FINISHED") return (await graph(env, `/${ig}/media_publish`, { creation_id: c.id })).id;
     if (s.status_code === "ERROR" || s.status_code === "EXPIRED") throw new Error(`Instagram reel ${s.status_code}: ${s.status ?? ""}`);
@@ -216,8 +218,9 @@ async function hostVideo(env: Env, video: Buffer): Promise<string> {
   form.append("published", "false");
   form.append("no_story", "true");
   const r = await graph(env, `/${await pageId(env)}/videos`, form);
-  for (let i = 0; i < 24; i++) {
-    await sleep(5000);
+  await sleep(15000);
+  for (let i = 0; i < 16; i++) {
+    if (i) await sleep(10000);
     const s = await graph(env, `/${r.id}`, { fields: "source,status" }, "GET");
     if (s.status?.video_status === "error") throw new Error("Facebook could not process the video");
     if (s.source && s.status?.video_status === "ready") return s.source;

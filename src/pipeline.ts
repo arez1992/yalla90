@@ -22,7 +22,7 @@ import { matchStats, quotaUsedUp, type MatchStats } from "./sources/football";
 import { apiFootballId } from "./live/lineups";
 import { checkImage } from "./ai/designer";
 import { englishCaption, joinCaption, writeCaptions } from "./ai/writer";
-import { publish, publishTikTok2 } from "./publish/social";
+import { publish, publishTikTok2, metaUsage, metaUsageAt } from "./publish/social";
 import { enqueue } from "./queue";
 import { dailyCap, pausedUntil, recordSent, usage } from "./publish/tiktok-guard";
 import type { PostKind } from "./types";
@@ -274,6 +274,8 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
 export async function igState(env: Env, kind: string, data?: any): Promise<"ok" | "wait" | "cap"> {
   const until = await getState(env, "ig_paused_until");
   if (until && Date.parse(until) > Date.now()) return "wait";
+  // Meta's hourly budget for the app nearly used (seen on the last answer, under 20 minutes ago): wait instead of failing.
+  if (metaUsage >= 90 && Date.now() - metaUsageAt < 20 * 60e3) return "wait";
   const cap = Math.max(5, Math.min(90, Number(env.IG_PER_DAY) || 40));
   const r = await env.DB.prepare("SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = 'news')::int AS k, MAX(updated_at) AS last FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"instagram\",\"ok\":true%'").first<{ n: number; k: number; last: string | Date | null }>();
   const n = r?.n ?? 0;
