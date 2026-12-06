@@ -10,6 +10,7 @@ import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, lead
 import { newsRoundupVideo, newsRoundupVideoB, resultsRoundupVideo, resultsRoundupVideoB, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
 import { quizRoundsVideo, compareVideo, type QuizRoundsData, type CompareData } from "./graphics/players";
+import { questionVideo, type QuestionData } from "./graphics/question";
 import { previewVideo } from "./graphics/preview";
 import { bigMatchVideo } from "./graphics/bigmatch";
 import { potmVideo } from "./graphics/potm";
@@ -380,6 +381,11 @@ export async function buildVideo(env: Env, kind: string, d: any, usePhoto: boole
       const m: Match = d.match;
       return previewVideo(m, d.prediction, env.TIMEZONE, await base([m.home, m.away], { teams: [m.home.name, m.away.name] }, `${m.home.short} VS ${m.away.short}`));
     }
+    case "question": {
+      const q: QuestionData = d;
+      const a = await base(q.club ? [q.club] : [], { teams: q.club ? [q.club.name] : [] }, q.club?.short ?? "?");
+      return questionVideo(q, a);
+    }
     case "bigmatch": {
       const m: Match = d.match;
       return bigMatchVideo(d, env.TIMEZONE, await base([m.home, m.away], { teams: [m.home.name, m.away.name] }, `${m.home.short} VS ${m.away.short}`));
@@ -495,6 +501,12 @@ export async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolea
       const a: Assets = { logo, crests: await crests(env, [m.home, m.away, best.team]), ...(await back([best.team.name], best.player.name.split(" ").pop())) };
       if (usePhoto) a.photo = await playerPhoto(env, best.player, best.team.name);
       return potmVideo(m, d.players, a, true).html;
+    }
+    case "question": {
+      // Picture post / cover: the video's last frame.
+      const q: QuestionData = d;
+      const a: Assets = { logo, crests: q.club ? await crests(env, [q.club]) : {}, ...(await back(q.club ? [q.club.name] : [], q.club?.short)) };
+      return questionVideo(q, a).html.replace("</head>", "<style>*{animation-delay:-60s!important;animation-play-state:paused!important}.qc{top:200px}.qq{top:520px}.qo{top:930px}.qa{top:1190px}.foot{display:none}</style></head>");
     }
     case "preview":
     case "bigmatch": {

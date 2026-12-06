@@ -10,6 +10,7 @@ const { previewJob } = await import("./live/preview");
 const { potmJob } = await import("./live/potm");
 const { pollJob } = await import("./live/poll");
 const { bigMatchJob } = await import("./live/bigmatch");
+const { questionJob } = await import("./live/question");
 const { statsJob } = await import("./stats");
 const { alert, alertsJob, weeklyReport } = await import("./alerts");
 const { tiktokChannels } = await import("./publish/buffer");
@@ -146,6 +147,10 @@ async function scheduled() {
   // Second daily quiz (default 12:00), other players than the evening one (players are not used again for 60 days).
   if (env.QUIZ2_HOUR !== "off" && hour >= (env.QUIZ2_HOUR ? Number(env.QUIZ2_HOUR) : 12) && (await getState(env, "quiz2")) !== today && !(await quotaUsedUp(env))) {
     if (await step("midday quiz", () => quizJob(env, false, true))) await setState(env, "quiz2", today);
+  }
+  // FOOTVORA's daily fan question (default 18:00).
+  if (hour >= (env.TT2_QUESTION_HOUR ? Number(env.TT2_QUESTION_HOUR) : 18) && (await getState(env, "tt2_question")) !== today) {
+    if (await step("FOOTVORA fan question", () => questionJob(env, today))) await setState(env, "tt2_question", today);
   }
   const lastNews = Number((await getState(env, "news")) ?? 0);
   if (Date.now() - lastNews >= newsEvery() - 30e3) {

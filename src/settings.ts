@@ -36,6 +36,7 @@ const FIELDS = {
   results_roundup_hour: "RESULTS_ROUNDUP_HOUR",
   news_roundup_hour: "NEWS_ROUNDUP_HOUR",
   quiz_hour: "QUIZ_HOUR",
+  tt2_question_hour: "TT2_QUESTION_HOUR",
   quiz2_hour: "QUIZ2_HOUR",
   news_start_hour: "NEWS_START_HOUR",
   news_videos: "NEWS_VIDEOS",
