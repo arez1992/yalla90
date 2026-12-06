@@ -19,7 +19,9 @@ const GRAPH = "https://graph.facebook.com/v27.0";
  */
 export let metaUsage = 0, metaUsageAt = 0;
 export const READ_LIMIT = 50;
+export let usageHeaders = "";
 export function noteUsage(res: Response) {
+  usageHeaders = ["x-app-usage", "x-business-use-case-usage", "x-ad-account-usage"].map((k) => res.headers.get(k) ? `${k}=${res.headers.get(k)}` : "").filter(Boolean).join(" ").slice(0, 400);
   const h = res.headers.get("x-app-usage") ?? res.headers.get("x-business-use-case-usage");
   if (!h) return;
   try {
@@ -43,7 +45,8 @@ export async function graph(env: Env, path: string, params: Record<string, strin
   noteUsage(res);
   const json = (await res.json()) as any;
   if (/request limit/i.test(json.error?.message ?? "")) { metaUsage = 100; metaUsageAt = Date.now(); }
-  if (!res.ok || json.error) throw new Error(`Graph ${path}: ${json.error?.message ?? res.status}`);
+  // On a limit, the usage numbers Meta sent are kept in the error (to see which budget is used up).
+  if (!res.ok || json.error) throw new Error(`Graph ${path}: ${json.error?.message ?? res.status}${/limit/i.test(json.error?.message ?? "") ? ` [code ${json.error?.code}/${json.error?.error_subcode ?? "-"} ${usageHeaders || "no usage headers"}]` : ""}`);
   return json;
 }
 
