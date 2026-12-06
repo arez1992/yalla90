@@ -11,6 +11,7 @@ const { potmJob } = await import("./live/potm");
 const { pollJob } = await import("./live/poll");
 const { bigMatchJob } = await import("./live/bigmatch");
 const { questionJob } = await import("./live/question");
+const { watchdogJob } = await import("./live/watchdog");
 const { statsJob } = await import("./stats");
 const { alert, alertsJob, weeklyReport } = await import("./alerts");
 const { tiktokChannels } = await import("./publish/buffer");
@@ -151,6 +152,11 @@ async function scheduled() {
   // FOOTVORA's daily fan question (default 18:00).
   if (hour >= (env.TT2_QUESTION_HOUR ? Number(env.TT2_QUESTION_HOUR) : 18) && (await getState(env, "tt2_question")) !== today) {
     if (await step("FOOTVORA fan question", () => questionJob(env, today))) await setState(env, "tt2_question", today);
+  }
+  // Hourly self-check: what is missing on a platform is sent again while fresh; the owner hears only of what it cannot fix.
+  if (Date.now() - Number((await getState(env, "watchdog_at")) ?? 0) >= 60 * 60e3) {
+    await setState(env, "watchdog_at", String(Date.now()));
+    await step("hourly check", () => watchdogJob(env, today, hour));
   }
   const lastNews = Number((await getState(env, "news")) ?? 0);
   if (Date.now() - lastNews >= newsEvery() - 30e3) {

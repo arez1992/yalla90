@@ -2,6 +2,7 @@
 // Only captions and links are read; photos are never reused.
 import type { Env } from "../env";
 import type { NewsItem } from "../types";
+import { noteUsage, readingAllowed } from "../publish/social";
 
 /** Recent posts of the official club accounts; with teams given, only the accounts of those clubs (fewer Meta calls). */
 export async function clubPosts(env: Env, teams?: string[]): Promise<NewsItem[]> {
@@ -9,10 +10,13 @@ export async function clubPosts(env: Env, teams?: string[]): Promise<NewsItem[]>
   if (teams) users = users.filter((u) => teams.some((t) => accountFits(u, t)));
   const out: NewsItem[] = [];
   for (const user of users) {
+    // Publishing first: stop reading when Meta's hourly budget for the app is half used.
+    if (!readingAllowed()) { console.log("instagram accounts: skipped, Meta budget for publishing"); break; }
     try {
       const u = new URL(`https://graph.facebook.com/v27.0/${env.INSTAGRAM_ACCOUNT_ID}`);
       u.searchParams.set("fields", `business_discovery.username(${user}){username,media.limit(5){id,caption,timestamp,permalink}}`);
       const res = await fetch(u, { headers: { Authorization: `Bearer ${env.FACEBOOK_PAGE_ACCESS_TOKEN}` } });
+      noteUsage(res);
       if (!res.ok) continue;
       const media: any[] = (((await res.json()) as any))?.business_discovery?.media?.data ?? [];
       for (const m of media) {

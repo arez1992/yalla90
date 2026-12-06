@@ -12,6 +12,26 @@ export interface PublishResult { platform: Platform; ok: boolean; id?: string; e
 
 const GRAPH = "https://graph.facebook.com/v27.0";
 
+/**
+ * Meta's hourly budget for the app, in % (highest of calls / CPU time / total time), from the X-App-Usage header of
+ * the last answer. Publishing comes first: reading other accounts stops at READ_LIMIT %, so a post never fails with
+ * "Application request limit reached" because of reading.
+ */
+export let metaUsage = 0, metaUsageAt = 0;
+export const READ_LIMIT = 50;
+export function noteUsage(res: Response) {
+  const h = res.headers.get("x-app-usage") ?? res.headers.get("x-business-use-case-usage");
+  if (!h) return;
+  try {
+    const j = JSON.parse(h);
+    const vals = (Array.isArray(Object.values(j)[0]) ? (Object.values(j)[0] as any[])[0] : j) as Record<string, number>;
+    metaUsage = Math.max(Number(vals.call_count) || 0, Number(vals.total_cputime) || 0, Number(vals.total_time) || 0);
+    metaUsageAt = Date.now();
+  } catch { /* unknown format */ }
+}
+/** Reading other accounts is allowed: usage known to be low (or not measured for 30 minutes). */
+export const readingAllowed = () => metaUsage < READ_LIMIT || Date.now() - metaUsageAt > 30 * 60e3;
+
 export async function graph(env: Env, path: string, params: Record<string, string> | FormData, method: "GET" | "POST" = "POST") {
   const isForm = params instanceof FormData;
   const url = method === "GET" ? `${GRAPH}${path}?${new URLSearchParams(params as Record<string, string>)}` : `${GRAPH}${path}`;
@@ -20,7 +40,9 @@ export async function graph(env: Env, path: string, params: Record<string, strin
     headers: { Authorization: `Bearer ${env.FACEBOOK_PAGE_ACCESS_TOKEN}` },
     body: method === "POST" ? (isForm ? params : new URLSearchParams(params as Record<string, string>)) : undefined,
   });
+  noteUsage(res);
   const json = (await res.json()) as any;
+  if (/request limit/i.test(json.error?.message ?? "")) { metaUsage = 100; metaUsageAt = Date.now(); }
   if (!res.ok || json.error) throw new Error(`Graph ${path}: ${json.error?.message ?? res.status}`);
   return json;
 }

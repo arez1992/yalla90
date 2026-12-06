@@ -27,13 +27,13 @@ import { enqueue } from "./queue";
 import { dailyCap, pausedUntil, recordSent, usage } from "./publish/tiktok-guard";
 import type { PostKind } from "./types";
 
-interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number; template_id: number | null; publish_at?: string }
+interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number; template_id: number | null; publish_at?: string; created_at?: string }
 
 const MAX_PER_RUN = 3; // posts finished per minute
 
 export async function processQueue(env: Env) {
   const { results } = await env.DB.prepare(
-    "SELECT id, key, kind, data, context, attempts, template_id, publish_at::text AS publish_at FROM posts WHERE status = 'queued' AND publish_at <= now() ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
+    "SELECT id, key, kind, data, context, attempts, template_id, publish_at::text AS publish_at, created_at::text AS created_at FROM posts WHERE status = 'queued' AND publish_at <= now() ORDER BY CASE kind WHEN 'goal' THEN 0 WHEN 'fulltime' THEN 1 ELSE 2 END, id LIMIT ?",
   ).bind(MAX_PER_RUN).all<PostRow>();
   for (const p of results) await processPost(env, p);
   await publishReady(env);
@@ -68,11 +68,12 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: await igAllowed(env, p.kind, JSON.parse(p.data)), videoOnly: videoOnly(p.kind, JSON.parse(p.data)) });
+      let igWas: "ok" | "wait" | "cap" = "ok";
+      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: (igWas = await igState(env, p.kind, JSON.parse(p.data))) === "ok", videoOnly: videoOnly(p.kind, JSON.parse(p.data)) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await tiktokLater(env, p, results);
-      await igLater(env, p, results).catch((e) => console.warn("instagram later:", String(e)));
+      await missedLater(env, p, results, igWas).catch((e) => console.warn("missed platform later:", String(e)));
       await igBlocked(env, results);
       await setStatus(env, p.id, ok ? "published" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : results.length ? "all platforms failed" : "daily limits reached on every platform" });
       if (ok) await dropVideo(env, p.id, p.video_key);
@@ -96,6 +97,16 @@ async function processPost(env: Env, p: PostRow) {
     const gate = await tt2Gate(env, p.publish_at);
     if (gate === "later") { await env.DB.prepare("UPDATE posts SET publish_at = now() + interval '10 minutes' WHERE id = ? AND status = 'queued'").bind(p.id).run(); return; }
     if (gate !== "ok") { await setStatus(env, p.id, "stopped", { error: `second TikTok: ${gate}` }); return; }
+  }
+  // A late copy for one platform: only while still fresh, and only when that platform can take it now.
+  const copy = !tt2 && /:(ig|fb)$/.test(p.key) ? JSON.parse(p.data) : null;
+  if (copy?.only?.length === 1) {
+    if (!stillFresh(p.kind, copy, p.created_at ?? new Date())) { await setStatus(env, p.id, "stopped", { error: "late copy: no longer fresh" }); return; }
+    if (copy.only[0] === "instagram") {
+      const s = await igState(env, p.kind, copy);
+      if (s === "wait") { await env.DB.prepare("UPDATE posts SET publish_at = now() + interval '8 minutes' WHERE id = ? AND status = 'queued'").bind(p.id).run(); return; }
+      if (s === "cap") { await setStatus(env, p.id, "stopped", { error: "late copy: Instagram's daily number is used" }); return; }
+    }
   }
   // Claim it so a parallel run cannot take the same post.
   const claim = await env.DB.prepare("UPDATE posts SET status = 'rendering', updated_at = now(), attempts = attempts + 1 WHERE id = ? AND status = 'queued'").bind(p.id).run();
@@ -182,12 +193,19 @@ async function processPost(env: Env, p: PostRow) {
         if (ok) await dropVideo(env, p.id, videoKey);
         return;
       }
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: await igAllowed(env, p.kind, data), videoOnly: videoOnly(p.kind, data) });
+      let igWas: "ok" | "wait" | "cap" = "ok";
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: (igWas = await igState(env, p.kind, data)) === "ok", videoOnly: videoOnly(p.kind, data) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await tiktokLater(env, p, results);
-      await igLater(env, p, results).catch((e) => console.warn("instagram later:", String(e)));
+      await missedLater(env, p, results, igWas).catch((e) => console.warn("missed platform later:", String(e)));
       await igBlocked(env, results);
+      if (!ok && copy && p.attempts + 1 < 3 && results.some((r) => /request limit|too many|temporar|timeout|processing/i.test(r.error ?? ""))) {
+        // A late copy that hit a passing limit again: another go in an hour (stopped by the freshness check when too old).
+        await setStatus(env, p.id, "queued", { results: JSON.stringify(results), error: `again later: ${results[0]?.error ?? ""}`.slice(0, 300) });
+        await env.DB.prepare("UPDATE posts SET publish_at = now() + interval '60 minutes' WHERE id = ?").bind(p.id).run();
+        return;
+      }
       await setStatus(env, p.id, ok ? "published" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : results.length ? "all platforms failed" : "daily limits reached on every platform" });
       if (ok) await dropVideo(env, p.id, videoKey);
       if (ok) await copyToTikTok2(env, p, results);
@@ -252,19 +270,23 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
  * account with "User is performing too many actions"): at most IG_PER_DAY posts in 24 hours (default 40), plus up to
  * 6 more kept for the long videos, the quiz and the fixtures. After a block: 3 hours' rest.
  */
-async function igAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
+/** Instagram now? "ok"; "wait" = paused by Meta or too soon after the last post (try again later); "cap" = the day's number is used. */
+export async function igState(env: Env, kind: string, data?: any): Promise<"ok" | "wait" | "cap"> {
   const until = await getState(env, "ig_paused_until");
-  if (until && Date.parse(until) > Date.now()) return false;
+  if (until && Date.parse(until) > Date.now()) return "wait";
   const cap = Math.max(5, Math.min(90, Number(env.IG_PER_DAY) || 40));
   const r = await env.DB.prepare("SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = 'news')::int AS k, MAX(updated_at) AS last FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"instagram\",\"ok\":true%'").first<{ n: number; k: number; last: string | Date | null }>();
   const n = r?.n ?? 0;
   // Never in bursts (yesterday's block came after many posts close together): 6 minutes between Instagram posts.
-  if (r?.last && Date.now() - new Date(r.last).getTime() < 6 * 60e3) return false;
+  if (r?.last && Date.now() - new Date(r.last).getTime() < 6 * 60e3) return "wait";
   const hard = Math.max(cap + 6, 80); // the API stops at 100 in 24 hours
-  if (priority(env, kind, data)) return n < hard; // tier-1 clubs and the daily videos
+  if (priority(env, kind, data)) return n < hard ? "ok" : "cap"; // tier-1 clubs and the daily videos
   // News has its own daily number (NEWS_PER_DAY), so a busy match day never pushes the news out.
-  if (kind === "news") return n < hard && (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 20);
-  return n < cap;
+  if (kind === "news") return n < hard && (r?.k ?? 0) < (Number(env.NEWS_PER_DAY) || 20) ? "ok" : "cap";
+  return n < cap ? "ok" : "cap";
+}
+async function igAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
+  return (await igState(env, kind, data)) === "ok";
 }
 async function igBlocked(env: Env, results: { platform: string; ok: boolean; error?: string }[]) {
   const r = results.find((x) => x.platform === "instagram" && !x.ok && /too many actions|action is blocked|rate limit|request limit/i.test(x.error ?? ""));
@@ -289,12 +311,35 @@ const LONG_KINDS = new Set(["news_roundup", "results_roundup"]);
 /** Long videos: never posted as a still picture when the video fails (the 3-round quiz, the comparison, the roundups). */
 const videoOnly = (kind: string, data: any) => LONG_KINDS.has(kind) || kind === "compare" || kind === "bigmatch" || (kind === "quiz" && Boolean(data?.rounds));
 
-/** A long video Instagram did not take (its hourly limit, a processing error): an Instagram-only copy 70 minutes later. */
-async function igLater(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string; ok: boolean }[]) {
+/**
+ * Still worth posting? Used for a late copy on one platform. Goals never (minutes old is already late);
+ * match posts before kick-off only (polls, previews, lineups); full time / player of the match 3 hours;
+ * news 6 hours; the long daily videos and the rest 8 hours.
+ */
+export function stillFresh(kind: string, data: any, createdAt: string | Date): boolean {
+  const age = Date.now() - new Date(createdAt).getTime();
+  if (kind === "goal") return false;
+  if (["poll", "preview", "lineups"].includes(kind)) return Boolean(data?.match?.kickoff) && Date.parse(data.match.kickoff) > Date.now() + 5 * 60e3;
+  if (["fulltime", "potm"].includes(kind)) return age < 3 * 3600e3;
+  if (kind === "news") return age < 6 * 3600e3;
+  return age < 8 * 3600e3;
+}
+
+/**
+ * A post that missed Instagram (Meta's hourly limit, a processing error, the 6-minute gap, a pause) or failed on
+ * Facebook gets a copy for just that platform, sent later while it is still fresh (checked again before sending).
+ * A platform left out because its daily number was used is not copied.
+ */
+export async function missedLater(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string; ok: boolean }[], igWas: "ok" | "wait" | "cap") {
   const data = JSON.parse(p.data);
-  if (!videoOnly(p.kind, data) || data.only || p.key.startsWith("tt2:") || p.key.endsWith(":ig")) return;
-  if (!results.some((r) => r.platform === "instagram" && !r.ok)) return;
-  await enqueue(env, p.kind as PostKind, `${p.key}:ig`, { ...data, only: ["instagram"] }, p.context, new Date(Date.now() + 70 * 60e3));
+  if (data.only || p.key.startsWith("tt2:") || p.kind === "goal") return;
+  const ig = results.find((r) => r.platform === "instagram");
+  if ((ig && !ig.ok) || (!ig && igWas === "wait")) {
+    const until = Date.parse((await getState(env, "ig_paused_until")) ?? "") || 0;
+    await enqueue(env, p.kind as PostKind, `${p.key}:ig`, { ...data, only: ["instagram"] }, p.context, new Date(Math.max(Date.now() + 15 * 60e3, until + 2 * 60e3)));
+  }
+  if (results.some((r) => r.platform === "facebook" && !r.ok))
+    await enqueue(env, p.kind as PostKind, `${p.key}:fb`, { ...data, only: ["facebook"] }, p.context, new Date(Date.now() + 20 * 60e3));
 }
 const FB_ALWAYS = new Set([...LONG_KINDS, "quiz", "compare", "fixtures"]);
 const fbCount = (env: Env, kind: string, like: string) => env.DB.prepare(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = ?)::int AS k FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '${like}'`).bind(kind).first<{ n: number; k: number }>();

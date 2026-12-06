@@ -47,7 +47,9 @@ export async function watchLive(env: Env) {
     // Paid plan (plenty of requests): API-Football every check, club accounts every other check
     // (keeps Instagram's hourly limit safe). Free plan: clubs every check, API-Football every other.
     const plenty = ((await requestsLeft(env)) ?? 0) > 1000;
-    if (!plenty || turn % 2 === 0) await clubFallback(env).catch((e) => console.warn("club accounts failed:", String(e)));
+    // With plenty of API-Football requests the club accounts are not needed for goals (they cost Meta calls that
+    // publishing needs): only every 4th check. Free plan: every check.
+    if (!plenty || turn % 4 === 0) await clubFallback(env).catch((e) => console.warn("club accounts failed:", String(e)));
     if (!plenty && turn % 2 === 1) return;
   }
   try {
