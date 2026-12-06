@@ -116,6 +116,7 @@ async function processPost(env: Env, p: PostRow) {
   // Progress is written to the post row (column "error" while rendering) and the run log, so a slow step is visible.
   const mark = async (name: string) => {
     stage = name;
+    (globalThis as any).yallaProgress?.(`post ${p.id}: ${name}`);
     const line = `post ${p.id} (${p.kind}): ${name} at ${Math.round((Date.now() - t0) / 1000)} s`;
     console.log(line);
     await env.DB.prepare("UPDATE posts SET error = ? WHERE id = ? AND status = 'rendering'").bind(`[progress] ${line}`, p.id).run();

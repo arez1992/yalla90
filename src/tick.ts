@@ -53,11 +53,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const errors: string[] = [];
 /** Runs one job; returns false if it failed. Errors are kept (table "state", name "errors") and shown on the run page. */
 // Hang guard: a step that never returns (a network call without an answer) once stopped the whole system for
-// 30+ minutes. With no progress for 25 minutes the run ends with an error; the workflow starts the next one.
+// 30+ minutes. With no progress for 10 minutes the run ends with an error; the workflow starts the next one.
 let progressAt = Date.now(), progressName = "start";
+// Each stage of a post (images, video, publish) also counts as progress.
+(globalThis as any).yallaProgress = (n: string) => { progressAt = Date.now(); progressName = n; };
 setInterval(() => {
-  if (Date.now() - progressAt < 25 * 60e3) return;
-  console.error(`HANG: no progress for 25 minutes (in "${progressName}"): ending this run so the next one starts`);
+  if (Date.now() - progressAt < 10 * 60e3) return;
+  console.error(`HANG: no progress for 10 minutes (in "${progressName}"): ending this run so the next one starts`);
   process.exit(1);
 }, 60e3).unref();
 
