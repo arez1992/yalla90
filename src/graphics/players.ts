@@ -61,7 +61,8 @@ function timeline(scenes: { html: string; len: number; cls?: string }[], start =
 // ---------------------------------------------------------------- GUESS THE PLAYER (3 rounds)
 
 export interface QuizRound { player: Player; team: Team; leagueName: string; info: PlayerInfo }
-export interface QuizRoundsData { rounds: QuizRound[] }
+/** reveal: how many rounds show their answer (FOOTVORA: 1; the others are answered in the comments). */
+export interface QuizRoundsData { rounds: QuizRound[]; reveal?: number }
 
 export function quizRoundsVideo(q: QuizRoundsData, a: Assets, still = false): VideoPage {
   const R = q.rounds.length;
@@ -77,6 +78,7 @@ export function quizRoundsVideo(q: QuizRoundsData, a: Assets, still = false): Vi
 .th{position:relative;width:290px;height:380px;border-radius:26px;border:4px solid #7CE21A}.th b{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;font-size:220px;color:#7CE21A;font-weight:900}
 .chal{text-align:center;margin-top:60px;font-weight:900;font-style:italic;font-size:84px}.chal span{color:#7CE21A}`);
   const STEP = 2.6, C0 = 1.2;
+  const shown = (i: number) => q.reveal === undefined || i < q.reveal;
   q.rounds.forEach((r, i) => {
     const info = r.info;
     const clues = [
@@ -92,19 +94,20 @@ export function quizRoundsVideo(q: QuizRoundsData, a: Assets, still = false): Vi
     const src = photo(i);
     const layers = src ? blurs.slice(0, clues.length).map((b, k) =>
       `<img src="${src}" style="filter:blur(${b}px) grayscale(${(0.8 - k * 0.2).toFixed(1)}) brightness(${(0.6 + k * 0.08).toFixed(2)});transform:scale(1.2);${k ? `opacity:0;${at("show", 0.5, C0 + k * STEP)}` : ""}">`).join("")
-      + `<img src="${src}" style="opacity:0;${at("show", 0.3, reveal)}">` : "";
+      + (shown(i) ? `<img src="${src}" style="opacity:0;${at("show", 0.3, reveal)}">` : "") : "";
     scenes.push({ len, html: `<div class="rnd"><span class="pill">ROUND ${i + 1}/${R}</span><div class="dots">${q.rounds.map((_, k) => `<i class="${k < i ? "d" : k === i ? "n" : ""}"></i>`).join("")}</div></div>
-<div class="qframe" style="${at("pop", 0.5, 0.15)}"><div class="ph qph">${layers}</div><div class="qm c" style="${at("hide", 0.01, reveal)}">?</div>
-<div class="fl" style="opacity:0;${at("flash", 0.6, reveal, "forwards")}"></div></div>
+<div class="qframe" style="${at("pop", 0.5, 0.15)}"><div class="ph qph">${layers}</div><div class="qm c" style="${shown(i) ? at("hide", 0.01, reveal) : at("pulse", 0.9, reveal, "infinite")}">?</div>
+${shown(i) ? `<div class="fl" style="opacity:0;${at("flash", 0.6, reveal, "forwards")}"></div>` : ""}</div>
 <div class="cd c">${[3, 2, 1].map((n, k) => `<b style="opacity:0;${at("tick", 1, cd + k)}">${n}</b>`).join("")}<svg viewBox="0 0 200 200" style="opacity:0;${at("show", 0.01, cd)},hide .01s ${reveal.toFixed(2)}s forwards"><circle cx="100" cy="100" r="92" style="animation:drain 3s ${cd.toFixed(2)}s linear both"/></svg></div>
 <div class="clues" style="${at("hide", 0.2, reveal)}">${clues.map(([k, v], n) => `<div class="clue" style="${at("rise", 0.45, C0 + n * STEP)}"><div class="k c">${k}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>
-<div class="ans" style="opacity:0;${at("slamIn", 0.5, reveal + 0.1)}"><div class="lbl c">IT'S</div><div class="nm c">${up(r.player.name)}</div>
-<div class="tm">${crest(a, r.team, "width:84px;height:84px")}<span>${esc(r.team.name)}</span></div></div>` });
+${shown(i) ? `<div class="ans" style="opacity:0;${at("slamIn", 0.5, reveal + 0.1)}"><div class="lbl c">IT'S</div><div class="nm c">${up(r.player.name)}</div>
+<div class="tm">${crest(a, r.team, "width:84px;height:84px")}<span>${esc(r.team.name)}</span></div></div>`
+  : `<div class="ans" style="opacity:0;${at("slamIn", 0.5, reveal + 0.1)}"><div class="lbl c">WHO IS IT?</div><div class="nm c">COMMENT<br>YOUR ANSWER 👇</div></div>`}` });
   });
 
   // End: the score question.
   scenes.push({ len: 7, html: `<div class="big" style="font-size:130px;margin-top:40px;${at("slamIn", 0.6, 0.1)}">HOW MANY<br><span>DID YOU GET?</span></div>
-<div class="row3">${q.rounds.map((r, i) => `<div style="${at("rise", 0.5, 0.5 + i * 0.2)}"><div class="ph th2">${photo(i) ? `<img src="${photo(i)}">` : ""}</div><div class="tn c">${up(lastName(r.player.name))}</div></div>`).join("")}</div>
+<div class="row3">${q.rounds.map((r, i) => `<div style="${at("rise", 0.5, 0.5 + i * 0.2)}"><div class="ph th2">${photo(i) ? `<img src="${photo(i)}"${shown(i) ? "" : ` style="filter:blur(14px) grayscale(.5);transform:scale(1.2)"`}>` : ""}</div><div class="tn c">${shown(i) ? up(lastName(r.player.name)) : "?"}</div></div>`).join("")}</div>
 <div class="sc c" style="${at("pop", 0.45, 1.3)}">COMMENT ${Array.from({ length: R + 1 }, (_, k) => `<span>${k}/${R}</span>`).join(" ")} 👇</div>
 <div class="sub" style="margin-top:34px;${at("rise", 0.5, 1.8)}">A new quiz every day · Follow</div>` });
 
@@ -268,4 +271,52 @@ ${wa || wb ? `<div class="plus c ${wa ? "l" : "r"}" style="opacity:0;${at("plusU
 @keyframes grow{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}@keyframes growR{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
 @keyframes plusUp{0%{opacity:0;transform:translateY(40px) scale(.6)}30%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-120px)}}`;
   return { ...page(a, "WHO'S BETTER?", `${A.player.name} vs ${B.player.name}`, tl.html + strip + credits(a), css, tl.end + 0.8), fps: 30 };
+}
+
+// ---------------------------------------------------------------- TOPIC OF THE DAY (FOOTVORA, ~65 s)
+
+/** One club or player story explained in 4-6 points, ending with a question for the comments. */
+export interface TopicData { title: string; subject?: Team; points: { head: string; text: string; stat?: string }[]; question: string; options?: string[] }
+
+export function topicVideo(d: TopicData, a: Assets, still = false): VideoPage {
+  const pts = d.points.slice(0, 6);
+  const words = up(d.title).split(/\s+/);
+  const size = d.title.length > 46 ? 116 : d.title.length > 30 ? 134 : 156;
+  const hook = `${d.subject ? `<div class="tc" style="${at("pop", 0.5, 0.2)}">${crest(a, d.subject, "width:280px;height:280px;border-width:6px")}</div>` : ""}
+<div class="big tt" style="font-size:${size}px">${words.map((w, i) => `<span style="display:inline-block;color:${i === words.length - 1 ? "#7CE21A" : "#fff"};${at("slamIn", 0.45, 0.6 + i * 0.12)}">${w}</span>`).join(" ")}</div>
+<div class="sub tsub" style="${at("rise", 0.5, 1.4 + words.length * 0.12)}">${pts.length} REASONS · WATCH TO THE END</div>`;
+  const css = `${SHARED_CSS}
+.tc{position:absolute;left:0;right:0;top:90px;display:flex;justify-content:center}.tc .crest{box-shadow:0 0 80px rgba(124,226,26,.45)}
+.tt{position:absolute;left:60px;right:60px;top:470px}.tsub{position:absolute;left:0;right:0;top:1060px;font-size:46px;color:#7CE21A;font-weight:900;letter-spacing:4px}
+.pn{position:absolute;left:70px;top:60px;display:flex;align-items:center;gap:24px}.pn b{width:130px;height:130px;border-radius:50%;background:#7CE21A;color:#0A0D0A;font-weight:900;font-size:96px;display:flex;align-items:center;justify-content:center}
+.pn span{font-weight:800;font-size:40px;letter-spacing:4px;color:#C9D1C4}
+.pst{position:absolute;left:60px;right:60px;top:300px;text-align:center;font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:250px;line-height:1;color:#7CE21A;text-shadow:0 8px 40px rgba(0,0,0,.8)}
+.ph2{position:absolute;left:70px;right:70px;font-family:'Barlow Condensed';font-weight:900;font-style:italic;font-size:104px;line-height:.95;text-shadow:0 4px 22px rgba(0,0,0,.85)}
+.ptx{position:absolute;left:70px;right:70px;font-weight:700;font-size:52px;line-height:1.18;background:rgba(10,13,10,.78);border-left:12px solid #7CE21A;border-radius:18px;padding:26px 32px}
+.bar{position:absolute;left:70px;right:70px;bottom:20px;height:12px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden}.bar i{display:block;height:100%;background:#7CE21A;transform-origin:left}
+.tq{position:absolute;left:60px;right:60px;top:120px}
+.to{position:absolute;left:70px;right:70px;top:760px;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.tx{display:flex;align-items:center;gap:18px;background:rgba(21,26,20,.92);border:3px solid rgba(124,226,26,.55);border-radius:18px;padding:20px 24px}
+.tx b{flex:none;width:76px;height:76px;border-radius:50%;background:#7CE21A;color:#0A0D0A;font-weight:900;font-size:50px;display:flex;align-items:center;justify-content:center}.tx span{font-weight:800;font-size:44px;line-height:1.05}
+.ta{position:absolute;left:0;right:0;top:1180px;text-align:center;font-weight:900;font-size:80px;color:#7CE21A;text-shadow:0 4px 20px rgba(0,0,0,.8)}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:none;opacity:1}}
+@keyframes grow{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}`;
+  if (still) return stillPage(a, "TOPIC", d.subject?.name ?? "", hook, css.replace(SHARED_CSS, ""));
+  const per = Math.max(9, Math.min(12, 52 / Math.max(1, pts.length))); // always over 1 minute (FOOTVORA rule)
+  const scenes: { html: string; len: number }[] = [{ len: 5.2, html: hook }];
+  pts.forEach((p, i) => {
+    const hasStat = Boolean(p.stat);
+    const headTop = hasStat ? 600 : 330, textTop = hasStat ? 880 : 640;
+    scenes.push({ len: per, html: `<div class="pn" style="${at("fromL", 0.5, 0.1)}"><b>${i + 1}</b><span>OF ${pts.length}</span></div>
+${hasStat ? `<div class="pst" style="${at("slamIn", 0.6, 0.4)}">${esc(p.stat!)}</div>` : ""}
+<div class="ph2" style="top:${headTop}px;${at("rise", 0.5, hasStat ? 1.1 : 0.5)}">${up(p.head)}</div>
+<div class="ptx" style="top:${textTop}px;${at("rise", 0.5, hasStat ? 1.8 : 1.2)}">${esc(p.text)}</div>
+<div class="bar"><i style="animation:grow ${per.toFixed(2)}s 0.00s linear both"></i></div>` });
+  });
+  const opts = (d.options ?? []).slice(0, 4);
+  scenes.push({ len: 10, html: `<div class="big tq" style="font-size:${d.question.length > 50 ? 104 : 124}px;${at("slamIn", 0.6, 0.2)}">${up(d.question)}</div>
+${opts.length ? `<div class="to">${opts.map((o, i) => `<div class="tx" style="${at("fromR", 0.45, 1.0 + i * 0.3)}"><b class="c">${"ABCD"[i]}</b><span>${esc(o)}</span></div>`).join("")}</div>` : ""}
+<div class="ta" style="${at("pulse", 1, 2.4, "infinite")}">COMMENT YOUR ANSWER 👇</div>` });
+  const tl = timeline(scenes);
+  return { ...page(a, "TOPIC OF THE DAY", d.subject?.name ?? "", tl.html + credits(a), css, tl.end + 0.8), fps: 30 };
 }

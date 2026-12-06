@@ -60,13 +60,17 @@ export async function watchdogJob(env: Env, today: string, hour: number) {
   // 2. The daily videos: made and sent? (Each job is tried again every cycle until it works; here a failed post
   //    gets one more go, and a missing one is reported.)
   const h = (v: string | undefined, d: number) => (v ? Number(v) : d);
+  const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86400e3).toISOString().slice(0, 10);
   const plan: [string, number, string][] = [
     [`quiz:${today}:2`, h(env.QUIZ2_HOUR === "off" ? "99" : env.QUIZ2_HOUR, 12), "midday quiz"],
     [`compare:${today}`, h(env.COMPARE_HOUR, 15), "player comparison"],
     [`quiz:${today}`, h(env.QUIZ_HOUR, 19), "evening quiz"],
     [`news_roundup:${today}`, h(env.NEWS_ROUNDUP_HOUR, 14), "news roundup"],
-    [`tt2:compare:${today}`, h(env.TT2_COMPARE_HOUR, 12), "FOOTVORA comparison"],
-    [`tt2:question:${today}`, h(env.TT2_QUESTION_HOUR, 18), "FOOTVORA fan question"],
+    // FOOTVORA's 4 daily videos (owner's plan, 6 Dec).
+    [`tt2:compare:${today}`, h(env.TT2_COMPARE_HOUR, 14), "FOOTVORA comparison"],
+    [`tt2:topic:${today}`, h(env.TT2_TOPIC_HOUR, 18), "FOOTVORA topic of the day"],
+    [`tt2:results_roundup:${yesterday}`, -1, "FOOTVORA results roundup (last night)"], // checked from 01:00
+    [`tt2:quiz:${today}`, h(env.TT2_QUIZ_HOUR, 1), "FOOTVORA quiz"],
   ];
   const retried = new Set(((await getState(env, "watchdog_retried")) ?? "").split(",").filter(Boolean));
   const tt2Paused = Date.parse((await getState(env, "tiktok2_paused_until")) ?? "") > Date.now();
@@ -81,7 +85,7 @@ export async function watchdogJob(env: Env, today: string, hour: number) {
       fixed.push(`${name} (#${r.id}) tried again`);
     }
   }
-  await setState(env, "watchdog_retried", [...retried].filter((k) => k.includes(today)).join(","));
+  await setState(env, "watchdog_retried", [...retried].filter((k) => k.includes(today) || k.includes(yesterday)).join(","));
 
   // 3. Late copies that could not be sent, and posts stuck in the queue.
   const bad = await env.DB.prepare(

@@ -66,7 +66,7 @@ export function resultsRoundupVideo(dateLabel: string, items0: RoundupMatch[], a
   const n = items.length;
   const listLen = Math.min(9, 4 + items0.length * 0.35), askLen = 5;
   // Always over 1 minute: 62-80 s.
-  const per = Math.max(4.5, Math.min(16, (62 - HOOK - listLen - askLen) / Math.max(1, n)));
+  const per = Math.max(4.5, Math.min(16, (66 - HOOK - listLen - askLen) / Math.max(1, n)));
   const listAt = HOOK + n * per, askAt = listAt + listLen, total = askAt + askLen;
   const bm = big.match;
   const hook = `<div class="hook" style="${scene(0.05, HOOK)}"><div class="tag">BIGGEST RESULT TODAY</div>
@@ -214,7 +214,7 @@ export function resultsRoundupVideoB(dateLabel: string, items0: RoundupMatch[], 
   const big = sorted[sorted.length - 1];
   const items = sorted.slice(-12), n = items.length;
   const listLen = Math.min(9, 4 + items0.length * 0.3), askLen = 5;
-  const per = Math.max(4.5, Math.min(16, (62 - HOOK - listLen - askLen) / Math.max(1, n)));
+  const per = Math.max(4.5, Math.min(16, (66 - HOOK - listLen - askLen) / Math.max(1, n)));
   const listAt = HOOK + n * per, askAt = listAt + listLen, total = askAt + askLen;
   const times: [number, number][] = [[0, HOOK], ...items.map((_, i) => [HOOK + i * per, HOOK + (i + 1) * per] as [number, number]), [listAt, askAt], [askAt, total]];
   const hook = `<div class="fb" style="${sceneB(0.05, HOOK)}"><div class="fb-hk"><div class="t">FINAL<br><span>SCORES</span></div>

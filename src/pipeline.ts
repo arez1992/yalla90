@@ -9,7 +9,7 @@ import { getState, setState } from "./state";
 import { resultsTemplate, fixturesTemplate, fulltimeTemplate, goalTemplate, leadersTemplate, lineupsTemplate, newsTemplate, standingsTemplate, pollTemplate, applyTheme, applyEdits, type Assets } from "./graphics/templates";
 import { newsRoundupVideo, newsRoundupVideoB, resultsRoundupVideo, resultsRoundupVideoB, type RoundupMatch } from "./graphics/roundups";
 import { quizVideo, type QuizData } from "./graphics/quiz";
-import { quizRoundsVideo, compareVideo, type QuizRoundsData, type CompareData } from "./graphics/players";
+import { quizRoundsVideo, compareVideo, topicVideo, type QuizRoundsData, type CompareData, type TopicData } from "./graphics/players";
 import { questionVideo, type QuestionData } from "./graphics/question";
 import { previewVideo } from "./graphics/preview";
 import { bigMatchVideo } from "./graphics/bigmatch";
@@ -320,7 +320,7 @@ async function igBlocked(env: Env, results: { platform: string; ok: boolean; err
  */
 const LONG_KINDS = new Set(["news_roundup", "results_roundup"]);
 /** Long videos: never posted as a still picture when the video fails (the 3-round quiz, the comparison, the roundups). */
-const videoOnly = (kind: string, data: any) => LONG_KINDS.has(kind) || kind === "compare" || kind === "bigmatch" || (kind === "quiz" && Boolean(data?.rounds));
+const videoOnly = (kind: string, data: any) => LONG_KINDS.has(kind) || kind === "compare" || kind === "bigmatch" || kind === "topic" || (kind === "quiz" && Boolean(data?.rounds));
 
 /**
  * Still worth posting? Used for a late copy on one platform. Goals never (minutes old is already late);
@@ -437,6 +437,11 @@ export async function buildVideo(env: Env, kind: string, d: any, usePhoto: boole
     case "preview": {
       const m: Match = d.match;
       return previewVideo(m, d.prediction, env.TIMEZONE, await base([m.home, m.away], { teams: [m.home.name, m.away.name] }, `${m.home.short} VS ${m.away.short}`));
+    }
+    case "topic": {
+      const t: TopicData = d;
+      const a = await base(t.subject ? [t.subject] : [], { teams: t.subject ? [t.subject.name] : [] }, t.subject?.short ?? "TOPIC");
+      return topicVideo(t, a);
     }
     case "question": {
       const q: QuestionData = d;
@@ -558,6 +563,11 @@ export async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolea
       const a: Assets = { logo, crests: await crests(env, [m.home, m.away, best.team]), ...(await back([best.team.name], best.player.name.split(" ").pop())) };
       if (usePhoto) a.photo = await playerPhoto(env, best.player, best.team.name);
       return potmVideo(m, d.players, a, true).html;
+    }
+    case "topic": {
+      const t: TopicData = d;
+      const a: Assets = { logo, crests: t.subject ? await crests(env, [t.subject]) : {}, ...(await back(t.subject ? [t.subject.name] : [], t.subject?.short)) };
+      return topicVideo(t, a, true).html;
     }
     case "question": {
       // Picture post / cover: the video's last frame.
@@ -702,6 +712,8 @@ async function tt2Gate(env: Env, publishAt: string | null | undefined): Promise<
 }
 
 async function copyToTikTok2(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string; ok: boolean }[]) {
+  // FOOTVORA plan (owner, 6 Dec): only its own 4 daily videos (comparison, topic, results, quiz); no copies of Yalla 90 posts.
+  if (env.TT2_COPIES !== "on") return;
   try {
     if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off" || p.key.startsWith("tt2:")) return;
     if (!TT2_KINDS.has(p.kind) || JSON.parse(p.data).only) return; // a redo for chosen platforms never goes to TikTok 2

@@ -11,7 +11,7 @@ const { previewJob } = await import("./live/preview");
 const { potmJob } = await import("./live/potm");
 const { pollJob } = await import("./live/poll");
 const { bigMatchJob } = await import("./live/bigmatch");
-const { questionJob } = await import("./live/question");
+const { topicJob } = await import("./live/topic");
 const { watchdogJob } = await import("./live/watchdog");
 const { statsJob } = await import("./stats");
 const { alert, alertsJob, weeklyReport } = await import("./alerts");
@@ -152,19 +152,24 @@ async function scheduled() {
     if (await step("player comparison", () => compareJob(env))) await setState(env, "compare", today);
   }
   // FOOTVORA's own quiz and comparison: other players, other times (defaults 12:00 and 23:00).
-  if (hour >= (env.TT2_COMPARE_HOUR ? Number(env.TT2_COMPARE_HOUR) : 12) && (await getState(env, "tt2_compare")) !== today && !(await quotaUsedUp(env))) {
-    if (await step("FOOTVORA comparison", () => compareJob(env, true))) await setState(env, "tt2_compare", today);
+  // FOOTVORA plan (owner, 6 Dec): 4 videos a day, all over 1 minute: 14:00 comparison, 18:00 topic of the day,
+  // 23:00 the day's results, 01:00 quiz (3 questions, only the first answered).
+  if (hour >= (env.TT2_COMPARE_HOUR ? Number(env.TT2_COMPARE_HOUR) : 14) && (await getState(env, "tt2_compare")) !== today && !(await quotaUsedUp(env))) {
+    await tt2Slot("FOOTVORA comparison", "tt2_compare", `tt2:compare:${today}`, today, () => compareJob(env, true));
   }
-  if (hour >= (env.TT2_QUIZ_HOUR ? Number(env.TT2_QUIZ_HOUR) : 23) && (await getState(env, "tt2_quiz")) !== today && !(await quotaUsedUp(env))) {
-    if (await step("FOOTVORA quiz", () => quizJob(env, true))) await setState(env, "tt2_quiz", today);
+  if (hour >= (env.TT2_QUIZ_HOUR ? Number(env.TT2_QUIZ_HOUR) : 1) && (await getState(env, "tt2_quiz")) !== today && !(await quotaUsedUp(env))) {
+    await tt2Slot("FOOTVORA quiz", "tt2_quiz", `tt2:quiz:${today}`, today, () => quizJob(env, true));
   }
   // Second daily quiz (default 12:00), other players than the evening one (players are not used again for 60 days).
   if (env.QUIZ2_HOUR !== "off" && hour >= (env.QUIZ2_HOUR ? Number(env.QUIZ2_HOUR) : 12) && (await getState(env, "quiz2")) !== today && !(await quotaUsedUp(env))) {
     if (await step("midday quiz", () => quizJob(env, false, true))) await setState(env, "quiz2", today);
   }
-  // FOOTVORA's daily fan question (default 18:00).
-  if (hour >= (env.TT2_QUESTION_HOUR ? Number(env.TT2_QUESTION_HOUR) : 18) && (await getState(env, "tt2_question")) !== today) {
-    if (await step("FOOTVORA fan question", () => questionJob(env, today))) await setState(env, "tt2_question", today);
+  // FOOTVORA topic of the day (default 18:00) and the day's results (default 23:00).
+  if (hour >= (env.TT2_TOPIC_HOUR ? Number(env.TT2_TOPIC_HOUR) : 18) && (await getState(env, "tt2_topic")) !== today) {
+    await tt2Slot("FOOTVORA topic of the day", "tt2_topic", `tt2:topic:${today}`, today, () => topicJob(env, today));
+  }
+  if (hour >= (env.TT2_RESULTS_HOUR ? Number(env.TT2_RESULTS_HOUR) : 23) && (await getState(env, "tt2_results")) !== today) {
+    await tt2Slot("FOOTVORA results roundup", "tt2_results", `tt2:results_roundup:${today}`, today, () => resultsRoundup(env, true));
   }
   // Hourly self-check: what is missing on a platform is sent again while fresh; the owner hears only of what it cannot fix.
   if (Date.now() - Number((await getState(env, "watchdog_at")) ?? 0) >= 60 * 60e3) {
@@ -180,6 +185,20 @@ async function scheduled() {
     await step("cleanup", cleanup);
     await setState(env, "cleanup", today);
   }
+}
+
+/**
+ * One FOOTVORA slot: the job runs until its post exists, up to 4 tries (one per clock cycle, ~15 minutes apart);
+ * after the 4th failed try the hourly check tells the owner.
+ */
+async function tt2Slot(name: string, stateKey: string, key: string, today: string, fn: () => Promise<unknown>) {
+  const triesKey = `${stateKey}_tries`;
+  const [d, n] = ((await getState(env, triesKey)) ?? "").split("#");
+  const tries = d === today ? Number(n) || 0 : 0;
+  await step(name, fn);
+  const made = await env.DB.prepare("SELECT 1 FROM posts WHERE key = ?").bind(key).first();
+  if (made || tries + 1 >= 4) await setState(env, stateKey, today);
+  else await setState(env, triesKey, `${today}#${tries + 1}`);
 }
 
 /** Daily clean-up so the free database (0.5 GB) never fills up. */

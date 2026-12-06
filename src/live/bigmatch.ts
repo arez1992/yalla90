@@ -14,7 +14,7 @@ const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerC
 const same = (a: string, b: string) => { const x = plain(a), y = plain(b); return x === y || x.includes(y) || y.includes(x); };
 
 export async function bigMatchJob(env: Env) {
-  if (env.BIGMATCH === "off" || !env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off") return;
+  if (env.BIGMATCH !== "on" || !env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off") return;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE }).format(new Date());
   if ((await getState(env, "bigmatch_day")) === today) return;
   const now = Date.now(), before = Math.min(480, Math.max(120, Number(env.BIGMATCH_BEFORE) || 240)) * 60e3;

@@ -127,6 +127,47 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
     await writeFile("samples/question.mp4", await recordVideo(html, v.seconds, 30, 1080, 1920, { skip: HOOK_SKIP, music: musicWav(v.seconds, hashSeed("q"), "normal", "b") }));
     await writeFile("samples/question.jpg", Buffer.from(await renderPng(env, html.replace("</head>", "<style>*{animation-delay:-60s!important;animation-play-state:paused!important}</style></head>"), 1920)));
   },
+  // FOOTVORA's 4 daily videos, made from today's data like the real posts (nothing is posted): samples/ + report.
+  "footvora-sample": async () => {
+    const { buildVideo, ALT_THEME } = await import("./pipeline");
+    const { footvora } = await import("./graphics/footvora");
+    const { applyTheme } = await import("./graphics/templates");
+    const { recordVideo, HOOK_SKIP } = await import("./graphics/video");
+    const { musicWav, hashSeed } = await import("./graphics/music");
+    const { mp4Seconds } = await import("./publish/social");
+    const { quizRoundsData, compareData } = await import("./live/players");
+    const { topicData } = await import("./live/topic");
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir("samples", { recursive: true });
+    const report: Record<string, unknown> = {};
+    const make = async (name: string, kind: string, data: unknown) => {
+      try {
+        const v = await buildVideo(env, kind, data, true, `tt2:${name}`);
+        const secs = Math.round(v.seconds);
+        const mp4 = await recordVideo(footvora(applyTheme(v.html, ALT_THEME)), secs, v.fps ?? 30, 1080, 1920, { skip: HOOK_SKIP, music: musicWav(secs, hashSeed(name), "normal", "b") });
+        await writeFile(`samples/footvora-${name}.mp4`, mp4);
+        report[name] = { seconds: mp4Seconds(mp4), overOneMinute: mp4Seconds(mp4) > 60 };
+      } catch (e) { report[name] = { error: String(e).slice(0, 300) }; }
+    };
+    const c = await compareData(env, { mark: false, shift: 2 }).catch(() => null);
+    if (c) await make("comparison", "compare", c); else report.comparison = { error: "no pair found" };
+    const t = await topicData(env, false).catch((e) => { report.topic = { error: String(e) }; return null; });
+    if (t) { await make("topic", "topic", t.data); (report.topic as any).title = t.data.title; }
+    const { results: rows } = await env.DB.prepare("SELECT json, home_goals, away_goals FROM matches WHERE status = 'finished' AND kickoff > now() - interval '30 hours' ORDER BY kickoff").all<{ json: string; home_goals: number; away_goals: number }>();
+    const items = [];
+    for (const r of rows) {
+      const m = { ...JSON.parse(r.json), homeGoals: r.home_goals, awayGoals: r.away_goals, status: "finished" };
+      const ft = await env.DB.prepare("SELECT data FROM posts WHERE key = ?").bind(`fulltime:${m.id}`).first<{ data: string }>();
+      items.push({ match: m, goals: ft ? JSON.parse(ft.data).goals ?? [] : [] });
+    }
+    const { matchRank } = await import("./clubs-rank");
+    items.sort((a, b) => matchRank(env, b.match) - matchRank(env, a.match));
+    if (items.length >= 3) await make("results", "results_roundup", { date: new Date().toISOString().slice(0, 10), items: items.slice(0, 14) }); else report.results = { error: "fewer than 3 finished matches" };
+    const q = await quizRoundsData(env, { mark: false, shift: 3 }).catch(() => null);
+    if (q) { q.reveal = 1; await make("quiz", "quiz", q); (report as any).quizPlayers = q.rounds.map((r) => r.player.name); } else report.quiz = { error: "no players found" };
+    await writeFile("samples/footvora.json", JSON.stringify(report, null, 2));
+    console.log(JSON.stringify(report, null, 2));
+  },
   "buffer-channels": async () => {
     const text = JSON.stringify(await bufferChannels(env), null, 2);
     console.log(text);

@@ -199,8 +199,21 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
  * Second TikTok account: the video is uploaded to the Facebook Page as an unpublished video only to get a public
  * link (Buffer fetches files from a link), then posted to that TikTok channel.
  */
+/** Length of an MP4 in seconds, from its "mvhd" box (0 when it cannot be read). */
+export function mp4Seconds(buf: Buffer): number {
+  const i = buf.indexOf("mvhd");
+  if (i < 0) return 0;
+  const v = buf[i + 4];
+  const scale = v === 1 ? buf.readUInt32BE(i + 24) : buf.readUInt32BE(i + 16);
+  const dur = v === 1 ? Number(buf.readBigUInt64BE(i + 28)) : buf.readUInt32BE(i + 20);
+  return scale ? dur / scale : 0;
+}
+
 export async function publishTikTok2(env: Env, video: Buffer, caption: string): Promise<PublishResult[]> {
   if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off") return [{ platform: "tiktok2" as Platform, ok: false, error: "no second TikTok channel" }];
+  // FOOTVORA's hard rule (owner, 6 Dec): videos over 1 minute only, never a picture or a short clip.
+  const secs = Buffer.isBuffer(video) ? mp4Seconds(video) : 0;
+  if (secs <= 60) return [{ platform: "tiktok2" as Platform, ok: false, error: `FOOTVORA takes only videos over 1 minute (this one: ${secs.toFixed(1)} s)` }];
   try {
     const url = await hostVideo(env, video);
     return [{ platform: "tiktok2" as Platform, ok: true, id: `video:${await postToTikTok(env, { video: url }, caption, env.TIKTOK2_CHANNEL)}` }];

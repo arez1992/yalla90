@@ -131,11 +131,12 @@ const localDay = (tz: string, d: Date) => new Intl.DateTimeFormat("en-CA", { tim
 const COVER_NOTE = "\n(Image check: the image is only the cover of a long video. It may show one story, a teaser or a blurred headline; the full list is in the video. Do not reject it for stories or results that are not on the image.)";
 
 /** All results of the football day (matches that kicked off in the last 26 hours), with their scorers. */
-export async function resultsRoundup(env: Env) {
-  const day = localDay(env.TIMEZONE, new Date(Date.now() - 6 * 3600e3));
+/** tt2: FOOTVORA's own roundup at 23:00 of the same day (today's finished matches, English), not a copy. */
+export async function resultsRoundup(env: Env, tt2 = false) {
+  const day = localDay(env.TIMEZONE, new Date(Date.now() - (tt2 ? 0 : 6) * 3600e3));
   const { results: rows } = await env.DB.prepare(
     "SELECT id, json, home_goals, away_goals FROM matches WHERE status = 'finished' AND kickoff >= ? AND kickoff <= ? ORDER BY kickoff",
-  ).bind(new Date(Date.now() - 26 * 3600e3).toISOString(), new Date().toISOString()).all<{ id: string; json: string; home_goals: number; away_goals: number }>();
+  ).bind(new Date(Date.now() - (tt2 ? 18 : 26) * 3600e3).toISOString(), new Date().toISOString()).all<{ id: string; json: string; home_goals: number; away_goals: number }>();
   const items = [];
   for (const r of rows) {
     const m = { ...(JSON.parse(r.json) as Match), homeGoals: r.home_goals, awayGoals: r.away_goals, status: "finished" as const };
@@ -146,7 +147,7 @@ export async function resultsRoundup(env: Env) {
   // Biggest matches first (club ranking), the video shows 14 at most.
   items.sort((a, b) => matchRank(env, b.match) - matchRank(env, a.match));
   if (items.length < 3) { console.log(`results roundup: only ${items.length} finished matches, skipped`); return; }
-  await enqueue(env, "results_roundup", `results_roundup:${day}`, { date: day, items: items.slice(0, 14) },
+  await enqueue(env, "results_roundup", `${tt2 ? "tt2:" : ""}results_roundup:${day}`, { date: day, items: items.slice(0, 14) },
     `All results of ${day} (long video):\n` + items.map(({ match: m }) => `${m.leagueName}: ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name}`).join("\n") + COVER_NOTE);
 }
 
@@ -178,9 +179,12 @@ export async function quizJob(env: Env, tt2 = false, second = false) {
     const { quizRoundsData } = await import("./live/players");
     const q = await quizRoundsData(env, { shift: tt2 ? 3 : second ? 1 : 0 });
     if (q) {
+      // FOOTVORA (owner, 6 Dec): only round 1 shows its answer; rounds 2 and 3 are answered in the comments.
+      if (tt2) q.reveal = 1;
       await enqueue(env, "quiz", `${tt2 ? "tt2:" : ""}quiz:${day}${second ? ":2" : ""}`, q,
         `QUIZ POST "Guess the player" with 3 rounds: a blurred photo gets sharper with every clue (league, nationality, age and position, this season's goals). `
-        + `The answers (revealed in the video only): ${q.rounds.map((r) => `${r.player.name} (${r.team.name})`).join(", ")}. `
+        + (tt2 ? `Only round 1's answer is shown in the video; rounds 2 and 3 end with "WHO IS IT? COMMENT YOUR ANSWER" and stay blurred. ` : "")
+        + `The answers${tt2 ? " (never shown for rounds 2-3)" : " (revealed in the video only)"}: ${q.rounds.map((r) => `${r.player.name} (${r.team.name})`).join(", ")}. `
         + `IMPORTANT for captions: do NOT write any of these players' names or clubs in the caption or hashtags; ask people to comment how many they got (0/3 to 3/3).`);
       return;
     }
