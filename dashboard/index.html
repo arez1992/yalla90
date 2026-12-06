@@ -123,13 +123,22 @@ const DEFAULTS = { leagues: "39,140,78,135,61,2,3,848", sportapi_leagues: "17,8,
 const STATUS = { queued: "لە ڕیزدایە", rendering: "دروست دەکرێت", ready: "ئامادەیە", approved: "پەسەندکراوە", publishing: "بڵاو دەکرێتەوە", published: "بڵاوکراوە", failed: "شکستی هێنا", stopped: "ڕاگیراوە", held: "پێویستی بە پشکنینە" };
 const KIND = { lineups: "پێکهاتەی یاریزانان", fixtures: "یارییەکانی ڕۆژ", goal: "گۆڵ", fulltime: "کۆتایی یاری", standings: "ڕیزبەندی", scorers: "گۆڵکەران", assists: "دروستکەرانی گۆڵ", news: "هەواڵ", quiz: "پرسیار", preview: "پێشبینیی یاری", potm: "باشترین یاریزان", results_roundup: "کۆکراوەی ئەنجامەکان", news_roundup: "کۆکراوەی هەواڵەکان", poll: "پرسیاری پێشبینی", bigmatch: "یاری گەورەی ڕۆژ (ڤیدیۆی درێژ)", compare: "بەراوردی یاریزانان (ڤیدیۆی درێژ)", question: "پرسیاری هاندەران (FOOTVORA)" };
 
-let neon = null, filter = "all", posts = [], state = {}, templates = [], logoUrl = "", ai = null;
+let settingsLoaded = false, neon = null, filter = "all", posts = [], state = {}, templates = [], logoUrl = "", ai = null;
 
 async function sql(q) {
   if (!neon) throw new Error("Neon پەیوەست نییە");
-  const r = await neon.run_sql({ project_id: PROJECT, sql: q });
+  // max_rows: the tool returns only 100 rows by default, and the state table has more (6 Dec: the settings row was
+  // cut off, so the pages showed the defaults and a save wrote them back over the real settings).
+  const r = await neon.run_sql({ project_id: PROJECT, sql: q, max_rows: 10000 });
   const p = r?.payload ?? r;
+  if (p?.data?.truncated || p?.truncated) throw new Error("وەڵامی Neon تەواو نییە، دووبارە هەوڵ بدەوە");
   return p?.data?.rows ?? p?.rows ?? [];
+}
+
+/** Writes the whole settings JSON. Never before the saved settings were read: s is built on them. */
+async function saveSettingsRow(s) {
+  if (!settingsLoaded) throw new Error("ڕێکخستنەکان هێشتا نەخوێندراونەتەوە، چەند چرکەیەک چاوەڕێ بکە");
+  await sql(`INSERT INTO state (name, value) VALUES ('settings', ${lit(JSON.stringify(s))}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
 }
 
 async function loadState() {
@@ -137,6 +146,10 @@ async function loadState() {
   await sql(`INSERT INTO state (name, value) VALUES ('dashboard_seen', ${lit(new Date().toISOString())}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`).catch(() => {});
   const rows = await sql("SELECT name, value FROM state");
   state = Object.fromEntries(rows.map((r) => [r.name, r.value]));
+  // The settings row read on its own as well, so it is never missing.
+  const [own] = await sql("SELECT value FROM state WHERE name = 'settings'");
+  if (own?.value) state.settings = own.value;
+  settingsLoaded = true;
   const pub = state.auto_publish === "true", paused = state.paused === "true";
   const age = state.heartbeat ? (Date.now() - Date.parse(state.heartbeat)) / 60e3 : Infinity;
   const sys = age < 16 ? "🟢 سیستەم کار دەکات" : age < 30 ? "🟡 سیستەم چاوەڕێی وەڵامە…" : "🔴 سیستەم ناچالاکە";
@@ -286,7 +299,7 @@ async function sampleOf(kind, th, video) {
 const tt2Id = () => String(current().tiktok2_template || "");
 async function setTT2(id) {
   const s = { ...current(), tiktok2_template: id ? String(id) : "" };
-  await sql(`INSERT INTO state (name, value) VALUES ('settings', ${lit(JSON.stringify(s))}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
+  await saveSettingsRow(s);
   await loadState();
 }
 async function renderTemplates() {
@@ -688,7 +701,7 @@ async function saveSettings() {
     news_roundup_hour: String(Math.min(23, Math.max(0, Number($("#newsRHour").value) || 0))),
   };
   if (!leagueList.length) return toast("لانیکەم یەک خول دابنێ.");
-  try { await sql(`INSERT INTO state (name, value) VALUES ('settings', ${lit(JSON.stringify(s))}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`); await loadState(); toast("پاشەکەوت کرا."); }
+  try { await saveSettingsRow(s); await loadState(); toast("پاشەکەوت کرا."); }
   catch (e) { toast("هەڵە: " + e.message); }
 }
 
@@ -761,7 +774,7 @@ async function saveAccounts() {
   if (_meta?.instagram !== undefined) s.ig_per_day = String(_meta.instagram);
   if (_meta?.facebook !== undefined) s.fb_per_day = String(_meta.facebook);
   if (plan.tiktok2.perDay < plan.tiktok2.kinds.length) return toast("ژمارەی پۆستی FOOTVORA کەمترە لە ژمارەی ڤیدیۆ هەڵبژێردراوەکان.");
-  try { await sql(`INSERT INTO state (name, value) VALUES ('settings', ${lit(JSON.stringify(s))}) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`); await loadState(); planDraft = null; renderAccounts(); toast("پاشەکەوت کرا."); }
+  try { await saveSettingsRow(s); await loadState(); planDraft = null; renderAccounts(); toast("پاشەکەوت کرا."); }
   catch (e) { toast("هەڵە: " + e.message); }
 }
 
