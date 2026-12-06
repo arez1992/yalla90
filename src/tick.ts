@@ -52,7 +52,17 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const errors: string[] = [];
 /** Runs one job; returns false if it failed. Errors are kept (table "state", name "errors") and shown on the run page. */
+// Hang guard: a step that never returns (a network call without an answer) once stopped the whole system for
+// 30+ minutes. With no progress for 25 minutes the run ends with an error; the workflow starts the next one.
+let progressAt = Date.now(), progressName = "start";
+setInterval(() => {
+  if (Date.now() - progressAt < 25 * 60e3) return;
+  console.error(`HANG: no progress for 25 minutes (in "${progressName}"): ending this run so the next one starts`);
+  process.exit(1);
+}, 60e3).unref();
+
 async function step(name: string, fn: () => Promise<unknown>) {
+  progressAt = Date.now(); progressName = name;
   try { await fn(); return true; } catch (err) {
     console.error(`${name} failed:`, err);
     errors.push(`${new Date().toISOString().slice(0, 16)} ${name}: ${String((err as Error)?.stack ?? err).slice(0, 600)}`);
@@ -255,6 +265,7 @@ for (;;) {
       userHere = Date.now() - seen < 2 * 60e3; // the open dashboard writes this every 45 s
     } catch (e) { await step("cycle", () => Promise.reject(e)); live = false; soon = false; userHere = false; }
   }
+  progressAt = Date.now(); progressName = "loop";
   if (Date.now() - started > budget) break;
   // New code pushed to GitHub: end this run so the next one (started by the workflow) uses it.
   if (due && (await newCodeOnMain())) { console.log("new code on main: restarting"); break; }

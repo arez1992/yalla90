@@ -44,6 +44,19 @@ export async function watchdogJob(env: Env, today: string, hour: number) {
     }
   }
 
+  // 1b. Yalla 90 TikTok's 3 long videos of the day (results roundup, news roundup, comparison): on TikTok, or a
+  //     TikTok-only copy (sent within its daily number; 25 minutes between TikTok posts).
+  for (const key of [`results_roundup:${today}`, `news_roundup:${today}`, `compare:${today}`]) {
+    const r = await env.DB.prepare("SELECT id, kind, data, context, status, results, created_at::text AS created_at FROM posts WHERE key = ?").bind(key).first<Row>();
+    if (!r || r.status !== "published" || (r.results ?? "").includes('"platform":"tiktok","ok":true')) continue;
+    if (Date.now() - Date.parse(r.created_at) > 8 * 3600e3) continue;
+    const copy = await env.DB.prepare("SELECT status FROM posts WHERE key = ?").bind(`${key}:tiktok`).first<{ status: string }>();
+    if (copy?.status === "published" || copy?.status === "queued" || copy?.status === "rendering") continue;
+    if (copy) { problems.push(`${key} did not reach TikTok (copy ${copy.status})`); continue; }
+    await enqueue(env, r.kind as PostKind, `${key}:tiktok`, { ...JSON.parse(r.data), only: ["tiktok"] }, r.context, new Date(Date.now() + 5 * 60e3));
+    fixed.push(`${key} → TikTok`);
+  }
+
   // 2. The daily videos: made and sent? (Each job is tried again every cycle until it works; here a failed post
   //    gets one more go, and a missing one is reported.)
   const h = (v: string | undefined, d: number) => (v ? Number(v) : d);
