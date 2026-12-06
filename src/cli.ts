@@ -1,6 +1,7 @@
 // Control commands (GitHub "Control" workflow, or `npm run job -- <command> [post id]` locally):
 // status | pause | resume | stop <id> | retry <id> | fixtures | tables | news | live | queue | buffer-channels
 import { appendFile } from "node:fs/promises";
+await import("./net");
 const { env } = await import("./server-env");
 const { dailyFixtures, newsJob, weeklyTables } = await import("./jobs");
 const { watchLive } = await import("./live/watcher");

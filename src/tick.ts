@@ -1,5 +1,6 @@
 // The always-on loop, run by GitHub Actions (.github/workflows/tick.yml); each run starts the next one.
 export {};
+await import("./net"); // time limit on every network call
 if (!process.env.DATABASE_URL) { console.log("Not set up yet: add the DATABASE_URL secret (Neon)."); process.exit(0); }
 const { env } = await import("./server-env");
 const { dailyFixtures, newsJob, weeklyTables, resultsRoundup, newsRoundup, quizJob, compareJob, redoFixtures } = await import("./jobs");
