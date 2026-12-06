@@ -403,7 +403,7 @@ async function buildVideo(env: Env, kind: string, d: any, usePhoto: boolean, see
   }
 }
 
-async function crests(env: Env, teams: Team[]) {
+export async function crests(env: Env, teams: Team[]) {
   const out: Record<string, string | undefined> = {};
   for (const t of teams) out[t.id] = await teamLogo(env, t);
   return out;

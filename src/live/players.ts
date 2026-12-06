@@ -1,0 +1,74 @@
+// Data for the two long player videos (see graphics/players.ts):
+//  - quizRoundsData: 3 well-known players (tier-1 clubs first) from one league's top scorers, each with a photo
+//    (1 API-Football request).
+//  - compareData: the best tier-1 scorer of two different leagues, with this season's full numbers (4 requests).
+// A player is not used again for 60 days (quiz) / 21 days (comparison).
+import type { Env } from "../env";
+import type { LeaderRow } from "../types";
+import { leagues, playerSeason, topScorers } from "../sources/football";
+import { clubTier } from "../clubs-rank";
+import { playerPhotoCredit } from "../graphics/assets";
+import { getState, setState } from "../state";
+import type { QuizRoundsData, CompareData } from "../graphics/players";
+
+const CUPS = new Set(["2", "3", "848"]); // Champions League, Europa League, Conference League: no domestic scorers list
+const domestic = (env: Env) => leagues(env).filter((l) => !CUPS.has(l));
+const dayNo = () => Math.floor(Date.now() / 86400e3);
+
+async function used(env: Env, name: string): Promise<Record<string, string>> {
+  try { return JSON.parse((await getState(env, name)) ?? "{}"); } catch { return {}; }
+}
+const fresh = (u: Record<string, string>, id: string, days: number) => !(u[id] && Date.parse(u[id]) > Date.now() - days * 86400e3);
+
+/** Famous first: tier-1 clubs, then tier 2, then the scorers list order. */
+const byFame = (env: Env) => (x: LeaderRow, y: LeaderRow) => clubTier(env, y.team.name) - clubTier(env, x.team.name) || x.rank - y.rank;
+
+export async function quizRoundsData(env: Env, opts: { league?: string; mark?: boolean } = {}): Promise<QuizRoundsData | null> {
+  const ls = domestic(env);
+  if (!ls.length) return null;
+  const league = opts.league ?? ls[dayNo() % ls.length];
+  const sc = await topScorers(env, league);
+  const u = await used(env, "quiz_used");
+  const pool = sc.rows.slice(0, 20).filter((r) => r.info?.nationality && fresh(u, r.player.id ?? r.player.name, 60)).sort(byFame(env));
+  const rounds: QuizRoundsData["rounds"] = [];
+  for (const r of pool) {
+    if (rounds.length >= 3) break;
+    // Only players with a good photo: the blurred photo is the game.
+    if (!(await playerPhotoCredit(env, r.player, r.team.name).catch(() => undefined))) continue;
+    rounds.push({ player: r.player, team: r.team, leagueName: sc.leagueName, info: r.info! });
+  }
+  if (rounds.length < 3) { console.log(`quiz rounds: only ${rounds.length} players with a photo in league ${league}`); return null; }
+  // Easiest last: the most famous player is the final round.
+  rounds.reverse();
+  if (opts.mark !== false) {
+    for (const r of rounds) u[r.player.id ?? r.player.name] = new Date().toISOString();
+    await setState(env, "quiz_used", JSON.stringify(u));
+  }
+  return { rounds };
+}
+
+export async function compareData(env: Env, opts: { leagues?: [string, string]; mark?: boolean } = {}): Promise<CompareData | null> {
+  const ls = domestic(env);
+  if (ls.length < 2) return null;
+  const n = dayNo();
+  const [l1, l2] = opts.leagues ?? [ls[n % ls.length], ls[(n + 1 + (Math.floor(n / ls.length) % (ls.length - 1))) % ls.length]];
+  const u = await used(env, "compare_used");
+  const pick = async (league: string) => {
+    const sc = await topScorers(env, league);
+    for (const r of sc.rows.slice(0, 15).filter((r) => clubTier(env, r.team.name) > 0 && fresh(u, r.player.id ?? r.player.name, 21)).sort(byFame(env))) {
+      if (await playerPhotoCredit(env, r.player, r.team.name).catch(() => undefined)) return r;
+    }
+    return null;
+  };
+  const [x, y] = [await pick(l1), await pick(l2)];
+  if (!x?.player.id || !y?.player.id) { console.log("compare: no pair with photos"); return null; }
+  const [a, b] = [await playerSeason(env, x.player.id), await playerSeason(env, y.player.id)];
+  if (!a || !b) return null;
+  // Same photo key as the scorers list (player id), so the photo found above is used.
+  a.player = { ...x.player, ...a.player }; b.player = { ...y.player, ...b.player };
+  if (opts.mark !== false) {
+    u[x.player.id] = u[y.player.id] = new Date().toISOString();
+    await setState(env, "compare_used", JSON.stringify(u));
+  }
+  return { a, b };
+}

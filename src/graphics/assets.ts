@@ -90,6 +90,14 @@ const yearsAgo = (d?: string) => (d ? (Date.now() - Date.parse(d)) / (365.25 * 8
  * A photo must be at least `min` px wide and name the player; newer photos rank first, then bigger ones.
  * Licences: CC0, CC BY, CC BY-SA, public domain only; the credit is shown on the post.
  */
+/** The player's photo and its credit (for the credit line), or undefined. */
+export async function playerPhotoCredit(env: Env, player: Player, teamName: string): Promise<{ src: string; credit: string } | undefined> {
+  const src = await playerPhoto(env, player, teamName);
+  if (!src) return undefined;
+  const row = await env.DB.prepare("SELECT credit FROM assets WHERE id = ?").bind(`player:${player.id ?? player.name.toLowerCase()}`).first<{ credit: string }>();
+  return { src, credit: row?.credit || "Wikimedia Commons" };
+}
+
 export async function findPlayerPhotos(name: string, team: string, min = 1080): Promise<PhotoCandidate[]> {
   const words = plainName(name).split(/[^a-z]+/).filter((w) => w.length >= 3);
   const last = words[words.length - 1] ?? "";

@@ -50,6 +50,39 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
     await writeFile("samples/photos.json", JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report, null, 2));
   },
+  // Samples of the two long player videos (quiz with 3 rounds, player comparison) with real data and photos.
+  "video-sample": async () => {
+    const { quizRoundsData, compareData } = await import("./live/players");
+    const { quizRoundsVideo, compareVideo } = await import("./graphics/players");
+    const { playerPhotoCredit, brandLogo } = await import("./graphics/assets");
+    const { crests } = await import("./pipeline");
+    const { recordVideo, HOOK_SKIP } = await import("./graphics/video");
+    const { renderPng } = await import("./graphics/render");
+    const { musicWav, hashSeed } = await import("./graphics/music");
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir("samples", { recursive: true });
+    const logo = await brandLogo(env);
+    const report: Record<string, unknown> = {};
+    const out = async (name: string, v: { html: string; seconds: number; fps?: number }, still: string) => {
+      const secs = Math.round(v.seconds);
+      await writeFile(`samples/${name}.mp4`, await recordVideo(v.html, secs, v.fps ?? 30, 1080, 1920, { skip: HOOK_SKIP, music: musicWav(secs, hashSeed(name), "normal", "a") }));
+      await writeFile(`samples/${name}.jpg`, Buffer.from(await renderPng(env, still)));
+    };
+    const q = await quizRoundsData(env, { mark: false, league: arg || undefined });
+    if (q) {
+      const a = { logo, crests: await crests(env, q.rounds.map((r) => r.team)), photos: await Promise.all(q.rounds.map((r) => playerPhotoCredit(env, r.player, r.team.name))) };
+      report.quiz = q.rounds.map((r, i) => ({ name: r.player.name, team: r.team.name, credit: a.photos[i]?.credit }));
+      await out("quiz", quizRoundsVideo(q, a), quizRoundsVideo(q, a, true).html);
+    }
+    const c = await compareData(env, { mark: false });
+    if (c) {
+      const a = { logo, crests: await crests(env, [c.a.team, c.b.team]), photos: [await playerPhotoCredit(env, c.a.player, c.a.team.name), await playerPhotoCredit(env, c.b.player, c.b.team.name)] };
+      report.compare = { a: c.a, b: c.b, credits: a.photos.map((p) => p?.credit) };
+      await out("compare", compareVideo(c, a), compareVideo(c, a, true).html);
+    }
+    await writeFile("samples/videos.json", JSON.stringify(report, null, 2));
+    console.log(JSON.stringify(report, null, 2));
+  },
   "buffer-channels": async () => {
     const text = JSON.stringify(await bufferChannels(env), null, 2);
     console.log(text);

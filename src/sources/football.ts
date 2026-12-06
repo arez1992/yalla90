@@ -278,3 +278,33 @@ function mapEvent(m: Match, r: any): MatchEvent | null {
     assist: r.assist?.name ? { id: r.assist.id ? String(r.assist.id) : undefined, name: r.assist.name } : undefined,
   };
 }
+
+/** A player's numbers this season, all competitions added up (1 request). Null when API-Football has nothing. */
+export interface PlayerSeason {
+  player: { id?: string; name: string; photo?: string }; team: Team; leagueName: string;
+  nationality?: string; age?: number; position?: string;
+  apps: number; minutes: number; goals: number; assists: number; shots: number; shotsOn: number;
+  keyPasses: number; dribbles: number; duelsWon: number; tackles: number; rating?: number;
+}
+export async function playerSeason(env: Env, id: string): Promise<PlayerSeason | null> {
+  const rows = await get(env, "/players", { id, season: currentSeason() });
+  const r = rows[0];
+  if (!r?.statistics?.length) return null;
+  const st: any[] = r.statistics;
+  const n = (v: unknown) => Number(v ?? 0) || 0;
+  const sum = (f: (s: any) => unknown) => st.reduce((t, s) => t + n(f(s)), 0);
+  // The club (and league) where he played most minutes this season.
+  const main = [...st].sort((x, y) => n(y.games?.minutes) - n(x.games?.minutes))[0];
+  const minutes = sum((s) => s.games?.minutes);
+  const rated = st.filter((s) => n(s.games?.rating) > 0 && n(s.games?.minutes) > 0);
+  const rm = rated.reduce((t, s) => t + n(s.games?.minutes), 0);
+  const rating = rm ? rated.reduce((t, s) => t + n(s.games.rating) * n(s.games.minutes), 0) / rm : undefined;
+  return {
+    player: { id: String(r.player.id), name: r.player.name, photo: r.player.photo }, team: team(main.team ?? {}), leagueName: main.league?.name ?? "",
+    nationality: r.player.nationality ?? undefined, age: r.player.age ?? undefined, position: main.games?.position ?? undefined,
+    apps: sum((s) => s.games?.appearences), minutes, goals: sum((s) => s.goals?.total), assists: sum((s) => s.goals?.assists),
+    shots: sum((s) => s.shots?.total), shotsOn: sum((s) => s.shots?.on), keyPasses: sum((s) => s.passes?.key),
+    dribbles: sum((s) => s.dribbles?.success), duelsWon: sum((s) => s.duels?.won), tackles: sum((s) => s.tackles?.total),
+    rating: rating ? Math.round(rating * 100) / 100 : undefined,
+  };
+}

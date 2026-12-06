@@ -8,6 +8,8 @@ export interface Assets {
   backdrop?: { src: string; credit: string; player?: boolean }; variant?: number;
   /** A huge outlined word in the background (GOAL, MATCHDAY, the club name...). */
   word?: string;
+  /** Videos about several players: one photo (and its credit) per player, in order. */
+  photos?: ({ src: string; credit: string } | undefined)[];
 }
 
 export const clean = (s: unknown) => {
