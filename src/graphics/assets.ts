@@ -148,6 +148,9 @@ export async function findWikimediaPhoto(name: string, team: string) {
   if (!res.ok) return null;
   const page: any = Object.values((((await res.json()) as any))?.query?.pages ?? {})[0];
   if (!page?.original || !page?.pageimage) return null;
+  // The search can land on another player's article (a team mate, a famous opponent): the title must name this player.
+  const last = plainName(name).split(/[^a-z]+/).filter((w) => w.length >= 3).pop() ?? "";
+  if (!last || !plainName(String(page.title ?? "")).includes(last)) return null;
 
   // Check the licence on Commons before using it.
   const info = new URL("https://commons.wikimedia.org/w/api.php");
@@ -171,12 +174,12 @@ export async function findWikimediaPhoto(name: string, team: string) {
 // ---------- video backgrounds ----------
 // Free-licensed photos (CC0 / CC BY / CC BY-SA / public domain) from Wikimedia Commons, so every video can have
 // a different real photo behind it without copyright problems. The credit is shown on the video, as the licences ask.
-interface Candidate { url: string; width: number; credit: string }
+interface Candidate { url: string; width: number; credit: string; stadium?: boolean }
 const NOT_PHOTO = /logo|crest|badge|emblem|kit|shirt|jersey|map|diagram|chart|svg|signature|flag|icon|ticket|coat of arms/i;
 
 /** Up to 12 photo candidates for a club (stadium, team, matches); the list is kept for 14 days. */
 async function clubPhotoList(env: Env, team: string): Promise<Candidate[]> {
-  const name = `bg:${team.toLowerCase()}`;
+  const name = `bg2:${team.toLowerCase()}`; // bg2: candidates carry `stadium`
   const hit = await env.DB.prepare("SELECT value FROM state WHERE name = ? AND updated_at > now() - interval '14 days'").bind(name).first<{ value: string }>();
   if (hit) return JSON.parse(hit.value);
   const out: Candidate[] = [];
@@ -197,7 +200,7 @@ async function clubPhotoList(env: Env, team: string): Promise<Candidate[]> {
         if (!ii || !/jpeg|png/.test(ii.mime) || ii.width < 1000 || NOT_PHOTO.test(p.title) || !ALLOWED_LICENSES.test(licence)) continue;
         if (out.some((c) => c.url === (ii.thumburl ?? ii.url))) continue;
         const artist = String(ii.extmetadata?.Artist?.value ?? "").replace(/<[^>]+>/g, "").trim().slice(0, 40);
-        out.push({ url: ii.thumburl ?? ii.url, width: ii.thumbwidth ?? ii.width, credit: `${artist || "Wikimedia Commons"} / ${licence}` });
+        out.push({ url: ii.thumburl ?? ii.url, width: ii.thumbwidth ?? ii.width, credit: `${artist || "Wikimedia Commons"} / ${licence}`, stadium: q.endsWith(" stadium") });
       }
     } catch (e) { console.warn("commons search failed:", String(e)); }
   }
@@ -224,7 +227,10 @@ export async function backdrop(env: Env, seed: string, opts: { player?: Player; 
   const teams = (opts.teams ?? []).filter(Boolean);
   for (let i = 0; i < teams.length; i++) {
     const team = teams[(n + i) % teams.length];
-    const list = await clubPhotoList(env, team);
+    // A post about one player (a goal) that has no photo of them gets a stadium photo, never a match photo that
+    // could show a different player (a Celta goal once showed Cristiano Ronaldo).
+    const all = await clubPhotoList(env, team);
+    const list = opts.player ? all.filter((c) => c.stadium) : all;
     if (!list.length) continue;
     const c = list[n % list.length];
     const id = `bg:${hash(c.url)}`;
