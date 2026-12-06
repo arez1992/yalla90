@@ -631,17 +631,22 @@ function hideAnswer(cap: { ku: string; ar: string; en: string; hashtags: string[
 // TikTok blocks a channel for 24 hours when too many posts come through the API. TikTok only gets
 // the daily quiz, the two long roundups (results, news) and goals of big matches (a club we follow plays),
 // at most TIKTOK_PER_DAY a day (default 8), 1 hour apart. 3 places a day are kept for the quiz and the roundups.
-const TIKTOK_ALWAYS = new Set(["quiz", "compare", "results_roundup", "news_roundup"]);
+/**
+ * Yalla 90 TikTok (owner's plan, 6 Dec): only goals and full time of the big clubs' matches (up to 9 a day) and
+ * 3 long videos a day: the results roundup, the news roundup and the player comparison. Nothing else.
+ */
+const TIKTOK_ALWAYS = new Set(["compare", "results_roundup", "news_roundup"]);
+const TIKTOK_SHORT = Number(process.env.TIKTOK_SHORT_PER_DAY) || 9;
 async function tiktokAllowed(env: Env, kind: string, data: any, createdAt: string): Promise<boolean> {
   if (await pausedUntil(env, "main")) return false;
-  if (!TIKTOK_ALWAYS.has(kind) && !((kind === "goal" || kind === "lineups") && data?.match && matchRank(env, data.match) >= 20)) return false;
-  // Never a backlog of old posts: a goal only while it is fresh (30 minutes), the quiz and roundups within 2 hours.
-  // Nothing waits for TikTok: when the hour between posts is not over, the post simply skips TikTok.
-  if (Date.now() - Date.parse(createdAt) > (kind === "goal" || kind === "lineups" ? 30 * 60e3 : 2 * 3600e3)) return false;
-  const cap = dailyCap(env, "main");
+  const short = (kind === "goal" || kind === "fulltime") && Boolean(data?.match) && matchRank(env, data.match) >= 20;
+  if (!TIKTOK_ALWAYS.has(kind) && !short) return false;
+  // Never a backlog of old posts: a goal only while fresh (30 minutes), full time 1 hour, the long videos 2 hours.
+  if (Date.now() - Date.parse(createdAt) > (kind === "goal" ? 30 : kind === "fulltime" ? 60 : 120) * 60e3) return false;
   const u = await usage(env, "main");
   if (!u.spaced) return false;
-  return TIKTOK_ALWAYS.has(kind) ? u.n < cap : u.n < Math.max(0, cap - 3);
+  if (short) return u.short < TIKTOK_SHORT && u.n < dailyCap(env, "main");
+  return u.n < dailyCap(env, "main") + 1; // a long video always gets its place
 }
 
 /** The quiz and the roundups always go to TikTok: when TikTok was skipped only because a post went out there a few
