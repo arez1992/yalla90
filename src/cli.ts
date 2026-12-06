@@ -105,6 +105,27 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
       await writeFile("samples/news.mp4", await recordVideo(v.html, Math.round(v.seconds), v.fps ?? 30, 1080, 1920, { skip: HOOK_SKIP }));
     }
   },
+  // FOOTVORA "fan question" sample (~10 s) in FOOTVORA's design, into samples/question.mp4 (+ a frame).
+  "question-sample": async () => {
+    const { questionVideo } = await import("./graphics/question");
+    const { teamByName, brandLogo, backdrop, variantOf } = await import("./graphics/assets");
+    const { crests, ALT_THEME } = await import("./pipeline");
+    const { footvora } = await import("./graphics/footvora");
+    const { applyTheme } = await import("./graphics/templates");
+    const { recordVideo, HOOK_SKIP } = await import("./graphics/video");
+    const { musicWav, hashSeed } = await import("./graphics/music");
+    const { renderPng } = await import("./graphics/render");
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir("samples", { recursive: true });
+    const clubName = "Manchester United";
+    const club = (await teamByName(env, clubName)) ?? { id: "33", name: clubName, short: "MUN", logo: "https://media.api-sports.io/football/teams/33.png" };
+    const a = { logo: await brandLogo(env), crests: await crests(env, [club]), variant: variantOf("q1"), word: "UNITED",
+      backdrop: await backdrop(env, "question:mun", { teams: [clubName] }).catch(() => undefined) };
+    const v = questionVideo({ question: "What's gone wrong at Man United this season?", club, options: ["The manager", "The signings", "The owners", "The players"] }, a);
+    const html = footvora(applyTheme(v.html, ALT_THEME));
+    await writeFile("samples/question.mp4", await recordVideo(html, v.seconds, 30, 1080, 1920, { skip: HOOK_SKIP, music: musicWav(v.seconds, hashSeed("q"), "normal", "b") }));
+    await writeFile("samples/question.jpg", Buffer.from(await renderPng(env, html.replace("</head>", "<style>*{animation-delay:-60s!important;animation-play-state:paused!important}</style></head>"), 1920)));
+  },
   "buffer-channels": async () => {
     const text = JSON.stringify(await bufferChannels(env), null, 2);
     console.log(text);
