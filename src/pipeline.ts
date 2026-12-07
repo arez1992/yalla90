@@ -1,5 +1,6 @@
 import { clubTier, matchRank, wantsVideo } from "./clubs-rank";
 // Turns queued posts into finished posts: graphic -> quality check -> captions -> publish.
+import { dayStart } from "./day";
 import type { Env } from "./env";
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "./types";
 import { backdrop, brandLogo, playerPhoto, playerPhotoCredit, teamByName, teamLogo, variantOf } from "./graphics/assets";
@@ -286,7 +287,7 @@ export async function igState(env: Env, kind: string, data?: any): Promise<"ok" 
   // Meta's hourly budget for the app nearly used (seen on the last answer, under 20 minutes ago): wait instead of failing.
   if (metaUsage >= 90 && Date.now() - metaUsageAt < 20 * 60e3) return "wait";
   const cap = Math.max(5, Math.min(90, Number(env.IG_PER_DAY) || 40));
-  const r = await env.DB.prepare("SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = 'news')::int AS k, MAX(updated_at) AS last FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '%\"platform\":\"instagram\",\"ok\":true%'").first<{ n: number; k: number; last: string | Date | null }>();
+  const r = await env.DB.prepare("SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = 'news')::int AS k, MAX(updated_at) AS last FROM posts WHERE updated_at > ? AND results LIKE '%\"platform\":\"instagram\",\"ok\":true%'").bind(dayStart(env)).first<{ n: number; k: number; last: string | Date | null }>();
   const n = r?.n ?? 0;
   // Never in bursts (yesterday's block came after many posts close together): 6 minutes between Instagram posts.
   if (r?.last && Date.now() - new Date(r.last).getTime() < 6 * 60e3) return "wait";
@@ -359,7 +360,7 @@ export async function missedLater(env: Env, p: { key: string; kind: string; data
     await enqueue(env, p.kind as PostKind, `${p.key}:fb`, { ...data, only: ["facebook"] }, p.context, new Date(Date.now() + 20 * 60e3));
 }
 const FB_ALWAYS = new Set([...LONG_KINDS, "quiz", "compare", "fixtures"]);
-const fbCount = (env: Env, kind: string, like: string) => env.DB.prepare(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = ?)::int AS k FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '${like}'`).bind(kind).first<{ n: number; k: number }>();
+const fbCount = (env: Env, kind: string, like: string) => env.DB.prepare(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = ?)::int AS k FROM posts WHERE updated_at > ? AND results LIKE '${like}'`).bind(kind, dayStart(env)).first<{ n: number; k: number }>();
 async function reelAllowed(env: Env, kind = ""): Promise<boolean> {
   const r = await fbCount(env, kind, '%"platform":"facebook","ok":true,"id":"reel:%');
   const n = r?.n ?? 0, k = r?.k ?? 0;

@@ -7,6 +7,7 @@ import { enqueue } from "../queue";
 import { alert } from "../alerts";
 import { stillFresh } from "../pipeline";
 import { accountPlan, takes } from "../plan";
+import { dayStart } from "../day";
 
 interface Row { id: number; key: string; kind: string; data: string; context: string; status: string; results: string | null; error: string | null; created_at: string }
 
@@ -119,15 +120,15 @@ async function planBreaches(env: Env): Promise<string[]> {
     const { results } = await env.DB.prepare(`SELECT id, kind FROM posts WHERE updated_at > now() - interval '65 minutes' AND results LIKE '${like}'`).all<{ id: number; kind: string }>();
     const wrong = results.filter((r) => !takes(env, a, r.kind));
     if (wrong.length) out.push(`${a}: ${wrong.length} posts of a kind not chosen for it (#${wrong.map((r) => r.id).join(",")})`);
-    const day = await env.DB.prepare(`SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > now() - interval '24 hours' AND results LIKE '${like}'`).first<{ n: number }>();
-    if (results.length && (day?.n ?? 0) > cap) out.push(`${a}: ${day?.n} posts in 24 hours, the dashboard number is ${cap}`);
+    const day = await env.DB.prepare(`SELECT COUNT(*)::int AS n FROM posts WHERE updated_at > ? AND results LIKE '${like}'`).bind(dayStart(env)).first<{ n: number }>();
+    if (results.length && (day?.n ?? 0) > cap) out.push(`${a}: ${day?.n} posts today, the dashboard number is ${cap}`);
   }
   for (const [acc, plan, cap] of [["main", "tiktok", Number(env.TIKTOK_PER_DAY) || 12], ["tt2", "tiktok2", Number(env.TIKTOK2_PER_DAY) || 4]] as const) {
     const { results } = await env.DB.prepare("SELECT p.id, p.kind FROM tiktok_sent t JOIN posts p ON p.id = t.post_id WHERE t.account = ? AND t.status <> 'error' AND t.sent_at > now() - interval '65 minutes'").bind(acc).all<{ id: number; kind: string }>();
     const wrong = results.filter((r) => !takes(env, plan, r.kind));
     if (wrong.length) out.push(`${plan}: ${wrong.length} videos of a kind not chosen for it (#${wrong.map((r) => r.id).join(",")})`);
-    const day = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM tiktok_sent WHERE account = ? AND status <> 'error' AND sent_at > now() - interval '24 hours'").bind(acc).first<{ n: number }>();
-    if (results.length && (day?.n ?? 0) > cap) out.push(`${plan}: ${day?.n} videos in 24 hours, the dashboard number is ${cap}`);
+    const day = await env.DB.prepare("SELECT COUNT(*)::int AS n FROM tiktok_sent WHERE account = ? AND status <> 'error' AND sent_at > ?").bind(acc, dayStart(env)).first<{ n: number }>();
+    if (results.length && (day?.n ?? 0) > cap) out.push(`${plan}: ${day?.n} videos today, the dashboard number is ${cap}`);
   }
   return out;
 }
