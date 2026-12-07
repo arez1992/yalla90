@@ -26,6 +26,22 @@ const commands: Record<string, () => Promise<unknown>> = {
   tables: () => weeklyTables(env),
   news: () => newsJob(env),
   live: () => watchLive(env),
+  // Today's matches in the followed leagues straight from API-Football (1 request); adds any missing ones to the
+  // matches the live watcher follows, and prints the list on the run page.
+  "af-today": async () => {
+    const { fixturesOn } = await import("./sources/football");
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE || "Asia/Baghdad" }).format(new Date());
+    const ms = (await fixturesOn(env, date)).sort((a, b) => a.kickoff.localeCompare(b.kickoff));
+    const t = (iso: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: env.TIMEZONE || "Asia/Baghdad" }).format(new Date(iso));
+    for (const m of ms) {
+      await env.DB.prepare("INSERT INTO matches (id, status, home_goals, away_goals, kickoff, json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET kickoff = EXCLUDED.kickoff, json = EXCLUDED.json, status = CASE WHEN matches.status IN ('live','halftime','finished') THEN matches.status ELSE EXCLUDED.status END, updated_at = now()")
+        .bind(m.id, m.status, m.homeGoals, m.awayGoals, m.kickoff, JSON.stringify(m)).run();
+    }
+    const lines = ms.map((m) => `| ${t(m.kickoff)} | ${m.home.name} – ${m.away.name} | ${m.leagueName} | ${m.status} | ${m.id} |`);
+    const out = `### API-Football, ${date}: ${ms.length} matches\n\n| Baghdad | Match | League | Status | Id |\n|---|---|---|---|---|\n${lines.join("\n")}\n`;
+    console.log(out);
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, out);
+  },
   queue: () => processQueue(env),
   // Sample sheet: the photo used now (Wikipedia lead photo) next to the newest photos found, for a few players.
   "photo-test": async () => {

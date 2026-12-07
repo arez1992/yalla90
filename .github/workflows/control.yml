@@ -7,7 +7,7 @@ on:
       command:
         description: What to do
         type: choice
-        options: [status, pause, resume, publish-on, publish-off, stop, retry, fixtures, tables, news, buffer-channels, photo-test, video-sample, news-sample, question-sample, footvora-sample, goal3d-sample, breakdown-sample]
+        options: [status, pause, resume, publish-on, publish-off, stop, retry, fixtures, af-today, tables, news, buffer-channels, photo-test, video-sample, news-sample, question-sample, footvora-sample, goal3d-sample, breakdown-sample]
         default: status
       post_id:
         description: Post id (only for stop / retry)
