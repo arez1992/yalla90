@@ -28,11 +28,12 @@ export async function pausedUntil(env: Env, a: TikTokAccount): Promise<number> {
 /** How many posts this account got in the last 24 hours, and whether the spacing rules allow one now. */
 export async function usage(env: Env, a: TikTokAccount): Promise<{ n: number; spaced: boolean; short: number }> {
   const r = await env.DB.prepare(
-    "SELECT COUNT(*) FILTER (WHERE t.account = ? AND t.status <> 'error' AND t.sent_at > ?)::int AS n, COUNT(*) FILTER (WHERE t.account = ? AND t.status <> 'error' AND t.sent_at > ? AND p.kind IN ('goal','fulltime'))::int AS short, MAX(t.sent_at) FILTER (WHERE t.account = ?) AS mine, MAX(t.sent_at) AS any FROM tiktok_sent t LEFT JOIN posts p ON p.id = t.post_id WHERE t.sent_at > now() - interval '24 hours'",
-  ).bind(a, dayStart(env), a, dayStart(env), a).first<{ n: number; short: number; mine: string | null; any: string | null }>();
+    "SELECT COUNT(*) FILTER (WHERE t.account = ? AND t.status <> 'error' AND t.sent_at > ?)::int AS n, COUNT(*) FILTER (WHERE t.account = ? AND t.status <> 'error' AND t.sent_at > ? AND p.kind IN ('goal','fulltime'))::int AS short, MAX(t.sent_at) FILTER (WHERE t.account = ?) AS mine, MAX(t.sent_at) FILTER (WHERE t.account <> ?) AS other FROM tiktok_sent t LEFT JOIN posts p ON p.id = t.post_id WHERE t.sent_at > now() - interval '24 hours'",
+  ).bind(a, dayStart(env), a, dayStart(env), a, a).first<{ n: number; short: number; mine: string | null; other: string | null }>();
   const since = (t: string | null) => (t ? Date.now() - Date.parse(t) : Infinity);
+  // The two accounts never post close together (owner, 7 Dec): 30 minutes after the other account's last post.
   // Yalla 90: 25 minutes between its posts (goals come close together on match days); FOOTVORA 45.
-  return { n: r?.n ?? 0, short: r?.short ?? 0, spaced: since(r?.mine ?? null) >= (a === "tt2" ? 45 : 25) * 60e3 && since(r?.any ?? null) >= 5 * 60e3 };
+  return { n: r?.n ?? 0, short: r?.short ?? 0, spaced: since(r?.mine ?? null) >= (a === "tt2" ? 45 : 25) * 60e3 && since(r?.other ?? null) >= 30 * 60e3 };
 }
 
 export async function recordSent(env: Env, a: TikTokAccount, postId: number, bufferId: string) {

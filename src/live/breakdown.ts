@@ -16,11 +16,14 @@ export async function queueBreakdown(env: Env, m: Match, goals: MatchEvent[]) {
     + `\n(Image check: the image is only the cover of a long video with the match numbers. Do not reject it for things that are not on it.)`;
   const data = { match: { ...m }, goals };
   // Yalla 90: at most BREAKDOWN_PER_DAY a day (default 2), 15 minutes after the full-time post.
+  let yalla = false;
   if ((["instagram", "facebook", "tiktok"] as const).some((a) => takes(env, a, "breakdown")) && (await count("breakdown:%")) < (Number(env.BREAKDOWN_PER_DAY) || 2)) {
+    yalla = true;
     await enqueue(env, "breakdown", `breakdown:${m.id}`, data, context, new Date(Date.now() + 15 * 60e3));
   }
-  // FOOTVORA: one a day (its fixed daily videos keep their places), not while it is paused.
-  if (takes(env, "tiktok2", "breakdown") && !(await pausedUntil(env, "tt2")) && (await count("tt2:breakdown:%")) < 1) {
+  // FOOTVORA: one a day (its fixed daily videos keep their places), not while it is paused, and never the same match
+  // as Yalla 90's TikTok (owner, 7 Dec: the two accounts must not post the same thing close together).
+  if (!(yalla && takes(env, "tiktok", "breakdown")) && takes(env, "tiktok2", "breakdown") && !(await pausedUntil(env, "tt2")) && (await count("tt2:breakdown:%")) < 1) {
     await enqueue(env, "breakdown", `tt2:breakdown:${m.id}`, data, context + "\n(Second TikTok account: write a fresh caption.)", new Date(Date.now() + 45 * 60e3));
   }
 }
