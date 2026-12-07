@@ -18,7 +18,14 @@ hashtags: exactly 4 tags for the whole post (not per language), without spaces, 
 Do not put any hashtags inside the ku, ar or en texts.
 End each of the three captions with ONE short question to the fans that is easy to answer in a comment
 (for example: who wins and the score, rate the player out of 10, best goal of the day, which match will you watch).
-The question must fit the facts and must never give away a quiz answer.`;
+The question must fit the facts and must never give away a quiz answer.
+Hook (owner, 7 Dec): the FIRST line of each caption is a short hook on its own line (at most 60 characters, one emoji at
+the start), the one thing a fan must see, followed by an empty line and then the rest. Examples: "🚨 OFFICIAL: Mbappé
+extends until 2030", "⚽ Salah scores again in the 89th minute", "🔥 Barcelona top the table". For news with "Label: OFFICIAL"
+start the hook with OFFICIAL (in that language), with "Label: BREAKING" start it with 🚨 BREAKING; with no label never write
+official, breaking, confirmed or exclusive.
+Source (news): name the source once, in the last sentence before the question, the way the facts give it after "Source name"
+(for example "via Real Madrid" or "according to ESPN"). Never write a link.`;
 
 const CAPTION_SCHEMA = {
   type: "OBJECT",
@@ -113,6 +120,11 @@ and the club the story is about. In "player" give the full name of the main pers
 a player, a coach or manager (also when the story is what he said), a club owner, president or director. Their photo goes
 on the post (owner's rule), so fill it whenever a person is named in the story; empty string only when no person is.
 Prefer stories about a named person.
+In "tier" label each pick (owner's rule: labels must mean something, like a big sports outlet):
+- OFFICIAL: the club itself announces a done deal in its own post (signing, contract extension, departure, new coach,
+  confirmed injury). Never for anything that is not announced by the club itself.
+- BREAKING: only a really big story of the day (a top star or a top club, a coach sacked, a record transfer). Rare.
+- NEWS: everything else (most items).
 List the picks from the most important to the least important (big clubs, big transfers and big names first).
 Our page is about the big clubs: prefer stories about them. For \"club\", use the club's usual English name.`;
 
@@ -123,8 +135,8 @@ const NEWS_SCHEMA = {
       type: "ARRAY",
       items: {
         type: "OBJECT",
-        properties: { id: { type: "STRING" }, headline: { type: "STRING" }, summary: { type: "STRING" }, player: { type: "STRING" }, club: { type: "STRING" } },
-        required: ["id", "headline", "summary", "player", "club"],
+        properties: { id: { type: "STRING" }, headline: { type: "STRING" }, summary: { type: "STRING" }, player: { type: "STRING" }, club: { type: "STRING" }, tier: { type: "STRING", enum: ["OFFICIAL", "BREAKING", "NEWS"] } },
+        required: ["id", "headline", "summary", "player", "club", "tier"],
       },
     },
   },
@@ -137,7 +149,7 @@ export async function pickNews(env: Env, items: NewsItem[], alreadyPosted: strin
   // and a pick whose id matches no item was silently dropped.
   const list = items.map((n, i) => `id=${i + 1}\nsource=${n.source}\ntitle=${n.title}\nsummary=${n.summary.slice(0, 400)}`).join("\n---\n");
   const posted = alreadyPosted.length ? `Already posted:\n${alreadyPosted.map((h) => `- ${h}`).join("\n")}\n\n` : "";
-  const r = await geminiJson<{ picks: { id: string; headline: string; summary: string; player: string; club: string }[] }>(env, NEWS_SYSTEM, [{ text: posted + "Items:\n" + list }], NEWS_SCHEMA);
+  const r = await geminiJson<{ picks: { id: string; headline: string; summary: string; player: string; club: string; tier?: string }[] }>(env, NEWS_SYSTEM, [{ text: posted + "Items:\n" + list }], NEWS_SCHEMA);
   const picks = (r.picks ?? []).flatMap((p) => {
     const item = items[Number(String(p.id).replace(/\D/g, "")) - 1] ?? items.find((n) => n.id === p.id);
     return item ? [{ ...p, id: item.id }] : [];

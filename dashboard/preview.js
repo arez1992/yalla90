@@ -49,6 +49,73 @@ var Y90 = (() => {
     sample: () => sample
   });
 
+  // src/graphics/brand.ts
+  var CLUBS = {
+    fcbarcelona: "FC Barcelona",
+    realmadrid: "Real Madrid",
+    atleticodemadrid: "Atl\xE9tico Madrid",
+    manchesterunited: "Manchester United",
+    liverpoolfc: "Liverpool FC",
+    chelseafc: "Chelsea FC",
+    arsenal: "Arsenal",
+    mancity: "Manchester City",
+    spursofficial: "Tottenham Hotspur",
+    fcbayern: "FC Bayern",
+    bvb09: "Borussia Dortmund",
+    juventus: "Juventus",
+    acmilan: "AC Milan",
+    inter: "Inter",
+    officialsscnapoli: "SSC Napoli",
+    psg: "Paris Saint-Germain"
+  };
+  var SITES = {
+    "espn.com": "ESPN",
+    "bbc.co.uk": "BBC Sport",
+    "bbc.com": "BBC Sport",
+    "skysports.com": "Sky Sports",
+    "theguardian.com": "The Guardian",
+    "goal.com": "GOAL",
+    "marca.com": "MARCA",
+    "as.com": "AS",
+    "mundodeportivo.com": "Mundo Deportivo",
+    "sport.es": "SPORT",
+    "kicker.de": "kicker",
+    "lequipe.fr": "L'\xC9quipe",
+    "gazzetta.it": "La Gazzetta dello Sport",
+    "football-italia.net": "Football Italia",
+    "uefa.com": "UEFA",
+    "fifa.com": "FIFA",
+    "premierleague.com": "Premier League",
+    "laliga.com": "LaLiga",
+    "bundesliga.com": "Bundesliga",
+    "legaseriea.it": "Serie A",
+    "ligue1.com": "Ligue 1",
+    "talksport.com": "talkSPORT",
+    "independent.co.uk": "The Independent",
+    "telegraph.co.uk": "The Telegraph",
+    "reuters.com": "Reuters",
+    "apnews.com": "AP"
+  };
+  function sourceLabel(source) {
+    const s = String(source ?? "").trim().replace(/\s*\((official )?instagram\)\s*$/i, "");
+    const handle = s.match(/^@([a-z0-9._]+)$/i)?.[1]?.toLowerCase();
+    if (handle) return CLUBS[handle] ?? handle.replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    let host = s.toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
+    if (host.includes(".") && !/\s/.test(host)) {
+      if (/(^|\.)bbci?\.co\.uk$/.test(host)) return "BBC Sport";
+      host = host.replace(/^(www|feeds|rss|api|en|m)\./, "");
+      const known = Object.entries(SITES).find(([d5]) => host === d5 || host.endsWith("." + d5));
+      if (known) return known[1];
+      const name = host.split(".").slice(-2, -1)[0] ?? host;
+      return name.length <= 4 ? name.toUpperCase() : name.charAt(0).toUpperCase() + name.slice(1);
+    }
+    return s;
+  }
+  function crestFallback(accent = "#FFFFFF") {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 6 88 18v30c0 24-16 38-38 46C28 86 12 72 12 48V18Z" fill="#1C1F22" stroke="${accent}" stroke-width="5"/><path d="M50 22 74 30v18c0 15-10 24-24 30-14-6-24-15-24-30V30Z" fill="none" stroke="${accent}" stroke-opacity=".45" stroke-width="3"/><path d="M50 38l3.5 7.2 7.9 1.1-5.7 5.6 1.3 7.9L50 56.1l-7 3.7 1.3-7.9-5.7-5.6 7.9-1.1Z" fill="${accent}"/></svg>`;
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  }
+
   // src/graphics/templates.ts
   var clean = (s) => {
     let t2 = String(s ?? "").replace(/&(apos|#0?39|quot|amp|lt|gt);/g, (_, e) => ({ apos: "'", "#39": "'", "#039": "'", quot: '"', amp: "&", lt: "<", gt: ">" })[e] ?? _);
@@ -91,7 +158,7 @@ var Y90 = (() => {
   }
   var top = (a, line1, line2) => `<div class="top"><img src="${a.logo}" alt=""><div class="league"><div class="a">${esc(line1)}</div><div class="b">${esc(line2)}</div></div></div>`;
   var foot = `<div class="foot"><div class="l">YALLA<span>90</span></div><div class="r">Football Never Stops</div></div>`;
-  var crest = (a, id, short) => `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : esc(short)}</div>`;
+  var crest = (a, id, short) => `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : `<img src="${crestFallback()}" alt="${esc(short)}">`}</div>`;
   var scoreBar = (m2, a) => `<div class="bar"><div class="team">${crest(a, m2.home.id, m2.home.short)}${fitName(m2.home.name)}</div><div class="score">${m2.homeGoals}<span>\u2013</span>${m2.awayGoals}</div><div class="team" style="justify-content:flex-end;text-align:right">${fitName(m2.away.name)}${crest(a, m2.away.id, m2.away.short)}</div></div>`;
   var GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
   var plainBack = (a) => `<div class="bg"></div>${a.backdrop ? `<img src="${a.backdrop.src}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;filter:saturate(1.15) contrast(1.1)">
@@ -101,7 +168,7 @@ ${a.word ? `<div class="c" style="position:absolute;left:-20px;top:${[820, 300, 
 <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%)"></div>
 <style>.grain{position:absolute;inset:0;background-image:${GRAIN};opacity:.07;mix-blend-mode:overlay;z-index:4;pointer-events:none}</style><div class="grain"></div>
 ${a.backdrop ? `<div style="position:absolute;right:64px;bottom:14px;font-size:16px;color:rgba(255,255,255,.5);z-index:5;white-space:nowrap">Photo: ${esc(a.backdrop.credit)}</div>` : ""}`;
-  var background = (a) => a.photo ? `<img class="photo" src="${a.photo}" alt=""><div class="shade"></div>` : plainBack(a);
+  var background = (a) => a.photo ? `<img class="photo" src="${a.photo}" alt=""><div class="shade"></div>${a.photos?.[0] ? `<div style="position:absolute;right:64px;bottom:14px;font-size:16px;color:rgba(255,255,255,.5);z-index:5;white-space:nowrap">Photo: ${esc(a.photos[0].credit)}</div>` : ""}` : plainBack(a);
   var emblemFill = (a, emblem) => a.photo ? "" : `<div style="position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(124,226,26,.06) 0 120px,transparent 120px 240px)"></div>
 <img src="${emblem ?? a.logo}" alt="" style="position:absolute;left:50%;top:180px;transform:translateX(-50%);width:420px;height:420px;object-fit:contain;filter:drop-shadow(0 0 60px rgba(124,226,26,.35))">
 <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 42%,#0A0D0A 62%)"></div>`;
@@ -171,9 +238,19 @@ ${foot}</div>`);
 <div class="c" style="margin-top:${a.photo ? "auto" : "30px"};font-style:italic;font-weight:900;font-size:104px;line-height:1">${w1} <span style="color:#7CE21A">${w2}</span></div>
 <div style="margin-top:24px;display:flex;flex-direction:column;gap:10px">${r}</div>${a.photo ? "" : '<div style="margin-top:auto"></div>'}${foot}</div>`);
   }
-  function newsTemplate(headline, source, a, emblem) {
-    return page(`${background(a)}${emblemFill(a, emblem)}<div class="content">${top(a, "BREAKING NEWS", source)}
-<div style="margin-top:auto"><div class="pill" style="display:inline-block;font-size:34px">NEWS</div>
+  var TIER_TOP = { OFFICIAL: "OFFICIAL", BREAKING: "BREAKING NEWS", NEWS: "FOOTBALL NEWS" };
+  var TIER_PILL = { OFFICIAL: "\u2713 OFFICIAL", BREAKING: "BREAKING", NEWS: "NEWS" };
+  var TIER_CLASS = { OFFICIAL: "t-off", BREAKING: "t-brk", NEWS: "t-news" };
+  var TIER_CSS = `.pill.t-brk{background:#E10600!important;color:#fff!important}
+.pill.t-news{background:#fff!important;color:#0A0D0A!important}
+.pill.t-off,.pill.t-brk{font-size:54px!important;padding:6px 30px!important;letter-spacing:2px}
+body:has(.pill.t-brk) .league .a{color:#FF2A22!important}body:has(.pill.t-news) .league .a{color:#fff!important}`;
+  var TIER_CSS_VIDEO = `${TIER_CSS}
+.pill.t-brk{animation-name:pop,pulse;animation-duration:.45s,1.6s;animation-iteration-count:1,infinite;animation-fill-mode:both}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(225,6,0,.7)}70%{box-shadow:0 0 0 26px rgba(225,6,0,0)}100%{box-shadow:0 0 0 0 rgba(225,6,0,0)}}`;
+  function newsTemplate(headline, source, a, emblem, tier = "NEWS") {
+    return page(`<style>${TIER_CSS}</style>${background(a)}${emblemFill(a, emblem)}<div class="content">${top(a, TIER_TOP[tier], `SOURCE: ${sourceLabel(source)}`)}
+<div style="margin-top:auto"><div class="pill ${TIER_CLASS[tier]}" style="display:inline-block;font-size:34px">${TIER_PILL[tier]}</div>
 <div class="c" style="margin-top:24px;margin-bottom:36px;font-weight:800;font-size:${headline.length > 40 ? 88 : 110}px;line-height:.98">${upper(headline)}</div></div>${foot}</div>`);
   }
   function lineupsTemplate(m2, lineups, tz, a) {
@@ -283,7 +360,7 @@ ${css}
     const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(when);
     const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: tz }).format(when);
     const big = (t2) => `<div style="width:340px;height:340px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(124,226,26,.28),rgba(124,226,26,0) 68%)">
-${a.crests[t2.id] ? `<img src="${a.crests[t2.id]}" alt="" style="width:290px;height:290px;object-fit:contain;filter:drop-shadow(0 14px 24px rgba(0,0,0,.6))">` : `<span class="c" style="font-weight:800;font-size:110px">${esc(t2.short)}</span>`}</div>`;
+${a.crests[t2.id] ? `<img src="${a.crests[t2.id]}" alt="" style="width:290px;height:290px;object-fit:contain;filter:drop-shadow(0 14px 24px rgba(0,0,0,.6))">` : `<img src="${crestFallback()}" alt="${esc(t2.short)}" style="width:240px;height:240px">`}</div>`;
     const opt = (icon, key, label) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;background:rgba(14,18,13,.9);border:2px solid rgba(124,226,26,.45);border-radius:22px;padding:22px 12px 20px">
 ${icon}<div class="c" style="font-weight:800;font-size:64px;line-height:1;color:#7CE21A">${key}</div><div class="c" style="font-weight:700;font-size:${label.length > 14 ? 28 : 34}px;line-height:1.05;text-align:center;text-transform:uppercase;max-width:280px">${esc(label)}</div></div>`;
     return page(`${plainBack(a)}<div class="content">${top(a, m2.leagueName.toUpperCase(), m2.round ?? "")}
@@ -394,7 +471,7 @@ ${body}
 <div class="wipe"></div></body></html>`
     };
   }
-  var crest2 = (a, t2, style = "") => `<div class="crest" style="${style}">${a.crests[t2.id] ? `<img src="${a.crests[t2.id]}" alt="">` : esc2(t2.short)}</div>`;
+  var crest2 = (a, t2, style = "") => `<div class="crest" style="${style}">${a.crests[t2.id] ? `<img src="${a.crests[t2.id]}" alt="">` : `<img src="${crestFallback()}" alt="${esc2(t2.short)}">`}</div>`;
   function fixturesVideo(dateLabel, matches, tz, a) {
     const time = (iso) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(iso));
     const sorted = [...matches].sort((x, y) => x.kickoff.localeCompare(y.kickoff));
@@ -535,20 +612,21 @@ ${first ? `<div class="hero">${a.photo ? `<img class="ph" src="${a.photo}" alt="
       10
     );
   }
-  function newsVideo(headline, source, a, emblem) {
+  function newsVideo(headline, source, a, emblem, tier = "NEWS") {
     const words = headline.toUpperCase().split(/\s+/);
     const size = headline.length > 60 ? 92 : headline.length > 40 ? 112 : 132;
-    const media = a.backdrop ? "" : a.photo ? `<img class="ph" src="${a.photo}" alt=""><div class="shade"></div>` : `<img class="em" src="${emblem ?? a.logo}" alt="">`;
+    const media = a.photo ? `<img class="ph" src="${a.photo}" alt=""><div class="shade"></div>` : a.backdrop && !emblem ? "" : `<img class="em" src="${emblem ?? a.logo}" alt="">`;
     return page2(
       a,
-      "BREAKING NEWS",
-      source,
+      TIER_TOP[tier],
+      `SOURCE: ${sourceLabel(source)}`,
       `${media}
-<div class="nw"><div class="pill pop" style="${d(1.4)}">NEWS</div>
+<div class="nw"><div class="pill pop ${TIER_CLASS[tier]}" style="${d(1.4)}">${TIER_PILL[tier]}</div>
 <div class="c hl">${words.map((w, i) => `<span class="in" style="${d(1.8 + i * 0.12)}">${esc2(w)}</span>`).join(" ")}</div></div>`,
       `.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;animation:zoom 9s linear both}
 .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,10,.7) 0%,rgba(10,13,10,0) 18%,rgba(10,13,10,0) 40%,rgba(10,13,10,.9) 62%,#0A0D0A 76%)}
 .em{position:absolute;left:50%;top:330px;width:560px;height:560px;margin-left:-280px;object-fit:contain;filter:drop-shadow(0 0 80px rgba(124,226,26,.45));animation:pop .8s 1s cubic-bezier(.2,1.4,.4,1) both}
+${TIER_CSS_VIDEO}
 .nw{position:absolute;left:70px;right:70px;bottom:230px}.hl{margin-top:26px;font-weight:800;font-size:${size}px;line-height:.98}.hl span{display:inline-block}`,
       9
     );
@@ -644,7 +722,7 @@ ${lineups.slice(0, 2).map(panel).join("")}`,
       const w = Math.max(...n.split(/\s+/).map((x) => x.length));
       return `<span class="tn${w > 11 ? " xs" : n.length > 12 || w > 8 ? " s" : ""}">${esc3(n)}</span>`;
     };
-    const crest3 = (id, short) => `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : esc3(short)}</div>`;
+    const crest3 = (id, short) => `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : `<img src="${crestFallback()}" alt="${esc3(short)}">`}</div>`;
     const name = e.player.name.toUpperCase();
     return `<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,900&family=Barlow:wght@600;700&display=block" rel="stylesheet">
@@ -667,6 +745,11 @@ body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;fo
 .pcard .ph{width:100%;height:100%;object-fit:cover;object-position:50% 18%;border-radius:30px;border:6px solid #7CE21A;box-shadow:0 0 90px rgba(124,226,26,.55),0 30px 60px rgba(0,0,0,.6);filter:saturate(1.1) contrast(1.06)}
 .pcard .badge{position:absolute;right:-30px;top:-30px;width:180px;height:180px;object-fit:contain;filter:drop-shadow(0 8px 20px rgba(0,0,0,.7))}
 .goal{position:absolute;left:0;right:0;top:880px;text-align:center;font-family:'Barlow Condensed';font-style:italic;font-weight:900;font-size:${label === "GOAL!" ? 330 : 230}px;line-height:.85;color:#7CE21A;letter-spacing:-6px;text-shadow:0 12px 0 rgba(0,0,0,.35);animation:slam .7s .85s cubic-bezier(.2,1.6,.4,1) both}
+/* The word keeps moving to the end: a heartbeat pulse with a glow (1.3 s a beat, starts once it has landed). */
+.goal .beat{display:inline-block;animation:beat 1.3s 1.6s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1) rotate(0);text-shadow:0 12px 0 rgba(0,0,0,.35),0 0 0 transparent}
+18%{transform:scale(1.09) rotate(-1.5deg);text-shadow:0 12px 0 rgba(0,0,0,.35),0 0 60px currentColor}
+36%{transform:scale(.98) rotate(.8deg)}55%{transform:scale(1.05) rotate(-.6deg);text-shadow:0 12px 0 rgba(0,0,0,.35),0 0 36px currentColor}}
 .name{position:absolute;left:60px;right:60px;top:1180px;text-align:center;white-space:nowrap;font-family:'Barlow Condensed';font-weight:800;font-size:${name.length > 18 ? 104 : 132}px;line-height:.95;overflow:hidden}
 .name span{display:inline-block;animation:rise .6s 1.9s cubic-bezier(.2,.9,.3,1) both}
 .meta{position:absolute;left:0;right:0;top:1340px;display:flex;justify-content:center;align-items:center;gap:22px;animation:fadeUp .5s 2.4s both}
@@ -708,7 +791,7 @@ ${Array.from({ length: 28 }, (_, i) => {
     }).join("")}
 <div class="top"><img src="${a.logo}" alt=""><div class="league"><div class="a">${esc3(m2.leagueName.toUpperCase())}</div><div class="b">${esc3(m2.round ?? "")}</div></div></div>
 ${a.backdrop?.player ? `<div class="pcard"><img class="ph" src="${a.backdrop.src}" alt=""><img class="badge" src="${emblem}" alt=""></div>` : `<img class="emblem" src="${emblem}" alt="">`}
-<div class="goal">${label}</div>
+<div class="goal"><span class="beat">${label}</span></div>
 <div class="name"><span>${esc3(name)}</span></div>
 <div class="meta"><div class="pill">${e.minute}'</div>${e.assist ? `<div class="assist">Assist: ${esc3(e.assist.name)}</div>` : ""}</div>
 <div class="bar"><div class="team">${crest3(m2.home.id, m2.home.short)}${tn(m2.home.name)}</div>
@@ -739,6 +822,22 @@ for(var i=0;i<root.children.length;i++){var el=root.children[i];if(el.tagName===
 if(!kids.length)return;var w=document.createElement("div");w.className="safe";root.insertBefore(w,kids[0]);kids.forEach(function(k){w.appendChild(k);});})();<\/script>`;
     return html.replace("</head>", css + "</head>").replace(/<\/body>/, js + "</body>");
   }
+  var HOOK_END = 4.5;
+  var HOOK_SQUEEZE = 0.16;
+  var HOOK_START = 0.05;
+  var HOOK_CSS = `<style>.wipe,.flash{display:none!important}
+.safe{animation:hookPunch .5s cubic-bezier(.15,.85,.35,1.15) both}
+@keyframes hookPunch{0%{transform:translate(${SAFE.x - 0.14 * SAFE.scale * 540}px,${SAFE.y - 0.14 * SAFE.scale * 960}px) scale(${(SAFE.scale * 1.14).toFixed(4)});filter:brightness(1.6)}100%{transform:translate(${SAFE.x}px,${SAFE.y}px) scale(${SAFE.scale});filter:none}}</style>`;
+  var HOOK_JS = `(function(){
+  for (const an of document.getAnimations()) {
+    const ef = an.effect;
+    if (!ef || an.animationName === "hookPunch") continue;
+    const t = ef.getTiming(), delay = Number(t.delay) || 0, dur = Number(t.duration) || 0;
+    if (delay <= 0 && dur > 2000) continue; // background loops
+    if (delay / 1000 > ${HOOK_END}) continue; // later scenes keep their timing
+    ef.updateTiming({ delay: ${HOOK_START * 1e3} + delay * ${HOOK_SQUEEZE}, duration: dur > 1200 ? dur : Math.min(dur, 380) });
+  }
+})()`;
 
   // src/graphics/roundups.ts
   var up2 = (s) => esc2(String(s ?? "").toUpperCase());
@@ -781,7 +880,7 @@ if(!kids.length)return;var w=document.createElement("div");w.className="safe";ro
     const items = sorted.slice(-12);
     const n = items.length;
     const listLen = Math.min(9, 4 + items0.length * 0.35), askLen = 5;
-    const per = Math.max(4.5, Math.min(16, (62 - HOOK - listLen - askLen) / Math.max(1, n)));
+    const per = Math.max(4.5, Math.min(16, (66 - HOOK - listLen - askLen) / Math.max(1, n)));
     const listAt = HOOK + n * per, askAt = listAt + listLen, total = askAt + askLen;
     const bm = big.match;
     const hook = `<div class="hook" style="${scene(0.05, HOOK)}"><div class="tag">BIGGEST RESULT TODAY</div>
@@ -848,7 +947,7 @@ ${photo ? `<div class="cr">Photo: ${esc2(photo.credit)}</div>` : ""}</div>`;
       return `${s.photo ? `<img class="bgph" src="${s.photo.src}" alt="" style="${scene(t0, t1)};object-position:50% 22%"><div class="bgsh" style="${scene(t0, t1)};background:linear-gradient(180deg,rgba(10,13,10,.45) 0%,rgba(10,13,10,.2) 25%,rgba(10,13,10,.85) 52%,#0A0D0A 70%)"></div>` : ""}
 <div class="scene" style="${scene(t0, t1)}">
 <div class="rank c pop" style="${d2(t0 + 0.2)}">#${rank}</div>
-<div class="nb"><div class="pill">${esc2(s.source.replace(/\s*\(official Instagram\)/i, "").slice(0, 40))}</div>
+<div class="nb"><div class="pill">${esc2(sourceLabel(s.source).slice(0, 40))}</div>
 <div class="hl c" style="font-size:${size}px">${up2(s.headline)}</div>
 <div class="sm in" style="${d2(t0 + 1)}">${esc2(s.summary.slice(0, 200))}</div></div>
 ${s.photo ? `<div class="cr">Photo: ${esc2(s.photo.credit)}</div>` : ""}</div>`;
@@ -931,7 +1030,7 @@ ${s.photo ? `<div class="cr">Photo: ${esc2(s.photo.credit)}</div>` : ""}</div>`;
     const big = sorted[sorted.length - 1];
     const items = sorted.slice(-12), n = items.length;
     const listLen = Math.min(9, 4 + items0.length * 0.3), askLen = 5;
-    const per = Math.max(4.5, Math.min(16, (62 - HOOK - listLen - askLen) / Math.max(1, n)));
+    const per = Math.max(4.5, Math.min(16, (66 - HOOK - listLen - askLen) / Math.max(1, n)));
     const listAt = HOOK + n * per, askAt = listAt + listLen, total = askAt + askLen;
     const times = [[0, HOOK], ...items.map((_, i) => [HOOK + i * per, HOOK + (i + 1) * per]), [listAt, askAt], [askAt, total]];
     const hook = `<div class="fb" style="${sceneB(0.05, HOOK)}"><div class="fb-hk"><div class="t">FINAL<br><span>SCORES</span></div>
@@ -967,7 +1066,7 @@ ${photo ? `<div style="position:absolute;right:60px;bottom:-40px;font-size:18px;
       const size = s.headline.length > 50 ? 70 : s.headline.length > 32 ? 84 : 100;
       return `<div class="fb" style="${sceneB(t0, t1)}">
 <div class="fb-news-ph">${s.photo ? `<img src="${s.photo.src}" alt="">` : `<div style="width:100%;height:100%;background:repeating-linear-gradient(135deg,${R} 0 40px,#7A0A10 40px 80px)"></div>`}<div class="fb-rank">#${rank}</div></div>
-<div class="fb-lower"><div class="src">${esc2(s.source.replace(/\s*\(official Instagram\)/i, "").slice(0, 40).toUpperCase())}</div><div class="hl" style="font-size:${size}px">${up2(s.headline)}</div></div>
+<div class="fb-lower"><div class="src">${esc2(sourceLabel(s.source).slice(0, 40).toUpperCase())}</div><div class="hl" style="font-size:${size}px">${up2(s.headline)}</div></div>
 <div class="fb-sum">${esc2(s.summary.slice(0, 180))}</div>
 ${s.photo ? `<div style="position:absolute;right:60px;bottom:-40px;font-size:18px;color:rgba(255,255,255,.55)">Photo: ${esc2(s.photo.credit)}</div>` : ""}</div>`;
     }).join("");

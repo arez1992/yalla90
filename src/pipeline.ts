@@ -28,6 +28,7 @@ import { enqueue } from "./queue";
 import { takes, accountPlan } from "./plan";
 import { dailyCap, pausedUntil, recordSent, usage } from "./publish/tiktok-guard";
 import type { PostKind } from "./types";
+import { tierOf } from "./graphics/brand";
 
 interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number; template_id: number | null; publish_at?: string; created_at?: string }
 
@@ -539,9 +540,9 @@ export async function buildVideo(env: Env, kind: string, d: any, usePhoto: boole
       if (d.player) {
         const p = await playerPhotoCredit(env, { name: d.player }, d.club ?? "");
         // The person full screen as the background (same look as before, with the photo credit).
-        if (p) { a.backdrop = { src: p.src, credit: p.credit, player: true }; return newsVideo(d.headline, d.source, a); }
+        if (p) { a.backdrop = { src: p.src, credit: p.credit, player: true }; return newsVideo(d.headline, d.source, a, undefined, tierOf(d.tier)); }
       }
-      return newsVideo(d.headline, d.source, a, club ? a.crests[club.id] : undefined);
+      return newsVideo(d.headline, d.source, a, club ? a.crests[club.id] : undefined, tierOf(d.tier));
     }
     case "lineups": {
       const m: Match = d.match, ls: Lineup[] = d.lineups;
@@ -673,7 +674,7 @@ export async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolea
       const a: Assets = { logo, crests: club ? await crests(env, [club]) : {} };
       if (usePhoto && d.player) { const p = await playerPhotoCredit(env, { name: d.player }, d.club ?? ""); if (p) { a.photo = p.src; a.photos = [p]; } }
       if (!a.photo) Object.assign(a, await back(d.club ? [d.club] : [], d.club));
-      return newsTemplate(d.headline, d.source, a, club ? a.crests[club.id] : undefined);
+      return newsTemplate(d.headline, d.source, a, club ? a.crests[club.id] : undefined, tierOf(d.tier));
     }
     case "lineups": {
       const m: Match = d.match, ls: Lineup[] = d.lineups;

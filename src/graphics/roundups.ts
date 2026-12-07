@@ -3,6 +3,7 @@
 import type { Match, MatchEvent } from "../types";
 import type { Assets } from "./templates";
 import { crest, esc, page, type VideoPage } from "./videos";
+import { sourceLabel } from "./brand";
 
 export interface RoundupMatch { match: Match; goals: MatchEvent[] }
 export interface RoundupStory { headline: string; summary: string; source: string; photo?: { src: string; credit: string } }
@@ -131,7 +132,7 @@ export function newsRoundupVideo(dateLabel: string, stories: RoundupStory[], a: 
     return `${s.photo ? `<img class="bgph" src="${s.photo.src}" alt="" style="${scene(t0, t1)};object-position:50% 22%"><div class="bgsh" style="${scene(t0, t1)};background:linear-gradient(180deg,rgba(10,13,10,.45) 0%,rgba(10,13,10,.2) 25%,rgba(10,13,10,.85) 52%,#0A0D0A 70%)"></div>` : ""}
 <div class="scene" style="${scene(t0, t1)}">
 <div class="rank c pop" style="${d(t0 + 0.2)}">#${rank}</div>
-<div class="nb"><div class="pill">${esc(s.source.replace(/\s*\(official Instagram\)/i, "").slice(0, 40))}</div>
+<div class="nb"><div class="pill">${esc(sourceLabel(s.source).slice(0, 40))}</div>
 <div class="hl c" style="font-size:${size}px">${up(s.headline)}</div>
 <div class="sm in" style="${d(t0 + 1.0)}">${esc(s.summary.slice(0, 200))}</div></div>
 ${s.photo ? `<div class="cr">Photo: ${esc(s.photo.credit)}</div>` : ""}</div>`;
@@ -252,7 +253,7 @@ export function newsRoundupVideoB(dateLabel: string, stories: RoundupStory[], a:
     const size = s.headline.length > 50 ? 70 : s.headline.length > 32 ? 84 : 100;
     return `<div class="fb" style="${sceneB(t0, t1)}">
 <div class="fb-news-ph">${s.photo ? `<img src="${s.photo.src}" alt="">` : `<div style="width:100%;height:100%;background:repeating-linear-gradient(135deg,${R} 0 40px,#7A0A10 40px 80px)"></div>`}<div class="fb-rank">#${rank}</div></div>
-<div class="fb-lower"><div class="src">${esc(s.source.replace(/\s*\(official Instagram\)/i, "").slice(0, 40).toUpperCase())}</div><div class="hl" style="font-size:${size}px">${up(s.headline)}</div></div>
+<div class="fb-lower"><div class="src">${esc(sourceLabel(s.source).slice(0, 40).toUpperCase())}</div><div class="hl" style="font-size:${size}px">${up(s.headline)}</div></div>
 <div class="fb-sum">${esc(s.summary.slice(0, 180))}</div>
 ${s.photo ? `<div style="position:absolute;right:60px;bottom:-40px;font-size:18px;color:rgba(255,255,255,.55)">Photo: ${esc(s.photo.credit)}</div>` : ""}</div>`;
   }).join("");
