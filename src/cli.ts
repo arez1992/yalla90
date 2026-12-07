@@ -194,6 +194,29 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
     await writeFile("samples/goal3d.json", JSON.stringify({ script, voice: Boolean(process.env.OPENAI_API_KEY), crests: [Boolean(c[d.match.home.id]), Boolean(c[d.match.away.id])] }, null, 2));
     console.log(script);
   },
+  "breakdown-sample": async () => {
+    // 65-second match breakdown sample from a finished match (post id of its full-time post, default the latest).
+    const B = await import("./graphics/breakdown");
+    const { recordVideo } = await import("./graphics/video");
+    const { crests } = await import("./pipeline");
+    const { brandLogo } = await import("./graphics/assets");
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir("samples", { recursive: true });
+    const row = await env.DB.prepare(arg ? "SELECT data FROM posts WHERE id = ?" : "SELECT data FROM posts WHERE kind = 'fulltime' AND data LIKE '%rawEvents%' ORDER BY id DESC LIMIT 1").bind(...(arg ? [Number(arg)] : [])).first<{ data: string }>();
+    if (!row) throw new Error("no full-time post");
+    const m = JSON.parse(row.data).match;
+    const events = B.breakdownEvents(m);
+    const script = await B.breakdownScript(env, m, events);
+    const b = { match: m, events, ...script };
+    const c = await crests(env, [m.home, m.away]);
+    const [ch, ca] = await Promise.all([B.celebrationCharacter(env, B.KIT.home, "red"), B.celebrationCharacter(env, B.KIT.away, "green")]);
+    const audio = await B.breakdownAudio(b, m.id);
+    const mp4 = await recordVideo(B.breakdownHtml(b, { home: c[m.home.id], away: c[m.away.id] }, await brandLogo(env), { home: ch, away: ca }), B.breakdownSeconds(), 30, 1080, 1920, { music: audio });
+    await writeFile("samples/breakdown.mp4", mp4);
+    const report = { script, goals: events.filter((e) => e.kind !== "red" && e.kind !== "yellow").length, cards: events.length, characters: [Boolean(ch), Boolean(ca)] };
+    await writeFile("samples/breakdown.json", JSON.stringify(report, null, 2));
+    console.log(JSON.stringify(report, null, 2));
+  },
   "buffer-channels": async () => {
     const text = JSON.stringify(await bufferChannels(env), null, 2);
     console.log(text);

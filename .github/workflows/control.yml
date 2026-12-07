@@ -7,7 +7,7 @@ on:
       command:
         description: What to do
         type: choice
-        options: [status, pause, resume, publish-on, publish-off, stop, retry, fixtures, tables, news, buffer-channels, photo-test, video-sample, news-sample, question-sample, footvora-sample, goal3d-sample]
+        options: [status, pause, resume, publish-on, publish-off, stop, retry, fixtures, tables, news, buffer-channels, photo-test, video-sample, news-sample, question-sample, footvora-sample, goal3d-sample, breakdown-sample]
         default: status
       post_id:
         description: Post id (only for stop / retry)
@@ -15,7 +15,7 @@ on:
 
 # photo-test only reads photos and renders a sample: it does not wait for the main run.
 concurrency:
-  group: ${{ (inputs.command == 'photo-test' || inputs.command == 'video-sample' || inputs.command == 'news-sample' || inputs.command == 'question-sample' || inputs.command == 'footvora-sample' || inputs.command == 'goal3d-sample') && 'photo-test' || 'yalla90' }}
+  group: ${{ (inputs.command == 'photo-test' || inputs.command == 'video-sample' || inputs.command == 'news-sample' || inputs.command == 'question-sample' || inputs.command == 'footvora-sample' || inputs.command == 'goal3d-sample' || inputs.command == 'breakdown-sample') && 'photo-test' || 'yalla90' }}
   cancel-in-progress: false
 
 jobs:
@@ -59,13 +59,13 @@ jobs:
           MIN_PHOTO_WIDTH: ${{ vars.MIN_PHOTO_WIDTH }}
           CHROME_PATH: /usr/bin/google-chrome
       - uses: actions/upload-artifact@v4
-        if: inputs.command == 'photo-test' || inputs.command == 'video-sample' || inputs.command == 'news-sample' || inputs.command == 'question-sample' || inputs.command == 'footvora-sample' || inputs.command == 'goal3d-sample'
+        if: inputs.command == 'photo-test' || inputs.command == 'video-sample' || inputs.command == 'news-sample' || inputs.command == 'question-sample' || inputs.command == 'footvora-sample' || inputs.command == 'goal3d-sample' || inputs.command == 'breakdown-sample'
         with:
           name: samples
           path: samples/
           if-no-files-found: ignore
       # The sample sheet is also pushed to the branch "photo-samples" (artifact downloads are not reachable everywhere).
-      - if: inputs.command == 'photo-test' || inputs.command == 'video-sample' || inputs.command == 'news-sample' || inputs.command == 'question-sample' || inputs.command == 'footvora-sample' || inputs.command == 'goal3d-sample'
+      - if: inputs.command == 'photo-test' || inputs.command == 'video-sample' || inputs.command == 'news-sample' || inputs.command == 'question-sample' || inputs.command == 'footvora-sample' || inputs.command == 'goal3d-sample' || inputs.command == 'breakdown-sample'
         run: |
           git config user.name "yalla90-bot" && git config user.email "bot@users.noreply.github.com"
           git checkout --orphan photo-samples && git rm -rq --cached . && git add -f samples/ && git commit -qm "photo samples" && git push -f origin photo-samples
