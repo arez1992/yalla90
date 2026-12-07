@@ -1,0 +1,26 @@
+{
+  "script": {
+    "hook": "Atlético led twice. Betis won.",
+    "lines": [
+      "Sixth minute: Marc Pubill strikes! 1–0 Atlético!",
+      "31st minute: Giuliano Simeone Baldini doubles it! 2–0 Atlético!",
+      "39th minute: Isco pulls one back! 2–1 Atlético!",
+      "46th minute: Abde Ezzalzouli ties it! 2–2!",
+      "51st minute: Cucho Hernández flips it! 3–2 Betis!",
+      "55th minute: Nelson Deossa makes it 4–2 Betis!",
+      "64th minute: Alejandro Baena Rodríguez cuts it to 4–3 Betis!",
+      "67th minute: Jonathan David levels it! 4–4!",
+      "81st minute: Alejandro Grimaldo buries the penalty! 5–4 Atlético!",
+      "86th minute: Troy Parrott ties it again! 5–5!",
+      "99th minute: Abde Ezzalzouli wins it! 6–5 Betis!"
+    ],
+    "outro": "Eleven goals, and Betis takes all three points at 99 minutes!",
+    "question": "Which goal had you yelling loudest?"
+  },
+  "goals": 11,
+  "cards": 13,
+  "characters": [
+    true,
+    true
+  ]
+}
