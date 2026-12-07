@@ -7,9 +7,15 @@ import { matchRank } from "../clubs-rank";
 import { takes } from "../plan";
 import { dayStart } from "../day";
 import { pausedUntil } from "../publish/tiktok-guard";
+import { getState } from "../state";
 
 export async function queueBreakdown(env: Env, m: Match, goals: MatchEvent[]) {
-  if (matchRank(env, m) < 20 || !goals.some((g) => g.type !== "red_card")) return;
+  if (!goals.some((g) => g.type !== "red_card")) return;
+  // State "breakdown_all_days": local dates (YYYY-MM-DD, comma-separated) when every finished match gets a breakdown,
+  // big or not (owner, 7 Dec: "tonight has no big match, but post them anyway").
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE || "Asia/Baghdad" }).format(new Date());
+  const allToday = String((await getState(env, "breakdown_all_days").catch(() => null)) ?? "").split(",").map((x) => x.trim()).includes(today);
+  if (!allToday && matchRank(env, m) < 20) return;
   const count = async (like: string) => Number((await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE ? AND created_at > ?").bind(like, dayStart(env)).first<{ n: number }>())?.n ?? 0);
   const context = `MATCH BREAKDOWN (65-second animated video of every goal): ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name} (${m.leagueName}). `
     + `Goals: ${goals.filter((g) => g.type !== "red_card").map((g) => `${g.minute}' ${g.player?.name}`).join(", ")}. Ask fans who the man of the match was.`
@@ -17,7 +23,7 @@ export async function queueBreakdown(env: Env, m: Match, goals: MatchEvent[]) {
   const data = { match: { ...m }, goals };
   // Yalla 90: at most BREAKDOWN_PER_DAY a day (default 2), 15 minutes after the full-time post.
   let yalla = false;
-  if ((["instagram", "facebook", "tiktok"] as const).some((a) => takes(env, a, "breakdown")) && (await count("breakdown:%")) < (Number(env.BREAKDOWN_PER_DAY) || 2)) {
+  if ((["instagram", "facebook", "tiktok"] as const).some((a) => takes(env, a, "breakdown")) && (await count("breakdown:%")) < Math.max(Number(env.BREAKDOWN_PER_DAY) || 2, allToday ? 6 : 0)) {
     yalla = true;
     await enqueue(env, "breakdown", `breakdown:${m.id}`, data, context, new Date(Date.now() + 15 * 60e3));
   }
