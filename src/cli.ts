@@ -175,6 +175,25 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
     await writeFile("samples/footvora.json", JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report, null, 2));
   },
+  "goal3d-sample": async () => {
+    // Goal replay Reel sample from a real goal post (post id, default the latest big-match goal).
+    const { goal3dHtml, goal3dAudio, goal3dScript, GOAL3D_SECONDS } = await import("./graphics/goal3d");
+    const { recordVideo } = await import("./graphics/video");
+    const { crests } = await import("./pipeline");
+    const { brandLogo } = await import("./graphics/assets");
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir("samples", { recursive: true });
+    const row = await env.DB.prepare(arg ? "SELECT data FROM posts WHERE id = ?" : "SELECT data FROM posts WHERE kind = 'goal' AND data LIKE '%assist%' ORDER BY id DESC LIMIT 1").bind(...(arg ? [Number(arg)] : [])).first<{ data: string }>();
+    if (!row) throw new Error("no goal post");
+    const d = JSON.parse(row.data);
+    const c = await crests(env, [d.match.home, d.match.away]);
+    const script = goal3dScript(d.event);
+    const audio = await goal3dAudio(script, d.event.id ?? "g");
+    const mp4 = await recordVideo(goal3dHtml(d.match, d.event, { home: c[d.match.home.id], away: c[d.match.away.id] }, await brandLogo(env)), GOAL3D_SECONDS, 30, 1080, 1920, { music: audio });
+    await writeFile("samples/goal3d.mp4", mp4);
+    await writeFile("samples/goal3d.json", JSON.stringify({ script, voice: Boolean(process.env.OPENAI_API_KEY), crests: [Boolean(c[d.match.home.id]), Boolean(c[d.match.away.id])] }, null, 2));
+    console.log(script);
+  },
   "buffer-channels": async () => {
     const text = JSON.stringify(await bufferChannels(env), null, 2);
     console.log(text);

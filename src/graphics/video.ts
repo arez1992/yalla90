@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 
 // ffmpeg comes with the npm package "ffmpeg-static" (no system install needed); a system ffmpeg is the fallback.
-const FFMPEG: string = (() => { try { return createRequire(import.meta.url)("ffmpeg-static") || "ffmpeg"; } catch { return "ffmpeg"; } })();
+export const FFMPEG: string = (() => { try { return createRequire(import.meta.url)("ffmpeg-static") || "ffmpeg"; } catch { return "ffmpeg"; } })();
 import { chromium } from "playwright-core";
 import type { Match, MatchEvent } from "../types";
 import type { Assets } from "./templates";
