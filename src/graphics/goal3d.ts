@@ -8,6 +8,7 @@ import { join } from "node:path";
 import type { Match, MatchEvent } from "../types";
 import { FFMPEG } from "./video";
 import { musicWav, hashSeed } from "./music";
+import { teamCode } from "./breakdown";
 
 export const GOAL3D_SECONDS = 8;
 const esc = (s: string) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -74,7 +75,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#05100a;font-fam
 <div class="bg"></div>
 <div class="brand">${logo ? `<img src="${logo}">` : ""}YALLA <b>90</b></div>
 <div class="top"><div class="tag">GOAL REPLAY</div>
-<div class="score">${crest(crests.home)}<span>${up(m.home.short || m.home.name)} <b>${m.homeGoals ?? ""}</b> – <b>${m.awayGoals ?? ""}</b> ${up(m.away.short || m.away.name)}</span>${crest(crests.away)}</div>
+<div class="score">${crest(crests.home)}<span>${esc(teamCode(m.home))} <b>${m.homeGoals ?? ""}</b> – <b>${m.awayGoals ?? ""}</b> ${esc(teamCode(m.away))}</span>${crest(crests.away)}</div>
 <div class="min">${e.minute}' · ${up(m.leagueName ?? "")}</div></div>
 <div class="stage"><div class="cam">
  <div class="pitch"><div class="line half"></div><div class="line circle"></div><div class="line box"></div><div class="line six"></div>

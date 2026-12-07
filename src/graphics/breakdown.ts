@@ -187,7 +187,7 @@ function breakdownPage(b: Breakdown, crests: { home?: string; away?: string }, l
 .flash{position:absolute;inset:0;background:#7ce21a;opacity:0}
 .gt{position:absolute;z-index:3;left:60px;right:60px;top:1480px;text-align:center;opacity:0;text-shadow:0 4px 20px #000;background:linear-gradient(180deg,transparent,rgba(5,16,10,.9) 25%,rgba(5,16,10,.9) 75%,transparent);padding:28px 0}
 .gt .big{font-size:110px;color:#7ce21a;line-height:1}.gt .who{font-size:56px;margin-top:12px}.gt .sub{font-size:34px;color:#b8d8c4;margin-top:10px}
-.pop{position:absolute;right:24px;bottom:470px;transform:translateY(900px);z-index:2}.pop .char{height:290px;border-radius:22px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.6))}.pop svg{width:160px;height:230px}.pop .arm{transform-box:fill-box}
+.pop{position:absolute;left:50%;width:200px;margin-left:-100px;bottom:445px;text-align:center;transform:translateY(900px);z-index:2}.pop .char{height:270px;border-radius:22px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.6))}.pop svg{width:160px;height:230px}.pop .arm{transform-box:fill-box}
 .card{position:absolute;left:40px;top:470px;display:flex;align-items:center;gap:14px;font-size:30px;background:rgba(5,16,10,.9);padding:12px 20px;border-radius:10px;opacity:0;z-index:6}.card i{width:30px;height:42px;border-radius:4px}.card .yellow{background:#f5c518}.card .red{background:#e0262f}
 .hook,.outro{position:absolute;left:70px;right:70px;opacity:0;text-align:center}
 /* Hook (owner, 7 Dec): the ending first. Second 0: both crests slam in face to face with the final score and a
@@ -212,9 +212,9 @@ function breakdownPage(b: Breakdown, crests: { home?: string; away?: string }, l
 ${css}</style></head><body><div class="bg"></div>
 <div class="brand">${logo ? `<img src="${logo}">` : ""}${brand}</div>
 <div class="head"><div class="tag">MATCH BREAKDOWN</div>
-<div class="score">${crest(crests.home)}<span>${up(m.home.short || m.home.name)}</span><span class="board"><span class="sb sb0z">0 – 0</span>${ticks}</span><span>${up(m.away.short || m.away.name)}</span>${crest(crests.away)}</div>
+<div class="score">${crest(crests.home)}<span>${esc(teamCode(m.home))}</span><span class="board"><span class="sb sb0z">0 – 0</span>${ticks}</span><span>${esc(teamCode(m.away))}</span>${crest(crests.away)}</div>
 <div class="min">${up(m.leagueName ?? "")}${m.round ? " · " + up(m.round) : ""}</div></div>
-<div class="hook"><div class="fo">${crests.home ? `<img class="l" src="${crests.home}">` : `<div class="ph l">${up(m.home.short || m.home.name).slice(0, 3)}</div>`}<div class="fs">${m.homeGoals}–${m.awayGoals}</div>${crests.away ? `<img class="r" src="${crests.away}">` : `<div class="ph r">${up(m.away.short || m.away.name).slice(0, 3)}</div>`}</div>
+<div class="hook"><div class="fo">${crests.home ? `<img class="l" src="${crests.home}">` : `<div class="ph l">${esc(teamCode(m.home)).slice(0, 3)}</div>`}<div class="fs">${m.homeGoals}–${m.awayGoals}</div>${crests.away ? `<img class="r" src="${crests.away}">` : `<div class="ph r">${esc(teamCode(m.away)).slice(0, 3)}</div>`}</div>
 <div class="ft">FULL TIME</div><div class="q">${esc(b.hook).replace(/(\.\.\.|…)\s*(.+)$/, "$1<br><b>$2</b>")}</div><div class="rw">⏪ REWIND</div></div>
 ${scenes}${cardHtml}
 <div class="outro"><div class="stats">
@@ -295,4 +295,18 @@ export async function breakdownVideo(env: Env, d: { match: Match; goals?: MatchE
   const b: Breakdown = { match: m, events, ...(await breakdownScript(env, m, events)) };
   const [ch, ca] = await Promise.all([celebrationCharacter(env, KIT.home, "red"), celebrationCharacter(env, KIT.away, "green")]);
   return { html: breakdownHtml(b, await crestOf(m), logo, { home: ch, away: ca }, fv), seconds: breakdownSeconds(), audio: await breakdownAudio(b, `${m.id}${fv ? ":fv" : ""}`), final: true };
+}
+
+/** 3-letter club code fans know (API "short" gives "REA" for Real Betis, read as Real Madrid). */
+const CODES: Record<string, string> = { "real madrid": "RMA", "real betis": "BET", "real sociedad": "RSO", "atletico madrid": "ATM", "athletic club": "ATH",
+  "manchester united": "MUN", "manchester city": "MCI", "tottenham": "TOT", "newcastle": "NEW", "aston villa": "AVL", "inter": "INT", "ac milan": "MIL",
+  "as roma": "ROM", "bayern munich": "BAY", "bayern münchen": "BAY", "borussia dortmund": "BVB", "paris saint germain": "PSG", "rb leipzig": "RBL", "bayer leverkusen": "LEV" };
+export function teamCode(t: { name: string; short?: string }): string {
+  const plain = t.name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  if (CODES[plain]) return CODES[plain];
+  const words = plain.replace(/[^a-z ]/g, " ").split(/\s+/).filter(Boolean);
+  const lead = new Set(["real", "fc", "ac", "as", "ss", "sc", "cf", "rc", "cd", "ud", "sd", "club", "sporting", "atletico", "athletic", "borussia", "olympique", "rb", "vfb", "vfl", "1."]);
+  const main = words.find((w) => !lead.has(w)) ?? words[0] ?? "";
+  if (t.short && t.short.length === 3 && !lead.has(words[0] ?? "")) return t.short.toUpperCase();
+  return main.slice(0, 3).toUpperCase();
 }
