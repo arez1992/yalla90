@@ -147,18 +147,19 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
   const err = (e: unknown) => String(e).slice(0, 300);
   let videoUrl: string | undefined;
   const done = new Set<Platform>();
+  const why: Partial<Record<Platform, string>> = {}; // the platform's own answer when its video failed (kept on the post)
 
   if (video) {
     // Facebook allows about 30 reels a day: past that, Facebook gets the image and the others still get the video.
     if (platforms.includes("facebook") && opts.fbReel !== false) {
       try { const r = await facebookReel(env, video, caption); videoUrl = r.url; out.push({ platform: "facebook", ok: true, id: `reel:${r.id}` }); done.add("facebook"); }
-      catch (e) { console.warn("facebook reel failed, using the image:", err(e)); }
+      catch (e) { why.facebook = err(e); console.warn("facebook reel failed, using the image:", err(e)); }
     }
     if (platforms.includes("instagram")) {
       // One more try after a short wait: Instagram sometimes answers "ProcessingFailedError" and accepts the same file again.
       for (let i = 0; i < 2 && !done.has("instagram"); i++) {
         try { out.push({ platform: "instagram", ok: true, id: `reel:${await instagramReel(env, video, caption)}` }); done.add("instagram"); }
-        catch (e) { console.warn(`instagram reel failed (try ${i + 1})${i ? ", using the image" : ""}:`, err(e)); if (!i) await new Promise((r) => setTimeout(r, 20_000)); }
+        catch (e) { why.instagram = err(e); console.warn(`instagram reel failed (try ${i + 1})${i ? ", using the image" : ""}:`, err(e)); if (!i) await new Promise((r) => setTimeout(r, 20_000)); }
       }
     }
     if (platforms.includes("tiktok") && env.BUFFER_API_KEY && !videoUrl) {
@@ -173,7 +174,7 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
   if (!left.length) return out;
   // Long videos (quiz, comparison, roundups): a still picture alone makes no sense ("in this video..."), so a platform
   // whose video failed gets nothing now (the pipeline tries Instagram again later).
-  if (video && opts.videoOnly) return [...out, ...left.map((p) => ({ platform: p as Platform, ok: false, error: "the video failed; a long video is never posted as a picture" }))];
+  if (video && opts.videoOnly) return [...out, ...left.map((p) => ({ platform: p as Platform, ok: false, error: `the video failed; a long video is never posted as a picture${why[p as Platform] ? ` (${why[p as Platform]!.slice(0, 200)})` : p === "facebook" && opts.fbReel === false ? " (Facebook reel limit for today)" : ""}` }))];
 
   // Images: Facebook first; it also gives the public image link the others need.
   // If Facebook is switched off (or already has the reel), the photo is uploaded unpublished just to get the link.

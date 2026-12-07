@@ -77,7 +77,9 @@ export async function applySettings(env: Env) {
       const s = JSON.parse(raw) as Record<string, unknown>;
       for (const [k, field] of Object.entries(FIELDS)) {
         const v = s[k];
-        if (typeof v === "string" || typeof v === "number") (env as unknown as Record<string, string>)[field] = String(v).trim();
+        // An empty dashboard field means "not set": the GitHub value (or the default) stays (7 Dec: an empty news_feeds
+        // left the pages with no news at all).
+        if ((typeof v === "string" && v.trim()) || typeof v === "number") (env as unknown as Record<string, string>)[field] = String(v).trim();
       }
       if (Array.isArray(s.league_list)) await applyLeagues(env, s, s.league_list as LeagueItem[]);
       // Accounts page: one JSON for what each account gets; the TikTok numbers and FOOTVORA hours come from it.
