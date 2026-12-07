@@ -184,7 +184,7 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
       try { videoUrl = await hostVideo(env, video); } catch (e) { console.warn("video link for TikTok failed:", err(e)); }
     }
     if (platforms.includes("tiktok") && env.BUFFER_API_KEY && videoUrl) {
-      try { out.push({ platform: "tiktok", ok: true, id: `video:${await postToTikTok(env, { video: videoUrl }, caption)}` }); done.add("tiktok"); }
+      try { out.push({ platform: "tiktok", ok: true, id: `video:${await postToTikTok(env, { video: videoUrl }, opts.igCaption || caption)}` }); done.add("tiktok"); }
       catch (e) { console.warn("tiktok video failed:", err(e)); }
     }
   }

@@ -96,7 +96,7 @@ export function englishCaption(c: Captions): string {
   return [t, hashtagsOf(c).map((h) => (/^#yalla90$/i.test(h) ? "#Footvora" : h)).join(" ")].join("\n\n");
 }
 
-/** Yalla 90 Instagram (owner, 7 Dec): English only. */
+/** Yalla 90 Instagram and TikTok (owner, 7 Dec): English only. FOOTVORA uses englishCaption. */
 export function instagramCaption(c: Captions): string {
   const t = (c.en ?? "").replace(/(^|\s)#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+\n/g, "\n").trim();
   return t ? [t, hashtagsOf(c).join(" ")].filter(Boolean).join("\n\n") : "";
