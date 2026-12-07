@@ -23,6 +23,21 @@ export const breakdownSeconds = () => 65;
 const esc = (s: string) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const up = (s: string) => esc(s).toUpperCase();
 
+const PARTICLES = new Set(["da", "de", "do", "dos", "das", "del", "della", "di", "van", "von", "der", "den", "la", "le", "el", "al", "bin", "ben", "jr", "jr.", "junior", "júnior", "filho", "neto"]);
+/** The name a player is known by, short enough for a pitch label: "Giuliano Simeone Baldini" → "Simeone",
+ *  "Antony Matheus dos Santos" → "Antony", "G. Simeone" → "Simeone", "Vinícius José Paixão de Oliveira Júnior" → "Vinícius". */
+export function knownName(full: string): string {
+  const raw = (full || "").replace(/\s+/g, " ").trim();
+  if (!raw) return "";
+  const t = raw.split(" ").filter((w) => !/^[A-Z]\.$/.test(w));
+  if (!t.length) return raw;
+  if (t.length === 1) return t[0];
+  // Portuguese/Brazilian style full names (with da/dos/de or 4+ parts): known by the first name.
+  if (t.some((w) => PARTICLES.has(w.toLowerCase())) || t.length >= 4) return t[0];
+  if (t.length === 3) return t[1]; // Spanish double surname: first surname.
+  return t[t.length - 1];
+}
+
 /** Goals (from the full-time post's goal list when given) and cards (API-Football's raw events, when there). */
 export function breakdownEvents(m: Match, goals?: MatchEvent[]): BdEvent[] {
   const out: BdEvent[] = [];
@@ -148,13 +163,15 @@ function breakdownPage(b: Breakdown, crests: { home?: string; away?: string }, l
     k(`pop${i}`, `0%,${pc(tGoal)}{transform:translateY(900px) rotate(-8deg)}${pc(tGoal + 0.35)}{transform:translateY(-20px) rotate(4deg)}${pc(tGoal + 0.6)}{transform:translateY(0) rotate(-3deg)}${pc(Math.min(s1 - 0.3, tGoal + 2.4))}{transform:translateY(0) rotate(3deg)}${pc(Math.min(s1, tGoal + 2.8))},100%{transform:translateY(900px)}`);
     k(`gt${i}`, `0%,${pc(tGoal)}{opacity:0;transform:scale(.7)}${pc(tGoal + 0.25)}{opacity:1;transform:scale(1.08)}${pc(tGoal + 0.45)},${pc(s1 - 0.25)}{opacity:1;transform:none}${pc(s1)},100%{opacity:0}`);
     k(`sb${i}`, `0%,${pc(tGoal)}{opacity:0}${pc(tGoal + 0.1)},100%{opacity:1}`);
+    // Labels lean inwards near the touchlines so they never run off the frame.
+    const side = (x: number) => (x > 470 ? " nr" : x < 290 ? " nl" : "");
     const att = g.side, def = g.side === "home" ? "away" : "home";
     scenes += `<div class="scene sc${i}"><div class="cam"><div class="pitch"><div class="line half"></div><div class="line circle"></div><div class="line box"></div><div class="line six"></div>${pen ? `<div class="spot"></div>` : ""}</div><div class="goalf"></div>
       <div class="p d" style="left:${(sx + 90) % 700}px;top:${sy + 30}px;background:${kit[def]}"></div><div class="p d" style="left:${(sx + 380) % 700}px;top:${sy + 120}px;background:${kit[def]}"></div><div class="p d" style="left:375px;top:36px;background:#f5c518"></div>
-      ${pen || !g.assist ? "" : `<div class="p a${i}" style="background:${kit[att]}"><div class="nm">${up(g.assist)}</div></div>`}
-      <div class="p s${i}" style="background:${kit[att]}"><div class="nm">${up(g.player)}</div></div><div class="ball b${i}"></div></div>
+      ${pen || !g.assist ? "" : `<div class="p a${i}" style="background:${kit[att]}"><div class="nm${side(ax)}">${up(knownName(g.assist))}</div></div>`}
+      <div class="p s${i}" style="background:${kit[att]}"><div class="nm${side(sx)}">${up(knownName(g.player))}</div></div><div class="ball b${i}"></div></div>
       <div class="flash fl${i}"></div>
-      <div class="gt gt${i}"><div class="big">${g.kind === "own_goal" ? "OWN GOAL" : pen ? "PENALTY!" : "GOAL!"}</div><div class="who">${up(g.player)} ${g.minute}'</div>${g.assist ? `<div class="sub">Assist: ${esc(g.assist)}</div>` : ""}</div>
+      <div class="gt gt${i}"><div class="big">${g.kind === "own_goal" ? "OWN GOAL" : pen ? "PENALTY!" : "GOAL!"}</div><div class="who">${up(knownName(g.player))} ${g.minute}'</div>${g.assist ? `<div class="sub">Assist: ${esc(knownName(g.assist))}</div>` : ""}</div>
       <div class="pop pop${i}">${chars[att] ? `<img class="char" src="${chars[att]}">` : toon(kit[att])}</div></div>`;
     ticks += `<span class="sb sb${i}" data-h="${h}" data-a="${a}">${h} – ${a}</span>`;
     // Cards shown during this goal's scene when they happened between the previous goal and this one.
@@ -164,7 +181,7 @@ function breakdownPage(b: Breakdown, crests: { home?: string; away?: string }, l
     const gi = Math.max(0, goals.findIndex((g) => g.minute >= c.minute)); const idx = gi < 0 ? goals.length - 1 : gi;
     const at = HOOK + idx * per + 0.2;
     css += `@keyframes cd${j}{0%,${pc(at)}{opacity:0;transform:translateX(-120%)}${pc(at + 0.3)},${pc(at + per * 0.9)}{opacity:1;transform:none}${pc(at + per)},100%{opacity:0}}.cd${j}{animation:cd${j} ${T}s linear forwards}\n`;
-    return `<div class="card cd${j}"><i class="${c.kind}"></i>${c.minute}' ${up(c.player)}</div>`;
+    return `<div class="card cd${j}"><i class="${c.kind}"></i>${c.minute}' ${up(knownName(c.player))}</div>`;
   }).join("");
   const yc = (s: string) => cards.filter((c) => c.kind === "yellow" && c.side === s).length, rc = (s: string) => cards.filter((c) => c.kind === "red" && c.side === s).length;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -182,7 +199,7 @@ function breakdownPage(b: Breakdown, crests: { home?: string; away?: string }, l
 .line{position:absolute;border:5px solid rgba(232,255,240,.9)}.half{left:-6px;right:-6px;top:544px;height:0;border-width:5px 0 0 0}.circle{left:280px;top:450px;width:200px;height:200px;border-radius:50%}.box{left:160px;top:-6px;width:440px;height:180px;border-top:0}.six{left:280px;top:-6px;width:200px;height:70px;border-top:0}.spot{position:absolute;left:375px;top:125px;width:10px;height:10px;border-radius:50%;background:#fff}
 .goalf{position:absolute;left:310px;top:-46px;width:140px;height:40px;border:5px solid #fff;border-bottom:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 4px,transparent 4px 16px)}
 .p{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 14px rgba(0,0,0,.6)}
-.nm{position:absolute;left:50%;bottom:54px;transform:translateX(-50%) rotateX(-58deg);transform-origin:50% 100%;white-space:nowrap;font-size:22px;background:rgba(5,16,10,.88);padding:6px 12px;border-radius:6px;border-left:6px solid #7ce21a}
+.nm{position:absolute;left:50%;bottom:54px;transform:translateX(-50%) rotateX(-58deg);transform-origin:50% 100%;white-space:nowrap;font-size:22px;background:rgba(5,16,10,.88);padding:6px 12px;border-radius:6px;border-left:6px solid #7ce21a;max-width:300px;overflow:hidden;text-overflow:ellipsis}.nm.nr{left:auto;right:-8px;transform:rotateX(-58deg)}.nm.nl{left:-8px;transform:rotateX(-58deg)}
 .ball{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#bbb);box-shadow:0 0 18px #fff}
 .flash{position:absolute;inset:0;background:#7ce21a;opacity:0}
 .gt{position:absolute;z-index:3;left:60px;right:60px;top:1480px;text-align:center;opacity:0;text-shadow:0 4px 20px #000;background:linear-gradient(180deg,transparent,rgba(5,16,10,.9) 25%,rgba(5,16,10,.9) 75%,transparent);padding:28px 0}
