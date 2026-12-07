@@ -109,7 +109,10 @@ Skip: goals, live scores, line-ups, half-time and full-time results (these are p
 rumours, betting, sponsors, merchandise, tickets, birthdays, opinion and non-football.
 Skip any item that tells the same story as another item in the list (keep only one) or as an "Already posted" headline.
 For each pick, give a short English headline (max 8 words) for the image, a one-line English summary of the facts,
-and the main player and/or club the story is about (empty string if none).
+and the club the story is about. In "player" give the full name of the main person the story is about, whoever it is:
+a player, a coach or manager (also when the story is what he said), a club owner, president or director. Their photo goes
+on the post (owner's rule), so fill it whenever a person is named in the story; empty string only when no person is.
+Prefer stories about a named person.
 List the picks from the most important to the least important (big clubs, big transfers and big names first).
 Our page is about the big clubs: prefer stories about them. For \"club\", use the club's usual English name.`;
 
