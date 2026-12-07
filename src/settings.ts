@@ -87,6 +87,8 @@ export async function applySettings(env: Env) {
         env.ACCOUNT_PLAN = JSON.stringify(s.account_plan);
         const { accountPlan } = await import("./plan");
         const p = accountPlan(env);
+        // Instagram: reels + posts + stories a day (the dashboard's three numbers) is the account's whole number.
+        env.IG_PER_DAY = String((p.instagram.reels ?? 3) + (p.instagram.posts ?? 5) + (p.instagram.stories ?? 10));
         if (p.tiktok.perDay !== undefined) env.TIKTOK_PER_DAY = String(p.tiktok.perDay);
         if (p.tiktok2.perDay !== undefined) env.TIKTOK2_PER_DAY = String(p.tiktok2.perDay);
       }

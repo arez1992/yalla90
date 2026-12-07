@@ -72,7 +72,7 @@ async function publishReady(env: Env) {
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
       if (await tiktokSpacingWait(env, p.kind, JSON.parse(p.data), p.created_at)) continue; // stays ready, next tick
       let igWas: "ok" | "wait" | "cap" = "ok";
-      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: (igWas = await igState(env, p.kind, JSON.parse(p.data))) === "ok", videoOnly: videoOnly(p.kind, JSON.parse(p.data)), igCaption: instagramCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) }) });
+      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: (igWas = await igState(env, p.kind, JSON.parse(p.data))) === "ok", videoOnly: videoOnly(p.kind, JSON.parse(p.data)), igCaption: instagramCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) }), ...(await igFormats(env, p.kind, JSON.parse(p.data))) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await tiktokLater(env, p, results);
@@ -202,7 +202,7 @@ async function processPost(env: Env, p: PostRow) {
       }
       if (await tiktokSpacingWait(env, p.kind, data, new Date().toISOString())) { await setStatus(env, p.id, "ready", { error: "waiting for TikTok spacing (25 minutes)" }); return; }
       let igWas: "ok" | "wait" | "cap" = "ok";
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: (igWas = await igState(env, p.kind, data)) === "ok", videoOnly: videoOnly(p.kind, data), igCaption: instagramCaption(cap) });
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: (igWas = await igState(env, p.kind, data)) === "ok", videoOnly: videoOnly(p.kind, data), igCaption: instagramCaption(cap), ...(await igFormats(env, p.kind, data)) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await tiktokLater(env, p, results);
@@ -280,25 +280,55 @@ async function themeFor(env: Env, kind: string, templateId: number | null): Prom
  * 6 more kept for the long videos, the quiz and the fixtures. After a block: 3 hours' rest.
  */
 /** Instagram now? "ok"; "wait" = paused by Meta or too soon after the last post (try again later); "cap" = the day's number is used. */
+export type IgFormat = "reel" | "post" | "story";
+/** Instagram content mix (owner, 7 Dec; numbers on the dashboard, Accounts > Instagram):
+ * Reels = the animated videos (comparison, quiz, roundups, topic, big match), always real video;
+ * Posts = news (with the person's photo) and big matches only; Stories = everything else (other results, goals,
+ * line-ups, tables...) plus a story of every new post. A post that finds the posts full becomes a story. */
+export function igWantedFormat(env: Env, kind: string, data?: any): IgFormat {
+  if (videoOnly(kind, data)) return "reel";
+  const big = Boolean(data?.match?.home?.name) && matchRank(env, data.match) >= 20;
+  if (kind === "news" || (["fulltime", "preview"].includes(kind) && big)) return "post";
+  return "story";
+}
+export async function igUsedToday(env: Env): Promise<Record<IgFormat, number> & { last: number }> {
+  const r = await env.DB.prepare(
+    "SELECT COUNT(*) FILTER (WHERE e->>'id' LIKE 'reel:%')::int AS reel, COUNT(*) FILTER (WHERE e->>'id' LIKE 'story:%')::int AS story, "
+    + "COUNT(*) FILTER (WHERE e->>'id' NOT LIKE 'reel:%' AND e->>'id' NOT LIKE 'story:%')::int AS post, MAX(p.updated_at) AS last "
+    + "FROM posts p, jsonb_array_elements(p.results::jsonb) e WHERE p.updated_at > ? AND p.results LIKE '[%' AND e->>'platform' = 'instagram' AND e->>'ok' = 'true'",
+  ).bind(dayStart(env)).first<{ reel: number; story: number; post: number; last: string | Date | null }>();
+  return { reel: r?.reel ?? 0, post: r?.post ?? 0, story: r?.story ?? 0, last: r?.last ? new Date(r.last).getTime() : 0 };
+}
+export function igLimits(env: Env): Record<IgFormat, number> {
+  const p = accountPlan(env).instagram;
+  return { reel: p.reels ?? 3, post: p.posts ?? 5, story: p.stories ?? 10 };
+}
+/** Which Instagram format this post gets now, or null when its place for today is used up. */
+export async function igFormat(env: Env, kind: string, data?: any): Promise<IgFormat | null> {
+  const want = igWantedFormat(env, kind, data), used = await igUsedToday(env), lim = igLimits(env);
+  if (used[want] < lim[want]) return want;
+  if (want === "post" && used.story < lim.story) return "story";
+  return null;
+}
+
+/** The format for publish(), and whether a new post also goes to the stories (when stories have room). */
+async function igFormats(env: Env, kind: string, data: any): Promise<{ igFormat?: IgFormat; igStoryToo?: boolean }> {
+  const f = await igFormat(env, kind, data);
+  if (!f) return {};
+  const used = await igUsedToday(env);
+  return { igFormat: f, igStoryToo: f === "post" && used.story < igLimits(env).story };
+}
+
 export async function igState(env: Env, kind: string, data?: any): Promise<"ok" | "wait" | "cap"> {
   if (!takes(env, "instagram", kind)) return "cap"; // not chosen for Instagram (dashboard, Accounts)
   const until = await getState(env, "ig_paused_until");
   if (until && Date.parse(until) > Date.now()) return "wait";
   // Meta's hourly budget for the app nearly used (seen on the last answer, under 20 minutes ago): wait instead of failing.
   if (metaUsage >= 90 && Date.now() - metaUsageAt < 20 * 60e3) return "wait";
-  const cap = Math.max(5, Math.min(90, Number(env.IG_PER_DAY) || 40));
-  const r = await env.DB.prepare("SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = 'news')::int AS k, MAX(updated_at) AS last FROM posts WHERE updated_at > ? AND results LIKE '%\"platform\":\"instagram\",\"ok\":true%'").bind(dayStart(env)).first<{ n: number; k: number; last: string | Date | null }>();
-  const n = r?.n ?? 0;
-  // Never in bursts (yesterday's block came after many posts close together): 6 minutes between Instagram posts.
-  if (r?.last && Date.now() - new Date(r.last).getTime() < 6 * 60e3) return "wait";
-  // Too many API posts a day made Meta restrict the account (92 on 5 Dec): IG_PER_DAY is the real number, with
-  // 5 more only for the priority posts (tier-1 clubs, daily videos).
-  // Owner's rule (6 Dec): the dashboard number is never passed, not even for priority posts.
-  if (n >= cap) return "cap";
-  // The last places of the number are kept for tier-1 clubs and the daily videos.
-  if (!priority(env, kind, data) && n >= cap - Math.min(5, Math.floor(cap / 4))) return "cap";
-  if (kind === "news" && (r?.k ?? 0) >= (Number(env.NEWS_PER_DAY) || 20)) return "cap";
-  return "ok";
+  // Never in bursts (5 Dec block came after many posts close together): 6 minutes between Instagram posts.
+  const used = await igUsedToday(env);
+  if (used.last && Date.now() - used.last < 6 * 60e3) return "wait";
+  return (await igFormat(env, kind, data)) ? "ok" : "cap";
 }
 async function igAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
   return (await igState(env, kind, data)) === "ok";

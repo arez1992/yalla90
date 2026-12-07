@@ -723,7 +723,7 @@ const KIND_KU = { goal: "گۆڵ", fulltime: "کۆتایی یاری", lineups: "�
 const ALL_KINDS = ["goal", "fulltime", "lineups", "preview", "poll", "potm", "news", "fixtures", "standings", "scorers", "assists", "results_roundup", "news_roundup", "quiz", "compare", "topic", "bigmatch"];
 const TT2_KINDS = ["compare", "topic", "results_roundup", "quiz"];
 const PLAN_DEFAULT = {
-  instagram: { kinds: ALL_KINDS.filter((k) => !["topic", "bigmatch"].includes(k)) },
+  instagram: { kinds: ALL_KINDS.filter((k) => !["topic", "bigmatch"].includes(k)), reels: 3, posts: 5, stories: 10 },
   facebook: { kinds: ALL_KINDS.filter((k) => !["topic", "bigmatch"].includes(k)) },
   tiktok: { kinds: ["goal", "fulltime", "results_roundup", "news_roundup", "compare"], perDay: 12 },
   tiktok2: { kinds: [...TT2_KINDS], perDay: 4, hours: { compare: 14, topic: 18, results_roundup: 23, quiz: 1 } },
@@ -745,7 +745,12 @@ function renderAccounts() {
     <div><h2>جۆری پۆستەکان بۆ ${esc(ACCOUNTS.find(([id]) => id === acct)[1])}</h2>
       <p class="hint">${acct === "tiktok2" ? "FOOTVORA تەنها ڤیدیۆی خۆی دەکات، هەموو سەروو ١ خولەک. کاتی هەر ڤیدیۆیەک لێرە دیاری بکە (کاتی بەغدا)." : acct === "tiktok" ? "گۆڵ و کۆتایی یاری تەنها بۆ یارییەکانی یانە گەورەکان. ڤیدیۆ درێژەکان هەمیشە جێگایان هەیە، ئەوانی تر لە ژمارەی ماوە." : "تەنها ئەو جۆرانەی هەڵیان دەبژێریت بۆ ئەم ئەکاونتە دەچن."}</p>
       <div class="checks" style="flex-direction:column;align-items:stretch">${kinds.map((k) => `<label style="justify-content:space-between"><span style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-kind="${k}" ${p.kinds.includes(k) ? "checked" : ""}>${esc(KIND_KU[k] || k)}</span>${timed(k) ? `<span>کاتژمێر <input type="number" min="0" max="23" data-hour="${k}" value="${esc(hourOf(k))}" style="width:64px">:00</span>` : ""}</label>`).join("")}</div></div>
-    ${!tt ? `<div class="sched"><h2>ژمارەی پۆست لە ڕۆژێکدا</h2><label>زۆرترین<span><input type="number" id="metaPerDay" min="${acct === "instagram" ? 5 : 10}" max="80" value="${esc(planDraft._meta?.[acct] ?? s[acct === "instagram" ? "ig_per_day" : "fb_per_day"] ?? 40)}"> پۆست</span></label><p class="hint">${acct === "instagram" ? "ئاگاداربە: ئینستاگرام بە پۆستی زۆر سزای سپام دەدات. ٢٥ پێشنیار دەکرێت." : "فەیسبووک بە پۆستی زۆر ڕیچ کەم دەکاتەوە. ٤٠ پێشنیار دەکرێت."}</p></div>` : ""}
+    ${acct === "instagram" ? `<div class="sched"><h2>ژمارە لە ڕۆژێکدا</h2>
+      <label>Reels (ڤیدیۆی ئەنیمەیشن: بەراورد، کویز، کۆکراوەکان)<span><input type="number" id="igReels" min="0" max="25" value="${esc(p.reels ?? 3)}"></span></label>
+      <label>Posts (هەواڵ بە وێنەی کەسەکە، یارییە گەورەکان)<span><input type="number" id="igPosts" min="0" max="25" value="${esc(p.posts ?? 5)}"></span></label>
+      <label>Stories (ئەنجامی یارییەکانی تر، گۆڵ، پێکهاتە، ڕیزبەندی، و هەر پۆستێکی نوێ)<span><input type="number" id="igStories" min="0" max="25" value="${esc(p.stories ?? 10)}"></span></label>
+      <p class="hint">کاپشن تەنها بە ئینگلیزی. Reels هەمیشە ڤیدیۆن، هەرگیز وێنە نین. ڕاپرسی (Poll) لە ستۆری بە API ناکرێت.</p></div>` : ""}
+    ${acct === "facebook" ? `<div class="sched"><h2>ژمارەی پۆست لە ڕۆژێکدا</h2><label>زۆرترین<span><input type="number" id="metaPerDay" min="${acct === "instagram" ? 5 : 10}" max="80" value="${esc(planDraft._meta?.[acct] ?? s[acct === "instagram" ? "ig_per_day" : "fb_per_day"] ?? 40)}"> پۆست</span></label><p class="hint">${acct === "instagram" ? "ئاگاداربە: ئینستاگرام بە پۆستی زۆر سزای سپام دەدات. ٢٥ پێشنیار دەکرێت." : "فەیسبووک بە پۆستی زۆر ڕیچ کەم دەکاتەوە. ٤٠ پێشنیار دەکرێت."}</p></div>` : ""}
     ${tt ? `<div class="sched"><h2>ژمارەی پۆست لە ڕۆژێکدا</h2><label>زۆرترین<span><input type="number" id="perDay" min="0" max="12" value="${esc(p.perDay ?? "")}"> پۆست</span></label>${acct === "tiktok" ? `<p class="hint">کاتی ڤیدیۆ درێژەکان بۆ فەیسبووک و ئینستاگرامیش هەمان کاتە.</p>` : ""}</div>` : ""}
     <div><p class="hint">🛡️ یاسا جێگیرەکان، هەرچی لێرە هەڵبژێریت: تیک تۆک تەنها ڤیدیۆ وەردەگرێت. FOOTVORA تەنها ڤیدیۆی سەروو ١ خولەک. ڤیدیۆ هەرگیز بە وێنە نانێردرێت.${(() => { const u = (k) => { const t = Date.parse(state[k] || ""); return t > Date.now() ? new Date(t).toLocaleString("en-GB", { timeZone: "Asia/Baghdad", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
         const ig = u("ig_paused_until"), fv = u("tiktok2_paused_until");
@@ -758,6 +763,7 @@ function readAccountForm() {
   const p = planDraft[acct];
   p.kinds = [...document.querySelectorAll("#accounts [data-kind]")].filter((i) => i.checked).map((i) => i.dataset.kind);
   const pd = $("#perDay"); if (pd) p.perDay = Math.min(12, Math.max(0, Number(pd.value) || 0));
+  for (const [id, f] of [["#igReels", "reels"], ["#igPosts", "posts"], ["#igStories", "stories"]]) { const i = $(id); if (i) p[f] = Math.min(25, Math.max(0, Number(i.value) || 0)); }
   const mp = $("#metaPerDay"); if (mp) planDraft._meta = { ...(planDraft._meta || {}), [acct]: Math.min(80, Math.max(acct === "instagram" ? 5 : 10, Number(mp.value) || 0)) };
   for (const i of document.querySelectorAll("#accounts [data-hour]")) {
     const h = Math.min(23, Math.max(0, Number(i.value) || 0));

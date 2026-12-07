@@ -80,6 +80,19 @@ async function instagram(env: Env, imageUrl: string, caption: string): Promise<s
   return (await graph(env, `/${ig}/media_publish`, { creation_id: container.id })).id;
 }
 
+/** Instagram story from a picture link (stories cannot carry a caption; polls cannot be added through the API). */
+async function instagramStory(env: Env, imageUrl: string): Promise<string> {
+  const ig = env.INSTAGRAM_ACCOUNT_ID;
+  const container = await graph(env, `/${ig}/media`, { image_url: imageUrl, media_type: "STORIES" });
+  for (let i = 0; i < 10; i++) {
+    const s = await graph(env, `/${container.id}`, { fields: "status_code" }, "GET");
+    if (s.status_code === "FINISHED") break;
+    if (s.status_code === "ERROR" || s.status_code === "EXPIRED") throw new Error(`Instagram story container ${s.status_code}`);
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return (await graph(env, `/${ig}/media_publish`, { creation_id: container.id })).id;
+}
+
 // ---------- video (goal clips) ----------
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -138,7 +151,7 @@ async function instagramReel(env: Env, video: Buffer, caption: string): Promise<
  * Publishes to every chosen platform. With a video (goal clip) each platform gets the video first,
  * and falls back to the image if the video fails there.
  */
-export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean; fbReel?: boolean; fb?: boolean; ig?: boolean; only?: string[]; videoOnly?: boolean; igCaption?: string } = {}): Promise<PublishResult[]> {
+export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean; fbReel?: boolean; fb?: boolean; ig?: boolean; only?: string[]; videoOnly?: boolean; igCaption?: string; igFormat?: "reel" | "post" | "story"; igStoryToo?: boolean } = {}): Promise<PublishResult[]> {
   if (!env.FACEBOOK_PAGE_ACCESS_TOKEN) throw new Error("FACEBOOK_PAGE_ACCESS_TOKEN is not set");
   const platforms = env.PLATFORMS.split(",").map((s) => s.trim()).filter((p) => p !== "tiktok" || opts.tiktok !== false)
     .filter((p) => p !== "instagram" || opts.ig !== false)
@@ -160,7 +173,7 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
         if (/limit how often you can post/i.test(String(e))) await setState(env, "fb_video_paused_until", new Date(Date.now() + 12 * 3600e3).toISOString()).catch(() => {});
       }
     }
-    if (platforms.includes("instagram")) {
+    if (platforms.includes("instagram") && (!opts.igFormat || opts.igFormat === "reel")) {
       // One more try after a short wait: Instagram sometimes answers "ProcessingFailedError" and accepts the same file again.
       for (let i = 0; i < 2 && !done.has("instagram"); i++) {
         try { out.push({ platform: "instagram", ok: true, id: `reel:${await instagramReel(env, video, opts.igCaption || caption)}` }); done.add("instagram"); }
@@ -193,8 +206,20 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
   }
 
   if (left.includes("instagram")) {
-    try { out.push({ platform: "instagram", ok: true, id: await instagram(env, url, opts.igCaption || caption) }); }
-    catch (e) { out.push({ platform: "instagram", ok: false, error: err(e) }); }
+    if (opts.igFormat === "reel") out.push({ platform: "instagram", ok: false, error: `the reel failed; a reel is never posted as a picture${why.instagram ? ` (${why.instagram.slice(0, 200)})` : ""}` });
+    else if (opts.igFormat === "story") {
+      try { out.push({ platform: "instagram", ok: true, id: `story:${await instagramStory(env, url)}` }); }
+      catch (e) { out.push({ platform: "instagram", ok: false, error: err(e) }); }
+    } else {
+      try { out.push({ platform: "instagram", ok: true, id: await instagram(env, url, opts.igCaption || caption) }); }
+      catch (e) { out.push({ platform: "instagram", ok: false, error: err(e) }); }
+      // Every new post is also shared to the stories (the API cannot add the "new post" sticker: the same picture).
+      if (opts.igStoryToo && out.some((r) => r.platform === "instagram" && r.ok)) {
+        await sleep(8000);
+        try { out.push({ platform: "instagram", ok: true, id: `story:${await instagramStory(env, url)}` }); }
+        catch (e) { console.warn("instagram story copy failed:", err(e)); }
+      }
+    }
   }
   // TikTok takes videos only (owner's rule): never a picture there.
   if (left.includes("tiktok")) out.push({ platform: "tiktok", ok: false, skipped: true, error: video ? "the TikTok video failed (TikTok gets videos only)" : "no video (TikTok gets videos only)" });
