@@ -185,9 +185,9 @@ function breakdownPage(b: Breakdown, crests: { home?: string; away?: string }, l
 .nm{position:absolute;left:50%;bottom:54px;transform:translateX(-50%) rotateX(-58deg);transform-origin:50% 100%;white-space:nowrap;font-size:22px;background:rgba(5,16,10,.88);padding:6px 12px;border-radius:6px;border-left:6px solid #7ce21a}
 .ball{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#bbb);box-shadow:0 0 18px #fff}
 .flash{position:absolute;inset:0;background:#7ce21a;opacity:0}
-.gt{position:absolute;left:60px;right:60px;top:1480px;text-align:center;opacity:0;text-shadow:0 4px 20px #000;background:linear-gradient(180deg,transparent,rgba(5,16,10,.9) 25%,rgba(5,16,10,.9) 75%,transparent);padding:28px 0}
+.gt{position:absolute;z-index:3;left:60px;right:60px;top:1480px;text-align:center;opacity:0;text-shadow:0 4px 20px #000;background:linear-gradient(180deg,transparent,rgba(5,16,10,.9) 25%,rgba(5,16,10,.9) 75%,transparent);padding:28px 0}
 .gt .big{font-size:110px;color:#7ce21a;line-height:1}.gt .who{font-size:56px;margin-top:12px}.gt .sub{font-size:34px;color:#b8d8c4;margin-top:10px}
-.pop{position:absolute;right:20px;bottom:260px;transform:translateY(900px)}.pop .char{height:380px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.6))}.pop .arm{transform-box:fill-box}
+.pop{position:absolute;right:24px;bottom:470px;transform:translateY(900px);z-index:2}.pop .char{height:290px;border-radius:22px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.6))}.pop svg{width:160px;height:230px}.pop .arm{transform-box:fill-box}
 .card{position:absolute;left:40px;top:470px;display:flex;align-items:center;gap:14px;font-size:30px;background:rgba(5,16,10,.9);padding:12px 20px;border-radius:10px;opacity:0;z-index:6}.card i{width:30px;height:42px;border-radius:4px}.card .yellow{background:#f5c518}.card .red{background:#e0262f}
 .hook,.outro{position:absolute;left:70px;right:70px;opacity:0;text-align:center}
 /* Hook (owner, 7 Dec): the ending first. Second 0: both crests slam in face to face with the final score and a
