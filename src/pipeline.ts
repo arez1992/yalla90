@@ -304,6 +304,12 @@ async function igAllowed(env: Env, kind: string, data?: any): Promise<boolean> {
   return (await igState(env, kind, data)) === "ok";
 }
 async function igBlocked(env: Env, results: { platform: string; ok: boolean; error?: string }[]) {
+  // Facebook's anti-spam limit on the Page's videos ("We limit how often you can post", 6-7 Dec): no video uploads
+  // for 12 hours (each try makes it last longer); pictures go on as usual.
+  if (results.some((x) => x.platform === "facebook" && !x.ok && /limit how often you can post/i.test(x.error ?? ""))) {
+    await setState(env, "fb_video_paused_until", new Date(Date.now() + 12 * 3600e3).toISOString());
+    console.warn("facebook: video uploads paused 12 hours (Facebook spam limit)");
+  }
   const r = results.find((x) => x.platform === "instagram" && !x.ok && /too many actions|action is blocked|rate limit|request limit/i.test(x.error ?? ""));
   if (!r) return;
   // Code 4 / 2207051 ("We restrict certain activity to protect our community", shown as "Application request limit
@@ -362,6 +368,7 @@ export async function missedLater(env: Env, p: { key: string; kind: string; data
 const FB_ALWAYS = new Set([...LONG_KINDS, "quiz", "compare", "fixtures"]);
 const fbCount = (env: Env, kind: string, like: string) => env.DB.prepare(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = ?)::int AS k FROM posts WHERE updated_at > ? AND results LIKE '${like}'`).bind(kind, dayStart(env)).first<{ n: number; k: number }>();
 async function reelAllowed(env: Env, kind = ""): Promise<boolean> {
+  if (Date.parse((await getState(env, "fb_video_paused_until")) ?? "") > Date.now()) return false;
   const r = await fbCount(env, kind, '%"platform":"facebook","ok":true,"id":"reel:%');
   const n = r?.n ?? 0, k = r?.k ?? 0;
   if (LONG_KINDS.has(kind)) return n < 30;

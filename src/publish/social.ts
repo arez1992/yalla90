@@ -3,6 +3,7 @@
 // The program runs on a home computer with no public address, so:
 //   1. the image file is uploaded directly to the Facebook Page,
 //   2. Instagram and Buffer (TikTok) get the public link of that Facebook photo (or reel).
+import { setState } from "../state";
 import type { Env } from "../env";
 import { postToTikTok } from "./buffer";
 import { COVER_MS, coverFrame } from "../graphics/video";
@@ -153,7 +154,11 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
     // Facebook allows about 30 reels a day: past that, Facebook gets the image and the others still get the video.
     if (platforms.includes("facebook") && opts.fbReel !== false) {
       try { const r = await facebookReel(env, video, caption); videoUrl = r.url; out.push({ platform: "facebook", ok: true, id: `reel:${r.id}` }); done.add("facebook"); }
-      catch (e) { why.facebook = err(e); console.warn("facebook reel failed, using the image:", err(e)); }
+      catch (e) {
+        why.facebook = err(e); console.warn("facebook reel failed, using the image:", err(e));
+        // Facebook's spam limit on the Page's videos: no more video uploads for 12 hours (pictures go on).
+        if (/limit how often you can post/i.test(String(e))) await setState(env, "fb_video_paused_until", new Date(Date.now() + 12 * 3600e3).toISOString()).catch(() => {});
+      }
     }
     if (platforms.includes("instagram")) {
       // One more try after a short wait: Instagram sometimes answers "ProcessingFailedError" and accepts the same file again.
