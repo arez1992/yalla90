@@ -67,13 +67,18 @@ export async function breakdownScript(env: Env, m: Match, events: BdEvent[]): Pr
 export async function celebrationCharacter(env: Env, colour: string, label: string): Promise<string | undefined> {
   const prompt = `A single generic cartoon football (soccer) player celebrating a goal with both arms raised, joyful, full body, stylised 3D animated-movie look, plain ${label} (${colour}) shirt and white shorts, no logos, no crest, no sponsor, no number, no text, not resembling any real person, transparent background, centred.`;
   if (process.env.OPENAI_API_KEY) {
-    try {
-      const res = await fetch("https://api.openai.com/v1/images/generations", { method: "POST", headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-1", prompt, size: "1024x1536", background: "transparent", output_format: "png", n: 1 }) });
-      const j: any = await res.json();
-      if (j?.data?.[0]?.b64_json) return `data:image/png;base64,${j.data[0].b64_json}`;
-      console.warn("character (openai):", JSON.stringify(j?.error ?? j).slice(0, 200));
-    } catch (e) { console.warn("character (openai):", String(e).slice(0, 200)); }
+    // Newest model first; a model without transparent backgrounds gets our own dark background instead.
+    const models = [process.env.OPENAI_IMAGE_MODEL, "gpt-image-2.6", "gpt-image-2", "gpt-image-1.5"].filter(Boolean) as string[];
+    for (const model of models) for (const transparent of [true, false]) {
+      try {
+        const res = await fetch("https://api.openai.com/v1/images/generations", { method: "POST", headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ model, prompt: transparent ? prompt : prompt.replace("transparent background", "plain solid very dark green (#05100a) background"), size: "1024x1536", ...(transparent ? { background: "transparent" } : {}), output_format: "png", n: 1 }) });
+        const j: any = await res.json();
+        if (j?.data?.[0]?.b64_json) return `data:image/png;base64,${j.data[0].b64_json}`;
+        console.warn(`character (openai ${model}${transparent ? ", transparent" : ""}):`, JSON.stringify(j?.error ?? j).slice(0, 200));
+        if (/does not exist|not found|model/i.test(JSON.stringify(j?.error ?? "")) && !/background/i.test(JSON.stringify(j?.error ?? ""))) break; // next model
+      } catch (e) { console.warn("character (openai):", String(e).slice(0, 200)); }
+    }
   }
   if (env.GEMINI_API_KEY) {
     try {
