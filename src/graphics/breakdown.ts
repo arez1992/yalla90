@@ -56,13 +56,13 @@ export async function breakdownScript(env: Env, m: Match, events: BdEvent[]): Pr
   try {
     const r = await openaiFirstJson<{ hook: string; lines: string[]; outro: string; question: string }>(env,
       `You write the voice-over of a 65-second animated football match breakdown for TikTok, in energetic US English, like a hyped commentator. Use only the facts given; never invent tactics, positions or quotes.`,
-      [{ text: `Match: ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name} (${m.leagueName}).\nGoals in order:\n${facts}\n${cards ? "Red cards:\n" + cards : ""}\n\nReturn JSON: "hook" = one gripping question (max 10 words) about how the match was won, lost or drawn; "lines" = exactly ${goals.length} lines, one per goal in order, each at most ${words} words, naming the scorer and the new score; "outro" = one line (max 12 words) wrapping up; "question" = a short comment question for viewers (max 8 words).` }],
+      [{ text: `Match: ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name} (${m.leagueName}).\nGoals in order:\n${facts}\n${cards ? "Red cards:\n" + cards : ""}\n\nReturn JSON: "hook" = one sharp statement of 4 to 7 words with a twist or contrast, not a question, that makes people need to see how it happened (examples of the style: "Atletico led twice... and still lost." / "11 goals. 1 winner." / "Down to ten men. Still won."); it is shown right after the final score; "lines" = exactly ${goals.length} lines, one per goal in order, each at most ${words} words, naming the scorer and the new score; "outro" = one line (max 12 words) wrapping up; "question" = a short comment question for viewers (max 8 words).` }],
       { type: "OBJECT", properties: { hook: { type: "STRING" }, lines: { type: "ARRAY", items: { type: "STRING" } }, outro: { type: "STRING" }, question: { type: "STRING" } }, required: ["hook", "lines", "outro", "question"] });
     if (r.lines?.length === goals.length && r.hook) return r;
   } catch (e) { console.warn("breakdown script:", String(e).slice(0, 200)); }
   let h = 0, a = 0;
   return {
-    hook: `How did this ${m.homeGoals + m.awayGoals}-goal match play out?`,
+    hook: m.homeGoals === m.awayGoals ? `${m.homeGoals + m.awayGoals} goals. No winner.` : `${m.homeGoals + m.awayGoals} goals. One winner.`,
     lines: goals.map((g) => { g.side === "home" ? h++ : a++; return `${g.minute} minutes: ${g.player} scores! It's ${h}-${a}.`; }),
     outro: `Full time: ${m.home.name} ${m.homeGoals}, ${m.away.name} ${m.awayGoals}.`,
     question: "Who was the man of the match?",
@@ -190,8 +190,20 @@ function breakdownPage(b: Breakdown, crests: { home?: string; away?: string }, l
 .pop{position:absolute;right:20px;bottom:260px;transform:translateY(900px)}.pop .char{height:380px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.6))}.pop .arm{transform-box:fill-box}
 .card{position:absolute;left:40px;top:470px;display:flex;align-items:center;gap:14px;font-size:30px;background:rgba(5,16,10,.9);padding:12px 20px;border-radius:10px;opacity:0;z-index:6}.card i{width:30px;height:42px;border-radius:4px}.card .yellow{background:#f5c518}.card .red{background:#e0262f}
 .hook,.outro{position:absolute;left:70px;right:70px;opacity:0;text-align:center}
-.hook{top:760px;animation:hk ${T}s linear forwards}@keyframes hk{0%{opacity:0;transform:scale(.85)}${pc(0.4)}{opacity:1;transform:none}${pc(HOOK - 0.4)}{opacity:1}${pc(HOOK)},100%{opacity:0}}
-.hook .q{font-size:86px;line-height:1.08}.hook .q b{color:#7ce21a}
+/* Hook (owner, 7 Dec): the ending first. Second 0: both crests slam in face to face with the final score and a
+   shake (crowd roar on the sound); then the sharp line; then "REWIND" into the first goal. No silent, no fade-in. */
+.hook{top:600px;opacity:1;animation:hk ${T}s linear forwards}@keyframes hk{0%,${pc(HOOK - 0.35)}{opacity:1}${pc(HOOK)},100%{opacity:0}}
+.fo{display:flex;align-items:center;justify-content:center;gap:30px;animation:shake ${T}s linear forwards}
+.fo img,.fo .ph{width:230px;height:230px;object-fit:contain;filter:drop-shadow(0 10px 30px rgba(0,0,0,.7))}.fo .ph{display:flex;align-items:center;justify-content:center;font-size:90px;border:6px solid #7ce21a;border-radius:50%}
+.fo .l{animation:inl ${T}s cubic-bezier(.2,1.6,.4,1) forwards}.fo .r{animation:inr ${T}s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes inl{0%{transform:translateX(-600px) rotate(-30deg)}${pc(0.28)},100%{transform:none}}@keyframes inr{0%{transform:translateX(600px) rotate(30deg)}${pc(0.28)},100%{transform:none}}
+.fs{font-size:170px;line-height:1;color:#7ce21a;text-shadow:0 0 40px rgba(124,226,26,.6);animation:pop ${T}s linear forwards}
+@keyframes pop{0%{transform:scale(2.4)}${pc(0.25)}{transform:scale(.92)}${pc(0.4)},100%{transform:scale(1)}}
+@keyframes shake{0%,${pc(0.25)}{transform:none}${pc(0.3)}{transform:translate(-14px,8px)}${pc(0.35)}{transform:translate(12px,-10px)}${pc(0.4)}{transform:translate(-8px,6px)}${pc(0.45)}{transform:translate(6px,-4px)}${pc(0.5)},100%{transform:none}}
+.ft{margin-top:26px;font-size:40px;letter-spacing:6px;color:#b8d8c4}
+.hook .q{margin-top:70px;font-size:84px;line-height:1.08;opacity:0;animation:ql ${T}s linear forwards}@keyframes ql{0%,${pc(1.1)}{opacity:0;transform:translateY(40px) scale(.9)}${pc(1.35)},100%{opacity:1;transform:none}}.hook .q b{color:#7ce21a}
+.rw{margin-top:60px;display:inline-block;background:#7ce21a;color:#05100a;font-size:46px;padding:12px 30px;border-radius:10px;opacity:0;animation:rw ${T}s linear forwards}@keyframes rw{0%,${pc(HOOK - 1.1)}{opacity:0;transform:scale(.6)}${pc(HOOK - 0.9)},100%{opacity:1;transform:none}}
+.head .score{animation:hs ${T}s linear forwards}@keyframes hs{0%,${pc(HOOK - 0.2)}{opacity:0}${pc(HOOK)},100%{opacity:1}}
 .outro{top:640px;animation:ou ${T}s linear forwards}@keyframes ou{0%,${pc(T - OUTRO)}{opacity:0;transform:translateY(40px)}${pc(T - OUTRO + 0.5)},100%{opacity:1;transform:none}}
 .stats{margin:0 auto;width:860px;background:rgba(5,16,10,.88);border:3px solid #7ce21a;border-radius:24px;padding:36px 40px}
 .row{display:flex;justify-content:space-between;align-items:center;font-size:46px;padding:16px 0;border-bottom:2px solid rgba(255,255,255,.12)}.row span{color:#b8d8c4;font-size:32px}
@@ -202,7 +214,8 @@ ${css}</style></head><body><div class="bg"></div>
 <div class="head"><div class="tag">MATCH BREAKDOWN</div>
 <div class="score">${crest(crests.home)}<span>${up(m.home.short || m.home.name)}</span><span class="board"><span class="sb sb0z">0 – 0</span>${ticks}</span><span>${up(m.away.short || m.away.name)}</span>${crest(crests.away)}</div>
 <div class="min">${up(m.leagueName ?? "")}${m.round ? " · " + up(m.round) : ""}</div></div>
-<div class="hook"><div class="q">${esc(b.hook).replace(/(\\d+[-–]\\d+|[A-Z][a-z]+ [A-Z][a-z]+)/, "<b>$1</b>")}</div></div>
+<div class="hook"><div class="fo">${crests.home ? `<img class="l" src="${crests.home}">` : `<div class="ph l">${up(m.home.short || m.home.name).slice(0, 3)}</div>`}<div class="fs">${m.homeGoals}–${m.awayGoals}</div>${crests.away ? `<img class="r" src="${crests.away}">` : `<div class="ph r">${up(m.away.short || m.away.name).slice(0, 3)}</div>`}</div>
+<div class="ft">FULL TIME</div><div class="q">${esc(b.hook).replace(/(\.\.\.|…)\s*(.+)$/, "$1<br><b>$2</b>")}</div><div class="rw">⏪ REWIND</div></div>
 ${scenes}${cardHtml}
 <div class="outro"><div class="stats">
 <div class="row">${m.homeGoals}<span>GOALS</span>${m.awayGoals}</div>
@@ -238,7 +251,7 @@ export async function breakdownAudio(b: Breakdown, seed: string): Promise<Buffer
   try {
     await writeFile(join(dir, "music.wav"), musicWav(T, hashSeed(seed), "normal", "a"));
     const parts: { text: string; at: number; room: number }[] = [
-      { text: b.hook, at: 0.2, room: HOOK - 0.4 },
+      { text: `${b.match.homeGoals}–${b.match.awayGoals}! ${b.hook}`, at: 0.35, room: HOOK - 0.5 },
       ...b.lines.map((t, i) => ({ text: t, at: HOOK + i * per + 0.1, room: per - 0.25 })),
       { text: `${b.outro} ${b.question} Comment below!`, at: T - OUTRO + 0.3, room: OUTRO - 0.6 },
     ];
@@ -252,6 +265,11 @@ export async function breakdownAudio(b: Breakdown, seed: string): Promise<Buffer
       inputs.push("-i", f); const ms = Math.round(p.at * 1000);
       chains.push(`[${n}:a]atempo=${tempo.toFixed(3)},atrim=0:${p.room.toFixed(2)},aformat=channel_layouts=stereo,adelay=${ms}|${ms},volume=1.7[v${n}]`); mix.push(`[v${n}]`); n++;
     }
+    // Second 0: an impact hit and the crowd (the final score slams in), so the video never starts silent.
+    inputs.push("-f", "lavfi", "-i", "sine=f=48:d=0.7");
+    chains.push(`[${n}:a]afade=t=out:st=0.05:d=0.65,volume=5,aformat=channel_layouts=stereo[k${n}]`); mix.push(`[k${n}]`); n++;
+    inputs.push("-f", "lavfi", "-i", "anoisesrc=d=3.2:c=pink:a=0.9");
+    chains.push(`[${n}:a]bandpass=f=900:w=1400,afade=t=out:st=1.6:d=1.6,volume=0.9,aformat=channel_layouts=stereo[c${n}]`); mix.push(`[c${n}]`); n++;
     goals.forEach((_, i) => {
       const s0 = HOOK + i * per;
       for (const t of [s0 + per * 0.18, s0 + per * 0.5]) {
