@@ -89,6 +89,12 @@ export function englishCaption(c: Captions): string {
   return [t, hashtagsOf(c).map((h) => (/^#yalla90$/i.test(h) ? "#Footvora" : h)).join(" ")].join("\n\n");
 }
 
+/** Yalla 90 Instagram (owner, 7 Dec): English only. */
+export function instagramCaption(c: Captions): string {
+  const t = (c.en ?? "").replace(/(^|\s)#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+\n/g, "\n").trim();
+  return t ? [t, hashtagsOf(c).join(" ")].filter(Boolean).join("\n\n") : "";
+}
+
 export function joinCaption(c: Captions): string {
   const strip = (t: string) => (t ?? "").replace(/(^|\s)#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+\n/g, "\n").trim();
   return [strip(c.ku), strip(c.ar), strip(c.en), hashtagsOf(c).join(" ")].join("\n\n");

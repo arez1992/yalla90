@@ -22,7 +22,7 @@ import { musicWav, hashSeed } from "./graphics/music";
 import { matchStats, quotaUsedUp, type MatchStats } from "./sources/football";
 import { apiFootballId } from "./live/lineups";
 import { checkImage } from "./ai/designer";
-import { englishCaption, joinCaption, writeCaptions } from "./ai/writer";
+import { englishCaption, instagramCaption, joinCaption, writeCaptions } from "./ai/writer";
 import { publish, publishTikTok2, metaUsage, metaUsageAt } from "./publish/social";
 import { enqueue } from "./queue";
 import { takes, accountPlan } from "./plan";
@@ -72,7 +72,7 @@ async function publishReady(env: Env) {
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
       if (await tiktokSpacingWait(env, p.kind, JSON.parse(p.data), p.created_at)) continue; // stays ready, next tick
       let igWas: "ok" | "wait" | "cap" = "ok";
-      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: (igWas = await igState(env, p.kind, JSON.parse(p.data))) === "ok", videoOnly: videoOnly(p.kind, JSON.parse(p.data)) });
+      const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: (igWas = await igState(env, p.kind, JSON.parse(p.data))) === "ok", videoOnly: videoOnly(p.kind, JSON.parse(p.data)), igCaption: instagramCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) }) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await tiktokLater(env, p, results);
@@ -202,7 +202,7 @@ async function processPost(env: Env, p: PostRow) {
       }
       if (await tiktokSpacingWait(env, p.kind, data, new Date().toISOString())) { await setStatus(env, p.id, "ready", { error: "waiting for TikTok spacing (25 minutes)" }); return; }
       let igWas: "ok" | "wait" | "cap" = "ok";
-      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: (igWas = await igState(env, p.kind, data)) === "ok", videoOnly: videoOnly(p.kind, data) });
+      const results = await publish(env, Buffer.from(png), joinCaption(cap), video, { only: data.only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, data, new Date().toISOString()), fb: await fbAllowed(env, p.kind, data), ig: (igWas = await igState(env, p.kind, data)) === "ok", videoOnly: videoOnly(p.kind, data), igCaption: instagramCaption(cap) });
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await tiktokLater(env, p, results);

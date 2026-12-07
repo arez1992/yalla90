@@ -138,7 +138,7 @@ async function instagramReel(env: Env, video: Buffer, caption: string): Promise<
  * Publishes to every chosen platform. With a video (goal clip) each platform gets the video first,
  * and falls back to the image if the video fails there.
  */
-export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean; fbReel?: boolean; fb?: boolean; ig?: boolean; only?: string[]; videoOnly?: boolean } = {}): Promise<PublishResult[]> {
+export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean; fbReel?: boolean; fb?: boolean; ig?: boolean; only?: string[]; videoOnly?: boolean; igCaption?: string } = {}): Promise<PublishResult[]> {
   if (!env.FACEBOOK_PAGE_ACCESS_TOKEN) throw new Error("FACEBOOK_PAGE_ACCESS_TOKEN is not set");
   const platforms = env.PLATFORMS.split(",").map((s) => s.trim()).filter((p) => p !== "tiktok" || opts.tiktok !== false)
     .filter((p) => p !== "instagram" || opts.ig !== false)
@@ -163,7 +163,7 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
     if (platforms.includes("instagram")) {
       // One more try after a short wait: Instagram sometimes answers "ProcessingFailedError" and accepts the same file again.
       for (let i = 0; i < 2 && !done.has("instagram"); i++) {
-        try { out.push({ platform: "instagram", ok: true, id: `reel:${await instagramReel(env, video, caption)}` }); done.add("instagram"); }
+        try { out.push({ platform: "instagram", ok: true, id: `reel:${await instagramReel(env, video, opts.igCaption || caption)}` }); done.add("instagram"); }
         catch (e) { why.instagram = err(e); console.warn(`instagram reel failed (try ${i + 1})${i ? ", using the image" : ""}:`, err(e)); if (!i) await new Promise((r) => setTimeout(r, 20_000)); }
       }
     }
@@ -193,7 +193,7 @@ export async function publish(env: Env, image: Buffer, caption: string, video?: 
   }
 
   if (left.includes("instagram")) {
-    try { out.push({ platform: "instagram", ok: true, id: await instagram(env, url, caption) }); }
+    try { out.push({ platform: "instagram", ok: true, id: await instagram(env, url, opts.igCaption || caption) }); }
     catch (e) { out.push({ platform: "instagram", ok: false, error: err(e) }); }
   }
   // TikTok takes videos only (owner's rule): never a picture there.
