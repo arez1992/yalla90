@@ -1,6 +1,7 @@
 // Fixed, designed templates. AI never designs freely: it only fills these with data.
 // All images are passed in as data: URIs so the renderer needs no public URLs.
 import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow } from "../types";
+import { crestFallback, sourceLabel, type NewsTier } from "./brand";
 
 export interface Assets {
   logo: string; crests: Record<string, string | undefined>; photo?: string;
@@ -53,7 +54,7 @@ const top = (a: Assets, line1: string, line2: string) =>
   `<div class="top"><img src="${a.logo}" alt=""><div class="league"><div class="a">${esc(line1)}</div><div class="b">${esc(line2)}</div></div></div>`;
 const foot = `<div class="foot"><div class="l">YALLA<span>90</span></div><div class="r">Football Never Stops</div></div>`;
 const crest = (a: Assets, id: string, short: string) =>
-  `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : esc(short)}</div>`;
+  `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : `<img src="${crestFallback()}" alt="${esc(short)}">`}</div>`;
 const scoreBar = (m: Match, a: Assets) =>
   `<div class="bar"><div class="team">${crest(a, m.home.id, m.home.short)}${fitName(m.home.name)}</div><div class="score">${m.homeGoals}<span>–</span>${m.awayGoals}</div><div class="team" style="justify-content:flex-end;text-align:right">${fitName(m.away.name)}${crest(a, m.away.id, m.away.short)}</div></div>`;
 const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
@@ -146,9 +147,22 @@ export function leadersTemplate(leagueName: string, title: "TOP SCORERS" | "TOP 
 <div style="margin-top:24px;display:flex;flex-direction:column;gap:10px">${r}</div>${a.photo ? "" : '<div style="margin-top:auto"></div>'}${foot}</div>`);
 }
 
-export function newsTemplate(headline: string, source: string, a: Assets, emblem?: string): string {
-  return page(`${background(a)}${emblemFill(a, emblem)}<div class="content">${top(a, "BREAKING NEWS", source)}
-<div style="margin-top:auto"><div class="pill" style="display:inline-block;font-size:34px">NEWS</div>
+/** News labels (owner, 7 Dec): each has its own look, so BREAKING and OFFICIAL keep their weight. */
+export const TIER_TOP: Record<NewsTier, string> = { OFFICIAL: "OFFICIAL", BREAKING: "BREAKING NEWS", NEWS: "FOOTBALL NEWS" };
+export const TIER_PILL: Record<NewsTier, string> = { OFFICIAL: "✓ OFFICIAL", BREAKING: "BREAKING", NEWS: "NEWS" };
+export const TIER_CLASS: Record<NewsTier, string> = { OFFICIAL: "t-off", BREAKING: "t-brk", NEWS: "t-news" };
+export const TIER_CSS = `.pill.t-brk{background:#E10600!important;color:#fff!important}
+.pill.t-news{background:#fff!important;color:#0A0D0A!important}
+.pill.t-off,.pill.t-brk{font-size:54px!important;padding:6px 30px!important;letter-spacing:2px}
+body:has(.pill.t-brk) .league .a{color:#FF2A22!important}body:has(.pill.t-news) .league .a{color:#fff!important}`;
+/** Videos only: the BREAKING label pulses. */
+export const TIER_CSS_VIDEO = `${TIER_CSS}
+.pill.t-brk{animation-name:pop,pulse;animation-duration:.45s,1.6s;animation-iteration-count:1,infinite;animation-fill-mode:both}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(225,6,0,.7)}70%{box-shadow:0 0 0 26px rgba(225,6,0,0)}100%{box-shadow:0 0 0 0 rgba(225,6,0,0)}}`;
+
+export function newsTemplate(headline: string, source: string, a: Assets, emblem?: string, tier: NewsTier = "NEWS"): string {
+  return page(`<style>${TIER_CSS}</style>${background(a)}${emblemFill(a, emblem)}<div class="content">${top(a, TIER_TOP[tier], `SOURCE: ${sourceLabel(source)}`)}
+<div style="margin-top:auto"><div class="pill ${TIER_CLASS[tier]}" style="display:inline-block;font-size:34px">${TIER_PILL[tier]}</div>
 <div class="c" style="margin-top:24px;margin-bottom:36px;font-weight:800;font-size:${headline.length > 40 ? 88 : 110}px;line-height:.98">${upper(headline)}</div></div>${foot}</div>`);
 }
 
@@ -297,7 +311,7 @@ export function pollTemplate(m: Match, tz: string, a: Assets): string {
   const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: tz }).format(when);
   // Big crests on a soft green glow (no circle frame).
   const big = (t: Match["home"]) => `<div style="width:340px;height:340px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(124,226,26,.28),rgba(124,226,26,0) 68%)">
-${a.crests[t.id] ? `<img src="${a.crests[t.id]}" alt="" style="width:290px;height:290px;object-fit:contain;filter:drop-shadow(0 14px 24px rgba(0,0,0,.6))">` : `<span class="c" style="font-weight:800;font-size:110px">${esc(t.short)}</span>`}</div>`;
+${a.crests[t.id] ? `<img src="${a.crests[t.id]}" alt="" style="width:290px;height:290px;object-fit:contain;filter:drop-shadow(0 14px 24px rgba(0,0,0,.6))">` : `<img src="${crestFallback()}" alt="${esc(t.short)}" style="width:240px;height:240px">`}</div>`;
   const opt = (icon: string, key: string, label: string) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;background:rgba(14,18,13,.9);border:2px solid rgba(124,226,26,.45);border-radius:22px;padding:22px 12px 20px">
 ${icon}<div class="c" style="font-weight:800;font-size:64px;line-height:1;color:#7CE21A">${key}</div><div class="c" style="font-weight:700;font-size:${label.length > 14 ? 28 : 34}px;line-height:1.05;text-align:center;text-transform:uppercase;max-width:280px">${esc(label)}</div></div>`;
   return page(`${plainBack(a)}<div class="content">${top(a, m.leagueName.toUpperCase(), m.round ?? "")}

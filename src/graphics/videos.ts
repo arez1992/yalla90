@@ -4,6 +4,8 @@ import type { LeaderRow, Lineup, Match, MatchEvent, StandingRow, Team } from "..
 import type { Assets } from "./templates";
 import { fitName } from "./templates";
 import type { MatchStats } from "../sources/football";
+import { crestFallback, sourceLabel, type NewsTier } from "./brand";
+import { TIER_CLASS, TIER_CSS_VIDEO, TIER_PILL, TIER_TOP } from "./templates";
 
 const clean = (s: unknown) => {
   let t = String(s ?? "").replace(/&(apos|#0?39|quot|amp|lt|gt);/g, (_, e) => ({ apos: "'", "#39": "'", "#039": "'", quot: '"', amp: "&", lt: "<", gt: ">" } as Record<string, string>)[e] ?? _);
@@ -110,7 +112,7 @@ ${body}
   };
 }
 
-export const crest = (a: Assets, t: Team, style = "") => `<div class="crest" style="${style}">${a.crests[t.id] ? `<img src="${a.crests[t.id]}" alt="">` : esc(t.short)}</div>`;
+export const crest = (a: Assets, t: Team, style = "") => `<div class="crest" style="${style}">${a.crests[t.id] ? `<img src="${a.crests[t.id]}" alt="">` : `<img src="${crestFallback()}" alt="${esc(t.short)}">`}</div>`;
 
 // ---------- matches of the day ----------
 export function fixturesVideo(dateLabel: string, matches: Match[], tz: string, a: Assets): VideoPage {
@@ -231,18 +233,19 @@ ${first ? `<div class="hero">${a.photo ? `<img class="ph" src="${a.photo}" alt="
 }
 
 // ---------- news ----------
-export function newsVideo(headline: string, source: string, a: Assets, emblem?: string): VideoPage {
+export function newsVideo(headline: string, source: string, a: Assets, emblem?: string, tier: NewsTier = "NEWS"): VideoPage {
   const words = headline.toUpperCase().split(/\s+/);
   const size = headline.length > 60 ? 92 : headline.length > 40 ? 112 : 132;
   // The person's photo full screen; else the club crest (or our logo) big, over the club photo when there is one.
   const media = a.photo ? `<img class="ph" src="${a.photo}" alt=""><div class="shade"></div>`
     : a.backdrop && !emblem ? "" : `<img class="em" src="${emblem ?? a.logo}" alt="">`;
-  return page(a, "BREAKING NEWS", source, `${media}
-<div class="nw"><div class="pill pop" style="${d(1.4)}">NEWS</div>
+  return page(a, TIER_TOP[tier], `SOURCE: ${sourceLabel(source)}`, `${media}
+<div class="nw"><div class="pill pop ${TIER_CLASS[tier]}" style="${d(1.4)}">${TIER_PILL[tier]}</div>
 <div class="c hl">${words.map((w, i) => `<span class="in" style="${d(1.8 + i * 0.12)}">${esc(w)}</span>`).join(" ")}</div></div>`,
   `.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%;animation:zoom 9s linear both}
 .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,10,.7) 0%,rgba(10,13,10,0) 18%,rgba(10,13,10,0) 40%,rgba(10,13,10,.9) 62%,#0A0D0A 76%)}
 .em{position:absolute;left:50%;top:330px;width:560px;height:560px;margin-left:-280px;object-fit:contain;filter:drop-shadow(0 0 80px rgba(124,226,26,.45));animation:pop .8s 1s cubic-bezier(.2,1.4,.4,1) both}
+${TIER_CSS_VIDEO}
 .nw{position:absolute;left:70px;right:70px;bottom:230px}.hl{margin-top:26px;font-weight:800;font-size:${size}px;line-height:.98}.hl span{display:inline-block}`, 9);
 }
 

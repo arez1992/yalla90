@@ -13,6 +13,7 @@ import { chromium } from "playwright-core";
 import type { Match, MatchEvent } from "../types";
 import type { Assets } from "./templates";
 import { backLayer } from "./videos";
+import { crestFallback } from "./brand";
 
 const clean = (s: unknown) => {
   let t = String(s ?? "").replace(/&(apos|#0?39|quot|amp|lt|gt);/g, (_, e) => ({ apos: "'", "#39": "'", "#039": "'", quot: '"', amp: "&", lt: "<", gt: ">" } as Record<string, string>)[e] ?? _);
@@ -35,7 +36,7 @@ export function goalVideoHtml(m: Match, e: MatchEvent, a: Assets): string {
   const team = scorerSide === "home" ? m.home : m.away;
   const emblem = a.crests[team.id] ?? a.logo;
   const tn = (n: string) => { const w = Math.max(...n.split(/\s+/).map((x) => x.length)); return `<span class="tn${w > 11 ? " xs" : n.length > 12 || w > 8 ? " s" : ""}">${esc(n)}</span>`; };
-  const crest = (id: string, short: string) => `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : esc(short)}</div>`;
+  const crest = (id: string, short: string) => `<div class="crest">${a.crests[id] ? `<img src="${a.crests[id]}" alt="">` : `<img src="${crestFallback()}" alt="${esc(short)}">`}</div>`;
   const name = e.player.name.toUpperCase();
   return `<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,900&family=Barlow:wght@600;700&display=block" rel="stylesheet">

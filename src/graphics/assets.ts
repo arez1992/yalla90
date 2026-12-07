@@ -52,8 +52,27 @@ export async function dataUri(env: Env, key: string | null | undefined): Promise
 export async function teamLogo(env: Env, team: Team): Promise<string | undefined> {
   const id = `team:${team.id}`;
   const hit = await cached(env, id);
-  const key = hit ? hit.r2_key : team.logo ? await store(env, id, "logo", team.logo, null, null, team.logo.startsWith("sportapi:") ? "sportapi" : "football-api", "") : null;
+  let key = hit ? hit.r2_key : team.logo ? await store(env, id, "logo", team.logo, null, null, team.logo.startsWith("sportapi:") ? "sportapi" : "football-api", "") : null;
+  // No crest from this source: the same club from the other data source (SportAPI <-> API-Football) often has one.
+  if (!key && team.name) key = await logoOfSameName(env, team).catch(() => null);
   return dataUri(env, key);
+}
+
+/** A stored crest of a team with the same name but another id (other data source); kept under this id too. */
+async function logoOfSameName(env: Env, team: Team): Promise<string | null> {
+  const { results } = await env.DB.prepare("SELECT data FROM posts WHERE data LIKE ? ORDER BY id DESC LIMIT 20")
+    .bind(`%"name":${JSON.stringify(team.name)}%`).all<{ data: string }>();
+  const ids = new Set<string>();
+  for (const r of results) JSON.parse(r.data, (_k, v) => { if (v && typeof v === "object" && v.name === team.name && v.id && v.id !== team.id && "short" in v) ids.add(String(v.id)); return v; });
+  for (const other of ids) {
+    const row = await env.DB.prepare("SELECT r2_key FROM assets WHERE id = ? AND r2_key IS NOT NULL").bind(`team:${other}`).first<{ r2_key: string }>();
+    if (row?.r2_key) {
+      await env.DB.prepare("INSERT INTO assets (id, kind, r2_key, source, credit) VALUES (?, 'logo', ?, 'same-name', '') ON CONFLICT (id) DO UPDATE SET r2_key = EXCLUDED.r2_key, source = EXCLUDED.source, checked_at = now()")
+        .bind(`team:${team.id}`, row.r2_key).run();
+      return row.r2_key;
+    }
+  }
+  return null;
 }
 
 export async function brandLogo(_env: Env): Promise<string> {

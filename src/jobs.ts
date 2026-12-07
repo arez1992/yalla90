@@ -9,6 +9,7 @@ import { pickNews } from "./ai/writer";
 import { enqueue } from "./queue";
 import { fixturesForImage } from "./graphics/templates";
 import { clubTier, matchRank } from "./clubs-rank";
+import { BREAKING_PER_DAY, isClubSource, sourceLabel, tierOf as newsTier } from "./graphics/brand";
 
 const today = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()); // YYYY-MM-DD
 
@@ -113,6 +114,8 @@ export async function newsJob(env: Env) {
   // Half as videos, half as pictures (NEWS_VIDEOS a day, default 10), taking turns: video, picture, video...
   let made = today.length, videos = today.filter((r) => JSON.parse(r.data).video !== false).length;
   const maxVideos = env.NEWS_VIDEOS ? Number(env.NEWS_VIDEOS) : 10;
+  // Labels (owner, 7 Dec): OFFICIAL only when the club's own account posted it; BREAKING at most BREAKING_PER_DAY a day.
+  let breaking = Math.max(0, BREAKING_PER_DAY - today.filter((r) => JSON.parse(r.data).tier === "BREAKING").length);
   for (const p of picks) {
     const item = fresh.find((n) => n.id === p.id);
     if (!item) continue;
@@ -121,7 +124,10 @@ export async function newsJob(env: Env) {
     const details = [item.summary, article].filter(Boolean).join("\n").slice(0, 3000);
     const video = videos < maxVideos && (made % 2 === 0 || made - videos >= (Number(env.NEWS_PER_DAY) || 20) - maxVideos);
     made++; if (video) videos++;
-    await enqueue(env, "news", `news:${p.id}`, { headline: p.headline, source: item.source, player: p.player, club: p.club, video }, `${p.summary}\nSource: ${item.source}\nDetails (for the caption only; the image shows just the headline, do not reject the image for details not on it):\n${details}`);
+    let tier = newsTier(p.tier);
+    if (tier === "OFFICIAL" && !isClubSource(item.source)) tier = "NEWS";
+    if (tier === "BREAKING") { if (breaking > 0) breaking--; else tier = isClubSource(item.source) ? "OFFICIAL" : "NEWS"; }
+    await enqueue(env, "news", `news:${p.id}`, { headline: p.headline, source: item.source, player: p.player, club: p.club, video, tier }, `${p.summary}\nSource: ${item.source}\nSource name: ${sourceLabel(item.source)}\n${tier === "NEWS" ? "" : `Label: ${tier}\n`}Details (for the caption only; the image shows just the headline, do not reject the image for details not on it):\n${details}`);
   }
 }
 
