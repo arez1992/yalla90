@@ -396,7 +396,9 @@ export async function missedLater(env: Env, p: { key: string; kind: string; data
   const fbVideoUntil = Date.parse((await getState(env, "fb_video_paused_until")) ?? "") || 0;
   if (p.kind === "breakdown" && !results.some((r) => r.platform === "facebook") && takes(env, "facebook", p.kind)
     && fbVideoUntil > Date.now() && fbVideoUntil < Date.now() + 4 * 3600e3)
-    await enqueue(env, p.kind as PostKind, `${p.key}:fb`, { ...data, only: ["facebook"] }, p.context, new Date(fbVideoUntil + 5 * 60e3));
+    await enqueue(env, p.kind as PostKind, `${p.key}:fb`, { ...data, only: ["facebook"] }, p.context,
+      // 20 minutes between them, so Facebook does not limit the videos again.
+      new Date(fbVideoUntil + 5 * 60e3 + 20 * 60e3 * Number((await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE kind = 'breakdown' AND key LIKE '%:fb' AND publish_at > ?").bind(new Date(fbVideoUntil).toISOString()).first<{ n: number }>())?.n ?? 0)));
   else if (results.some((r) => r.platform === "facebook" && !r.ok))
     await enqueue(env, p.kind as PostKind, `${p.key}:fb`, { ...data, only: ["facebook"] }, p.context, new Date(Date.now() + 20 * 60e3));
 }
