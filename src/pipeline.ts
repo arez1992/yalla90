@@ -395,7 +395,7 @@ export async function missedLater(env: Env, p: { key: string; kind: string; data
   }
   // A breakdown that missed Facebook only because of the Facebook video pause goes there when the pause ends (within 4 hours).
   const fbVideoUntil = Date.parse((await getState(env, "fb_video_paused_until")) ?? "") || 0;
-  if (p.kind === "breakdown" && !results.some((r) => r.platform === "facebook") && takes(env, "facebook", p.kind)
+  if (p.kind === "breakdown" && !results.some((r) => r.platform === "facebook" && r.ok) && takes(env, "facebook", p.kind)
     && fbVideoUntil > Date.now() && fbVideoUntil < Date.now() + 4 * 3600e3)
     await enqueue(env, p.kind as PostKind, `${p.key}:fb`, { ...data, only: ["facebook"] }, p.context,
       // 20 minutes between them, so Facebook does not limit the videos again.
