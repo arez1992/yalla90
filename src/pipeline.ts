@@ -163,9 +163,9 @@ async function processPost(env: Env, p: PostRow) {
         const v = await buildVideo(env, p.kind, data, usePhoto, p.key);
         // Hook: start after the opening green wipe, so the first frame already shows the post. Plus our own music.
         const secs = Math.round(v.seconds);
-        const music = env.VIDEO_MUSIC === "off" ? undefined : musicWav(secs, hashSeed(p.key), p.kind === "goal" ? "goal" : "normal", tt2 ? "b" : "a");
-        const vhtml = applyEdits(tt2 ? footvora(applyTheme(v.html, theme ?? ALT_THEME)) : theme ? applyTheme(v.html, theme) : v.html, theme, `${p.kind}:v`);
-        video = await recordVideo(vhtml, secs, v.fps ?? 30, 1080, 1920, { skip: HOOK_SKIP, music });
+        const music = v.audio ?? (env.VIDEO_MUSIC === "off" ? undefined : musicWav(secs, hashSeed(p.key), p.kind === "goal" ? "goal" : "normal", tt2 ? "b" : "a"));
+        const vhtml = v.final ? v.html : applyEdits(tt2 ? footvora(applyTheme(v.html, theme ?? ALT_THEME)) : theme ? applyTheme(v.html, theme) : v.html, theme, `${p.kind}:v`);
+        video = await recordVideo(vhtml, secs, v.fps ?? 30, 1080, 1920, { skip: v.final ? 0 : HOOK_SKIP, music });
         videoKey = `video/${p.key.replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
         await env.MEDIA.put(videoKey, video, { httpMetadata: { contentType: "video/mp4" } });
       } catch (e) {
@@ -361,9 +361,9 @@ async function igBlocked(env: Env, results: { platform: string; ok: boolean; err
  * the reach of every post, so the Page takes at most FB_PER_DAY posts in 24 hours (default 40).
  * The long videos, the quiz and the fixtures always get a place (up to 6 more).
  */
-const LONG_KINDS = new Set(["news_roundup", "results_roundup"]);
+const LONG_KINDS = new Set(["news_roundup", "results_roundup", "breakdown"]);
 /** Long videos: never posted as a still picture when the video fails (the 3-round quiz, the comparison, the roundups). */
-const videoOnly = (kind: string, data: any) => LONG_KINDS.has(kind) || kind === "compare" || kind === "bigmatch" || kind === "topic" || (kind === "quiz" && Boolean(data?.rounds));
+const videoOnly = (kind: string, data: any) => LONG_KINDS.has(kind) || kind === "breakdown" || kind === "compare" || kind === "bigmatch" || kind === "topic" || (kind === "quiz" && Boolean(data?.rounds));
 
 /**
  * Still worth posting? Used for a late copy on one platform. Goals never (minutes old is already late);
@@ -438,6 +438,12 @@ export async function buildVideo(env: Env, kind: string, d: any, usePhoto: boole
     backdrop: await backdrop(env, seed, bg).catch((e) => { console.warn("backdrop failed:", String(e)); return undefined; }),
   });
   switch (kind) {
+    case "breakdown": {
+      const { breakdownVideo } = await import("./graphics/breakdown");
+      const { FV_LOGO_URI } = await import("./graphics/footvora");
+      const fv = seed.startsWith("tt2:");
+      return breakdownVideo(env, d, fv, async (m) => { const c = await crests(env, [m.home, m.away]); return { home: c[m.home.id], away: c[m.away.id] }; }, fv ? FV_LOGO_URI : logo);
+    }
     case "goal": {
       const m: Match = d.match, e: MatchEvent = d.event;
       const side = e.type === "own_goal" ? (e.team === "home" ? m.away : m.home) : e.team === "home" ? m.home : m.away;
@@ -572,6 +578,14 @@ export async function buildHtml(env: Env, kind: string, d: any, usePhoto: boolea
   const back = async (teams: string[], word?: string) => ({ variant: variantOf(seed), word,
     backdrop: await backdrop(env, seed, { teams }).catch(() => undefined) });
   switch (kind) {
+    case "breakdown": {
+      // Picture / cover: the last frame (the match numbers), without voice or character calls.
+      const B = await import("./graphics/breakdown");
+      const m: Match = d.match, events = B.breakdownEvents(m, d.goals);
+      const c = await crests(env, [m.home, m.away]);
+      const page = B.breakdownHtml({ match: m, events, hook: "", lines: [], outro: "", question: "Who was the man of the match?" }, { home: c[m.home.id], away: c[m.away.id] }, logo, {}, seed.startsWith("tt2:"));
+      return page.replace("</head>", "<style>*{animation-delay:-64.5s!important;animation-play-state:paused!important}</style></head>");
+    }
     case "goal": {
       const m: Match = d.match, e: MatchEvent = d.event;
       const a: Assets = { logo, crests: await crests(env, [m.home, m.away]) };

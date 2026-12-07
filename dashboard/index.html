@@ -719,14 +719,14 @@ function renderKeys() {
 const KIND_KU = { goal: "گۆڵ", fulltime: "کۆتایی یاری", lineups: "پێکهاتەی یاریزانان", preview: "پێشبینیی یاری", poll: "ڕاپرسی", potm: "باشترین یاریزانی یاری",
   news: "هەواڵ", fixtures: "یارییەکانی ئەمڕۆ", standings: "ڕیزبەندی", scorers: "گۆڵکەران", assists: "پاسی گۆڵ",
   results_roundup: "کۆکراوەی ئەنجامەکان (ڤیدیۆی درێژ)", news_roundup: "کۆکراوەی هەواڵەکان (ڤیدیۆی درێژ)", quiz: "کویز: یاریزانەکە کێیە؟",
-  compare: "بەراوردی یاریزانان", topic: "بابەتی ڕۆژ (شیکردنەوە + پرسیار)", bigmatch: "یاریی گەورەی ڕۆژ" };
-const ALL_KINDS = ["goal", "fulltime", "lineups", "preview", "poll", "potm", "news", "fixtures", "standings", "scorers", "assists", "results_roundup", "news_roundup", "quiz", "compare", "topic", "bigmatch"];
-const TT2_KINDS = ["compare", "topic", "results_roundup", "quiz"];
+  compare: "بەراوردی یاریزانان", topic: "بابەتی ڕۆژ (شیکردنەوە + پرسیار)", bigmatch: "یاریی گەورەی ڕۆژ", breakdown: "شیکردنەوەی یاری (ڤیدیۆی ٦٥ چرکە، دوای یارییە گەورەکان)" };
+const ALL_KINDS = ["goal", "fulltime", "lineups", "preview", "poll", "potm", "news", "fixtures", "standings", "scorers", "assists", "results_roundup", "news_roundup", "quiz", "compare", "topic", "bigmatch", "breakdown"];
+const TT2_KINDS = ["compare", "topic", "results_roundup", "quiz", "breakdown"];
 const PLAN_DEFAULT = {
   instagram: { kinds: ALL_KINDS.filter((k) => !["topic", "bigmatch"].includes(k)), reels: 3, posts: 5, stories: 10 },
   facebook: { kinds: ALL_KINDS.filter((k) => !["topic", "bigmatch"].includes(k)) },
-  tiktok: { kinds: ["goal", "fulltime", "results_roundup", "news_roundup", "compare"], perDay: 12 },
-  tiktok2: { kinds: [...TT2_KINDS], perDay: 4, hours: { compare: 14, topic: 18, results_roundup: 23, quiz: 1 } },
+  tiktok: { kinds: ["goal", "fulltime", "results_roundup", "news_roundup", "compare", "breakdown"], perDay: 12 },
+  tiktok2: { kinds: [...TT2_KINDS], perDay: 5, hours: { compare: 14, topic: 18, results_roundup: 23, quiz: 1 } },
 };
 const ACCOUNTS = [["instagram", "Yalla 90 · ئینستاگرام"], ["facebook", "Yalla 90 · فەیسبووک"], ["tiktok", "Yalla 90 · تیک تۆک"], ["tiktok2", "FOOTVORA · تیک تۆک"]];
 let acct = "instagram", planDraft = null;
@@ -739,7 +739,7 @@ function renderAccounts() {
   const s = current(), p = planDraft[acct], tt = acct === "tiktok" || acct === "tiktok2";
   const kinds = acct === "tiktok2" ? TT2_KINDS : ALL_KINDS;
   const hourOf = (k) => acct === "tiktok2" ? p.hours?.[k] ?? "" : { results_roundup: s.results_roundup_hour ?? 1, news_roundup: s.news_roundup_hour ?? 21, compare: s.compare_hour ?? 15, quiz: s.quiz_hour ?? 19 }[k];
-  const timed = (k) => acct === "tiktok2" || (acct === "tiktok" && ["results_roundup", "news_roundup", "compare", "quiz"].includes(k));
+  const timed = (k) => (acct === "tiktok2" && k !== "breakdown") || (acct === "tiktok" && ["results_roundup", "news_roundup", "compare", "quiz"].includes(k));
   $("#accounts").innerHTML = `
     <div><h2>ئەکاونت هەڵبژێرە</h2><div class="chips">${ACCOUNTS.map(([id, n]) => `<button class="${id === acct ? "pri" : ""}" data-acct="${id}">${n}</button>`).join(" ")}</div></div>
     <div><h2>جۆری پۆستەکان بۆ ${esc(ACCOUNTS.find(([id]) => id === acct)[1])}</h2>

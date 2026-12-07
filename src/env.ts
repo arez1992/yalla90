@@ -32,6 +32,7 @@ export interface Env {
   GOAL_SOURCE?: string;     // "clubs" (official accounts first) or "api" (API-Football first)
   NEWS_MINUTES?: string;    // check news sources every N minutes
   NEWS_PER_DAY?: string;    // news posts a local day at most (default 20)
+  BREAKDOWN_PER_DAY?: string; // match breakdown videos a day for Yalla 90 (default 2)
   BIGMATCH?: string;        // "off" stops the daily big match video (FOOTVORA)
   BIGMATCH_BEFORE?: string; // minutes before kick-off (default 240)
   POLLS_PER_DAY?: string;   // pre-match poll images a day (default 4)

@@ -19,7 +19,7 @@ export const esc = (s: unknown) => clean(s).replace(/[&<>"']/g, (c) => ({ "&": "
 const up = (s: string) => esc(String(s ?? "").toUpperCase());
 const d = (s: number) => `animation-delay:${s.toFixed(2)}s`;
 
-export interface VideoPage { html: string; seconds: number; fps?: number }
+export interface VideoPage { html: string; seconds: number; fps?: number; audio?: Buffer; final?: boolean } // final: own sound and brand, used as made
 
 const CSS = `*{box-sizing:border-box;margin:0}
 body{width:1080px;height:1920px;overflow:hidden;background:#0A0D0A;color:#fff;font-family:Barlow,sans-serif}

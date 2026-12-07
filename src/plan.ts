@@ -11,15 +11,15 @@ export type Plan = Record<Account, AccountPlan>;
 
 /** Every post kind the system makes. */
 export const ALL_KINDS = ["goal", "fulltime", "lineups", "preview", "poll", "potm", "news", "fixtures", "standings", "scorers", "assists",
-  "results_roundup", "news_roundup", "quiz", "compare", "topic", "bigmatch"];
+  "results_roundup", "news_roundup", "quiz", "compare", "topic", "bigmatch", "breakdown"];
 /** Kinds FOOTVORA can make itself (all over 1 minute). */
-export const TT2_KINDS = ["compare", "topic", "results_roundup", "quiz"];
+export const TT2_KINDS = ["compare", "topic", "results_roundup", "quiz", "breakdown"];
 
 export const DEFAULT_PLAN: Plan = {
   instagram: { kinds: ALL_KINDS.filter((k) => !["topic", "bigmatch"].includes(k)), reels: 3, posts: 5, stories: 10 },
   facebook: { kinds: ALL_KINDS.filter((k) => !["topic", "bigmatch"].includes(k)) },
-  tiktok: { kinds: ["goal", "fulltime", "results_roundup", "news_roundup", "compare"], perDay: 12 },
-  tiktok2: { kinds: [...TT2_KINDS], perDay: 4, hours: { compare: 14, topic: 18, results_roundup: 23, quiz: 1 } },
+  tiktok: { kinds: ["goal", "fulltime", "results_roundup", "news_roundup", "compare", "breakdown"], perDay: 12 },
+  tiktok2: { kinds: [...TT2_KINDS], perDay: 5, hours: { compare: 14, topic: 18, results_roundup: 23, quiz: 1 } },
 };
 
 let cache: { raw: string; plan: Plan } | null = null;

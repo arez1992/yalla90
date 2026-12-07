@@ -1,0 +1,26 @@
+// After a big match ends: the 65-second "match breakdown" video (graphics/breakdown.ts) for the accounts that take it
+// on the dashboard (Accounts): Yalla 90 (TikTok, Instagram reel, Facebook) and FOOTVORA (its own design).
+import type { Env } from "../env";
+import type { Match, MatchEvent } from "../types";
+import { enqueue } from "../queue";
+import { matchRank } from "../clubs-rank";
+import { takes } from "../plan";
+import { dayStart } from "../day";
+import { pausedUntil } from "../publish/tiktok-guard";
+
+export async function queueBreakdown(env: Env, m: Match, goals: MatchEvent[]) {
+  if (matchRank(env, m) < 20 || !goals.some((g) => g.type !== "red_card")) return;
+  const count = async (like: string) => Number((await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE ? AND created_at > ?").bind(like, dayStart(env)).first<{ n: number }>())?.n ?? 0);
+  const context = `MATCH BREAKDOWN (65-second animated video of every goal): ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name} (${m.leagueName}). `
+    + `Goals: ${goals.filter((g) => g.type !== "red_card").map((g) => `${g.minute}' ${g.player?.name}`).join(", ")}. Ask fans who the man of the match was.`
+    + `\n(Image check: the image is only the cover of a long video with the match numbers. Do not reject it for things that are not on it.)`;
+  const data = { match: { ...m }, goals };
+  // Yalla 90: at most BREAKDOWN_PER_DAY a day (default 2), 15 minutes after the full-time post.
+  if ((["instagram", "facebook", "tiktok"] as const).some((a) => takes(env, a, "breakdown")) && (await count("breakdown:%")) < (Number(env.BREAKDOWN_PER_DAY) || 2)) {
+    await enqueue(env, "breakdown", `breakdown:${m.id}`, data, context, new Date(Date.now() + 15 * 60e3));
+  }
+  // FOOTVORA: one a day (its fixed daily videos keep their places), not while it is paused.
+  if (takes(env, "tiktok2", "breakdown") && !(await pausedUntil(env, "tt2")) && (await count("tt2:breakdown:%")) < 1) {
+    await enqueue(env, "breakdown", `tt2:breakdown:${m.id}`, data, context + "\n(Second TikTok account: write a fresh caption.)", new Date(Date.now() + 45 * 60e3));
+  }
+}

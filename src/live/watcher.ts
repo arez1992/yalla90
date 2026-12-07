@@ -8,6 +8,7 @@ import { getState, setState } from "../state";
 import type { Match, MatchEvent } from "../types";
 import { liveMatches, matchById, matchEvents, QuotaError, quotaUsedUp, requestsLeft } from "../sources/football";
 import { enqueue } from "../queue";
+import { queueBreakdown } from "./breakdown";
 import { clubFallback } from "./fallback";
 
 const iso = (msFromNow: number) => new Date(Date.now() + msFromNow).toISOString();
@@ -88,6 +89,7 @@ async function watchApiFootball(env: Env) {
       if (scoreChanged) await postNewGoals(env, m, goals, already);
       if (justFinished && linked?.status !== "finished") {
         await enqueue(env, "fulltime", `fulltime:${linked?.id ?? m.id}`, { match: m, goals }, describeFulltime(m, goals));
+        await queueBreakdown(env, m, goals).catch((e) => console.warn("match breakdown:", String(e).slice(0, 200)));
       }
       if (justFinished && goals.length < m.homeGoals + m.awayGoals) stored = { home: m.homeGoals, away: m.awayGoals };
     }

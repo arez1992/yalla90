@@ -8,7 +8,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Env } from "../env";
-import type { Match } from "../types";
+import type { Match, MatchEvent } from "../types";
 import { FFMPEG } from "./video";
 import { musicWav, hashSeed } from "./music";
 import { voiceOver } from "./goal3d";
@@ -23,10 +23,17 @@ export const breakdownSeconds = () => 65;
 const esc = (s: string) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const up = (s: string) => esc(s).toUpperCase();
 
-/** Goals and cards from API-Football's raw events. */
-export function breakdownEvents(m: Match): BdEvent[] {
+/** Goals (from the full-time post's goal list when given) and cards (API-Football's raw events, when there). */
+export function breakdownEvents(m: Match, goals?: MatchEvent[]): BdEvent[] {
   const out: BdEvent[] = [];
+  const fromList = Boolean(goals?.length);
+  for (const g of goals ?? []) {
+    if (g.type === "red_card") { out.push({ minute: g.minute, kind: "red", side: g.team, player: g.player?.name ?? "" }); continue; }
+    out.push({ minute: g.minute, kind: g.type === "own_goal" ? "own_goal" : g.type === "penalty" ? "penalty" : "goal", side: g.type === "own_goal" ? (g.team === "home" ? "away" : "home") : g.team, player: g.player?.name ?? "", assist: g.assist?.name || undefined });
+  }
   for (const e of (m.rawEvents ?? []) as any[]) {
+    if (fromList && e.type === "Goal") continue;
+    if (fromList && e.type === "Card" && /red/i.test(e.detail ?? "") && out.some((x) => x.kind === "red" && x.player === e.player?.name)) continue;
     const side = String(e.team?.id) === String(m.home.id) ? "home" : "away";
     const min = Number(e.time?.elapsed ?? 0) + Number(e.time?.extra ?? 0);
     if (e.type === "Goal" && !/missed/i.test(e.detail ?? "")) {
@@ -65,6 +72,15 @@ export async function breakdownScript(env: Env, m: Match, events: BdEvent[]): Pr
 /** A generic cartoon footballer celebrating, made by OpenAI (gpt-image) or else Gemini, in a plain kit colour:
  * never a real player's likeness, no crest, no sponsor, no number. PNG data URI, or undefined (then the SVG cartoon). */
 export async function celebrationCharacter(env: Env, colour: string, label: string): Promise<string | undefined> {
+  // Made once per kit colour and kept (files table), so each video costs no image call.
+  const key = `char/${colour.replace("#", "")}.png`;
+  const kept = await env.MEDIA.get(key).catch(() => null);
+  if (kept) return `data:image/png;base64,${kept.body.toString("base64")}`;
+  const made = await makeCharacter(env, colour, label);
+  if (made) await env.MEDIA.put(key, Buffer.from(made.split(",")[1], "base64"), { httpMetadata: { contentType: "image/png" } }).catch(() => {});
+  return made;
+}
+async function makeCharacter(env: Env, colour: string, label: string): Promise<string | undefined> {
   const prompt = `A single generic cartoon football (soccer) player celebrating a goal with both arms raised, joyful, full body, stylised 3D animated-movie look, plain ${label} (${colour}) shirt and white shorts, no logos, no crest, no sponsor, no number, no text, not resembling any real person, transparent background, centred.`;
   if (process.env.OPENAI_API_KEY) {
     // Newest model first; a model without transparent backgrounds gets our own dark background instead.
@@ -100,7 +116,16 @@ const toon = (kit: string) => `<svg viewBox="0 0 120 170" width="210" height="30
 <path d="M30 62h60l-6 52H36z" fill="${kit}"/><path class="arm l" d="M32 66L8 20" stroke-width="12" stroke="${kit}"/><path class="arm r" d="M88 66l24-46" stroke-width="12" stroke="${kit}"/>
 <path d="M40 114l-6 46M80 114l6 46" stroke-width="12" stroke="#f1f1f1"/></g><circle cx="52" cy="28" r="3" fill="#05100a"/><circle cx="68" cy="28" r="3" fill="#05100a"/><path d="M48 38q12 12 24 0" fill="#05100a"/></svg>`;
 
-export function breakdownHtml(b: Breakdown, crests: { home?: string; away?: string }, logo?: string, chars: { home?: string; away?: string } = {}): string {
+export function breakdownHtml(b: Breakdown, crests: { home?: string; away?: string }, logo?: string, chars: { home?: string; away?: string } = {}, fv = false): string {
+  return fv ? footvoraStyle(breakdownPage(b, crests, logo, chars, "FOOT <b>VORA</b>")) : breakdownPage(b, crests, logo, chars, "YALLA <b>90</b>");
+}
+/** FOOTVORA's own look: red accent, near-black background, square red tag (its brand, not Yalla 90's green). */
+function footvoraStyle(html: string): string {
+  return html.replace(/#7ce21a/gi, "#e3141c").replace(/124,226,26/g, "227,20,28").replace(/#05100a/gi, "#0b0b0d").replace(/#0f3a22/gi, "#2a0b0d").replace(/#b8d8c4/gi, "#d9d9d9")
+    .replace(".tag{display:inline-block;background:#e3141c;color:#0b0b0d;", ".tag{display:inline-block;background:#e3141c;color:#fff;border-radius:0!important;transform:skewX(-8deg);")
+    .replace(/#1c7a3c/g, "#2b2b30").replace(/#1a6f37/g, "#26262a");
+}
+function breakdownPage(b: Breakdown, crests: { home?: string; away?: string }, logo: string | undefined, chars: { home?: string; away?: string }, brand: string): string {
   const T = breakdownSeconds(), m = b.match;
   const goals = b.events.filter((e) => e.kind !== "red" && e.kind !== "yellow");
   const per = (T - HOOK - OUTRO) / Math.max(1, goals.length);
@@ -173,7 +198,7 @@ export function breakdownHtml(b: Breakdown, crests: { home?: string; away?: stri
 .ask{margin-top:50px;font-size:62px;line-height:1.15}.ask b{color:#7ce21a}
 .note{position:absolute;bottom:70px;left:0;right:0;text-align:center;font:600 24px Arial,sans-serif;color:rgba(255,255,255,.55);z-index:6}
 ${css}</style></head><body><div class="bg"></div>
-<div class="brand">${logo ? `<img src="${logo}">` : ""}YALLA <b>90</b></div>
+<div class="brand">${logo ? `<img src="${logo}">` : ""}${brand}</div>
 <div class="head"><div class="tag">MATCH BREAKDOWN</div>
 <div class="score">${crest(crests.home)}<span>${up(m.home.short || m.home.name)}</span><span class="board"><span class="sb sb0z">0 – 0</span>${ticks}</span><span>${up(m.away.short || m.away.name)}</span>${crest(crests.away)}</div>
 <div class="min">${up(m.leagueName ?? "")}${m.round ? " · " + up(m.round) : ""}</div></div>
@@ -242,4 +267,14 @@ export async function breakdownAudio(b: Breakdown, seed: string): Promise<Buffer
       "-map", "[out]", "-ar", "48000", "-ac", "2", "-t", String(T), join(dir, "mix.wav")]);
     return await readFile(join(dir, "mix.wav"));
   } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+/** Everything the video needs, from a full-time post's data ({ match, goals }). */
+export async function breakdownVideo(env: Env, d: { match: Match; goals?: MatchEvent[] }, fv: boolean, crestOf: (m: Match) => Promise<{ home?: string; away?: string }>, logo: string):
+  Promise<{ html: string; seconds: number; audio: Buffer; final: true }> {
+  const m = d.match, events = breakdownEvents(m, d.goals);
+  if (!events.some((e) => e.kind !== "red" && e.kind !== "yellow")) throw new Error("breakdown: no goals");
+  const b: Breakdown = { match: m, events, ...(await breakdownScript(env, m, events)) };
+  const [ch, ca] = await Promise.all([celebrationCharacter(env, KIT.home, "red"), celebrationCharacter(env, KIT.away, "green")]);
+  return { html: breakdownHtml(b, await crestOf(m), logo, { home: ch, away: ca }, fv), seconds: breakdownSeconds(), audio: await breakdownAudio(b, `${m.id}${fv ? ":fv" : ""}`), final: true };
 }
