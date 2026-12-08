@@ -56,6 +56,9 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           MIN_PHOTO_WIDTH: ${{ vars.MIN_PHOTO_WIDTH }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          # Narrated long videos (voice-over): "off" goes back to the old videos; the voice can be changed.
+          NARRATED_VIDEOS: ${{ vars.NARRATED_VIDEOS }}
+          OPENAI_NARRATOR_VOICE: ${{ vars.OPENAI_NARRATOR_VOICE }}
           CHROME_PATH: /usr/bin/google-chrome
 
       # If the run itself crashed, tell the owner on Telegram (when set up).
