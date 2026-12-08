@@ -13,7 +13,8 @@ export async function queueBreakdown(env: Env, m: Match, goals: MatchEvent[]) {
   if (!goals.some((g) => g.type !== "red_card")) return;
   // State "breakdown_all_days": local dates (YYYY-MM-DD, comma-separated) when every finished match gets a breakdown,
   // big or not (owner, 7 Dec: "tonight has no big match, but post them anyway").
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE || "Asia/Baghdad" }).format(new Date());
+  // By the match's kick-off day, so a match that ends after local midnight still counts (7 Dec: two were missed).
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE || "Asia/Baghdad" }).format(new Date(m.kickoff || Date.now()));
   const allToday = String((await getState(env, "breakdown_all_days").catch(() => null)) ?? "").split(",").map((x) => x.trim()).includes(today);
   if (!allToday && matchRank(env, m) < 20) return;
   const count = async (like: string) => Number((await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE ? AND created_at > ?").bind(like, dayStart(env)).first<{ n: number }>())?.n ?? 0);
