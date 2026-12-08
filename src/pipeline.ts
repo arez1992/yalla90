@@ -57,7 +57,7 @@ async function publishReady(env: Env) {
         if (!v) throw new Error("video no longer stored");
         const caption = englishCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
         if (Date.now() - Date.parse(p.created_at) > 8 * 3600e3) { await setStatus(env, p.id, "stopped", { error: "second TikTok: too old" }); continue; }
-        const gate = await tt2Gate(env, null);
+        const gate = await tt2Gate(env, null, p.data);
         if (gate === "later") { await setStatus(env, p.id, "ready"); continue; }
         if (gate !== "ok") { await setStatus(env, p.id, "stopped", { error: `second TikTok: ${gate}` }); continue; }
         const results = await publishTikTok2(env, v.body, caption);
@@ -99,7 +99,7 @@ async function processPost(env: Env, p: PostRow) {
   // Second TikTok account: 20 minutes between its posts; try again a little later.
   if (tt2 && !takes(env, "tiktok2", p.kind)) { await setStatus(env, p.id, "stopped", { error: "FOOTVORA: this kind is not chosen for FOOTVORA (dashboard, Accounts)" }); return; }
   if (tt2) {
-    const gate = await tt2Gate(env, p.publish_at);
+    const gate = await tt2Gate(env, p.publish_at, p.data);
     if (gate === "later") { await env.DB.prepare("UPDATE posts SET publish_at = now() + interval '10 minutes' WHERE id = ? AND status = 'queued'").bind(p.id).run(); return; }
     if (gate !== "ok") { await setStatus(env, p.id, "stopped", { error: `second TikTok: ${gate}` }); return; }
   }
@@ -193,7 +193,7 @@ async function processPost(env: Env, p: PostRow) {
       if (cur?.status !== "ready") return;
       if (tt2) {
         if (!video) { await setStatus(env, p.id, "failed", { error: "second TikTok account needs the video, and the video failed" }); return; }
-        if ((await tt2Gate(env, p.publish_at)) !== "ok") { await setStatus(env, p.id, "ready", { error: "waiting for the second TikTok's limits" }); return; }
+        if ((await tt2Gate(env, p.publish_at, p.data)) !== "ok") { await setStatus(env, p.id, "ready", { error: "waiting for the second TikTok's limits" }); return; }
         const results = await publishTikTok2(env, video, englishCaption(cap));
         const ok = results.some((r) => r.ok);
         if (ok) await recordSent(env, "tt2", p.id, results[0].id ?? "");
@@ -786,9 +786,12 @@ async function tt2Theme(env: Env): Promise<unknown> {
 }
 
 /** "ok", "later" (spacing), or why the post must not go to the second TikTok at all. */
-async function tt2Gate(env: Env, publishAt: string | null | undefined): Promise<string> {
+async function tt2Gate(env: Env, publishAt: string | null | undefined, data?: string | null): Promise<string> {
   if (!env.TIKTOK2_CHANNEL || env.TIKTOK2_CHANNEL === "off") return "switched off";
-  if (await pausedUntil(env, "tt2")) return "paused (TikTok refused posts)";
+  // A one-off the owner asked for (e.g. 8 Dec: 3 Champions League results) goes out even while FOOTVORA is paused.
+  let extra = false;
+  try { extra = Boolean(JSON.parse(data ?? "{}")?.tt2Extra); } catch { /* not JSON */ }
+  if (!extra && (await pausedUntil(env, "tt2"))) return "paused (TikTok refused posts)";
   if (publishAt && Date.now() - Date.parse(publishAt) > 3 * 3600e3) return "too old";
   const u = await usage(env, "tt2");
   if (u.n >= dailyCap(env, "tt2")) return "daily limit reached";

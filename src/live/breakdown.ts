@@ -16,12 +16,20 @@ export async function queueBreakdown(env: Env, m: Match, goals: MatchEvent[]) {
   // By the match's kick-off day, so a match that ends after local midnight still counts (7 Dec: two were missed).
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: env.TIMEZONE || "Asia/Baghdad" }).format(new Date(m.kickoff || Date.now()));
   const allToday = String((await getState(env, "breakdown_all_days").catch(() => null)) ?? "").split(",").map((x) => x.trim()).includes(today);
-  if (!allToday && matchRank(env, m) < 20) return;
+  const big = allToday || matchRank(env, m) >= 20;
   const count = async (like: string) => Number((await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE ? AND created_at > ?").bind(like, dayStart(env)).first<{ n: number }>())?.n ?? 0);
   const context = `MATCH BREAKDOWN (65-second animated video of every goal): ${m.home.name} ${m.homeGoals}-${m.awayGoals} ${m.away.name} (${m.leagueName}). `
     + `Goals: ${goals.filter((g) => g.type !== "red_card").map((g) => `${g.minute}' ${g.player?.name}`).join(", ")}. Ask fans who the man of the match was.`
     + `\n(Image check: the image is only the cover of a long video with the match numbers. Do not reject it for things that are not on it.)`;
   const data = { match: { ...m }, goals };
+  // One-off FOOTVORA nights (state "tt2_breakdown_extra" = "YYYY-MM-DD|league id|how many", owner 8 Dec: "3 Champions
+  // League results on FOOTVORA tonight"): those matches go to FOOTVORA even while it is paused or the match is not big.
+  const [xDay, xLeague, xMax] = String((await getState(env, "tt2_breakdown_extra").catch(() => null)) ?? "").split("|");
+  if (xDay === today && String(m.league) === xLeague) {
+    const n = Number((await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE 'tt2:breakdown:%' AND data LIKE '%\"tt2Extra\":true%' AND created_at > now() - interval '14 hours'").first<{ n: number }>())?.n ?? 0);
+    if (n < (Number(xMax) || 3)) await enqueue(env, "breakdown", `tt2:breakdown:${m.id}`, { ...data, tt2Extra: true }, context + "\n(Second TikTok account: write a fresh caption.)", new Date(Date.now() + 45 * 60e3));
+  }
+  if (!big) return;
   // Yalla 90: at most BREAKDOWN_PER_DAY a day (default 2), 15 minutes after the full-time post.
   let yalla = false;
   if ((["instagram", "facebook", "tiktok"] as const).some((a) => takes(env, a, "breakdown")) && (await count("breakdown:%")) < Math.max(Number(env.BREAKDOWN_PER_DAY) || 2, allToday ? 6 : 0)) {
