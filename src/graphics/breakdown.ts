@@ -44,7 +44,7 @@ export function breakdownEvents(m: Match, goals?: MatchEvent[]): BdEvent[] {
   const fromList = Boolean(goals?.length);
   for (const g of goals ?? []) {
     if (g.type === "red_card") { out.push({ minute: g.minute, kind: "red", side: g.team, player: g.player?.name ?? "" }); continue; }
-    out.push({ minute: g.minute, kind: g.type === "own_goal" ? "own_goal" : g.type === "penalty" ? "penalty" : "goal", side: g.type === "own_goal" ? (g.team === "home" ? "away" : "home") : g.team, player: g.player?.name ?? "", assist: g.assist?.name || undefined });
+    out.push({ minute: g.minute, kind: g.type === "own_goal" ? "own_goal" : g.type === "penalty" ? "penalty" : "goal", side: g.team, player: g.player?.name ?? "", assist: g.assist?.name || undefined });
   }
   for (const e of (m.rawEvents ?? []) as any[]) {
     if (fromList && e.type === "Goal") continue;
@@ -53,10 +53,18 @@ export function breakdownEvents(m: Match, goals?: MatchEvent[]): BdEvent[] {
     const min = Number(e.time?.elapsed ?? 0) + Number(e.time?.extra ?? 0);
     if (e.type === "Goal" && !/missed/i.test(e.detail ?? "")) {
       const og = /own/i.test(e.detail ?? "");
-      out.push({ minute: min, kind: og ? "own_goal" : /penalty/i.test(e.detail ?? "") ? "penalty" : "goal", side: og ? (side === "home" ? "away" : "home") : side, player: e.player?.name ?? "", assist: og ? undefined : e.assist?.name || undefined });
+      out.push({ minute: min, kind: og ? "own_goal" : /penalty/i.test(e.detail ?? "") ? "penalty" : "goal", side, player: e.player?.name ?? "", assist: og ? undefined : e.assist?.name || undefined });
     } else if (e.type === "Card" && /red/i.test(e.detail ?? "")) out.push({ minute: min, kind: "red", side, player: e.player?.name ?? "" });
     else if (e.type === "Card" && /yellow/i.test(e.detail ?? "")) out.push({ minute: min, kind: "yellow", side, player: e.player?.name ?? "" });
   }
+  // API-Football gives an own goal under the team that benefits. If the sides still do not add up to the final score,
+  // the source gave the scorer's team instead: flip the own goals (8 Dec: Sevilla 6-1 Malaga came out as 7-0).
+  const score = (flip: boolean) => {
+    let h = 0, a = 0;
+    for (const e of out) if (e.kind === "goal" || e.kind === "penalty" || e.kind === "own_goal") ((e.kind === "own_goal" && flip) ? e.side !== "home" : e.side === "home") ? h++ : a++;
+    return h === m.homeGoals && a === m.awayGoals;
+  };
+  if (!score(false) && score(true)) for (const e of out) if (e.kind === "own_goal") e.side = e.side === "home" ? "away" : "home";
   return out.sort((a, b) => a.minute - b.minute);
 }
 
