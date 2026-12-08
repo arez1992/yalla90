@@ -28,7 +28,10 @@ import { enqueue } from "./queue";
 import { takes, accountPlan } from "./plan";
 import { dailyCap, pausedUntil, recordSent, usage } from "./publish/tiktok-guard";
 import type { PostKind } from "./types";
-import { tierOf } from "./graphics/brand";
+import { sourceLabel, tierOf } from "./graphics/brand";
+import { narratedVideo } from "./graphics/narrated";
+import { compareNarrated, newsNarrated, resultsNarrated, type NarratedMatch } from "./graphics/narrated-kinds";
+import { compareCategories } from "./graphics/players";
 
 interface PostRow { id: number; key: string; kind: string; data: string; context: string; attempts: number; template_id: number | null; publish_at?: string; created_at?: string }
 
@@ -445,6 +448,16 @@ export async function buildVideo(env: Env, kind: string, d: any, usePhoto: boole
     logo, crests: await crests(env, crestTeams), variant: variantOf(seed), word,
     backdrop: await backdrop(env, seed, bg).catch((e) => { console.warn("backdrop failed:", String(e)); return undefined; }),
   });
+  // Yalla 90's long videos are narrated (voice-over, captions in time with it, moving visuals): TikTok's Creator
+  // Rewards refused "slides" (owner approved the new format, 8 Dec). FOOTVORA keeps its own videos. If the voice
+  // cannot be made (after its own retries), the video is made the old way so the post still goes out, and the owner
+  // is told.
+  if (NARRATED.has(kind) && !seed.startsWith("tt2:") && process.env.NARRATED_VIDEOS !== "off") {
+    try { return await narratedFor(env, kind, d, seed, logo); } catch (e) {
+      console.warn(`narrated ${kind} failed, old video instead:`, String(e).slice(0, 300));
+      await alert(env, `narrated:${kind}`, `The ${kind.replace("_", " ")} video was made without the voice-over today (${String(e).slice(0, 160)}). It was still posted.`, 12).catch(() => {});
+    }
+  }
   switch (kind) {
     case "breakdown": {
       const { breakdownVideo } = await import("./graphics/breakdown");
@@ -572,6 +585,39 @@ export async function buildVideo(env: Env, kind: string, d: any, usePhoto: boole
     default:
       throw new Error(`no video for ${kind}`);
   }
+}
+
+const NARRATED = new Set(["results_roundup", "news_roundup", "compare"]);
+const dateLabel = (env: Env, day: string) => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(day + "T12:00:00Z"));
+
+async function narratedFor(env: Env, kind: string, d: any, seed: string, logo: string): Promise<VideoPage> {
+  switch (kind) {
+    case "results_roundup": {
+      const items: NarratedMatch[] = (d.items as RoundupMatch[]).map((x) => ({ match: x.match, goals: x.goals ?? [] }));
+      // Match numbers (possession, shots, xG) for the 4 told in detail: 1 API-Football request each, when there is quota.
+      for (const it of items.slice(0, 4)) {
+        if (await quotaUsedUp(env)) break;
+        const id = await apiFootballId(env, it.match).catch(() => null);
+        if (id) it.stats = await matchStats(env, id).catch(() => null);
+      }
+      const c = await crests(env, items.flatMap((x) => [x.match.home, x.match.away]));
+      return narratedVideo(await resultsNarrated(env, items, c, dateLabel(env, d.date)), logo, seed);
+    }
+    case "news_roundup": {
+      const stories = [];
+      for (const [i, s] of (d.stories as any[]).slice(0, 4).entries()) {
+        const photo = await backdrop(env, `${seed}:${i}`, { player: s.player ? { name: s.player } : undefined, playerTeam: s.club ?? "", teams: s.club ? [s.club] : [], alwaysPlayer: true }).catch(() => undefined);
+        stories.push({ headline: s.headline, summary: s.summary, source: s.source, photo });
+      }
+      return narratedVideo(await newsNarrated(env, stories, dateLabel(env, d.date), sourceLabel), logo, seed);
+    }
+    case "compare": {
+      const c: CompareData = d;
+      const photos = [await playerPhotoCredit(env, c.a.player, c.a.team.name), await playerPhotoCredit(env, c.b.player, c.b.team.name)];
+      return narratedVideo(await compareNarrated(env, { a: c.a, b: c.b, photos, crests: await crests(env, [c.a.team, c.b.team]), cats: compareCategories(c) }), logo, seed);
+    }
+  }
+  throw new Error(`no narrated video for ${kind}`);
 }
 
 export async function crests(env: Env, teams: Team[]) {

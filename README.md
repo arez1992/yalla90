@@ -48,7 +48,7 @@ src/pipeline.ts         render -> check -> captions -> publish
 src/sources/            API-Football, RSS, official club Instagram accounts
 src/publish/            Facebook + Instagram (Graph API), TikTok (Buffer)
 src/ai/                 Gemini: writer (captions, news) and designer (image check)
-src/graphics/           templates, image library, renderer
+src/graphics/           templates, image library, renderer; narrated.ts + narrated-kinds.ts: the voiced long videos (results roundup, news roundup, player comparison)
 src/platform/           Postgres (Neon) and file storage in Postgres
 src/server.ts           optional local dashboard (npm run dashboard)
 ```

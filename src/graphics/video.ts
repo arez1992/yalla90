@@ -165,7 +165,7 @@ export const HOOK_JS = `(function(){
 })()`;
 
 /**
- * Records the page as an MP4. `skip` starts the animation timeline later (so the first frame already shows the
+ * Records the page as an MP4. A page with its own clock (window.render(t), the narrated videos) is drawn by it for each frame. `skip` starts the animation timeline later (so the first frame already shows the
  * main thing: the hook), and `music` is a WAV file used as the sound track (silent without it).
  */
 export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 30, width = 1080, height = 1920, opts: { skip?: number; music?: Buffer } = {}): Promise<Buffer> {
@@ -200,7 +200,7 @@ export async function recordVideo(html: string, seconds = VIDEO_SECONDS, fps = 3
     ff.stdin.on("error", (e) => { failed = failed ?? e; });
     for (let f = 0; f < seconds * fps; f++) {
       const t = ((opts.skip ?? 0) + f / fps) * 1000;
-      await page.evaluate((ms) => { for (const an of document.getAnimations()) { an.pause(); an.currentTime = ms; } }, t);
+      await page.evaluate((ms) => { const r = (window as any).render; if (typeof r === "function") r(ms / 1000); for (const an of document.getAnimations()) { an.pause(); an.currentTime = ms; } }, t);
       if (failed) break;
       const jpg = await page.screenshot({ type: "jpeg", quality: 95 });
       if (!ff.stdin.write(jpg)) await new Promise((r) => ff.stdin.once("drain", r));
