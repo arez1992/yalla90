@@ -80,9 +80,9 @@ async function publishReady(env: Env) {
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await tiktokLater(env, p, results);
-      await missedLater(env, p, results, igWas).catch((e) => console.warn("missed platform later:", String(e)));
+      const later = await missedLater(env, p, results, igWas).catch((e) => { console.warn("missed platform later:", String(e)); return false; });
       await igBlocked(env, results);
-      await setStatus(env, p.id, ok ? "published" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : results.length ? "all platforms failed" : "daily limits reached on every platform" });
+      await setStatus(env, p.id, ok ? "published" : later ? "stopped" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : later ? LATER : results.length ? "all platforms failed" : "daily limits reached on every platform" });
       if (ok) await dropVideo(env, p.id, p.video_key);
       if (ok) await copyToTikTok2(env, p, results);
     } catch (e) {
@@ -114,6 +114,13 @@ async function processPost(env: Env, p: PostRow) {
       const s = await igState(env, p.kind, copy);
       if (s === "wait") { await env.DB.prepare("UPDATE posts SET publish_at = now() + interval '8 minutes' WHERE id = ? AND status = 'queued'").bind(p.id).run(); return; }
       if (s === "cap") { await setStatus(env, p.id, "stopped", { error: "late copy: Instagram's daily number is used" }); return; }
+    }
+    // A long video for Facebook while Facebook's video pause is on: wait for the end of the pause (it would only fail).
+    const fbUntil = Date.parse((await getState(env, "fb_video_paused_until")) ?? "") || 0;
+    if (copy.only[0] === "facebook" && videoOnly(p.kind, copy) && fbUntil > Date.now()) {
+      if (fbUntil - Date.parse(p.created_at ?? "") > 8 * 3600e3) { await setStatus(env, p.id, "stopped", { error: "late copy: Facebook's video pause lasts longer than the video stays fresh" }); return; }
+      await env.DB.prepare("UPDATE posts SET publish_at = ? WHERE id = ? AND status = 'queued'").bind(new Date(fbUntil + 5 * 60e3).toISOString(), p.id).run();
+      return;
     }
   }
   // Claim it so a parallel run cannot take the same post.
@@ -210,7 +217,7 @@ async function processPost(env: Env, p: PostRow) {
       const ok = results.some((r) => r.ok);
       await recordMain(env, p.id, results);
       await tiktokLater(env, p, results);
-      await missedLater(env, p, results, igWas).catch((e) => console.warn("missed platform later:", String(e)));
+      const later = await missedLater(env, p, results, igWas).catch((e) => { console.warn("missed platform later:", String(e)); return false; });
       await igBlocked(env, results);
       if (!ok && copy && p.attempts + 1 < 3 && results.some((r) => /request limit|too many|temporar|timeout|processing/i.test(r.error ?? ""))) {
         // A late copy that hit a passing limit again: another go in an hour (stopped by the freshness check when too old).
@@ -218,7 +225,7 @@ async function processPost(env: Env, p: PostRow) {
         await env.DB.prepare("UPDATE posts SET publish_at = now() + interval '60 minutes' WHERE id = ?").bind(p.id).run();
         return;
       }
-      await setStatus(env, p.id, ok ? "published" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : results.length ? "all platforms failed" : "daily limits reached on every platform" });
+      await setStatus(env, p.id, ok ? "published" : later ? "stopped" : results.length ? "failed" : "stopped", { results: JSON.stringify(results), error: ok ? null : later ? LATER : results.length ? "all platforms failed" : "daily limits reached on every platform" });
       if (ok) await dropVideo(env, p.id, videoKey);
       if (ok) await copyToTikTok2(env, p, results);
     }
@@ -388,23 +395,32 @@ export function stillFresh(kind: string, data: any, createdAt: string | Date): b
  * Facebook gets a copy for just that platform, sent later while it is still fresh (checked again before sending).
  * A platform left out because its daily number was used is not copied.
  */
-export async function missedLater(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string; ok: boolean }[], igWas: "ok" | "wait" | "cap") {
+/** Returns true when a copy for later was queued (the post is then not a failure yet). */
+export async function missedLater(env: Env, p: { key: string; kind: string; data: string; context: string }, results: { platform: string; ok: boolean }[], igWas: "ok" | "wait" | "cap"): Promise<boolean> {
   const data = JSON.parse(p.data);
-  if (data.only || p.key.startsWith("tt2:") || p.kind === "goal") return;
+  if (data.only || p.key.startsWith("tt2:") || p.kind === "goal") return false;
+  let queued = false;
   const ig = results.find((r) => r.platform === "instagram");
   const until = Date.parse((await getState(env, "ig_paused_until")) ?? "") || 0;
   if (until < Date.now() + 2 * 3600e3 && ((ig && !ig.ok) || (!ig && igWas === "wait"))) {
     await enqueue(env, p.kind as PostKind, `${p.key}:ig`, { ...data, only: ["instagram"] }, p.context, new Date(Math.max(Date.now() + 15 * 60e3, until + 2 * 60e3)));
+    queued = true;
   }
-  // A breakdown that missed Facebook only because of the Facebook video pause goes there when the pause ends (within 4 hours).
+  // A long video (never sent as a picture) that missed Facebook only because of the Facebook video pause goes there
+  // when the pause ends, while it is still fresh (6 hours). 7 Dec: the news roundup tried again 20 minutes later,
+  // inside the 12-hour pause, and failed twice.
   const fbVideoUntil = Date.parse((await getState(env, "fb_video_paused_until")) ?? "") || 0;
-  if (p.kind === "breakdown" && !results.some((r) => r.platform === "facebook" && r.ok) && takes(env, "facebook", p.kind)
-    && fbVideoUntil > Date.now() && fbVideoUntil < Date.now() + 4 * 3600e3)
-    await enqueue(env, p.kind as PostKind, `${p.key}:fb`, { ...data, only: ["facebook"] }, p.context,
-      // 20 minutes between them, so Facebook does not limit the videos again.
-      new Date(fbVideoUntil + 5 * 60e3 + 20 * 60e3 * Number((await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE kind = 'breakdown' AND key LIKE '%:fb' AND publish_at > ?").bind(new Date(fbVideoUntil).toISOString()).first<{ n: number }>())?.n ?? 0)));
-  else if (results.some((r) => r.platform === "facebook" && !r.ok))
+  if (videoOnly(p.kind, data) && !results.some((r) => r.platform === "facebook" && r.ok) && takes(env, "facebook", p.kind)
+    && fbVideoUntil > Date.now() && fbVideoUntil < Date.now() + 6 * 3600e3) {
+    // 20 minutes between them, so Facebook does not limit the videos again.
+    const waiting = Number((await env.DB.prepare("SELECT COUNT(*)::int AS n FROM posts WHERE key LIKE '%:fb' AND status = 'queued' AND publish_at > ?").bind(new Date(fbVideoUntil).toISOString()).first<{ n: number }>())?.n ?? 0);
+    await enqueue(env, p.kind as PostKind, `${p.key}:fb`, { ...data, only: ["facebook"] }, p.context, new Date(fbVideoUntil + 5 * 60e3 + 20 * 60e3 * waiting));
+    queued = true;
+  } else if (results.some((r) => r.platform === "facebook" && !r.ok) && !(videoOnly(p.kind, data) && fbVideoUntil > Date.now())) {
     await enqueue(env, p.kind as PostKind, `${p.key}:fb`, { ...data, only: ["facebook"] }, p.context, new Date(Date.now() + 20 * 60e3));
+    queued = true;
+  }
+  return queued;
 }
 const FB_ALWAYS = new Set([...LONG_KINDS, "quiz", "compare", "fixtures"]);
 const fbCount = (env: Env, kind: string, like: string) => env.DB.prepare(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE kind = ?)::int AS k FROM posts WHERE updated_at > ? AND results LIKE '${like}'`).bind(kind, dayStart(env)).first<{ n: number; k: number }>();
@@ -587,6 +603,7 @@ export async function buildVideo(env: Env, kind: string, d: any, usePhoto: boole
   }
 }
 
+const LATER = "no platform could take it now (paused); copies are queued for when they can";
 const NARRATED = new Set(["results_roundup", "news_roundup", "compare"]);
 const dateLabel = (env: Env, day: string) => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: env.TIMEZONE }).format(new Date(day + "T12:00:00Z"));
 
