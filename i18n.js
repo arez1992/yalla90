@@ -546,3 +546,10 @@ hi:["सहायता","लाइव सहायता","नमस्ते! 
 };
 for (const l in S) if (window.I18N[l]) K.forEach((k,j)=>window.I18N[l][k]=S[l][j]);
 })();
+
+// ---- account strings
+(function(){
+const F={en:"Free account",ar:"حساب مجاني",ckb:"هەژماری خۆڕایی",es:"Cuenta gratuita",pt:"Conta grátis",fr:"Compte gratuit",tr:"Ücretsiz hesap",fa:"حساب رایگان",id:"Akun gratis",hi:"मुफ़्त खाता"};
+for (const l in F) if (window.I18N[l]) window.I18N[l].freeAcc=F[l];
+window.I18N.es.loginShort="Entrar"; window.I18N.fr.loginShort="Connexion";  // shorter label for the header button
+})();

@@ -350,7 +350,7 @@ def user_from(auth):
 def me(u):
     until = parse(u["premium_until"])
     return {"email": u["email"], "premium": bool(until and until > now_utc()), "until": u["premium_until"],
-            "admin": bool(u["is_admin"])}
+            "plan": u["plan"] if until and until > now_utc() else None, "admin": bool(u["is_admin"])}
 
 
 @app.middleware("http")
@@ -458,9 +458,9 @@ async def ipn(request: Request):
                   (status, str(p.get("payment_id", "")), iso(now_utc()), order_id))
         amount_ok = float(p.get("price_amount") or 0) + 1e-9 >= float(order["amount"]) and \
             str(p.get("price_currency", "usd")).lower() == "usd"
-        if status == "finished" and amount_ok:
-            credit(c, order)
-        elif status == "finished":
+        if status in ("confirmed", "sending", "finished") and amount_ok:
+            credit(c, order)            # premium starts as soon as the payment is confirmed on the blockchain
+        elif status in ("confirmed", "sending", "finished"):
             print(f"IPN amount mismatch for {order_id}: {p.get('price_amount')} {p.get('price_currency')}", file=sys.stderr)
     return {"ok": True}
 

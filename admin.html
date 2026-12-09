@@ -300,7 +300,7 @@ $('loginF').addEventListener('submit',async e=>{e.preventDefault();$('lerr').tex
   try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('lem').value,password:$('lpw').value})});const j=await r.json();
     if(!r.ok)throw new Error(r.status===401?'ئیمەیڵ یان وشەی نهێنی هەڵەیە.':'هەڵەیەک ڕوویدا.');
     if(!j.me.admin)throw new Error('ئەم هەژمارە ئەدمین نییە.');
-    tok=j.token;try{localStorage.setItem('kp_admin',tok)}catch(_){}start()}catch(err){$('lerr').textContent=err.message}});
+    tok=j.token;try{localStorage.setItem('kp_admin',tok);localStorage.setItem('kp_tok',tok)}catch(_){}start()}catch(err){$('lerr').textContent=err.message}});
 $('out').addEventListener('click',e=>{e.preventDefault();try{localStorage.removeItem('kp_admin')}catch(_){}location.reload()});
 
 // ---- tabs

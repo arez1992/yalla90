@@ -41,6 +41,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .prem{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;background:var(--gold);color:light-dark(#fff,#1a1406);white-space:nowrap}
 .prem.on{background:var(--goldbg);color:var(--gold)}
 .prem svg{width:15px;height:15px}
+.prem[hidden]{display:none}
+.acc{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;border:1px solid var(--line);background:var(--sf);white-space:nowrap;max-width:46vw}
+.acc span{overflow:hidden;text-overflow:ellipsis}
+.acc svg{width:16px;height:16px;flex:none}
+.acc.pm{background:var(--goldbg);color:var(--gold);border-color:transparent}
+@media(max-width:560px){.acc{padding:0 11px}.prem{padding:0 11px}}
+@media(max-width:460px){.prem span{display:none}.prem{width:40px;padding:0;justify-content:center}.acc{max-width:none;padding:0 10px;font-size:13px;gap:5px}.tr{gap:6px}.lang svg:not(.ch){display:none}.lang select{max-width:96px;padding-inline:12px 24px;font-size:14px}}
+.stt{display:grid;gap:4px;background:var(--sf2);border-radius:12px;padding:12px;margin-bottom:14px}
+.stt b{font-size:16px}
+.stt.pm{background:var(--goldbg)}.stt.pm b{color:var(--gold)}
+.stt span{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
 .lang{position:relative;display:flex;align-items:center;color:var(--mute)}
 .lang svg{position:absolute;inset-inline-start:11px;width:17px;height:17px;pointer-events:none}
 .lang svg.ch{inset-inline-start:auto;inset-inline-end:10px;width:14px;height:14px}
@@ -58,6 +69,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
       <span data-t="brand">Football Predictions</span>
     </div>
     <div class="tr">
+      <button class="acc" id="accBtn" type="button"></button>
       <button class="prem" id="premBtn" type="button"></button>
       <label class="lang"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M2 10h16M10 2c2.5 2.6 2.5 13.4 0 16M10 2c-2.5 2.6-2.5 13.4 0 16"/></svg><select id="lang" aria-label="Language"></select><svg class="ch" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></label>
     </div>
@@ -439,8 +451,12 @@ function renderLang(){$('lang').innerHTML=ORDER.filter(k=>I[k]).map(k=>`<option 
 function renderStatic(){
   document.documentElement.lang=lang;document.documentElement.dir=L.dir;document.title=L.brand;
   document.querySelectorAll('[data-t]').forEach(el=>{const k=el.dataset.t;if(/^n\d$/.test(k))el.textContent=nu(k[1]);else if(typeof L[k]==='string')el.textContent=nu(L[k])});
-  $('premBtn').className='prem'+(ME?.premium?' on':'');
+  $('premBtn').className='prem';$('premBtn').hidden=!!ME?.premium;
   $('premBtn').innerHTML=star+`<span>${esc(L.premium||'Premium')}</span>`;
+  const user='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="7" r="3.5"/><path d="M3 18c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5"/></svg>';
+  $('accBtn').className='acc'+(ME?.premium?' pm':'');
+  $('accBtn').innerHTML=!API?'':ME?(ME.premium?star+`<span>${esc(L.premium||'Premium')}</span>`:user+`<span>${esc(L.account)}</span>`):user+`<span>${esc(L.loginShort||L.login)}</span>`;
+  $('accBtn').hidden=!API;
   if(!D)return;
   const stale=D.last_result&&(new Date(D.generated)-new Date(D.last_result))/864e5>10;
   $('note').hidden=!stale;if(stale)$('noteT').textContent=L.note(dFull(D.last_result));
@@ -579,20 +595,31 @@ function renderAcc(){
 }
 
 // ---- premium window
-function openModal(m){mode=m||(ME?'plans':'plans');$('ov').hidden=false;renderModal();setTimeout(()=>$('mdX').focus(),0)}
+function openModal(m){mode=m||'plans';$('ov').hidden=false;renderModal();setTimeout(()=>($('em')||$('mdX')).focus(),0)}
 function closeModal(){$('ov').hidden=true}
 function renderModal(msg,okMsg){
   const P=(API&&API.plans)||D.plans||{};
-  $('mdH').textContent=ME?.premium&&mode!=='plans'?L.account:L.unlock;
-  $('mdP').textContent=L.unlockSub;
+  const auth=mode==='login'||mode==='signup',acct=mode==='account'&&ME;
+  $('mdH').textContent=auth?(mode==='login'?L.login:L.signup):acct?L.account:L.unlock;
+  $('mdP').textContent=auth||acct?'':L.unlockSub;$('mdP').hidden=auth||acct;
   $('mdX').setAttribute('aria-label',L.close);
   let h='';
-  if(ME)h+=`<div class="acct"><span>${esc(ME.email)}${ME.premium?` · ${esc(L.active(dFull(ME.until)))}`:''}</span><button type="button" id="out">${esc(L.logout)}</button></div>`;
+  if(acct){
+    h+=`<div class="stt ${ME.premium?'pm':''}"><b>${esc(ME.premium?`${L.premium||'Premium'}${ME.plan&&L.plan[ME.plan]?' · '+L.plan[ME.plan]:''}`:L.freeAcc)}</b>${ME.premium?`<span>${esc(L.active(dFull(ME.until)))}</span>`:''}<span>${esc(ME.email)}</span></div>`;
+    if(ME.premium){h+=`<button class="go" type="button" id="out" style="background:var(--sf2);color:var(--ink)">${esc(L.logout)}</button>`;$('mdB').innerHTML=h;return}
+    h+=`<p style="margin:0 0 12px;color:var(--mute);font-size:14px">${esc(L.unlockSub)}</p>`;
+  }else if(ME&&!auth)h+=`<div class="acct"><span>${esc(ME.email)}</span><button type="button" id="out">${esc(L.logout)}</button></div>`;
+  if(auth){
+    h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${mode==='signup'?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
+      <button class="go" type="submit">${esc(mode==='login'?L.login:L.signup)}</button></form><button class="sw" type="button" id="swap">${esc(mode==='login'?L.toSignup:L.toLogin)}</button>`;
+    if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
+    $('mdB').innerHTML=h;return;
+  }
   const keys=Object.keys(P),bestK=keys.reduce((a,b)=>P[b].price/P[b].days<P[a].price/P[a].days?b:a,keys[0]);
   h+=`<div class="pl" role="radiogroup" aria-label="${esc(L.plansH)}">${keys.map(k=>`<label><input type="radio" name="plan" value="${esc(k)}" ${k===plan?'checked':''}><b>${esc(L.plan[k]||k)}${k===bestK?`<em>${esc(L.best)}</em>`:''}</b><span class="n">${money(P[k].price)}</span></label>`).join('')}</div>`;
   if(!API){h+=`<p class="msg">${esc(L.offline)}</p>`}
   else if(!ME){
-    const su=mode!=='login';
+    const su=mode!=='plans-login';
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${su?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
       <button class="go" type="submit">${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
   }else{
@@ -604,22 +631,29 @@ function renderModal(msg,okMsg){
 }
 $('mdB').addEventListener('change',e=>{if(e.target.name==='plan')plan=e.target.value});
 $('mdB').addEventListener('click',async e=>{
-  if(e.target.id==='swap'){mode=mode==='login'?'signup':'login';renderModal();return}
+  if(e.target.id==='swap'){mode=mode==='login'?'signup':mode==='signup'?'login':(mode==='plans-login'?'plans':'plans-login');renderModal();return}
   if(e.target.id==='out'){tok=null;ME=null;try{localStorage.removeItem('kp_tok')}catch(_){}location.reload();return}
   if(e.target.id==='payB'){e.target.disabled=true;try{const r=await api('/api/pay',{method:'POST',body:JSON.stringify({plan})});if(r.invoice_url)location.href=r.invoice_url;else throw 0}catch(err){renderModal(L.err)}}
 });
 $('mdB').addEventListener('submit',async e=>{
   e.preventDefault();const em=$('em').value.trim(),pw=$('pw').value;
-  if(pw.length<8){renderModal(L.errPw);return}
-  try{const r=await api(mode==='login'?'/api/login':'/api/register',{method:'POST',body:JSON.stringify({email:em,password:pw})});
+  if(pw.length<8&&mode!=='login'&&mode!=='plans-login'){renderModal(L.errPw);return}
+  try{const r=await api(mode==='login'||mode==='plans-login'?'/api/login':'/api/register',{method:'POST',body:JSON.stringify({email:em,password:pw})});
     tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}
-    if(ME.premium){await loadPremium();closeModal();renderAll()}else{renderStatic();renderModal()}
+    if(ME.premium){await loadPremium();closeModal();renderAll()}
+    else if(mode==='login'||mode==='signup'){closeModal();renderAll()}
+    else{mode='plans';renderStatic();renderModal()}
   }catch(err){renderModal(err.status===401?L.errLogin:err.status===409?L.errExists:L.err)}
 });
 $('mdX').addEventListener('click',closeModal);
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)closeModal()});
-$('premBtn').addEventListener('click',()=>openModal(ME?.premium?'account':'signup'));
+$('premBtn').addEventListener('click',()=>openModal('plans'));
+$('accBtn').addEventListener('click',()=>openModal(ME?'account':'login'));
+// premium turns on by itself: re-check the account when the visitor comes back to the tab, and every minute
+async function refreshMe(){if(!API||!tok)return;try{const was=!!ME?.premium;ME=await api('/api/me');if(ME.premium&&!was){await loadPremium();renderAll()}else renderStatic()}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMe()});
+setInterval(()=>{if(ME&&!ME.premium)refreshMe()},60000);
 
 function renderAll(){renderLang();renderStatic();if(!D){$('list').innerHTML=`<div class="empty">${esc(L.nodata)}</div>`;return}renderDays();renderLgs();renderList();renderAcc();if(!$('ov').hidden)renderModal()}
 function setLang(k,save){
@@ -632,7 +666,7 @@ $('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!
 $('lgs').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;lg=b.dataset.l;open=null;
   if(lg!=='all'&&!dayMatches().some(m=>m.league===lg)){const nx=M.filter(m=>m.league===lg).map(m=>m.day).sort();const d=nx.find(x=>x>=today)||nx[0];if(d){day=d;renderDays()}}
   renderLgs();renderList()});
-document.addEventListener('click',e=>{if(e.target.closest('[data-open]')){openModal(ME?'plans':'signup')}});
+document.addEventListener('click',e=>{if(e.target.closest('[data-open]')){openModal('plans')}});
 $('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b||b.dataset.open)return;const i=b.dataset.i;open=open===i?null:i;const y=b.getBoundingClientRect().top;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(i)}"]`);if(nb){window.scrollBy(0,nb.getBoundingClientRect().top-y);nb.focus({preventScroll:true})}});
 $('more').addEventListener('click',()=>{shown+=8;renderAcc()});
 $('feat').addEventListener('click',e=>{const b=e.target.closest('[data-see]');if(!b)return;open=b.dataset.see;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(open)}"]`);if(nb){nb.scrollIntoView({block:'start',behavior:'smooth'});nb.focus({preventScroll:true})}});
