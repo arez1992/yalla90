@@ -112,6 +112,7 @@ def build(data, now, source):
             archive[mid] = {"league": m["league"], "kickoff": m["kickoff"], "hk": m["hk"], "ak": m["ak"],
                             "home": m["home"], "away": m["away"], "free": mid in free,
                             **{k: p[k] for k in ("pH", "pD", "pA", "score", "o25", "btts", "xh", "xa", "tip")}}
+    backfill(archive, matches, leagues, now)
     live = sources.load_live()
     for mid, a in archive.items():
         src = by_id.get(mid)
@@ -163,6 +164,51 @@ def build(data, now, source):
                       "xg": sum(1 for m in ms if m.get("hx") is not None)})
     public["_status"] = {"league_status": lstat, **xg_info}
     return public, premium, archive
+
+
+def backfill(archive, matches, leagues, now, days=7):
+    """Fill the results section for recent days the site did not cover (e.g. before launch).
+    Each match is predicted with a model fitted ONLY on matches played before that day started,
+    so nothing from the result leaks in. Marked "bf" so the page can say how it was made."""
+    today = now.strftime("%Y-%m-%d")
+    start = (now - dt.timedelta(days=days)).strftime("%Y-%m-%d")
+    todo = {}
+    for m in matches:
+        day = m["kickoff"][:10]
+        if m["hg"] is None or not (start <= day <= today) or str(m["id"]) in archive or m["league"] not in leagues:
+            continue
+        todo.setdefault(day, []).append(m)
+    if not todo:
+        return 0
+    by_league = {}
+    for m in matches:
+        by_league.setdefault(m["league"], []).append(m)
+    n = 0
+    for day, ms in sorted(todo.items()):
+        as_of = day + "T00:00:00Z"
+        models, pooled = {}, None
+        for m in ms:
+            lid = m["league"]
+            if leagues[lid]["kind"] == "cup":
+                if pooled is None:
+                    pooled = model.fit(matches, as_of) or False
+                md = pooled
+            else:
+                if lid not in models:
+                    models[lid] = model.fit(by_league.get(lid, []), as_of)
+                md = models[lid]
+            if not md:
+                continue
+            p = model.predict(md, m["hk"], m["ak"])
+            if not p.get("known"):
+                continue
+            archive[str(m["id"])] = {"league": lid, "kickoff": m["kickoff"], "hk": m["hk"], "ak": m["ak"],
+                                     "home": m["home"], "away": m["away"], "free": False, "bf": True,
+                                     **{k: p[k] for k in ("pH", "pD", "pA", "score", "o25", "btts", "xh", "xa", "tip")}}
+            n += 1
+    if n:
+        print(f"  past results: {n} matches from recent days predicted with data from before each day")
+    return n
 
 
 ARCHIVE = os.path.join(HERE, "private", "archive.json")

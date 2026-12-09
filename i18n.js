@@ -575,3 +575,19 @@ id:["Jaringan","Kirim USDT hanya lewat jaringan {n}. Jaringan lain akan membuat 
 hi:["नेटवर्क","USDT केवल {n} नेटवर्क पर भेजें। दूसरे नेटवर्क पर भेजा गया भुगतान खो जाएगा।"]};
 for (const l in N) if (window.I18N[l]) {window.I18N[l].netL=N[l][0]; window.I18N[l].netNote=N[l][1];}
 })();
+
+// ---- note for results reconstructed for days before the site covered them
+(function(){
+const B={
+en:"For days before this site started publishing, each prediction was made by the same model using only data available before that day, then compared with the final score.",
+ar:"للأيام التي سبقت بدء النشر على الموقع، صُنع كل توقع بالنموذج نفسه باستخدام البيانات المتاحة قبل ذلك اليوم فقط، ثم قورن بالنتيجة النهائية.",
+ckb:"بۆ ئەو ڕۆژانەی پێش دەستپێکردنی بڵاوکردنەوە لەم سایتەدا، هەر پێشبینییەک بە هەمان مۆدێل و تەنها بە داتای پێش ئەو ڕۆژە کراوە، پاشان لەگەڵ ئەنجامی کۆتاییدا بەراورد کراوە.",
+es:"Para los días anteriores a que este sitio empezara a publicar, cada pronóstico se hizo con el mismo modelo usando solo datos disponibles antes de ese día y luego se comparó con el resultado final.",
+pt:"Para os dias antes de este site começar a publicar, cada previsão foi feita pelo mesmo modelo usando apenas dados disponíveis antes daquele dia e depois comparada com o placar final.",
+fr:"Pour les jours précédant le début des publications sur ce site, chaque pronostic a été calculé par le même modèle avec uniquement les données disponibles avant ce jour, puis comparé au score final.",
+tr:"Bu site yayına başlamadan önceki günler için her tahmin aynı modelle, yalnızca o günden önceki verilerle yapıldı ve ardından maç sonucuyla karşılaştırıldı.",
+fa:"برای روزهای پیش از آغاز انتشار در این سایت، هر پیش‌بینی با همین مدل و فقط با داده‌های پیش از آن روز انجام شد و سپس با نتیجه نهایی مقایسه شد.",
+id:"Untuk hari-hari sebelum situs ini mulai menerbitkan, setiap prediksi dibuat oleh model yang sama hanya dengan data sebelum hari itu, lalu dibandingkan dengan skor akhir.",
+hi:"इस साइट के प्रकाशन शुरू करने से पहले के दिनों के लिए, हर भविष्यवाणी उसी मॉडल से केवल उस दिन से पहले के डेटा के आधार पर की गई और फिर अंतिम स्कोर से मिलाई गई।"};
+for (const l in B) if (window.I18N[l]) window.I18N[l].bfNote=B[l];
+})();

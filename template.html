@@ -566,7 +566,7 @@ function doneRow(m){
 function summary(Ls){
   const d=Ls.filter(m=>m.done);if(!d.length)return '';
   const c=d.filter(m=>tipHit(tipOf(m).k,m.hg,m.ag)).length,w=d.filter(m=>fav(m)===res(m)).length,p=c/d.length;
-  return `<section class="sum"><div class="pc" style="--p:${Math.round(p*100)}"><b class="n">${pct(p)}</b></div><div><h3>${esc(L.resH)}</h3><p><b>${esc(L.tipSum(nu(c),nu(d.length),pct(p)))}</b></p><p>${esc(L.winSum(nu(w),nu(d.length)))}</p><small>${esc(L.pastNote)}</small></div></section>`;
+  return `<section class="sum"><div class="pc" style="--p:${Math.round(p*100)}"><b class="n">${pct(p)}</b></div><div><h3>${esc(L.resH)}</h3><p><b>${esc(L.tipSum(nu(c),nu(d.length),pct(p)))}</b></p><p>${esc(L.winSum(nu(w),nu(d.length)))}</p><small>${esc(d.some(m=>m.bf)?(L.bfNote||L.pastNote):L.pastNote)}</small></div></section>`;
 }
 function row(m){
   if(m.done)return doneRow(m);
