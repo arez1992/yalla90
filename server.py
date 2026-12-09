@@ -601,7 +601,7 @@ def get_live():
     import predict, sources
     now = now_utc()
     recent = iso(now - dt.timedelta(hours=36))
-    live = {k: {x: v.get(x) for x in ("st", "el", "hg", "ag")} for k, v in sources.load_live().items()
+    live = {k: {x: v.get(x) for x in ("st", "el", "hg", "ag", "ko")} for k, v in sources.load_live().items()
             if (v.get("ko") or "") >= recent and v.get("st") not in ("NS", "TBD", None)}
     keep = ("league", "kickoff", "hk", "ak", "free", "pH", "pD", "pA", "score", "o25", "btts", "xh", "xa", "tip", "hg", "ag")
     done = [dict({k: a.get(k) for k in keep}, id=mid) for mid, a in predict.load_archive().items()

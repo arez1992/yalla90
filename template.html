@@ -693,7 +693,8 @@ async function livePoll(){
   clearTimeout(liveT);if(!API||!D)return;
   try{const r=await fetch('/api/live');if(r.ok){const j=await r.json();let changed=false;
     for(const k in LIVE)if(!j.live[k]){delete LIVE[k];changed=true}
-    for(const [k,v] of Object.entries(j.live)){if(JSON.stringify(LIVE[k])!==JSON.stringify(v)){LIVE[k]=v;changed=true}}
+    for(const [k,v] of Object.entries(j.live)){if(JSON.stringify(LIVE[k])!==JSON.stringify(v)){LIVE[k]=v;changed=true}
+      const mk=v.ko&&M.find(x=>x.id===k);if(mk&&mk.kickoff!==v.ko&&!isNaN(Date.parse(v.ko))){mk.kickoff=new Date(v.ko).toISOString().replace('.000','');changed=true}}
     for(const d of j.done){const m=M.find(x=>x.id===d.id);
       if(m){if(!m.done){Object.assign(m,d,{id:m.id,done:true,day:m.day});changed=true}}
       else if(!P.some(x=>x.id==='p'+d.id)){const n={...d,id:'p'+d.id,done:true,day:dayKey(d.kickoff)};P.push(n);ALL.push(n);changed=true}}
