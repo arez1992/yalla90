@@ -10,7 +10,7 @@ CLI:        python server.py make-admin someone@example.com
 Environment (see .env.example): SECRET_KEY, PUBLIC_URL, ADMIN_EMAIL. API keys and prices can be set in .env
 or later on the admin page (admin page values win).
 """
-import base64, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.request
+import base64, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.request
 from contextlib import closing
 
 import config
@@ -210,6 +210,19 @@ def np_create_invoice(order_id, amount, description):
                                  headers={"x-api-key": setting("np_api_key"), "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
+
+
+def np_min_usd():
+    """Smallest payment NOWPayments accepts for our coin, in USD (None if unknown)."""
+    cur = setting("pay_currency")
+    try:
+        d = _get_json(f"{NP_BASE}/min-amount?currency_from={cur}&currency_to={cur}&fiat_equivalent=usd",
+                      {"x-api-key": setting("np_api_key")})
+        v = d.get("fiat_equivalent")
+        return float(v) if v is not None else None
+    except Exception as e:
+        print(f"NOWPayments min-amount check failed: {e}", file=sys.stderr)
+        return None
 
 
 def credit(c, order):
@@ -528,6 +541,10 @@ async def pay(request: Request, authorization: str = Header(None)):
     plan = plans().get(b.get("plan"))
     if not plan:
         raise HTTPException(400, "unknown plan")
+    mn = np_min_usd()
+    if mn is not None and float(plan["price"]) < mn:
+        print(f"NOWPayments: plan {b['plan']} ${plan['price']} is below the minimum ${mn:.2f} for {setting('pay_currency')}", file=sys.stderr)
+        raise HTTPException(400, f"below minimum {mn:.2f}")
     order_id = f"{u['id']}-{b['plan']}-{secrets.token_hex(6)}"
     t = iso(now_utc())
     with closing(db()) as c, c:
@@ -535,9 +552,14 @@ async def pay(request: Request, authorization: str = Header(None)):
                   (order_id, u["id"], b["plan"], plan["price"], "created", t, t))
     try:
         inv = np_create_invoice(order_id, plan["price"], f"Premium {b['plan']} ({plan['days']} days)")
+    except urllib.error.HTTPError as e:
+        print(f"NOWPayments invoice error {e.code}: {e.read()[:500]!r}", file=sys.stderr)
+        raise HTTPException(502, "payment provider error")
     except Exception as e:
         print(f"NOWPayments invoice error: {e}", file=sys.stderr)
         raise HTTPException(502, "payment provider error")
+    print(f"NOWPayments invoice {inv.get('id')} for {order_id}: ${plan['price']} pay_currency={inv.get('pay_currency')} "
+          f"min=${mn} url={inv.get('invoice_url')}", file=sys.stderr)
     with closing(db()) as c, c:
         c.execute("UPDATE payments SET invoice_id=?, status='waiting', updated=? WHERE order_id=?",
                   (str(inv.get("id")), iso(now_utc()), order_id))
@@ -548,8 +570,10 @@ async def pay(request: Request, authorization: str = Header(None)):
 async def ipn(request: Request):
     raw = (await request.body()).decode("utf-8", "replace")
     if not verify_ipn(raw, request.headers.get("x-nowpayments-sig", "")):
+        print("IPN rejected: bad signature (check the IPN Secret on the admin page)", file=sys.stderr)
         raise HTTPException(400, "bad signature")
     p = json.loads(raw)
+    print(f"IPN {p.get('order_id')}: {p.get('payment_status')} paid={p.get('actually_paid')} {p.get('pay_currency')}", file=sys.stderr)
     order_id, status = str(p.get("order_id", "")), str(p.get("payment_status", ""))
     with closing(db()) as c, c:
         order = c.execute("SELECT * FROM payments WHERE order_id=?", (order_id,)).fetchone()
@@ -992,7 +1016,15 @@ async def admin_test_np(request: Request, authorization: str = Header(None)):
         coins = _get_json(f"{NP_BASE}/merchant/coins", {"x-api-key": key})
         sel = coins.get("selectedCurrencies") or []
         cur = setting("pay_currency")
-        return {"ok": True, "api": st.get("message"), "currency": cur,
+        mn = None
+        try:
+            d = _get_json(f"{NP_BASE}/min-amount?currency_from={cur}&currency_to={cur}&fiat_equivalent=usd", {"x-api-key": key})
+            mn = round(float(d["fiat_equivalent"]), 2) if d.get("fiat_equivalent") is not None else None
+        except Exception as e:
+            print(f"NOWPayments min-amount (admin test) failed: {e}", file=sys.stderr)
+        cheapest = min((float(p["price"]) for p in plans().values()), default=None)
+        print(f"NOWPayments test: coins={sel} currency={cur} min=${mn} cheapest=${cheapest}", file=sys.stderr)
+        return {"ok": True, "api": st.get("message"), "currency": cur, "min_usd": mn, "cheapest": cheapest, "coins": sel[:40],
                 "currency_enabled": (cur in [x.lower() for x in sel]) if sel else None, "ipn_secret": bool(t.get("secret") or setting("np_ipn_secret"))}
     except Exception as e:
         return {"ok": False, "error": str(e)[:300]}

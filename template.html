@@ -642,7 +642,7 @@ $('mdB').addEventListener('change',e=>{if(e.target.name==='plan')plan=e.target.v
 $('mdB').addEventListener('click',async e=>{
   if(e.target.id==='swap'){mode=mode==='login'?'signup':mode==='signup'?'login':(mode==='plans-login'?'plans':'plans-login');renderModal();return}
   if(e.target.id==='out'){tok=null;ME=null;try{localStorage.removeItem('kp_tok')}catch(_){}location.reload();return}
-  if(e.target.id==='payB'){e.target.disabled=true;try{const r=await api('/api/pay',{method:'POST',body:JSON.stringify({plan})});if(r.invoice_url)location.href=r.invoice_url;else throw 0}catch(err){renderModal(L.err)}}
+  if(e.target.id==='payB'){e.target.disabled=true;try{const r=await api('/api/pay',{method:'POST',body:JSON.stringify({plan})});if(r.invoice_url)location.href=r.invoice_url;else throw 0}catch(err){const m=/below minimum ([\d.]+)/.exec(err?.message||'');renderModal(m?L.err+' (USDT min $'+m[1]+')':L.err)}}
 });
 $('mdB').addEventListener('submit',async e=>{
   e.preventDefault();const em=$('em').value.trim(),pw=$('pw').value;
