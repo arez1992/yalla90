@@ -14,6 +14,7 @@ import base64, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sy
 from contextlib import closing
 
 import config
+import geo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(HERE, "private", "site.db"))
@@ -56,6 +57,10 @@ def init_db():
             c.execute("ALTER TABLE users ADD COLUMN plan TEXT")        # week / month / year / custom / gift
         if "note" not in cols:
             c.execute("ALTER TABLE users ADD COLUMN note TEXT")
+        if "country" not in cols:
+            c.execute("ALTER TABLE users ADD COLUMN country TEXT")
+        if "country" not in [r[1] for r in c.execute("PRAGMA table_info(visits)")]:
+            c.execute("ALTER TABLE visits ADD COLUMN country TEXT")
         c.executescript("""
         CREATE TABLE IF NOT EXISTS chats(
           id TEXT PRIMARY KEY, secret TEXT NOT NULL, user_id INTEGER, name TEXT, email TEXT, lang TEXT,
@@ -289,6 +294,8 @@ def scheduler():
             daily_backup()
         except Exception as e:
             print(f"backup failed: {e}", file=sys.stderr)
+        if os.environ.get("DISABLE_GEO") != "1":
+            geo.ensure()
         if build_due():
             build_now()
         time.sleep(600)
@@ -309,6 +316,8 @@ async def lifespan(_app):
     init_db()
     if os.environ.get("DISABLE_SCHEDULER") != "1":
         threading.Thread(target=scheduler, daemon=True).start()
+    if os.environ.get("DISABLE_GEO") != "1":
+        threading.Thread(target=geo.ensure, daemon=True).start()
     yield
 
 
@@ -371,8 +380,9 @@ async def register(request: Request):
         raise HTTPException(400, "password must be at least 8 characters")
     try:
         with closing(db()) as c, c:
-            cur = c.execute("INSERT INTO users(email,pw,created,is_admin) VALUES(?,?,?,?)",
-                            (email, hash_pw(pw), iso(now_utc()), int(bool(ADMIN_EMAIL) and email == ADMIN_EMAIL)))
+            cur = c.execute("INSERT INTO users(email,pw,created,is_admin,country) VALUES(?,?,?,?,?)",
+                            (email, hash_pw(pw), iso(now_utc()), int(bool(ADMIN_EMAIL) and email == ADMIN_EMAIL),
+                             client_country(request)))
             uid = cur.lastrowid
             u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     except sqlite3.IntegrityError:
@@ -572,6 +582,27 @@ def admin_overview(authorization: str = Header(None)):
     with closing(db()) as c:
         out["support_unread"] = c.execute("SELECT COALESCE(SUM(unread_admin),0) FROM chats").fetchone()[0]
     return out
+
+
+@app.get("/api/admin/countries")
+def admin_countries(days: int = 30, authorization: str = Header(None)):
+    """Visitors, new accounts, active premium members and revenue per country for the last N days."""
+    admin_from(authorization)
+    days = max(1, min(int(days), 365))
+    now = now_utc()
+    since_day = (now - dt.timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    since = since_day + "T00:00:00Z"
+    with closing(db()) as c:
+        vis = dict(c.execute("SELECT COALESCE(country,'?'), COUNT(*) FROM visits WHERE day>=? GROUP BY 1", (since_day,)).fetchall())
+        sig = dict(c.execute("SELECT COALESCE(country,'?'), COUNT(*) FROM users WHERE created>=? GROUP BY 1", (since,)).fetchall())
+        prem = dict(c.execute("SELECT COALESCE(country,'?'), COUNT(*) FROM users WHERE premium_until>? GROUP BY 1", (iso(now),)).fetchall())
+        rev = dict(c.execute("""SELECT COALESCE(u.country,'?'), SUM(p.amount) FROM payments p JOIN users u ON u.id=p.user_id
+                                WHERE p.credited=1 AND p.updated>=? GROUP BY 1""", (since,)).fetchall())
+    keys = set(vis) | set(sig) | set(prem) | set(rev)
+    rows = sorted(({"cc": k, "visitors": vis.get(k, 0), "signups": sig.get(k, 0), "premium": prem.get(k, 0),
+                    "revenue": round(rev.get(k, 0) or 0, 2)} for k in keys),
+                  key=lambda r: (-r["visitors"], -r["revenue"], -r["signups"]))
+    return {"days": days, "total": sum(vis.values()), "countries": rows, "geo_ready": geo._reader is not None}
 
 
 @app.get("/api/admin/users")
@@ -875,6 +906,16 @@ DOCS = os.path.join(HERE, "docs")
 os.makedirs(DOCS, exist_ok=True)
 
 
+def client_ip(request):
+    return request.headers.get("x-forwarded-for", request.client.host if request.client else "").split(",")[0].strip()
+
+
+def client_country(request):
+    if geo._reader is not None:          # real lookup; unknown IPs stay unknown
+        return geo.country(client_ip(request))
+    return geo.from_language(request.headers.get("accept-language", ""))   # rough guess until the database is ready
+
+
 BOT = re.compile(r"bot|crawl|spider|slurp|preview|monitor|curl|wget|python|headless", re.I)
 
 
@@ -884,12 +925,13 @@ def count_visit(request):
     if not ua or BOT.search(ua):
         return
     day = now_utc().strftime("%Y-%m-%d")
-    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "").split(",")[0].strip()
+    ip = client_ip(request)
     h = hashlib.sha256(f"{day}|{ip}|{ua}|{SECRET_KEY}".encode()).hexdigest()[:20]
     lang = (request.headers.get("accept-language", "").split(",")[0].split(";")[0].strip() or "?")[:12]
+    cc = client_country(request)
     try:
         with closing(db()) as c, c:
-            c.execute("INSERT OR IGNORE INTO visits(day,h,lang) VALUES(?,?,?)", (day, h, lang))
+            c.execute("INSERT OR IGNORE INTO visits(day,h,lang,country) VALUES(?,?,?,?)", (day, h, lang, cc))
             c.execute("INSERT INTO pageviews(day,n) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET n=n+1", (day,))
     except sqlite3.Error:
         pass

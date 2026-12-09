@@ -126,6 +126,13 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
       <div class="card"><h2>هەژمارە نوێیەکان</h2><p class="sub">ژمارەی هەژمارە دروستکراوەکان لە هەر ڕۆژێکدا</p><div class="chart s" id="chS" style="height:130px"></div><div class="axis" id="axS"></div></div>
       <div class="card"><h2>زمانی سەردانیکەران</h2><p class="sub">بەپێی زمانی وێبگەڕ، ٣٠ ڕۆژ</p><div id="langs"></div></div>
     </div>
+    <div class="card"><div class="hd2"><div><h2>وڵاتی سەردانیکەران</h2><p class="sub" style="margin:0">سەردانیکەر، هەژماری نوێ، ئەندامانی پرێمیەم و داهات بەپێی وڵات</p></div>
+      <div class="seg" id="cPer" role="group" aria-label="ماوە"><button type="button" data-d="1" aria-pressed="false">ئەمڕۆ</button><button type="button" data-d="7" aria-pressed="false">٧ ڕۆژ</button><button type="button" data-d="30" aria-pressed="true">٣٠ ڕۆژ</button><button type="button" data-d="90" aria-pressed="false">٩٠ ڕۆژ</button></div></div>
+      <div id="cTop" class="ctop"></div>
+      <div id="cRows" class="cl"></div>
+      <p class="hint" id="cNote"></p>
+      <p class="hint">ناسینەوەی وڵات: <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>. IP ـی سەردانیکەران هەڵناگیرێت، تەنها کۆدی وڵات.</p>
+    </div>
   </section>
   <section id="v-us" hidden>
     <div class="card"><h2>بەکارهێنەران <span class="n" id="uTot" style="color:var(--mute);font-weight:500"></span></h2>
@@ -198,6 +205,24 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
 </div>
 
 <style>
+.seg{display:flex;background:var(--sf2);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg button{min-height:34px;padding:0 12px;border-radius:999px;border:0;background:none;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sf);color:var(--ink);box-shadow:0 1px 3px #0002}
+.ctop{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px;margin:14px 0}
+.ctop div{background:var(--sf2);border-radius:12px;padding:10px 12px}
+.ctop b{display:block;font-size:22px;font-weight:900}
+.ctop span{font-size:13px;color:var(--mute)}
+.fl{font-size:18px;margin-inline-end:6px}
+.cl{display:grid}
+.cr{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.cr .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr u{display:block;height:10px;border-radius:5px;background:var(--line);text-decoration:none;overflow:hidden}
+.cr u::after{content:"";display:block;height:100%;width:var(--p);background:var(--acc)}
+.cr .v{font-weight:800;text-align:end;white-space:nowrap}
+.cr .v small{font-weight:500;color:var(--mute);margin-inline-start:6px}
+.cr .mx{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute)}
+.cr .mx b{color:var(--ink)}
+@media(max-width:520px){.cr{grid-template-columns:minmax(0,1fr) auto}.cr u{grid-column:1/-1;grid-row:2}}
 .bd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;margin-inline-start:4px}
 .ul{display:grid;gap:8px}
 .uc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -299,10 +324,34 @@ async function loadOv(){
     ['داهاتی ٣٠ ڕۆژ',usd(o.revenue_30),`<small>کۆی گشتی: ${usd(o.revenue_total)}</small>`,'gold'],
     ['نامەی نەخوێندراوەی پشتگیری',num(o.support_unread),'<small>لە بەشی پشتگیری</small>'],
   ].map(([a,b,c,k])=>`<div class="kpi ${k||''}"><span>${a}</span><b class="n">${b}</b>${c}</div>`).join('');
-  badge(o.support_unread);bars('chV','axV',o.series,'v','سەردانیکەر');bars('chS','axS',o.series,'s','هەژمار');
+  badge(o.support_unread);loadCountries();bars('chV','axV',o.series,'v','سەردانیکەر');bars('chS','axS',o.series,'s','هەژمار');
   const mx=Math.max(1,...o.langs.map(l=>l.n));
   $('langs').innerHTML=o.langs.length?o.langs.map(l=>`<div class="lr"><span class="n">${esc(l.lang)}</span><u style="--p:${l.n/mx*100}%"></u><b class="n">${num(l.n)}</b></div>`).join(''):'<div class="empty">هێشتا هیچ سەردانیکەرێک نییە</div>';
 }
+
+// ---- countries
+let cDays=30;
+const flag=cc=>/^[A-Z]{2}$/.test(cc)?String.fromCodePoint(...[...cc].map(ch=>127397+ch.charCodeAt(0))):'🌐';
+const CKB={IQ:'عێراق',IR:'ئێران',TR:'تورکیا',SY:'سووریا',SA:'سعودیە',AE:'ئیمارات',QA:'قەتەر',KW:'کوەیت',BH:'بەحرەین',OM:'عومان',JO:'ئوردن',LB:'لوبنان',EG:'میسر',MA:'مەغریب',DZ:'جەزائیر',TN:'تونس',LY:'لیبیا',YE:'یەمەن',PS:'فەلەستین',
+  DE:'ئەڵمانیا',GB:'بەریتانیا',FR:'فەرەنسا',ES:'ئیسپانیا',IT:'ئیتاڵیا',NL:'هۆڵەندا',BE:'بەلجیکا',SE:'سوید',NO:'نەرویج',DK:'دانیمارک',FI:'فینلەندا',CH:'سویسرا',AT:'نەمسا',PT:'پورتوگال',GR:'یۆنان',PL:'پۆڵەندا',RU:'ڕووسیا',UA:'ئۆکرانیا',IE:'ئێرلەندا',
+  US:'ئەمریکا',CA:'کەنەدا',MX:'مەکسیک',BR:'بەرازیل',AR:'ئەرجەنتین',CO:'کۆلۆمبیا',CL:'چیلی',PE:'پیرو',AU:'ئوسترالیا',NZ:'نیوزیلەندا',
+  IN:'هیندستان',PK:'پاکستان',BD:'بەنگلادیش',ID:'ئیندۆنیزیا',MY:'مالیزیا',PH:'فلیپین',CN:'چین',JP:'ژاپۆن',KR:'کۆریای باشوور',TH:'تایلەند',VN:'ڤێتنام',AF:'ئەفغانستان',AZ:'ئازەربایجان',AM:'ئەرمەنستان',GE:'جۆرجیا',
+  NG:'نیجیریا',GH:'غانا',KE:'کینیا',ZA:'ئەفریقای باشوور',ET:'ئەسیوپیا',SN:'سەنیگال',CM:'کامیرۆن',CI:'کۆتدیڤوار'};
+const cName=cc=>{if(!/^[A-Z]{2}$/.test(cc))return 'نەزانراو';if(CKB[cc])return CKB[cc];
+  for(const l of ['ar','en']){try{const d=new Intl.DisplayNames([l],{type:'region',fallback:'none'});if(d.resolvedOptions().locale.startsWith(l)){const n=d.of(cc);if(n)return n}}catch(e){}}return cc};
+async function loadCountries(){
+  const r=await api(`/api/admin/countries?days=${cDays}`);
+  $('cPer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===cDays));
+  const known=r.countries.filter(c=>c.cc!=='?'),top=known[0];
+  $('cTop').innerHTML=[['کۆی سەردانیکەر',num(r.total)],['ژمارەی وڵاتان',num(known.filter(c=>c.visitors).length)],
+    ['زۆرترین سەردان',top?`${flag(top.cc)} ${esc(cName(top.cc))}`:'—'],['زۆرترین داهات',(()=>{const t=[...known].sort((a,b)=>b.revenue-a.revenue)[0];return t&&t.revenue?`${flag(t.cc)} ${esc(cName(t.cc))}`:'—'})()]]
+    .map(([l,v])=>`<div><span>${l}</span><b>${v}</b></div>`).join('');
+  $('cRows').innerHTML=r.countries.map(c=>{const p=r.total?c.visitors/r.total:0;return `<div class="cr"><span class="nm"><span class="fl">${flag(c.cc)}</span>${esc(cName(c.cc))}</span><u style="--p:${p*100}%"></u>
+    <span class="v n">${num(c.visitors)}<small>${Math.round(p*100)}%</small></span>
+    <span class="mx"><span>هەژماری نوێ: <b class="n">${num(c.signups)}</b></span><span>پرێمیەم ئێستا: <b class="n">${num(c.premium)}</b></span><span>داهات: <b class="n">${c.revenue?usd(c.revenue):'—'}</b></span></span></div>`}).join('')||'<div class="empty">هێشتا هیچ سەردانیکەرێک لەم ماوەیەدا نییە</div>';
+  $('cNote').textContent=r.geo_ready?'':'بنکەداتای وڵاتان هێشتا دادەبەزێت (چەند خولەکێک لە یەکەم دەستپێکردندا). تا ئەوکات وڵات لە زمانی وێبگەڕەوە مەزەندە دەکرێت.';
+}
+$('cPer').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;cDays=+b.dataset.d;loadCountries()});
 
 // ---- users
 let uPage=0,U={},edU=null;
