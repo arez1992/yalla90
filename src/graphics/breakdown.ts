@@ -229,11 +229,11 @@ function breakdownPage(b: Breakdown, crests: { home?: string; away?: string }, l
 .hook .q{margin-top:70px;font-size:84px;line-height:1.08;opacity:0;animation:ql ${T}s linear forwards}@keyframes ql{0%,${pc(1.1)}{opacity:0;transform:translateY(40px) scale(.9)}${pc(1.35)},100%{opacity:1;transform:none}}.hook .q b{color:#7ce21a}
 .rw{margin-top:60px;display:inline-block;background:#7ce21a;color:#05100a;font-size:46px;padding:12px 30px;border-radius:10px;opacity:0;animation:rw ${T}s linear forwards}@keyframes rw{0%,${pc(HOOK - 1.1)}{opacity:0;transform:scale(.6)}${pc(HOOK - 0.9)},100%{opacity:1;transform:none}}
 .head .score{animation:hs ${T}s linear forwards}@keyframes hs{0%,${pc(HOOK - 0.2)}{opacity:0}${pc(HOOK)},100%{opacity:1}}
-.outro{top:640px;animation:ou ${T}s linear forwards}@keyframes ou{0%,${pc(T - OUTRO)}{opacity:0;transform:translateY(40px)}${pc(T - OUTRO + 0.5)},100%{opacity:1;transform:none}}
+.outro{top:560px;animation:ou ${T}s linear forwards}@keyframes ou{0%,${pc(T - OUTRO)}{opacity:0;transform:translateY(40px)}${pc(T - OUTRO + 0.5)},100%{opacity:1;transform:none}}
 .stats{margin:0 auto;width:860px;background:rgba(5,16,10,.88);border:3px solid #7ce21a;border-radius:24px;padding:36px 40px}
 .row{display:flex;justify-content:space-between;align-items:center;font-size:46px;padding:16px 0;border-bottom:2px solid rgba(255,255,255,.12)}.row span{color:#b8d8c4;font-size:32px}
 .ask{margin-top:50px;font-size:62px;line-height:1.15}.ask b{color:#7ce21a}
-.note{position:absolute;bottom:70px;left:0;right:0;text-align:center;font:600 24px Arial,sans-serif;color:rgba(255,255,255,.55);z-index:6}
+.note{position:absolute;bottom:70px;left:0;right:0;text-align:center;font:600 24px Arial,sans-serif;color:rgba(255,255,255,.55);z-index:6;animation:nt ${T}s linear forwards}@keyframes nt{0%,${pc(T - OUTRO)}{opacity:1}${pc(T - OUTRO + 0.3)},100%{opacity:0}}
 ${css}</style></head><body><div class="bg"></div>
 <div class="brand">${logo ? `<img src="${logo}">` : ""}${brand}</div>
 <div class="head"><div class="tag">MATCH BREAKDOWN</div>
