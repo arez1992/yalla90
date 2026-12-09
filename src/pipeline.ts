@@ -71,7 +71,8 @@ async function publishReady(env: Env) {
       if (!img) throw new Error("image no longer stored");
       const caption = joinCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) });
       const vid = p.video_key ? await env.MEDIA.get(p.video_key) : null;
-      if (await tiktokSpacingWait(env, p.kind, JSON.parse(p.data), p.created_at)) continue; // stays ready, next tick
+      // Stays ready for the next tick (it was claimed as "publishing" above: give it back, 9 Dec two posts got stuck).
+      if (await tiktokSpacingWait(env, p.kind, JSON.parse(p.data), p.created_at)) { await setStatus(env, p.id, "ready"); continue; }
       let igWas: "ok" | "wait" | "cap" = "ok";
       const results = await publish(env, img.body, caption, vid?.body, { only: JSON.parse(p.data).only, fbReel: await reelAllowed(env, p.kind), tiktok: await tiktokAllowed(env, p.kind, JSON.parse(p.data), p.created_at), fb: await fbAllowed(env, p.kind, JSON.parse(p.data)), ig: (igWas = await igState(env, p.kind, JSON.parse(p.data))) === "ok", videoOnly: videoOnly(p.kind, JSON.parse(p.data)), igCaption: instagramCaption({ ku: p.caption_ku, ar: p.caption_ar, en: p.caption_en, hashtags: (p.hashtags ?? "").split(" ").filter(Boolean) }), ...(await igFormats(env, p.kind, JSON.parse(p.data))) });
       const ok = results.some((r) => r.ok);
