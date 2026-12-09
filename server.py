@@ -16,6 +16,9 @@ from contextlib import closing
 import config
 import geo
 
+HERE_ = os.path.dirname(os.path.abspath(__file__))
+os.environ.setdefault("PUBLIC_DIR", os.path.join(HERE_, "private", "public"))   # built pages live on the volume
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(HERE, "private", "site.db"))
 PREMIUM_FILE = os.path.join(HERE, "private", "premium.json")
@@ -223,13 +226,18 @@ def credit(c, order):
 _build_lock = threading.Lock()
 
 
+PUBLIC_INDEX = os.path.join(os.environ["PUBLIC_DIR"], "index.html")
+
+
 def build_due():
+    """Rebuild when predictions are old, the built page is missing, or the site's code/design changed."""
     try:
-        age = time.time() - os.path.getmtime(PREMIUM_FILE)
+        built = min(os.path.getmtime(PREMIUM_FILE), os.path.getmtime(PUBLIC_INDEX))
         hours = float(setting("build_every_hours") or 6)
     except (OSError, ValueError):
         return True
-    return age > hours * 3600
+    code = max(os.path.getmtime(os.path.join(HERE, f)) for f in ("template.html", "i18n.js", "model.py", "predict.py"))
+    return time.time() - built > hours * 3600 or code > built
 
 
 def read_status():
@@ -294,10 +302,10 @@ def scheduler():
             daily_backup()
         except Exception as e:
             print(f"backup failed: {e}", file=sys.stderr)
-        if os.environ.get("DISABLE_GEO") != "1":
-            geo.ensure()
         if build_due():
             build_now()
+        if os.environ.get("DISABLE_GEO") != "1":
+            geo.ensure()
         time.sleep(600)
 
 
@@ -940,7 +948,7 @@ def count_visit(request):
 @app.get("/")
 def index(request: Request):
     count_visit(request)
-    fp = os.path.join(DOCS, "index.html")
+    fp = PUBLIC_INDEX if os.path.exists(PUBLIC_INDEX) else os.path.join(DOCS, "index.html")
     if not os.path.exists(fp):
         return Response("Building predictions, please refresh in a minute.", media_type="text/plain")
     return FileResponse(fp, media_type="text/html", headers={"Cache-Control": "no-cache"})

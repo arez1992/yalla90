@@ -181,7 +181,11 @@ def save_archive(archive):
     os.replace(tmp, ARCHIVE)
 
 
-def write(public, premium, out=os.path.join(HERE, "docs"), private=os.path.join(HERE, "private")):
+PUBLIC_DIR = os.environ.get("PUBLIC_DIR", os.path.join(HERE, "docs"))
+
+
+def write(public, premium, out=None, private=os.path.join(HERE, "private")):
+    out = out or PUBLIC_DIR
     os.makedirs(out, exist_ok=True); os.makedirs(private, exist_ok=True)
     with open(os.path.join(out, "data.json"), "w", encoding="utf-8") as f:
         json.dump(public, f, ensure_ascii=False)
