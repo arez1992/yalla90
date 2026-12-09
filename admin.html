@@ -132,6 +132,9 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
       <table class="stack"><thead><tr><th>ئیمەیڵ</th><th>دروستکراوە</th><th>پرێمیەم</th><th>پارەی دراو</th><th>کردار</th></tr></thead><tbody id="uRows"></tbody></table>
       <button class="btn ghost" id="uMore" type="button" style="width:100%;margin-top:10px" hidden>زیاتر</button>
     </div>
+    <div class="card"><h2>باکئەپ</h2><p class="sub">هەژمارەکان لەسەر دیسکی هەمیشەیی هەڵدەگیرێن و سێرڤەرەکە ڕۆژانە کۆپییەکیان دەگرێت (٧ ڕۆژی دوایی). بۆ دڵنیایی زیاتر، جاروبار کۆپییەک لە مۆبایل یان کۆمپیوتەرەکەت هەڵبگرە.</p>
+      <div class="acts"><button class="btn" type="button" id="bkDb">داگرتنی باکئەپی تەواو</button><button class="btn ghost" type="button" id="bkCsv">داگرتنی لیستی ئەندامان (Excel/CSV)</button></div><p class="hint" id="bkMsg"></p>
+    </div>
   </section>
   <section id="v-pa" hidden>
     <div class="card"><h2>پارەدانەکان</h2><p class="sub">دوایین ١٠٠ پارەدان. «finished» واتە پارەکە گەیشتووە و پرێمیەم کراوەتەوە.</p>
@@ -242,6 +245,15 @@ $('uq').addEventListener('keydown',e=>{if(e.key==='Enter')loadUsers(true)});
 $('uMore').addEventListener('click',()=>{uPage++;loadUsers(false)});
 $('uRows').addEventListener('click',async e=>{const b=e.target.closest('[data-g]');if(!b)return;b.disabled=true;
   await api('/api/admin/users/grant',{method:'POST',body:JSON.stringify({id:+b.dataset.g,days:+b.dataset.d})});loadUsers(true)});
+
+// ---- backups (fetch with the admin token, then save the file)
+async function dl(path,name){$('bkMsg').textContent='چاوەڕێ بکە...';
+  try{const r=await fetch(path,{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw 0;const b=await r.blob();const u=URL.createObjectURL(b);
+    const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);$('bkMsg').textContent='داگیرا ✓'}
+  catch(e){$('bkMsg').textContent='هەڵەیەک ڕوویدا.'}}
+const today=()=>new Date().toISOString().slice(0,10);
+$('bkDb').addEventListener('click',()=>dl('/api/admin/backup',`backup-${today()}.db`));
+$('bkCsv').addEventListener('click',()=>dl('/api/admin/users.csv',`members-${today()}.csv`));
 
 // ---- payments
 async function loadPay(){const r=await api('/api/admin/payments');

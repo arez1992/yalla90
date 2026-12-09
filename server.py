@@ -249,8 +249,31 @@ def build_now():
         _build_lock.release()
 
 
+BACKUP_DIR = os.path.join(os.path.dirname(DB_PATH), "backups")
+
+
+def snapshot_db(dest):
+    """Consistent copy of the live database (safe while the site is running)."""
+    with closing(db()) as src, closing(sqlite3.connect(dest)) as dst:
+        src.backup(dst)
+
+
+def daily_backup():
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    name = os.path.join(BACKUP_DIR, f"site-{now_utc():%Y-%m-%d}.db")
+    if not os.path.exists(name):
+        snapshot_db(name)
+        old = sorted(f for f in os.listdir(BACKUP_DIR) if f.startswith("site-") and f.endswith(".db"))
+        for f in old[:-7]:                     # keep the last 7 days
+            os.remove(os.path.join(BACKUP_DIR, f))
+
+
 def scheduler():
     while True:
+        try:
+            daily_backup()
+        except Exception as e:
+            print(f"backup failed: {e}", file=sys.stderr)
         if build_due():
             build_now()
         time.sleep(600)
@@ -587,6 +610,32 @@ def admin_test_np(authorization: str = Header(None)):
                 "currency_enabled": (cur in [x.lower() for x in sel]) if sel else None, "ipn_secret": bool(setting("np_ipn_secret"))}
     except Exception as e:
         return {"ok": False, "error": str(e)[:300]}
+
+
+@app.get("/api/admin/backup")
+def admin_backup(authorization: str = Header(None)):
+    """Download the whole database (members, payments, settings) as one file."""
+    admin_from(authorization)
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    fp = os.path.join(BACKUP_DIR, "download.db")
+    snapshot_db(fp)
+    return FileResponse(fp, media_type="application/octet-stream", filename=f"backup-{now_utc():%Y-%m-%d}.db")
+
+
+@app.get("/api/admin/users.csv")
+def admin_users_csv(authorization: str = Header(None)):
+    admin_from(authorization)
+    import csv, io
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["email", "created", "premium_until", "paid_usd", "admin"])
+    with closing(db()) as c:
+        for r in c.execute("""SELECT u.email, u.created, u.premium_until, u.is_admin,
+                              (SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.user_id=u.id AND p.credited=1) paid
+                              FROM users u ORDER BY u.id"""):
+            w.writerow([r["email"], r["created"], r["premium_until"] or "", r["paid"], r["is_admin"]])
+    return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="members-{now_utc():%Y-%m-%d}.csv"'})
 
 
 @app.get("/admin")
