@@ -186,7 +186,9 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
       <div class="grid2">
         <label class="f">ژمارەی یارییە خۆڕاییەکان لە ڕۆژێکدا<input type="number" id="sFree" min="0" max="20"></label>
         <label class="f">نوێکردنەوەی پێشبینییەکان هەر چەند کاتژمێرێک<input type="number" id="sHrs" min="1" max="48" step="1"></label>
+        <label class="f">ئەنجامی ڕاستەوخۆ هەر چەند خولەکێک (0 = ڕاگرتن)<input type="number" id="sLive" min="0" max="60" step="1"></label>
       </div>
+      <p class="hint">ئەنجامی ڕاستەوخۆ تەنها کاتێک یاری لە ئارادایە داواکاری دەکات، و هەر جارێک یەک داواکاری بۆ هەموو یارییەکان.</p>
     </div>
     <div class="card" style="position:sticky;bottom:10px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px #0002">
       <button class="btn" type="submit">پاشەکەوتکردن</button><p id="sMsg" class="okm"></p>
@@ -436,13 +438,13 @@ async function loadSet(){const s=await api('/api/admin/settings');
   $('sNK').value='';$('sNK').placeholder=s.set.np_api_key?s.np_api_key+' (دانراوە)':'هێشتا دانەنراوە';
   $('sNS').value='';$('sNS').placeholder=s.set.np_ipn_secret?s.np_ipn_secret+' (دانراوە)':'هێشتا دانەنراوە';
   $('sTg').value='';$('sTg').placeholder=s.set.tg_token?s.tg_token+' (دانراوە)':'هێشتا دانەنراوە';$('sTc').value=s.tg_chat||'';
-  $('sCur').value=s.pay_currency;$('sFree').value=s.free_per_day;$('sHrs').value=Math.round(+s.build_every_hours);
+  $('sCur').value=s.pay_currency;$('sLive').value=s.live_every_min;$('sFree').value=s.free_per_day;$('sHrs').value=Math.round(+s.build_every_hours);
   $('planF').innerHTML=Object.keys(PL).map(k=>`<div class="grid3" style="align-items:end"><b style="padding-bottom:10px">${PL[k]}</b><label class="f">نرخ ($)<input type="number" step="0.01" min="0.5" id="pp-${k}" value="${s.plans[k]?.price??''}"></label><label class="f">ژمارەی ڕۆژ<input type="number" min="1" id="pd-${k}" value="${s.plans[k]?.days??''}"></label></div>`).join('');
   $('ipnU').textContent=location.origin+'/api/ipn';}
 $('cpI').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ipnU').textContent);$('cpI').textContent='کۆپی کرا'}catch(e){}});
 $('setF').addEventListener('submit',async e=>{e.preventDefault();$('sMsg').className='okm';$('sMsg').textContent='';
   const body={tg_token:$('sTg').value,tg_chat:$('sTc').value,api_football_key:$('sAF').value,np_api_key:$('sNK').value,np_ipn_secret:$('sNS').value,pay_currency:$('sCur').value,
-    free_per_day:+$('sFree').value,build_every_hours:+$('sHrs').value,plans:Object.fromEntries(Object.keys(PL).map(k=>[k,{price:+$('pp-'+k).value,days:+$('pd-'+k).value}]))};
+    free_per_day:+$('sFree').value,live_every_min:+$('sLive').value,build_every_hours:+$('sHrs').value,plans:Object.fromEntries(Object.keys(PL).map(k=>[k,{price:+$('pp-'+k).value,days:+$('pd-'+k).value}]))};
   try{const r=await api('/api/admin/settings',{method:'POST',body:JSON.stringify(body)});$('sMsg').textContent='پاشەکەوت کرا.';
     if(body.api_football_key){await api('/api/admin/rebuild',{method:'POST'});$('sMsg').textContent='پاشەکەوت کرا. پێشبینییەکان بە کلیلە نوێیەکە نوێ دەکرێنەوە.'}
     loadSet()}catch(err){$('sMsg').className='err';$('sMsg').textContent='هەڵە: '+err.message}});
@@ -465,6 +467,7 @@ async function loadSt(){const o=await api('/api/admin/overview'),s=o.status||{},
     ['داواکاری API لەم نوێکردنەوەیەدا',i.calls!=null?`<span class="n">${num(i.calls)}</span>`:'—'],
     ['داواکاری ماوەی ئەمڕۆ',i.remaining!=null?`<span class="n">${num(i.remaining)}</span>`:'—'],
     ['یارییەکان بە ئاماری xG',i.xg_finished?`<span class="n">${num(i.xg_have)} / ${num(i.xg_finished)}</span>${i.xg_left?` · <small>ماوە: ${num(i.xg_left)}، بە پلە پڕ دەکرێتەوە</small>`:''}`:'—'],
+    ['ئەنجامی ڕاستەوخۆ',s.live?(`دوایین پشکنین: ${esc(dt(s.live.last_check))} · یاری لە ئارادا: <span class="n">${num(s.live.active)}</span> · داواکاری ئەمڕۆ: <span class="n">${num(s.live.calls)}</span>`+(s.live.error?` · <span class="tag bad">${esc(s.live.error)}</span>`:'')):'<span class="tag no">هێشتا دەستی پێ نەکردووە</span>'],
     ['بەکارهێنانی xG لە مۆدێلدا',i.logloss_xg!=null?(i.xg_used?'<span class="tag ok">بەڵێ، پێشبینییەکانی باشتر کرد</span>':'<span class="tag no">نەخێر، هێشتا باشتری نەکرد</span>'):'<span class="tag no">چاوەڕێی داتای زیاتر</span>'],
   ];
   $('stBox').innerHTML=rows.map(([a,b])=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`).join('')+(s.error?`<div class="res bad n" style="direction:ltr;text-align:left">${esc(s.error)}</div>`:'');

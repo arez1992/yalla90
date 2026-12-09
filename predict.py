@@ -112,10 +112,13 @@ def build(data, now, source):
             archive[mid] = {"league": m["league"], "kickoff": m["kickoff"], "hk": m["hk"], "ak": m["ak"],
                             "home": m["home"], "away": m["away"], "free": mid in free,
                             **{k: p[k] for k in ("pH", "pD", "pA", "score", "o25", "btts", "xh", "xa", "tip")}}
+    live = sources.load_live()
     for mid, a in archive.items():
         src = by_id.get(mid)
         if src and src["hg"] is not None:
             a["hg"], a["ag"] = src["hg"], src["ag"]
+        elif (live.get(mid) or {}).get("ft") and a.get("hg") is None:
+            a["hg"], a["ag"] = live[mid]["ft"]
     cutoff = (now - dt.timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
     archive = {k: v for k, v in archive.items() if v["kickoff"] >= cutoff}
     done = [dict(v, id=k) for k, v in archive.items() if v.get("hg") is not None]

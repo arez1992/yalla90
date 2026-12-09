@@ -12,6 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.environ.get("CACHE_DIR", os.path.join(HERE, "cache"))
 UTC = dt.timezone.utc
 DONE = {"FT", "AET", "PEN"}
+LIVE_ST = {"1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT"}
+LIVE_FILE = os.path.join(HERE, "private", "live.json")
 DROP = {"PST", "CANC", "ABD", "AWD", "WO", "SUSP", "INT"}
 
 
@@ -111,7 +113,9 @@ def load_api_football(key, now):
     matches, teams = [], {}
     for lid, meta in leagues.items():
         # two finished seasons (fetched once, cached forever) + the current one (refreshed every 6 hours)
-        for season, ttl in ((meta["season"] - 2, None), (meta["season"] - 1, None), (meta["season"], 6 * 3600)):
+        # results arrive every few minutes through the live feed, so the season list only needs a daily refresh
+        cur_ttl = 24 * 3600 if config.LIVE_EVERY_MIN else 6 * 3600
+        for season, ttl in ((meta["season"] - 2, None), (meta["season"] - 1, None), (meta["season"], cur_ttl)):
             try:
                 data = api.get("fixtures", ttl, league=lid, season=season)
             except QuotaLow:
@@ -127,6 +131,12 @@ def load_api_football(key, now):
                 hl, al = m.pop("hlogo"), m.pop("alogo")
                 teams.setdefault(m["hk"], {"name": m["home"], "logo": hl})
                 teams.setdefault(m["ak"], {"name": m["away"], "logo": al})
+    # finished results from the live feed (fresher than the daily season list)
+    live = load_live()
+    for m in matches:
+        v = live.get(str(m["id"]))
+        if v and v.get("ft") and m["hg"] is None:
+            m["hg"], m["ag"] = v["ft"]
     fetch_xg(api, matches, now)
     injuries = {}
     for d in range(3):
@@ -146,6 +156,41 @@ def load_api_football(key, now):
     print(f"  API-Football: {api.calls} new requests, {api.remaining if api.remaining is not None else '?'} left today")
     return {"leagues": leagues, "matches": matches, "teams": teams, "injuries": injuries,
             "api": {"calls": api.calls, "remaining": api.remaining, **getattr(api, "xg", {})}}
+
+
+def load_live():
+    try:
+        with open(LIVE_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_live(live):
+    os.makedirs(os.path.dirname(LIVE_FILE), exist_ok=True)
+    tmp = LIVE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(live, f)
+    os.replace(tmp, LIVE_FILE)
+
+
+def fetch_live(api, days, league_ids):
+    """Scores of every match on the given UTC days in ONE request per day (fixtures?date=...)."""
+    out = {}
+    for day in days:
+        for f in api.get("fixtures", 240, date=day).get("response", []):
+            if str((f.get("league") or {}).get("id")) not in league_ids:
+                continue
+            st = f["fixture"]["status"]
+            g, ft = f.get("goals") or {}, (f.get("score") or {}).get("fulltime") or {}
+            done = st.get("short") in DONE and ft.get("home") is not None
+            out[str(f["fixture"]["id"])] = {
+                "st": st.get("short"), "el": st.get("elapsed"),
+                "hg": g.get("home"), "ag": g.get("away"),
+                "ft": [ft["home"], ft["away"]] if done else None,
+                "ko": f["fixture"]["date"],
+            }
+    return out
 
 
 XG_FILE = os.path.join(HERE, "private", "xg.json")

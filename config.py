@@ -71,3 +71,4 @@ PAY_CURRENCY = os.environ.get("PAY_CURRENCY", "usdttrc20")   # USDT on TRON; "us
 API_FOOTBALL_BASE = os.environ.get("API_FOOTBALL_BASE", "https://v3.football.api-sports.io")
 API_RESERVE = 200               # stop calling when fewer daily requests than this remain
 DAYS_AHEAD = 7                  # how many days of fixtures to predict
+LIVE_EVERY_MIN = 5              # live scores: one request for all of today's matches, only while matches are being played

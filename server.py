@@ -86,6 +86,7 @@ ENV_DEFAULTS = {
     "plans": lambda: json.dumps(config.PLANS),
     "free_per_day": lambda: str(config.FREE_PER_DAY),
     "build_every_hours": lambda: os.environ.get("BUILD_EVERY_HOURS", "6"),
+    "live_every_min": lambda: str(config.LIVE_EVERY_MIN),
     "tg_token": lambda: os.environ.get("TELEGRAM_BOT_TOKEN", ""),
     "tg_chat": lambda: os.environ.get("TELEGRAM_CHAT_ID", ""),
 }
@@ -296,6 +297,96 @@ def daily_backup():
             os.remove(os.path.join(BACKUP_DIR, f))
 
 
+# --------------------------------------------------------------- live scores
+_live_cache = {"t": 0, "body": None}
+
+
+def _public_kickoffs():
+    """Kick-off times of every match on the site (upcoming list + prediction archive)."""
+    out = {}
+    try:
+        with open(os.path.join(os.environ["PUBLIC_DIR"], "data.json"), encoding="utf-8") as f:
+            pub = json.load(f)
+        out.update({str(m["id"]): m["kickoff"] for m in pub.get("matches", [])})
+        leagues = set(pub.get("leagues", {}))
+    except (OSError, ValueError):
+        leagues = set()
+    import predict
+    for mid, a in predict.load_archive().items():
+        if a.get("hg") is None:
+            out[mid] = a["kickoff"]
+            leagues.add(a["league"])
+    return out, leagues
+
+
+def live_tick(now=None, fetch=None):
+    """One request per UTC day that has a match in play (or just finished); nothing when no match is on."""
+    import predict, sources
+    now = now or now_utc()
+    key = setting("api_football_key")
+    if not key and fetch is None:
+        return {"skipped": "no key"}
+    kick, leagues = _public_kickoffs()
+    live = sources.load_live()
+    lo, hi = iso(now - dt.timedelta(hours=6)), iso(now + dt.timedelta(minutes=3))
+    active = [k for mid, k in kick.items() if lo <= k <= hi and not (live.get(mid) or {}).get("ft")]
+    st = read_status().get("live", {})
+    today = now.strftime("%Y-%m-%d")
+    if st.get("day") != today:
+        st = {"day": today, "calls": 0}
+    if not active:
+        st.update({"last_check": iso(now), "active": 0})
+        _save_live_status(st)
+        return {"active": 0}
+    days = sorted({k[:10] for k in active})
+    if fetch is None:
+        api = sources.ApiFootball(key)
+        fetch = lambda d: sources.fetch_live(api, d, leagues)
+    try:
+        fresh = fetch(days)
+    except Exception as e:
+        st.update({"last_check": iso(now), "error": str(e)[:200]})
+        _save_live_status(st)
+        return {"error": str(e)}
+    live.update(fresh)
+    cutoff = iso(now - dt.timedelta(days=3))
+    live = {k: v for k, v in live.items() if (v.get("ko") or "") >= cutoff}
+    sources.save_live(live)
+    # finished matches: attach the final score to the published prediction right away
+    if not _build_lock.locked():
+        arch, changed = predict.load_archive(), False
+        for mid, v in live.items():
+            if v.get("ft") and mid in arch and arch[mid].get("hg") is None:
+                arch[mid]["hg"], arch[mid]["ag"] = v["ft"]
+                changed = True
+        if changed:
+            predict.save_archive(arch)
+    st.update({"last_check": iso(now), "last_fetch": iso(now), "active": len(active), "calls": st.get("calls", 0) + len(days), "error": None})
+    _save_live_status(st)
+    _live_cache["t"] = 0
+    return {"active": len(active), "days": days, "updated": len(fresh)}
+
+
+def _save_live_status(st):
+    s = read_status()
+    s["live"] = st
+    write_status(s)
+
+
+def live_loop():
+    while True:
+        try:
+            every = int(setting("live_every_min") or 0)
+        except ValueError:
+            every = 5
+        if every > 0:
+            try:
+                live_tick()
+            except Exception as e:
+                print(f"live: {e}", file=sys.stderr)
+        time.sleep(max(every, 1) * 60)
+
+
 def scheduler():
     while True:
         try:
@@ -326,6 +417,8 @@ async def lifespan(_app):
         threading.Thread(target=scheduler, daemon=True).start()
     if os.environ.get("DISABLE_GEO") != "1":
         threading.Thread(target=geo.ensure, daemon=True).start()
+    if os.environ.get("DISABLE_LIVE") != "1":
+        threading.Thread(target=live_loop, daemon=True).start()
     yield
 
 
@@ -471,6 +564,24 @@ async def ipn(request: Request):
         elif status in ("confirmed", "sending", "finished"):
             print(f"IPN amount mismatch for {order_id}: {p.get('price_amount')} {p.get('price_currency')}", file=sys.stderr)
     return {"ok": True}
+
+
+@app.get("/api/live")
+def get_live():
+    """Live scores + finished predictions for the page. Served from the server's own files: no API cost per visitor."""
+    if _live_cache["body"] is not None and time.time() - _live_cache["t"] < 30:
+        return Response(_live_cache["body"], media_type="application/json")
+    import predict, sources
+    now = now_utc()
+    recent = iso(now - dt.timedelta(hours=36))
+    live = {k: {x: v.get(x) for x in ("st", "el", "hg", "ag")} for k, v in sources.load_live().items()
+            if (v.get("ko") or "") >= recent and v.get("st") not in ("NS", "TBD", None)}
+    keep = ("league", "kickoff", "hk", "ak", "free", "pH", "pD", "pA", "score", "o25", "btts", "xh", "xa", "tip", "hg", "ag")
+    done = [dict({k: a.get(k) for k in keep}, id=mid) for mid, a in predict.load_archive().items()
+            if a.get("hg") is not None and a["kickoff"] >= recent]
+    body = json.dumps({"t": iso(now), "live": live, "done": done}, ensure_ascii=False)
+    _live_cache.update({"t": time.time(), "body": body})
+    return Response(body, media_type="application/json")
 
 
 # --------------------------------------------------------------- live support chat
@@ -813,6 +924,11 @@ async def admin_save_settings(request: Request, authorization: str = Header(None
         if not 0 <= n <= 20:
             raise HTTPException(400, "free_per_day must be 0-20")
         rows.append(("free_per_day", str(n)))
+    if b.get("live_every_min") is not None:
+        n = int(b["live_every_min"])
+        if not 0 <= n <= 60:
+            raise HTTPException(400, "live_every_min must be 0-60")
+        rows.append(("live_every_min", str(n)))
     if b.get("build_every_hours") is not None:
         h = float(b["build_every_hours"])
         if not 1 <= h <= 48:

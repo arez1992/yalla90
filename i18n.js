@@ -553,3 +553,9 @@ const F={en:"Free account",ar:"حساب مجاني",ckb:"هەژماری خۆڕا
 for (const l in F) if (window.I18N[l]) window.I18N[l].freeAcc=F[l];
 window.I18N.es.loginShort="Entrar"; window.I18N.fr.loginShort="Connexion";  // shorter label for the header button
 })();
+
+// ---- live labels
+(function(){
+const LV={en:["LIVE","HT"],ar:["مباشر","استراحة"],ckb:["ڕاستەوخۆ","پشوو"],es:["EN VIVO","Desc."],pt:["AO VIVO","Int."],fr:["EN DIRECT","MT"],tr:["CANLI","İY"],fa:["زنده","بین دو نیمه"],id:["LANGSUNG","Jeda"],hi:["लाइव","हाफ़-टाइम"]};
+for (const l in LV) if (window.I18N[l]) {window.I18N[l].liveL=LV[l][0]; window.I18N[l].htL=LV[l][1];}
+})();
