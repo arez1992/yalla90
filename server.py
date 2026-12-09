@@ -1,0 +1,663 @@
+#!/usr/bin/env python3
+"""Website server: serves the site, member accounts, USDT payments through NOWPayments, premium predictions.
+
+Run:        uvicorn server:app --host 0.0.0.0 --port 8000
+Admin page: https://your-site/admin   (log in with the ADMIN_EMAIL account)
+CLI:        python server.py make-admin someone@example.com
+            python server.py grant someone@example.com 30      (give 30 premium days by hand)
+            python server.py users                             (list members)
+
+Environment (see .env.example): SECRET_KEY, PUBLIC_URL, ADMIN_EMAIL. API keys and prices can be set in .env
+or later on the admin page (admin page values win).
+"""
+import base64, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.request
+from contextlib import closing
+
+import config
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.environ.get("DB_PATH", os.path.join(HERE, "private", "site.db"))
+PREMIUM_FILE = os.path.join(HERE, "private", "premium.json")
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+PUBLIC_URL = os.environ.get("PUBLIC_URL", "http://localhost:8000").rstrip("/")
+NP_BASE = os.environ.get("NOWPAYMENTS_BASE", "https://api.nowpayments.io/v1").rstrip("/")
+ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+STATUS_FILE = os.path.join(HERE, "private", "status.json")
+TOKEN_DAYS = 60
+
+
+# --------------------------------------------------------------- database
+def db():
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    c = sqlite3.connect(DB_PATH, timeout=30)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA journal_mode=WAL")
+    return c
+
+
+def init_db():
+    with closing(db()) as c, c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS users(
+          id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, pw TEXT NOT NULL,
+          premium_until TEXT, created TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS payments(
+          order_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, plan TEXT NOT NULL, amount REAL NOT NULL,
+          invoice_id TEXT, payment_id TEXT, status TEXT NOT NULL, credited INTEGER NOT NULL DEFAULT 0,
+          created TEXT NOT NULL, updated TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, h TEXT NOT NULL, lang TEXT, PRIMARY KEY(day, h));
+        CREATE TABLE IF NOT EXISTS pageviews(day TEXT PRIMARY KEY, n INTEGER NOT NULL);
+        """)
+        cols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
+        if "is_admin" not in cols:
+            c.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
+        if ADMIN_EMAIL:
+            c.execute("UPDATE users SET is_admin=1 WHERE email=?", (ADMIN_EMAIL,))
+
+
+# --------------------------------------------------------------- settings (admin page values override .env)
+ENV_DEFAULTS = {
+    "api_football_key": lambda: os.environ.get("API_FOOTBALL_KEY", ""),
+    "np_api_key": lambda: os.environ.get("NOWPAYMENTS_API_KEY", ""),
+    "np_ipn_secret": lambda: os.environ.get("NOWPAYMENTS_IPN_SECRET", ""),
+    "pay_currency": lambda: config.PAY_CURRENCY,
+    "plans": lambda: json.dumps(config.PLANS),
+    "free_per_day": lambda: str(config.FREE_PER_DAY),
+    "build_every_hours": lambda: os.environ.get("BUILD_EVERY_HOURS", "6"),
+}
+SECRET_SETTINGS = {"api_football_key", "np_api_key", "np_ipn_secret"}
+
+
+def setting(key):
+    try:
+        with closing(db()) as c:
+            r = c.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        if r and r["value"] != "":
+            return r["value"]
+    except sqlite3.Error:
+        pass
+    return ENV_DEFAULTS[key]()
+
+
+def plans():
+    try:
+        p = json.loads(setting("plans"))
+        return {k: {"days": int(v["days"]), "price": round(float(v["price"]), 2)} for k, v in p.items()
+                if k in ("week", "month", "year")}
+    except Exception:
+        return config.PLANS
+
+
+def now_utc():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def iso(d):
+    return d.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+
+
+# --------------------------------------------------------------- passwords and tokens
+def hash_pw(pw):
+    salt = secrets.token_bytes(16)
+    h = hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return "scrypt$" + base64.b64encode(salt).decode() + "$" + base64.b64encode(h).decode()
+
+
+def check_pw(pw, stored):
+    try:
+        _, s, h = stored.split("$")
+        got = hashlib.scrypt(pw.encode(), salt=base64.b64decode(s), n=2 ** 14, r=8, p=1, dklen=32)
+        return hmac.compare_digest(got, base64.b64decode(h))
+    except Exception:
+        return False
+
+
+def _b64(b):
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def make_token(uid):
+    body = _b64(json.dumps({"u": uid, "e": int(time.time()) + TOKEN_DAYS * 86400}).encode())
+    sig = _b64(hmac.new(SECRET_KEY.encode(), body.encode(), hashlib.sha256).digest())
+    return f"{body}.{sig}"
+
+
+def read_token(tok):
+    try:
+        body, sig = tok.split(".")
+        good = _b64(hmac.new(SECRET_KEY.encode(), body.encode(), hashlib.sha256).digest())
+        if not hmac.compare_digest(sig, good):
+            return None
+        data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+        return data["u"] if data["e"] > time.time() else None
+    except Exception:
+        return None
+
+
+# --------------------------------------------------------------- NOWPayments
+def js_stringify(o):
+    """JSON exactly as JavaScript's JSON.stringify writes it, keys sorted (NOWPayments signs it this way)."""
+    if isinstance(o, dict):
+        return "{" + ",".join(json.dumps(k, ensure_ascii=False) + ":" + js_stringify(o[k]) for k in sorted(o)) + "}"
+    if isinstance(o, list):
+        return "[" + ",".join(js_stringify(v) for v in o) + "]"
+    if isinstance(o, bool) or o is None:
+        return json.dumps(o)
+    if isinstance(o, float):
+        if o != o or o in (float("inf"), float("-inf")):
+            return "null"
+        if o.is_integer() and abs(o) < 1e21:
+            return str(int(o))
+        r = repr(o)
+        if "e" in r:  # JS writes 1e-7 / 1.5e+21
+            m, e = r.split("e")
+            r = f"{m}e{'+' if int(e) > 0 else '-'}{abs(int(e))}"
+        return r
+    if isinstance(o, int):
+        return str(o)
+    return json.dumps(o, ensure_ascii=False)
+
+
+def verify_ipn(raw, sig):
+    secret = setting("np_ipn_secret")
+    if not secret or not sig:
+        return False
+    try:
+        payload = json.loads(raw)
+    except Exception:
+        return False
+    want = hmac.new(secret.strip().encode(), js_stringify(payload).encode(), hashlib.sha512).hexdigest()
+    return hmac.compare_digest(want, sig.strip().lower())
+
+
+def np_create_invoice(order_id, amount, description):
+    body = {
+        "price_amount": amount, "price_currency": "usd", "pay_currency": setting("pay_currency"),
+        "order_id": order_id, "order_description": description,
+        "ipn_callback_url": f"{PUBLIC_URL}/api/ipn",
+        "success_url": f"{PUBLIC_URL}/#paid", "cancel_url": f"{PUBLIC_URL}/",
+    }
+    req = urllib.request.Request(f"{NP_BASE}/invoice", data=json.dumps(body).encode(), method="POST",
+                                 headers={"x-api-key": setting("np_api_key"), "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def credit(c, order):
+    """Add the plan's days to the member's premium time (from now, or from the current end if still active)."""
+    plan = plans().get(order["plan"]) or config.PLANS.get(order["plan"])
+    if not plan or order["credited"]:
+        return
+    u = c.execute("SELECT premium_until FROM users WHERE id=?", (order["user_id"],)).fetchone()
+    start = max(now_utc(), parse(u["premium_until"]) or now_utc())
+    c.execute("UPDATE users SET premium_until=? WHERE id=?", (iso(start + dt.timedelta(days=plan["days"])), order["user_id"]))
+    c.execute("UPDATE payments SET credited=1 WHERE order_id=?", (order["order_id"],))
+
+
+# --------------------------------------------------------------- daily prediction builds
+_build_lock = threading.Lock()
+
+
+def build_due():
+    try:
+        age = time.time() - os.path.getmtime(PREMIUM_FILE)
+        hours = float(setting("build_every_hours") or 6)
+    except (OSError, ValueError):
+        return True
+    return age > hours * 3600
+
+
+def read_status():
+    try:
+        with open(STATUS_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def write_status(st):
+    os.makedirs(os.path.dirname(STATUS_FILE), exist_ok=True)
+    with open(STATUS_FILE, "w", encoding="utf-8") as f:
+        json.dump(st, f)
+
+
+def build_now():
+    if not _build_lock.acquire(blocking=False):
+        return
+    st = read_status()
+    st.update({"running": True, "started": iso(now_utc())})
+    write_status(st)
+    t0 = time.time()
+    try:
+        import predict
+        os.environ["API_FOOTBALL_KEY"] = setting("api_football_key")
+        config.FREE_PER_DAY = int(setting("free_per_day") or config.FREE_PER_DAY)
+        config.PLANS = plans()
+        info = predict.run()
+        st.update({"ok": True, "error": None, "info": info, "last_ok": iso(now_utc())})
+    except Exception as e:
+        print(f"build failed: {e}", file=sys.stderr)
+        st.update({"ok": False, "error": f"{type(e).__name__}: {e}"[:500]})
+    finally:
+        st.update({"running": False, "finished": iso(now_utc()), "seconds": round(time.time() - t0, 1)})
+        write_status(st)
+        _build_lock.release()
+
+
+def scheduler():
+    while True:
+        if build_due():
+            build_now()
+        time.sleep(600)
+
+
+# --------------------------------------------------------------- web app
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    if not SECRET_KEY or len(SECRET_KEY) < 32:
+        raise SystemExit("Set SECRET_KEY to a random string of at least 32 characters")
+    init_db()
+    if os.environ.get("DISABLE_SCHEDULER") != "1":
+        threading.Thread(target=scheduler, daemon=True).start()
+    yield
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
+_attempts = {}
+
+
+def limited(key, n=10, per=600):
+    t = time.time()
+    hits = [x for x in _attempts.get(key, []) if t - x < per]
+    hits.append(t)
+    _attempts[key] = hits
+    return len(hits) > n
+
+
+def user_from(auth):
+    if not auth or not auth.lower().startswith("bearer "):
+        raise HTTPException(401, "login required")
+    uid = read_token(auth[7:].strip())
+    if not uid:
+        raise HTTPException(401, "login required")
+    with closing(db()) as c:
+        u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if not u:
+        raise HTTPException(401, "login required")
+    return u
+
+
+def me(u):
+    until = parse(u["premium_until"])
+    return {"email": u["email"], "premium": bool(until and until > now_utc()), "until": u["premium_until"],
+            "admin": bool(u["is_admin"])}
+
+
+@app.middleware("http")
+async def headers(request: Request, call_next):
+    r = await call_next(request)
+    r.headers["X-Content-Type-Options"] = "nosniff"
+    r.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if request.url.path.startswith("/api/"):
+        r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.get("/api/plans")
+def get_plans():
+    return {"plans": plans(), "currency": "USDT", "payments": bool(setting("np_api_key"))}
+
+
+@app.post("/api/register")
+async def register(request: Request):
+    if limited("reg:" + request.client.host, 5, 3600):
+        raise HTTPException(429, "too many attempts")
+    b = await request.json()
+    email, pw = str(b.get("email", "")).strip().lower(), str(b.get("password", ""))
+    if not EMAIL.match(email) or len(email) > 200:
+        raise HTTPException(400, "invalid email")
+    if len(pw) < 8 or len(pw) > 200:
+        raise HTTPException(400, "password must be at least 8 characters")
+    try:
+        with closing(db()) as c, c:
+            cur = c.execute("INSERT INTO users(email,pw,created,is_admin) VALUES(?,?,?,?)",
+                            (email, hash_pw(pw), iso(now_utc()), int(bool(ADMIN_EMAIL) and email == ADMIN_EMAIL)))
+            uid = cur.lastrowid
+            u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "email already registered")
+    return {"token": make_token(uid), "me": me(u)}
+
+
+@app.post("/api/login")
+async def login(request: Request):
+    b = await request.json()
+    email, pw = str(b.get("email", "")).strip().lower(), str(b.get("password", ""))
+    if limited("login:" + request.client.host) or limited("login:" + email):
+        raise HTTPException(429, "too many attempts")
+    with closing(db()) as c:
+        u = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    if not u or not check_pw(pw, u["pw"]):
+        raise HTTPException(401, "wrong email or password")
+    return {"token": make_token(u["id"]), "me": me(u)}
+
+
+@app.get("/api/me")
+def get_me(authorization: str = Header(None)):
+    return me(user_from(authorization))
+
+
+@app.get("/api/premium")
+def premium(authorization: str = Header(None)):
+    u = user_from(authorization)
+    if not me(u)["premium"]:
+        raise HTTPException(402, "premium required")
+    if not os.path.exists(PREMIUM_FILE):
+        raise HTTPException(503, "predictions not built yet")
+    return FileResponse(PREMIUM_FILE, media_type="application/json")
+
+
+@app.post("/api/pay")
+async def pay(request: Request, authorization: str = Header(None)):
+    u = user_from(authorization)
+    if not setting("np_api_key"):
+        raise HTTPException(503, "payments not configured")
+    b = await request.json()
+    plan = plans().get(b.get("plan"))
+    if not plan:
+        raise HTTPException(400, "unknown plan")
+    order_id = f"{u['id']}-{b['plan']}-{secrets.token_hex(6)}"
+    t = iso(now_utc())
+    with closing(db()) as c, c:
+        c.execute("INSERT INTO payments(order_id,user_id,plan,amount,status,created,updated) VALUES(?,?,?,?,?,?,?)",
+                  (order_id, u["id"], b["plan"], plan["price"], "created", t, t))
+    try:
+        inv = np_create_invoice(order_id, plan["price"], f"Premium {b['plan']} ({plan['days']} days)")
+    except Exception as e:
+        print(f"NOWPayments invoice error: {e}", file=sys.stderr)
+        raise HTTPException(502, "payment provider error")
+    with closing(db()) as c, c:
+        c.execute("UPDATE payments SET invoice_id=?, status='waiting', updated=? WHERE order_id=?",
+                  (str(inv.get("id")), iso(now_utc()), order_id))
+    return {"invoice_url": inv.get("invoice_url"), "order_id": order_id}
+
+
+@app.post("/api/ipn")
+async def ipn(request: Request):
+    raw = (await request.body()).decode("utf-8", "replace")
+    if not verify_ipn(raw, request.headers.get("x-nowpayments-sig", "")):
+        raise HTTPException(400, "bad signature")
+    p = json.loads(raw)
+    order_id, status = str(p.get("order_id", "")), str(p.get("payment_status", ""))
+    with closing(db()) as c, c:
+        order = c.execute("SELECT * FROM payments WHERE order_id=?", (order_id,)).fetchone()
+        if not order:
+            return {"ok": True}
+        c.execute("UPDATE payments SET status=?, payment_id=?, updated=? WHERE order_id=?",
+                  (status, str(p.get("payment_id", "")), iso(now_utc()), order_id))
+        amount_ok = float(p.get("price_amount") or 0) + 1e-9 >= float(order["amount"]) and \
+            str(p.get("price_currency", "usd")).lower() == "usd"
+        if status == "finished" and amount_ok:
+            credit(c, order)
+        elif status == "finished":
+            print(f"IPN amount mismatch for {order_id}: {p.get('price_amount')} {p.get('price_currency')}", file=sys.stderr)
+    return {"ok": True}
+
+
+# --------------------------------------------------------------- admin API
+def admin_from(auth):
+    u = user_from(auth)
+    if not u["is_admin"]:
+        raise HTTPException(403, "admin only")
+    return u
+
+
+def mask(v):
+    return "" if not v else ("•" * 8 + v[-4:] if len(v) > 8 else "•" * len(v))
+
+
+@app.get("/api/admin/overview")
+def admin_overview(authorization: str = Header(None)):
+    admin_from(authorization)
+    now = now_utc()
+    days = [(now - dt.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(29, -1, -1)]
+    since = days[0]
+    with closing(db()) as c:
+        q = lambda sql, *a: c.execute(sql, a).fetchone()[0]
+        v = dict(c.execute("SELECT day, COUNT(*) FROM visits WHERE day>=? GROUP BY day", (since,)).fetchall())
+        pv = dict(c.execute("SELECT day, n FROM pageviews WHERE day>=?", (since,)).fetchall())
+        su = dict(c.execute("SELECT substr(created,1,10) d, COUNT(*) FROM users WHERE created>=? GROUP BY d", (since,)).fetchall())
+        rv = dict(c.execute("SELECT substr(updated,1,10) d, SUM(amount) FROM payments WHERE credited=1 AND updated>=? GROUP BY d", (since,)).fetchall())
+        langs = c.execute("SELECT lang, COUNT(*) n FROM visits WHERE day>=? GROUP BY lang ORDER BY n DESC LIMIT 8", (since,)).fetchall()
+        out = {
+            "users": q("SELECT COUNT(*) FROM users"),
+            "premium": q("SELECT COUNT(*) FROM users WHERE premium_until>?", iso(now)),
+            "signups_today": su.get(days[-1], 0),
+            "revenue_total": round(q("SELECT COALESCE(SUM(amount),0) FROM payments WHERE credited=1"), 2),
+            "revenue_30": round(sum(rv.values()), 2),
+            "visitors_today": v.get(days[-1], 0), "visitors_yday": v.get(days[-2], 0),
+            "visitors_30": q("SELECT COUNT(*) FROM visits WHERE day>=?", since),
+            "pageviews_today": pv.get(days[-1], 0),
+            "series": [{"d": d, "v": v.get(d, 0), "pv": pv.get(d, 0), "s": su.get(d, 0), "r": round(rv.get(d, 0) or 0, 2)} for d in days],
+            "langs": [{"lang": r["lang"], "n": r["n"]} for r in langs],
+        }
+    out["status"] = read_status()
+    return out
+
+
+@app.get("/api/admin/users")
+def admin_users(q: str = "", page: int = 0, authorization: str = Header(None)):
+    admin_from(authorization)
+    with closing(db()) as c:
+        rows = c.execute("""SELECT u.id, u.email, u.created, u.premium_until, u.is_admin,
+                              (SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.user_id=u.id AND p.credited=1) paid
+                            FROM users u WHERE u.email LIKE ? ORDER BY u.id DESC LIMIT 50 OFFSET ?""",
+                         (f"%{q.strip().lower()}%", max(0, page) * 50)).fetchall()
+        total = c.execute("SELECT COUNT(*) FROM users WHERE email LIKE ?", (f"%{q.strip().lower()}%",)).fetchone()[0]
+    now = now_utc()
+    return {"total": total, "users": [dict(r, premium=bool(parse(r["premium_until"]) and parse(r["premium_until"]) > now)) for r in rows]}
+
+
+@app.post("/api/admin/users/grant")
+async def admin_grant(request: Request, authorization: str = Header(None)):
+    admin_from(authorization)
+    b = await request.json()
+    days = int(b.get("days", 0))
+    with closing(db()) as c, c:
+        u = c.execute("SELECT * FROM users WHERE id=?", (int(b.get("id", 0)),)).fetchone()
+        if not u:
+            raise HTTPException(404, "no such user")
+        if days <= 0:
+            c.execute("UPDATE users SET premium_until=NULL WHERE id=?", (u["id"],))
+        else:
+            start = max(now_utc(), parse(u["premium_until"]) or now_utc())
+            c.execute("UPDATE users SET premium_until=? WHERE id=?", (iso(start + dt.timedelta(days=days)), u["id"]))
+    return {"ok": True}
+
+
+@app.get("/api/admin/payments")
+def admin_payments(authorization: str = Header(None)):
+    admin_from(authorization)
+    with closing(db()) as c:
+        rows = c.execute("""SELECT p.order_id, u.email, p.plan, p.amount, p.status, p.credited, p.created, p.updated
+                            FROM payments p LEFT JOIN users u ON u.id=p.user_id ORDER BY p.created DESC LIMIT 100""").fetchall()
+    return {"payments": [dict(r) for r in rows]}
+
+
+@app.get("/api/admin/settings")
+def admin_settings(authorization: str = Header(None)):
+    admin_from(authorization)
+    out = {k: (mask(setting(k)) if k in SECRET_SETTINGS else setting(k)) for k in ENV_DEFAULTS}
+    out["plans"] = plans()
+    out["set"] = {k: bool(setting(k)) for k in SECRET_SETTINGS}
+    return out
+
+
+@app.post("/api/admin/settings")
+async def admin_save_settings(request: Request, authorization: str = Header(None)):
+    admin_from(authorization)
+    b = await request.json()
+    rows = []
+    for k in SECRET_SETTINGS:
+        v = str(b.get(k) or "").strip()
+        if v and "•" not in v:                      # empty or masked = keep the current value
+            rows.append((k, v))
+    if b.get("pay_currency") in ("usdttrc20", "usdterc20", "usdtbsc", "usdtsol", "usdtmatic"):
+        rows.append(("pay_currency", b["pay_currency"]))
+    if isinstance(b.get("plans"), dict):
+        p = {}
+        for k in ("week", "month", "year"):
+            v = b["plans"].get(k) or {}
+            price, days = float(v.get("price", 0)), int(v.get("days", 0))
+            if not (0.5 <= price <= 10000 and 1 <= days <= 3650):
+                raise HTTPException(400, f"invalid plan {k}")
+            p[k] = {"days": days, "price": round(price, 2)}
+        rows.append(("plans", json.dumps(p)))
+    if b.get("free_per_day") is not None:
+        n = int(b["free_per_day"])
+        if not 0 <= n <= 20:
+            raise HTTPException(400, "free_per_day must be 0-20")
+        rows.append(("free_per_day", str(n)))
+    if b.get("build_every_hours") is not None:
+        h = float(b["build_every_hours"])
+        if not 1 <= h <= 48:
+            raise HTTPException(400, "build_every_hours must be 1-48")
+        rows.append(("build_every_hours", str(h)))
+    with closing(db()) as c, c:
+        c.executemany("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", rows)
+    return {"saved": [k for k, _ in rows]}
+
+
+@app.post("/api/admin/rebuild")
+def admin_rebuild(authorization: str = Header(None)):
+    admin_from(authorization)
+    threading.Thread(target=build_now, daemon=True).start()
+    return {"started": True}
+
+
+def _get_json(url, headers):
+    req = urllib.request.Request(url, headers={"User-Agent": "predict-admin", **headers})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)
+
+
+@app.get("/api/admin/test/api-football")
+def admin_test_api(authorization: str = Header(None)):
+    """Uses the /status endpoint, which does not count against the daily quota."""
+    admin_from(authorization)
+    key = setting("api_football_key")
+    if not key:
+        return {"ok": False, "error": "no key"}
+    try:
+        d = _get_json(f"{config.API_FOOTBALL_BASE.rstrip('/')}/status", {"x-apisports-key": key})
+        r = d.get("response") or {}
+        if d.get("errors"):
+            return {"ok": False, "error": str(d["errors"])[:300]}
+        return {"ok": True, "plan": (r.get("subscription") or {}).get("plan"), "end": (r.get("subscription") or {}).get("end"),
+                "used": (r.get("requests") or {}).get("current"), "limit": (r.get("requests") or {}).get("limit_day")}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:300]}
+
+
+@app.get("/api/admin/test/nowpayments")
+def admin_test_np(authorization: str = Header(None)):
+    admin_from(authorization)
+    key = setting("np_api_key")
+    if not key:
+        return {"ok": False, "error": "no key"}
+    try:
+        st = _get_json(f"{NP_BASE}/status", {})
+        coins = _get_json(f"{NP_BASE}/merchant/coins", {"x-api-key": key})
+        sel = coins.get("selectedCurrencies") or []
+        cur = setting("pay_currency")
+        return {"ok": True, "api": st.get("message"), "currency": cur,
+                "currency_enabled": (cur in [x.lower() for x in sel]) if sel else None, "ipn_secret": bool(setting("np_ipn_secret"))}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:300]}
+
+
+@app.get("/admin")
+def admin_page():
+    return FileResponse(os.path.join(HERE, "admin.html"), media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/rebuild")
+def rebuild(authorization: str = Header(None)):
+    if not hmac.compare_digest((authorization or ""), f"Bearer {SECRET_KEY}"):
+        raise HTTPException(401)
+    threading.Thread(target=build_now, daemon=True).start()
+    return {"started": True}
+
+
+DOCS = os.path.join(HERE, "docs")
+os.makedirs(DOCS, exist_ok=True)
+
+
+BOT = re.compile(r"bot|crawl|spider|slurp|preview|monitor|curl|wget|python|headless", re.I)
+
+
+def count_visit(request):
+    """Privacy-friendly counting: no cookies, IP is only used inside a daily hash that cannot be reversed."""
+    ua = request.headers.get("user-agent", "")
+    if not ua or BOT.search(ua):
+        return
+    day = now_utc().strftime("%Y-%m-%d")
+    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "").split(",")[0].strip()
+    h = hashlib.sha256(f"{day}|{ip}|{ua}|{SECRET_KEY}".encode()).hexdigest()[:20]
+    lang = (request.headers.get("accept-language", "").split(",")[0].split(";")[0].strip() or "?")[:12]
+    try:
+        with closing(db()) as c, c:
+            c.execute("INSERT OR IGNORE INTO visits(day,h,lang) VALUES(?,?,?)", (day, h, lang))
+            c.execute("INSERT INTO pageviews(day,n) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET n=n+1", (day,))
+    except sqlite3.Error:
+        pass
+
+
+@app.get("/")
+def index(request: Request):
+    count_visit(request)
+    fp = os.path.join(DOCS, "index.html")
+    if not os.path.exists(fp):
+        return Response("Building predictions, please refresh in a minute.", media_type="text/plain")
+    return FileResponse(fp, media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
+app.mount("/", StaticFiles(directory=DOCS), name="static")
+
+
+# --------------------------------------------------------------- admin commands
+if __name__ == "__main__":
+    init_db()
+    if len(sys.argv) >= 4 and sys.argv[1] == "grant":
+        with closing(db()) as c, c:
+            u = c.execute("SELECT * FROM users WHERE email=?", (sys.argv[2].lower(),)).fetchone()
+            if not u:
+                sys.exit("no such user")
+            start = max(now_utc(), parse(u["premium_until"]) or now_utc())
+            c.execute("UPDATE users SET premium_until=? WHERE id=?", (iso(start + dt.timedelta(days=int(sys.argv[3]))), u["id"]))
+        print("ok")
+    elif len(sys.argv) >= 3 and sys.argv[1] == "make-admin":
+        with closing(db()) as c, c:
+            n = c.execute("UPDATE users SET is_admin=1 WHERE email=?", (sys.argv[2].lower(),)).rowcount
+        print("ok" if n else "no such user (create the account on the website first)")
+    elif len(sys.argv) >= 2 and sys.argv[1] == "users":
+        with closing(db()) as c:
+            for u in c.execute("SELECT email, premium_until, created FROM users ORDER BY id"):
+                print(u["email"], u["premium_until"] or "-", u["created"])
+    elif len(sys.argv) >= 2 and sys.argv[1] == "build":
+        build_now()
+    else:
+        print(__doc__)

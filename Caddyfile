@@ -1,0 +1,5 @@
+# Replace example.com with your domain. Caddy gets the HTTPS certificate automatically.
+example.com, www.example.com {
+    encode gzip
+    reverse_proxy app:8000
+}
