@@ -195,6 +195,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .il small{color:var(--mute)}
 .low,.none{font-size:12px;color:var(--mute)}
 @media(max-width:480px){.two{grid-template-columns:1fr}}
+.badge.lv{color:#fff;background:var(--bad);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+.lvm{font-size:12px;font-weight:700;color:var(--bad)}
+.gs.lv{color:var(--bad)}
 .mr.done{cursor:default;grid-template-columns:52px minmax(0,1fr) auto 22px}
 .mr.done:hover{background:none}
 .badge.ft{color:var(--mute);background:var(--sf2)}
@@ -322,6 +326,7 @@ html[dir=rtl] .md h2{margin:0 0 6px 36px}
 .pl span{font-weight:800;font-size:16px}
 .fld{display:grid;gap:10px;margin-bottom:12px}
 .fld input{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--sf2);color:var(--ink);padding:0 14px;font:16px inherit;font-family:inherit}
+.net{display:grid;gap:4px;margin:10px 0 12px;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:color-mix(in srgb,var(--gold) 10%,transparent);font-size:14px}.net small{opacity:.8;font-size:12px;line-height:1.4}
 .go{width:100%;min-height:48px;border-radius:12px;background:var(--gold);color:light-dark(#fff,#1a1406);font-weight:800;font-size:16px}
 .go:disabled{opacity:.5;cursor:default}
 .sw{display:block;margin:12px auto 0;color:var(--acc);font-weight:600;font-size:14px;min-height:36px}
@@ -926,6 +931,28 @@ const F={en:"Free account",ar:"حساب مجاني",ckb:"هەژماری خۆڕا
 for (const l in F) if (window.I18N[l]) window.I18N[l].freeAcc=F[l];
 window.I18N.es.loginShort="Entrar"; window.I18N.fr.loginShort="Connexion";  // shorter label for the header button
 })();
+
+// ---- live labels
+(function(){
+const LV={en:["LIVE","HT"],ar:["مباشر","استراحة"],ckb:["ڕاستەوخۆ","پشوو"],es:["EN VIVO","Desc."],pt:["AO VIVO","Int."],fr:["EN DIRECT","MT"],tr:["CANLI","İY"],fa:["زنده","بین دو نیمه"],id:["LANGSUNG","Jeda"],hi:["लाइव","हाफ़-टाइम"]};
+for (const l in LV) if (window.I18N[l]) {window.I18N[l].liveL=LV[l][0]; window.I18N[l].htL=LV[l][1];}
+})();
+
+// ---- payment network note ({n} = network name)
+(function(){
+const N={
+en:["Network","Send USDT only on {n}. Other networks will lose the payment."],
+ar:["الشبكة","أرسل USDT عبر شبكة {n} فقط. الإرسال عبر شبكة أخرى يؤدي إلى ضياع المبلغ."],
+ckb:["تۆڕ","USDT تەنها لەسەر تۆڕی {n} بنێرە. ناردن بە تۆڕێکی تر پارەکە دەفەوتێنێت."],
+es:["Red","Envía USDT solo por la red {n}. Con otra red el pago se pierde."],
+pt:["Rede","Envie USDT apenas pela rede {n}. Em outra rede o pagamento é perdido."],
+fr:["Réseau","Envoyez l'USDT uniquement sur le réseau {n}. Sur un autre réseau, le paiement est perdu."],
+tr:["Ağ","USDT'yi yalnızca {n} ağı üzerinden gönderin. Başka ağla gönderilen ödeme kaybolur."],
+fa:["شبکه","USDT را فقط از طریق شبکه {n} بفرستید. ارسال با شبکه دیگر باعث از دست رفتن مبلغ می‌شود."],
+id:["Jaringan","Kirim USDT hanya lewat jaringan {n}. Jaringan lain akan membuat pembayaran hilang."],
+hi:["नेटवर्क","USDT केवल {n} नेटवर्क पर भेजें। दूसरे नेटवर्क पर भेजा गया भुगतान खो जाएगा।"]};
+for (const l in N) if (window.I18N[l]) {window.I18N[l].netL=N[l][0]; window.I18N[l].netNote=N[l][1];}
+})();
 </script>
 <script>
 {
@@ -986,6 +1013,7 @@ let day=days.includes(today)?today:(days.find(d=>d>=today)||(M[0]&&M[0].day)||da
 let tok=null,ME=null,API=null,mode='plans',plan='month';
 try{tok=localStorage.getItem('kp_tok')}catch(e){}
 const has=m=>m.pH!=null;
+const LIVE={},LIVE_ST=new Set(['1H','HT','2H','ET','BT','P','LIVE','INT']),FIN_ST=new Set(['FT','AET','PEN']);
 
 // ---- server calls (only work when the site runs on its own server)
 async function api(path,opt={}){
@@ -1123,8 +1151,11 @@ function row(m){
   const odds=ok?`<span class="od"><span class="o ${f==='H'?'on':''}"><small>${nu(1)}</small><b class="n">${pct(m.pH)}</b></span><span class="o ${f==='D'?'on':''}"><small>X</small><b class="n">${pct(m.pD)}</b></span><span class="o ${f==='A'?'on':''}"><small>${nu(2)}</small><b class="n">${pct(m.pA)}</b></span></span>`
     :`<span class="od lock" aria-label="${esc(L.lockTitle)}"><span class="o"><small>${nu(1)}</small><b>00%</b></span><span class="o"><small>X</small><b>00%</b></span><span class="o"><small>${nu(2)}</small><b>00%</b></span></span>`;
   return `<div class="m"><button class="mr" type="button" data-i="${esc(m.id)}" ${ok?`aria-expanded="${o}" aria-controls="d-${esc(m.id)}"`:'data-open="1"'}>
-  <span class="tm n">${hm(m.kickoff)}${m.free?`<span class="badge">${esc(L.free)}</span>`:''}</span>
-  <span class="tt"><span class="tn ${f==='H'?'fav':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi></span><span class="tn ${f==='A'?'fav':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi></span>${ok?`<span class="tp" title="${esc(L.prim)}">${star}<span>${esc(tipLabel(m))} · ${pct(tipOf(m).p)}</span></span>`:''}</span>
+  ${(()=>{const lv=LIVE[m.id],on=lv&&LIVE_ST.has(lv.st),fin=lv&&FIN_ST.has(lv.st);
+    const tmc=on?`<span class="badge lv">${esc(L.liveL)}</span><span class="lvm n">${lv.st==='HT'?esc(L.htL):lv.el!=null?nu(lv.el)+"'":''}</span>`:fin?`<span class="badge ft">${esc(L.ft)}</span>`:(m.free?`<span class="badge">${esc(L.free)}</span>`:'');
+    const g=x=>(on||fin)&&x!=null?`<b class="gs n${on?' lv':''}">${nu(x)}</b>`:'';
+    return `<span class="tm n">${hm(m.kickoff)}${tmc}</span>
+  <span class="tt"><span class="tn ${f==='H'?'fav':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi>${g(lv&&lv.hg)}</span><span class="tn ${f==='A'?'fav':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi>${g(lv&&lv.ag)}</span>`})()}${ok?`<span class="tp" title="${esc(L.prim)}">${star}<span>${esc(tipLabel(m))} · ${pct(tipOf(m).p)}</span></span>`:''}</span>
   ${odds}${chev}</button>${o?det(m):''}</div>`;
 }
 function renderList(){
@@ -1144,7 +1175,8 @@ function renderAcc(){
   $('bars').innerHTML=[...(bt.tip_acc!=null?[[L.prim,bt.tip_acc,'']]:[]),[L.bModel,bt.acc,'var(--gold)'],[L.bHome,bt.home_baseline,'var(--mute)'],[nu(L.bOver),bt.over_acc,'']]
     .map(([n,v,c])=>`<div><span>${esc(n)}</span><b class="n">${pct(v)}</b><u style="--p:${v*100}%;${c?`--c:${c}`:''}"></u></div>`).join('');
   const lab={H:L.home,D:L.draw,A:L.away};
-  const R=(P.length>=5?P:(bt.recent||[]).map(r=>({...r,tip:r.tip||{k:r.pick,p:r.p}}))).slice().reverse();
+  const fin=ALL.filter(m=>m.done).sort((a,b)=>a.kickoff.localeCompare(b.kickoff));
+  const R=(fin.length>=5?fin:(bt.recent||[]).map(r=>({...r,tip:r.tip||{k:r.pick,p:r.p}}))).slice().reverse();
   $('recent').innerHTML=R.slice(0,shown).map(r=>{const t=tipOf(r),ok=!!tipHit(t.k,r.hg,r.ag);return `<div class="rc"><div><bdi>${nm(r.hk)}</bdi> – <bdi>${nm(r.ak)}</bdi><div class="p">${esc(L.prim)}: ${esc(tipLabel(r,t))} ${pct(t.p)}</div></div><span class="s n">${nu(r.hg)} - ${nu(r.ag)}</span><span class="ic ${ok?'y':'x'}" role="img" aria-label="${esc(ok?L.ok:L.bad)}">${ok?'✓':'✕'}</span></div>`}).join('');
   $('more').hidden=shown>=R.length;
 }
@@ -1172,6 +1204,7 @@ function renderModal(msg,okMsg){
   }
   const keys=Object.keys(P),bestK=keys.reduce((a,b)=>P[b].price/P[b].days<P[a].price/P[a].days?b:a,keys[0]);
   h+=`<div class="pl" role="radiogroup" aria-label="${esc(L.plansH)}">${keys.map(k=>`<label><input type="radio" name="plan" value="${esc(k)}" ${k===plan?'checked':''}><b>${esc(L.plan[k]||k)}${k===bestK?`<em>${esc(L.best)}</em>`:''}</b><span class="n">${money(P[k].price)}</span></label>`).join('')}</div>`;
+  if(API?.network)h+=`<div class="net"><span><b>USDT</b> · ${esc(L.netL||'Network')}: <b>${esc(API.network)}</b></span><small>${esc((L.netNote||'').replace('{n}',API.network))}</small></div>`;
   if(!API){h+=`<p class="msg">${esc(L.offline)}</p>`}
   else if(!ME){
     const su=mode!=='plans-login';
@@ -1188,7 +1221,7 @@ $('mdB').addEventListener('change',e=>{if(e.target.name==='plan')plan=e.target.v
 $('mdB').addEventListener('click',async e=>{
   if(e.target.id==='swap'){mode=mode==='login'?'signup':mode==='signup'?'login':(mode==='plans-login'?'plans':'plans-login');renderModal();return}
   if(e.target.id==='out'){tok=null;ME=null;try{localStorage.removeItem('kp_tok')}catch(_){}location.reload();return}
-  if(e.target.id==='payB'){e.target.disabled=true;try{const r=await api('/api/pay',{method:'POST',body:JSON.stringify({plan})});if(r.invoice_url)location.href=r.invoice_url;else throw 0}catch(err){renderModal(L.err)}}
+  if(e.target.id==='payB'){e.target.disabled=true;try{const r=await api('/api/pay',{method:'POST',body:JSON.stringify({plan})});if(r.invoice_url)location.href=r.invoice_url;else throw 0}catch(err){const m=/below minimum ([\d.]+)/.exec(err?.message||'');renderModal(m?L.err+' (USDT min $'+m[1]+')':L.err)}}
 });
 $('mdB').addEventListener('submit',async e=>{
   e.preventDefault();const em=$('em').value.trim(),pw=$('pw').value;
@@ -1231,6 +1264,21 @@ let start='en';const h=location.hash.slice(1);
 if(I[h])start=h;else{let s=null;try{s=localStorage.getItem('kp_lang')}catch(e){}if(I[s])start=s;else{const nav=(navigator.languages||[navigator.language||'']).map(x=>String(x).toLowerCase().split('-')[0]);const hit=nav.find(x=>I[x]);if(hit)start=hit}}
 setLang(start,false);
 if(h==='paid'){$('toast').hidden=false;$('toastT').textContent=L.paid;let n=0;const t=setInterval(async()=>{n++;try{ME=await api('/api/me');if(ME.premium){clearInterval(t);await loadPremium();$('toast').hidden=true;renderAll()}}catch(e){}if(n>40)clearInterval(t)},15000)}
+// ---- live scores (from our own server, no API cost per visitor)
+let liveT=null;
+async function livePoll(){
+  clearTimeout(liveT);if(!API||!D)return;
+  try{const r=await fetch('/api/live');if(r.ok){const j=await r.json();let changed=false;
+    for(const k in LIVE)if(!j.live[k]){delete LIVE[k];changed=true}
+    for(const [k,v] of Object.entries(j.live)){if(JSON.stringify(LIVE[k])!==JSON.stringify(v)){LIVE[k]=v;changed=true}}
+    for(const d of j.done){const m=M.find(x=>x.id===d.id);
+      if(m){if(!m.done){Object.assign(m,d,{id:m.id,done:true,day:m.day});changed=true}}
+      else if(!P.some(x=>x.id==='p'+d.id)){const n={...d,id:'p'+d.id,done:true,day:dayKey(d.kickoff)};P.push(n);ALL.push(n);changed=true}}
+    if(changed){renderList();renderAcc();renderLgs()}}}catch(e){}
+  liveT=setTimeout(livePoll,Object.keys(LIVE).length?45000:90000);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)livePoll()});
+
 // ---- live support chat
 let CH=null,chLastId=0,chTimer=null,chSeen=0;
 try{CH=JSON.parse(localStorage.getItem('kp_chat')||'null');chSeen=+(localStorage.getItem('kp_chat_seen')||0)}catch(e){}
@@ -1279,7 +1327,7 @@ $('supF').addEventListener('submit',async e=>{
 });
 const _ra=renderAll;renderAll=function(){_ra();supStatic();if(!$('supW').hidden){supBody();supForm();chLastId=0;chPoll()}};
 supStatic();
-boot().then(()=>chPoll());
+boot().then(()=>{chPoll();livePoll()});
 }
 </script>
 </body>

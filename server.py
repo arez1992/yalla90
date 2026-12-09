@@ -479,7 +479,10 @@ async def headers(request: Request, call_next):
 
 @app.get("/api/plans")
 def get_plans():
-    return {"plans": plans(), "currency": "USDT", "payments": bool(setting("np_api_key"))}
+    nets = {"usdtbsc": "BNB Smart Chain (BEP20)", "usdttrc20": "TRON (TRC20)", "usdterc20": "Ethereum (ERC20)",
+            "usdtsol": "Solana", "usdtmatic": "Polygon"}
+    return {"plans": plans(), "currency": "USDT", "network": nets.get(setting("pay_currency"), ""),
+            "payments": bool(setting("np_api_key"))}
 
 
 @app.post("/api/register")

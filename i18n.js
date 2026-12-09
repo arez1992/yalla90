@@ -559,3 +559,19 @@ window.I18N.es.loginShort="Entrar"; window.I18N.fr.loginShort="Connexion";  // s
 const LV={en:["LIVE","HT"],ar:["مباشر","استراحة"],ckb:["ڕاستەوخۆ","پشوو"],es:["EN VIVO","Desc."],pt:["AO VIVO","Int."],fr:["EN DIRECT","MT"],tr:["CANLI","İY"],fa:["زنده","بین دو نیمه"],id:["LANGSUNG","Jeda"],hi:["लाइव","हाफ़-टाइम"]};
 for (const l in LV) if (window.I18N[l]) {window.I18N[l].liveL=LV[l][0]; window.I18N[l].htL=LV[l][1];}
 })();
+
+// ---- payment network note ({n} = network name)
+(function(){
+const N={
+en:["Network","Send USDT only on {n}. Other networks will lose the payment."],
+ar:["الشبكة","أرسل USDT عبر شبكة {n} فقط. الإرسال عبر شبكة أخرى يؤدي إلى ضياع المبلغ."],
+ckb:["تۆڕ","USDT تەنها لەسەر تۆڕی {n} بنێرە. ناردن بە تۆڕێکی تر پارەکە دەفەوتێنێت."],
+es:["Red","Envía USDT solo por la red {n}. Con otra red el pago se pierde."],
+pt:["Rede","Envie USDT apenas pela rede {n}. Em outra rede o pagamento é perdido."],
+fr:["Réseau","Envoyez l'USDT uniquement sur le réseau {n}. Sur un autre réseau, le paiement est perdu."],
+tr:["Ağ","USDT'yi yalnızca {n} ağı üzerinden gönderin. Başka ağla gönderilen ödeme kaybolur."],
+fa:["شبکه","USDT را فقط از طریق شبکه {n} بفرستید. ارسال با شبکه دیگر باعث از دست رفتن مبلغ می‌شود."],
+id:["Jaringan","Kirim USDT hanya lewat jaringan {n}. Jaringan lain akan membuat pembayaran hilang."],
+hi:["नेटवर्क","USDT केवल {n} नेटवर्क पर भेजें। दूसरे नेटवर्क पर भेजा गया भुगतान खो जाएगा।"]};
+for (const l in N) if (window.I18N[l]) {window.I18N[l].netL=N[l][0]; window.I18N[l].netNote=N[l][1];}
+})();
