@@ -448,11 +448,18 @@ $('setF').addEventListener('submit',async e=>{e.preventDefault();$('sMsg').class
   try{const r=await api('/api/admin/settings',{method:'POST',body:JSON.stringify(body)});$('sMsg').textContent='پاشەکەوت کرا.';
     if(body.api_football_key){await api('/api/admin/rebuild',{method:'POST'});$('sMsg').textContent='پاشەکەوت کرا. پێشبینییەکان بە کلیلە نوێیەکە نوێ دەکرێنەوە.'}
     loadSet()}catch(err){$('sMsg').className='err';$('sMsg').textContent='هەڵە: '+err.message}});
-async function test(btn,url,out,fmt){$(btn).disabled=true;$(out).className='res';$(out).textContent='چاوەڕێ بکە...';
-  try{const r=await api(url);$(out).className='res '+(r.ok?'ok':'bad');$(out).textContent=r.ok?fmt(r):'کار ناکات: '+r.error}catch(e){$(out).className='res bad';$(out).textContent='هەڵە: '+e.message}$(btn).disabled=false}
-$('tAF').addEventListener('click',()=>test('tAF','/api/admin/test/api-football','rAF',r=>`کار دەکات ✓ پلان: ${r.plan||'?'} · ئەمڕۆ ${num(r.used)} لە ${num(r.limit)} داواکاری بەکار هاتووە${r.end?` · بەسەرچوون: ${dd(r.end)}`:''}`));
-$('tTG').addEventListener('click',()=>test('tTG','/api/admin/test/telegram','rTG',r=>'نامەکە نێردرا ✓ تێلیگرامەکەت بپشکنە.'));
-$('tNP').addEventListener('click',()=>test('tNP','/api/admin/test/nowpayments','rNP',r=>`کار دەکات ✓ API: ${r.api} · ${r.currency}${r.currency_enabled===false?' (ئەم دراوە لە هەژمارەکەتدا چالاک نییە!)':''} · IPN Secret: ${r.ipn_secret?'دانراوە':'دانەنراوە!'}`));
+// errors in plain Kurdish
+function why(e){e=String(e||'');
+  if(e==='no key')return 'هێشتا کلیل دانەنراوە. کلیلەکە لە خانەکەدا بنووسە، ئینجا «تاقیکردنەوە» یان «پاشەکەوتکردن» دابگرە.';
+  if(e==='no token or chat id')return 'Bot Token و Chat ID هەردووکیان پێویستن.';
+  if(/token|application key|apikey|api key|invalid|403|401|Unauthorized/i.test(e))return 'کلیلەکە هەڵەیە یان چالاک نییە. دڵنیابە کە بە تەواوی کۆپیت کردووە، بەبێ بۆشایی. ('+e+')';
+  if(/timed out|timeout|Temporary failure|resolve|URLError/i.test(e))return 'پەیوەندی بە سێرڤەرەکەیانەوە نەکرا، چەند خولەکێکی تر هەوڵ بدەرەوە. ('+e+')';
+  return e}
+async function test(btn,url,out,fmt,body){$(btn).disabled=true;$(out).className='res';$(out).textContent='چاوەڕێ بکە...';
+  try{const r=await api(url,{method:'POST',body:JSON.stringify(body||{})});$(out).className='res '+(r.ok?'ok':'bad');$(out).textContent=r.ok?fmt(r):'کار ناکات: '+why(r.error)}catch(e){$(out).className='res bad';$(out).textContent='هەڵە: '+e.message}$(btn).disabled=false}
+$('tAF').addEventListener('click',()=>test('tAF','/api/admin/test/api-football','rAF',r=>`کار دەکات ✓ پلان: ${r.plan||'?'} · ئەمڕۆ ${num(r.used)} لە ${num(r.limit)} داواکاری بەکار هاتووە${r.end?` · بەسەرچوون: ${dd(r.end)}`:''}${$('sAF').value?' · ئێستا «پاشەکەوتکردن» دابگرە.':''}`,{key:$('sAF').value}));
+$('tTG').addEventListener('click',()=>test('tTG','/api/admin/test/telegram','rTG',r=>'نامەکە نێردرا ✓ تێلیگرامەکەت بپشکنە.',{token:$('sTg').value,chat:$('sTc').value}));
+$('tNP').addEventListener('click',()=>test('tNP','/api/admin/test/nowpayments','rNP',r=>`کار دەکات ✓ API: ${r.api} · ${r.currency}${r.currency_enabled===false?' (ئەم دراوە لە هەژمارەکەتدا چالاک نییە!)':''} · IPN Secret: ${r.ipn_secret?'دانراوە':'دانەنراوە!'}`,{key:$('sNK').value,secret:$('sNS').value}));
 
 // ---- status
 let poll=null;

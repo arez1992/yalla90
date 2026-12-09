@@ -863,10 +863,20 @@ async def admin_chat_status(cid: str, request: Request, authorization: str = Hea
     return {"ok": True}
 
 
-@app.get("/api/admin/test/telegram")
-def admin_test_tg(authorization: str = Header(None)):
+async def _typed(request):
+    """Values typed on the admin page but not saved yet (masked or empty values mean: use the saved one)."""
+    try:
+        b = await request.json() if request.method == "POST" else {}
+    except Exception:
+        b = {}
+    return {k: str(v).strip() for k, v in (b or {}).items() if v and "•" not in str(v)}
+
+
+@app.api_route("/api/admin/test/telegram", methods=["GET", "POST"])
+async def admin_test_tg(request: Request, authorization: str = Header(None)):
     admin_from(authorization)
-    tok, chat = setting("tg_token"), setting("tg_chat")
+    t = await _typed(request)
+    tok, chat = t.get("token") or setting("tg_token"), t.get("chat") or setting("tg_chat")
     if not tok or not chat:
         return {"ok": False, "error": "no token or chat id"}
     try:
@@ -952,11 +962,11 @@ def _get_json(url, headers):
         return json.load(r)
 
 
-@app.get("/api/admin/test/api-football")
-def admin_test_api(authorization: str = Header(None)):
-    """Uses the /status endpoint, which does not count against the daily quota."""
+@app.api_route("/api/admin/test/api-football", methods=["GET", "POST"])
+async def admin_test_api(request: Request, authorization: str = Header(None)):
+    """Uses the /status endpoint, which does not count against the daily quota. Tests the typed key if there is one."""
     admin_from(authorization)
-    key = setting("api_football_key")
+    key = (await _typed(request)).get("key") or setting("api_football_key")
     if not key:
         return {"ok": False, "error": "no key"}
     try:
@@ -970,10 +980,11 @@ def admin_test_api(authorization: str = Header(None)):
         return {"ok": False, "error": str(e)[:300]}
 
 
-@app.get("/api/admin/test/nowpayments")
-def admin_test_np(authorization: str = Header(None)):
+@app.api_route("/api/admin/test/nowpayments", methods=["GET", "POST"])
+async def admin_test_np(request: Request, authorization: str = Header(None)):
     admin_from(authorization)
-    key = setting("np_api_key")
+    t = await _typed(request)
+    key = t.get("key") or setting("np_api_key")
     if not key:
         return {"ok": False, "error": "no key"}
     try:
@@ -982,7 +993,7 @@ def admin_test_np(authorization: str = Header(None)):
         sel = coins.get("selectedCurrencies") or []
         cur = setting("pay_currency")
         return {"ok": True, "api": st.get("message"), "currency": cur,
-                "currency_enabled": (cur in [x.lower() for x in sel]) if sel else None, "ipn_secret": bool(setting("np_ipn_secret"))}
+                "currency_enabled": (cur in [x.lower() for x in sel]) if sel else None, "ipn_secret": bool(t.get("secret") or setting("np_ipn_secret"))}
     except Exception as e:
         return {"ok": False, "error": str(e)[:300]}
 
