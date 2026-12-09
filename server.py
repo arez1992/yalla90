@@ -52,6 +52,19 @@ def init_db():
         cols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
         if "is_admin" not in cols:
             c.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
+        if "plan" not in cols:
+            c.execute("ALTER TABLE users ADD COLUMN plan TEXT")        # week / month / year / custom / gift
+        if "note" not in cols:
+            c.execute("ALTER TABLE users ADD COLUMN note TEXT")
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS chats(
+          id TEXT PRIMARY KEY, secret TEXT NOT NULL, user_id INTEGER, name TEXT, email TEXT, lang TEXT,
+          status TEXT NOT NULL DEFAULT 'open', unread_admin INTEGER NOT NULL DEFAULT 0, unread_user INTEGER NOT NULL DEFAULT 0,
+          created TEXT NOT NULL, updated TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS messages(
+          id INTEGER PRIMARY KEY, chat_id TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat_id, id);
+        """)
         if ADMIN_EMAIL:
             c.execute("UPDATE users SET is_admin=1 WHERE email=?", (ADMIN_EMAIL,))
 
@@ -65,8 +78,10 @@ ENV_DEFAULTS = {
     "plans": lambda: json.dumps(config.PLANS),
     "free_per_day": lambda: str(config.FREE_PER_DAY),
     "build_every_hours": lambda: os.environ.get("BUILD_EVERY_HOURS", "6"),
+    "tg_token": lambda: os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+    "tg_chat": lambda: os.environ.get("TELEGRAM_CHAT_ID", ""),
 }
-SECRET_SETTINGS = {"api_football_key", "np_api_key", "np_ipn_secret"}
+SECRET_SETTINGS = {"api_football_key", "np_api_key", "np_ipn_secret", "tg_token"}
 
 
 def setting(key):
@@ -195,7 +210,7 @@ def credit(c, order):
         return
     u = c.execute("SELECT premium_until FROM users WHERE id=?", (order["user_id"],)).fetchone()
     start = max(now_utc(), parse(u["premium_until"]) or now_utc())
-    c.execute("UPDATE users SET premium_until=? WHERE id=?", (iso(start + dt.timedelta(days=plan["days"])), order["user_id"]))
+    c.execute("UPDATE users SET premium_until=?, plan=? WHERE id=?", (iso(start + dt.timedelta(days=plan["days"])), order["plan"], order["user_id"]))
     c.execute("UPDATE payments SET credited=1 WHERE order_id=?", (order["order_id"],))
 
 
@@ -440,6 +455,82 @@ async def ipn(request: Request):
     return {"ok": True}
 
 
+# --------------------------------------------------------------- live support chat
+def _chat_auth(c, cid, secret):
+    ch = c.execute("SELECT * FROM chats WHERE id=?", (cid,)).fetchone()
+    if not ch or not hmac.compare_digest(ch["secret"], str(secret or "")):
+        raise HTTPException(404, "chat not found")
+    return ch
+
+
+def notify_telegram(text):
+    """Forward a support message to the admin's Telegram (optional; set on the admin page)."""
+    tok, chat = setting("tg_token"), setting("tg_chat")
+    if not tok or not chat:
+        return
+    def send():
+        try:
+            req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage",
+                                         data=json.dumps({"chat_id": chat, "text": text[:3500]}).encode(),
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(req, timeout=15).read()
+        except Exception as e:
+            print(f"telegram: {e}", file=sys.stderr)
+    threading.Thread(target=send, daemon=True).start()
+
+
+def _messages(c, cid, after):
+    return [dict(r) for r in c.execute("SELECT id, sender, body, created FROM messages WHERE chat_id=? AND id>? ORDER BY id LIMIT 200",
+                                        (cid, int(after or 0)))]
+
+
+@app.post("/api/chat/start")
+async def chat_start(request: Request, authorization: str = Header(None)):
+    if limited("chat:" + (request.client.host if request.client else "?"), 5, 3600):
+        raise HTTPException(429, "too many attempts")
+    b = await request.json()
+    uid, email, name = None, str(b.get("email", "")).strip().lower()[:200], str(b.get("name", "")).strip()[:80]
+    if authorization:
+        try:
+            u = user_from(authorization); uid, email = u["id"], u["email"]
+        except HTTPException:
+            pass
+    if not uid and not EMAIL.match(email):
+        raise HTTPException(400, "invalid email")
+    cid, secret, t = secrets.token_hex(8), secrets.token_urlsafe(24), iso(now_utc())
+    with closing(db()) as c, c:
+        c.execute("INSERT INTO chats(id,secret,user_id,name,email,lang,created,updated) VALUES(?,?,?,?,?,?,?,?)",
+                  (cid, secret, uid, name or email.split("@")[0], email, str(b.get("lang", ""))[:8], t, t))
+    return {"id": cid, "secret": secret}
+
+
+@app.get("/api/chat/{cid}")
+def chat_get(cid: str, secret: str = "", after: int = 0):
+    with closing(db()) as c, c:
+        ch = _chat_auth(c, cid, secret)
+        msgs = _messages(c, cid, after)
+        if ch["unread_user"]:
+            c.execute("UPDATE chats SET unread_user=0 WHERE id=?", (cid,))
+    return {"messages": msgs, "status": ch["status"]}
+
+
+@app.post("/api/chat/{cid}/send")
+async def chat_send(cid: str, request: Request):
+    b = await request.json()
+    body = str(b.get("body", "")).strip()[:2000]
+    if not body:
+        raise HTTPException(400, "empty message")
+    if limited("msg:" + cid, 12, 60):
+        raise HTTPException(429, "slow down")
+    t = iso(now_utc())
+    with closing(db()) as c, c:
+        ch = _chat_auth(c, cid, b.get("secret"))
+        c.execute("INSERT INTO messages(chat_id,sender,body,created) VALUES(?,?,?,?)", (cid, "user", body, t))
+        c.execute("UPDATE chats SET unread_admin=unread_admin+1, status='open', updated=? WHERE id=?", (t, cid))
+    notify_telegram(f"💬 {ch['name']} <{ch['email']}>\n{body}\n\n{PUBLIC_URL}/admin")
+    return {"ok": True}
+
+
 # --------------------------------------------------------------- admin API
 def admin_from(auth):
     u = user_from(auth)
@@ -478,6 +569,8 @@ def admin_overview(authorization: str = Header(None)):
             "langs": [{"lang": r["lang"], "n": r["n"]} for r in langs],
         }
     out["status"] = read_status()
+    with closing(db()) as c:
+        out["support_unread"] = c.execute("SELECT COALESCE(SUM(unread_admin),0) FROM chats").fetchone()[0]
     return out
 
 
@@ -485,7 +578,7 @@ def admin_overview(authorization: str = Header(None)):
 def admin_users(q: str = "", page: int = 0, authorization: str = Header(None)):
     admin_from(authorization)
     with closing(db()) as c:
-        rows = c.execute("""SELECT u.id, u.email, u.created, u.premium_until, u.is_admin,
+        rows = c.execute("""SELECT u.id, u.email, u.created, u.premium_until, u.is_admin, u.plan, u.note,
                               (SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.user_id=u.id AND p.credited=1) paid
                             FROM users u WHERE u.email LIKE ? ORDER BY u.id DESC LIMIT 50 OFFSET ?""",
                          (f"%{q.strip().lower()}%", max(0, page) * 50)).fetchall()
@@ -509,6 +602,131 @@ async def admin_grant(request: Request, authorization: str = Header(None)):
             start = max(now_utc(), parse(u["premium_until"]) or now_utc())
             c.execute("UPDATE users SET premium_until=? WHERE id=?", (iso(start + dt.timedelta(days=days)), u["id"]))
     return {"ok": True}
+
+
+@app.post("/api/admin/users/edit")
+async def admin_edit_user(request: Request, authorization: str = Header(None)):
+    """Change a member's plan (presets, custom days or an exact end date), gift premium, note, password."""
+    me_ = admin_from(authorization)
+    b = await request.json()
+    with closing(db()) as c, c:
+        u = c.execute("SELECT * FROM users WHERE id=?", (int(b.get("id", 0)),)).fetchone()
+        if not u:
+            raise HTTPException(404, "no such user")
+        mode = b.get("mode")                       # none | week | month | year | days | date | keep
+        plan_label = b.get("plan") or u["plan"]
+        until = u["premium_until"]
+        if mode == "none":
+            until, plan_label = None, None
+        elif mode in ("week", "month", "year", "days"):
+            days = {"week": 7, "month": 30, "year": 365}.get(mode) or int(b.get("days") or 0)
+            if not 1 <= days <= 3650:
+                raise HTTPException(400, "days must be 1-3650")
+            cur = parse(u["premium_until"])
+            start = cur if (b.get("extend") and cur and cur > now_utc()) else now_utc()
+            until = iso(start + dt.timedelta(days=days))
+            plan_label = "custom" if mode == "days" else mode
+        elif mode == "date":
+            try:
+                d = dt.datetime.fromisoformat(str(b.get("date"))[:10]).replace(hour=20, minute=59, tzinfo=dt.timezone.utc)  # 23:59 Baghdad time
+            except ValueError:
+                raise HTTPException(400, "invalid date")
+            until, plan_label = iso(d), "custom"
+        if b.get("gift") and until:
+            plan_label = "gift"
+        note = str(b.get("note") if b.get("note") is not None else (u["note"] or ""))[:500]
+        c.execute("UPDATE users SET premium_until=?, plan=?, note=? WHERE id=?", (until, plan_label, note, u["id"]))
+        pw = str(b.get("password") or "")
+        if pw:
+            if len(pw) < 8:
+                raise HTTPException(400, "password must be at least 8 characters")
+            c.execute("UPDATE users SET pw=? WHERE id=?", (hash_pw(pw), u["id"]))
+        if b.get("admin") is not None and u["id"] != me_["id"]:
+            c.execute("UPDATE users SET is_admin=? WHERE id=?", (1 if b["admin"] else 0, u["id"]))
+    return {"ok": True}
+
+
+@app.post("/api/admin/users/delete")
+async def admin_delete_user(request: Request, authorization: str = Header(None)):
+    me_ = admin_from(authorization)
+    b = await request.json()
+    uid = int(b.get("id", 0))
+    if uid == me_["id"]:
+        raise HTTPException(400, "you cannot delete your own account")
+    with closing(db()) as c, c:
+        u = c.execute("SELECT email FROM users WHERE id=?", (uid,)).fetchone()
+        if not u or str(b.get("confirm", "")).lower() != u["email"]:
+            raise HTTPException(400, "type the email to confirm")
+        c.execute("DELETE FROM users WHERE id=?", (uid,))
+    return {"ok": True}
+
+
+@app.get("/api/admin/chats")
+def admin_chats(authorization: str = Header(None)):
+    admin_from(authorization)
+    with closing(db()) as c:
+        rows = c.execute("""SELECT ch.id, ch.name, ch.email, ch.lang, ch.status, ch.unread_admin, ch.updated, ch.user_id,
+                              (SELECT body FROM messages m WHERE m.chat_id=ch.id ORDER BY m.id DESC LIMIT 1) last,
+                              (SELECT sender FROM messages m WHERE m.chat_id=ch.id ORDER BY m.id DESC LIMIT 1) last_sender,
+                              (SELECT premium_until FROM users u WHERE u.id=ch.user_id) premium_until
+                            FROM chats ch WHERE EXISTS(SELECT 1 FROM messages m WHERE m.chat_id=ch.id)
+                            ORDER BY ch.status='closed', ch.updated DESC LIMIT 200""").fetchall()
+    return {"chats": [dict(r) for r in rows], "unread": sum(r["unread_admin"] for r in rows)}
+
+
+@app.get("/api/admin/chats/{cid}")
+def admin_chat(cid: str, after: int = 0, authorization: str = Header(None)):
+    admin_from(authorization)
+    with closing(db()) as c, c:
+        ch = c.execute("SELECT id, name, email, status, user_id, lang FROM chats WHERE id=?", (cid,)).fetchone()
+        if not ch:
+            raise HTTPException(404)
+        msgs = _messages(c, cid, after)
+        c.execute("UPDATE chats SET unread_admin=0 WHERE id=?", (cid,))
+    return {"chat": dict(ch), "messages": msgs}
+
+
+@app.post("/api/admin/chats/{cid}/reply")
+async def admin_reply(cid: str, request: Request, authorization: str = Header(None)):
+    admin_from(authorization)
+    b = await request.json()
+    body = str(b.get("body", "")).strip()[:4000]
+    if not body:
+        raise HTTPException(400, "empty message")
+    t = iso(now_utc())
+    with closing(db()) as c, c:
+        if not c.execute("SELECT 1 FROM chats WHERE id=?", (cid,)).fetchone():
+            raise HTTPException(404)
+        c.execute("INSERT INTO messages(chat_id,sender,body,created) VALUES(?,?,?,?)", (cid, "admin", body, t))
+        c.execute("UPDATE chats SET unread_user=unread_user+1, updated=? WHERE id=?", (t, cid))
+    return {"ok": True}
+
+
+@app.post("/api/admin/chats/{cid}/status")
+async def admin_chat_status(cid: str, request: Request, authorization: str = Header(None)):
+    admin_from(authorization)
+    st = (await request.json()).get("status")
+    if st not in ("open", "closed"):
+        raise HTTPException(400)
+    with closing(db()) as c, c:
+        c.execute("UPDATE chats SET status=? WHERE id=?", (st, cid))
+    return {"ok": True}
+
+
+@app.get("/api/admin/test/telegram")
+def admin_test_tg(authorization: str = Header(None)):
+    admin_from(authorization)
+    tok, chat = setting("tg_token"), setting("tg_chat")
+    if not tok or not chat:
+        return {"ok": False, "error": "no token or chat id"}
+    try:
+        req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage",
+                                     data=json.dumps({"chat_id": chat, "text": "✅ Football Predictions: Telegram notifications work."}).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        d = json.load(urllib.request.urlopen(req, timeout=15))
+        return {"ok": bool(d.get("ok"))} if d.get("ok") else {"ok": False, "error": str(d)[:300]}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:300]}
 
 
 @app.get("/api/admin/payments")
@@ -538,6 +756,8 @@ async def admin_save_settings(request: Request, authorization: str = Header(None
         v = str(b.get(k) or "").strip()
         if v and "•" not in v:                      # empty or masked = keep the current value
             rows.append((k, v))
+    if b.get("tg_chat") is not None:
+        rows.append(("tg_chat", re.sub(r"[^0-9\-@A-Za-z_]", "", str(b["tg_chat"]))[:64]))
     if b.get("pay_currency") in ("usdttrc20", "usdterc20", "usdtbsc", "usdtsol", "usdtmatic"):
         rows.append(("pay_currency", b["pay_currency"]))
     if isinstance(b.get("plans"), dict):

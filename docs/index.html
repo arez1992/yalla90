@@ -319,6 +319,37 @@ html[dir=rtl] .md h2{margin:0 0 6px 36px}
 .acct{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--sf2);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:13px}
 .acct button{color:var(--acc);font-weight:600}
 </style>
+<style>
+.sup{position:fixed;inset-block-end:18px;inset-inline-end:18px;z-index:40;display:flex;align-items:center;gap:8px;min-height:50px;padding:0 18px 0 14px;border-radius:999px;background:var(--acc);color:#fff;font-weight:700;font-size:15px;box-shadow:0 8px 24px #0003}
+.sup svg{width:22px;height:22px}
+.sup i{position:absolute;top:4px;inset-inline-end:6px;width:12px;height:12px;border-radius:50%;background:var(--bad);border:2px solid #fff}
+.sup i[hidden]{display:none}
+.spw{position:fixed;inset-block-end:80px;inset-inline-end:18px;z-index:45;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100dvh - 110px));background:var(--sf);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 60px #0005;display:flex;flex-direction:column;overflow:hidden}
+.spw[hidden]{display:none}
+@media(max-width:520px){.spw{inset:auto 0 0 0;width:100%;height:calc(100dvh - 60px);border-radius:18px 18px 0 0}.sup{inset-block-end:12px;inset-inline-end:12px}}
+.swh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;background:var(--acc);color:#fff}
+.swh b{font-size:16px;display:flex;align-items:center;gap:8px}
+.swh b i{width:9px;height:9px;border-radius:50%;background:#7CFFB2}
+.swh button{width:34px;height:34px;border-radius:50%;background:#ffffff26;display:grid;place-items:center;color:#fff}
+.swb{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.swb .hi{background:var(--sf2);border-radius:14px;padding:10px 12px;font-size:14px}
+.bub{max-width:82%;padding:8px 12px;border-radius:14px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bub small{display:block;font-size:11px;opacity:.7;margin-top:2px}
+.bub.user{align-self:flex-end;background:var(--acc);color:#fff;border-end-end-radius:4px}
+.bub.admin{align-self:flex-start;background:var(--sf2);border-end-start-radius:4px}
+.swn{font-size:12px;color:var(--mute);text-align:center}
+.swf{display:grid;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.swf input,.swf textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--sf2);color:var(--ink);padding:10px 12px;font:16px inherit;font-family:inherit}
+.swf textarea{min-height:46px;max-height:120px;resize:none}
+.swf .rw{display:flex;gap:8px;align-items:flex-end}
+.swf .rw button{flex:none;min-height:46px;padding:0 16px;border-radius:12px;background:var(--acc);color:#fff;font-weight:700}
+</style>
+<button class="sup" id="supB" type="button" aria-expanded="false" aria-controls="supW"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span id="supL">Support</span><i id="supDot" hidden></i></button>
+<div class="spw" id="supW" role="dialog" aria-labelledby="supH" hidden>
+  <div class="swh"><b id="supH"><i></i><span id="supT"></span></b><button type="button" id="supX" aria-label="Close"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+  <div class="swb" id="supBody"></div>
+  <form class="swf" id="supF" novalidate></form>
+</div>
 <div class="ov" id="ov" hidden>
   <div class="md" role="dialog" aria-modal="true" aria-labelledby="mdH">
     <button class="mx" id="mdX" type="button"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
@@ -858,6 +889,24 @@ hi:{prim:"मुख्य अनुमान", tipOk:"मुख्य अनु�
 };
 for (const k in W) if (window.I18N[k]) Object.assign(window.I18N[k], W[k]);
 })();
+
+// ---- live support chat strings
+(function(){
+const K=["supBtn","supTitle","supHello","supName","supEmail","supMsg","supSend","supTeam","supYou","supOff","supWait","supClosed"];
+const S={
+en:["Support","Live support","Hi! Ask us anything about your account, payments or predictions. We usually reply within minutes.","Your name","Your email (so we can reply)","Type your message…","Send","Support team","You","Live chat works when the site runs on its own server.","Message sent. We'll reply here as soon as possible.","This conversation was closed. Send a message to reopen it."],
+ar:["الدعم","الدعم المباشر","مرحباً! اسألنا عن حسابك أو الدفع أو التوقعات. نرد عادةً خلال دقائق.","اسمك","بريدك الإلكتروني (لنتمكن من الرد)","اكتب رسالتك…","إرسال","فريق الدعم","أنت","تعمل الدردشة المباشرة عند تشغيل الموقع على خادمه.","تم إرسال الرسالة. سنرد هنا في أقرب وقت.","تم إغلاق هذه المحادثة. أرسل رسالة لإعادة فتحها."],
+ckb:["پشتگیری","پشتگیری ڕاستەوخۆ","سڵاو! دەربارەی هەژمارەکەت، پارەدان یان پێشبینییەکان پرسیار بکە. زۆربەی جار لە ماوەی چەند خولەکێکدا وەڵام دەدەینەوە.","ناوت","ئیمەیڵەکەت (بۆ ئەوەی وەڵامت بدەینەوە)","نامەکەت بنووسە…","ناردن","تیمی پشتگیری","تۆ","چاتی ڕاستەوخۆ کاتێک کار دەکات کە سایتەکە لەسەر سێرڤەری خۆی بێت.","نامەکە نێردرا. هەرچی زووە لێرە وەڵامت دەدەینەوە.","ئەم گفتوگۆیە داخرا. نامەیەک بنێرە بۆ کردنەوەی دووبارە."],
+es:["Soporte","Soporte en vivo","¡Hola! Pregúntanos sobre tu cuenta, pagos o pronósticos. Solemos responder en minutos.","Tu nombre","Tu correo (para poder responderte)","Escribe tu mensaje…","Enviar","Equipo de soporte","Tú","El chat en vivo funciona cuando el sitio se ejecuta en su propio servidor.","Mensaje enviado. Te responderemos aquí lo antes posible.","Esta conversación se cerró. Envía un mensaje para reabrirla."],
+pt:["Suporte","Suporte ao vivo","Olá! Pergunte sobre sua conta, pagamentos ou palpites. Costumamos responder em minutos.","Seu nome","Seu e-mail (para podermos responder)","Digite sua mensagem…","Enviar","Equipe de suporte","Você","O chat ao vivo funciona quando o site roda no próprio servidor.","Mensagem enviada. Responderemos aqui o quanto antes.","Esta conversa foi encerrada. Envie uma mensagem para reabri-la."],
+fr:["Support","Support en direct","Bonjour ! Posez-nous vos questions sur votre compte, les paiements ou les pronostics. Nous répondons généralement en quelques minutes.","Votre nom","Votre e-mail (pour vous répondre)","Écrivez votre message…","Envoyer","Équipe support","Vous","Le chat en direct fonctionne lorsque le site tourne sur son propre serveur.","Message envoyé. Nous vous répondrons ici au plus vite.","Cette conversation est fermée. Envoyez un message pour la rouvrir."],
+tr:["Destek","Canlı destek","Merhaba! Hesabın, ödemeler veya tahminler hakkında bize sor. Genellikle dakikalar içinde yanıt veririz.","Adın","E-postan (yanıt verebilmemiz için)","Mesajını yaz…","Gönder","Destek ekibi","Sen","Canlı sohbet, site kendi sunucusunda çalıştığında çalışır.","Mesaj gönderildi. En kısa sürede burada yanıt vereceğiz.","Bu sohbet kapatıldı. Yeniden açmak için mesaj gönder."],
+fa:["پشتیبانی","پشتیبانی زنده","سلام! درباره حساب، پرداخت یا پیش‌بینی‌ها از ما بپرسید. معمولاً ظرف چند دقیقه پاسخ می‌دهیم.","نام شما","ایمیل شما (برای پاسخ)","پیام خود را بنویسید…","ارسال","تیم پشتیبانی","شما","گفت‌وگوی زنده وقتی کار می‌کند که سایت روی سرور خودش اجرا شود.","پیام ارسال شد. به‌زودی همین‌جا پاسخ می‌دهیم.","این گفت‌وگو بسته شد. برای بازکردن دوباره پیام بفرستید."],
+id:["Bantuan","Bantuan langsung","Halo! Tanyakan apa saja tentang akun, pembayaran, atau prediksi. Kami biasanya membalas dalam beberapa menit.","Nama Anda","Email Anda (agar kami bisa membalas)","Tulis pesan Anda…","Kirim","Tim bantuan","Anda","Obrolan langsung berfungsi saat situs berjalan di servernya sendiri.","Pesan terkirim. Kami akan membalas di sini secepatnya.","Percakapan ini ditutup. Kirim pesan untuk membukanya lagi."],
+hi:["सहायता","लाइव सहायता","नमस्ते! अपने खाते, भुगतान या अनुमानों के बारे में पूछें। हम आमतौर पर कुछ ही मिनटों में जवाब देते हैं।","आपका नाम","आपका ईमेल (ताकि हम जवाब दे सकें)","अपना संदेश लिखें…","भेजें","सहायता टीम","आप","लाइव चैट तब काम करती है जब साइट अपने सर्वर पर चलती है।","संदेश भेज दिया गया। हम जल्द से जल्द यहीं जवाब देंगे।","यह बातचीत बंद कर दी गई। फिर से खोलने के लिए संदेश भेजें।"]
+};
+for (const l in S) if (window.I18N[l]) K.forEach((k,j)=>window.I18N[l][k]=S[l][j]);
+})();
 </script>
 <script>
 {
@@ -1141,7 +1190,55 @@ let start='en';const h=location.hash.slice(1);
 if(I[h])start=h;else{let s=null;try{s=localStorage.getItem('kp_lang')}catch(e){}if(I[s])start=s;else{const nav=(navigator.languages||[navigator.language||'']).map(x=>String(x).toLowerCase().split('-')[0]);const hit=nav.find(x=>I[x]);if(hit)start=hit}}
 setLang(start,false);
 if(h==='paid'){$('toast').hidden=false;$('toastT').textContent=L.paid;let n=0;const t=setInterval(async()=>{n++;try{ME=await api('/api/me');if(ME.premium){clearInterval(t);await loadPremium();$('toast').hidden=true;renderAll()}}catch(e){}if(n>40)clearInterval(t)},15000)}
-boot();
+// ---- live support chat
+let CH=null,chLastId=0,chTimer=null,chSeen=0;
+try{CH=JSON.parse(localStorage.getItem('kp_chat')||'null');chSeen=+(localStorage.getItem('kp_chat_seen')||0)}catch(e){}
+const saveCH=()=>{try{localStorage.setItem('kp_chat',JSON.stringify(CH))}catch(e){}};
+const chTime=s=>new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}).format(new Date(s));
+function supStatic(){$('supL').textContent=L.supBtn;$('supT').textContent=L.supTitle;$('supX').setAttribute('aria-label',L.close)}
+function supForm(){
+  const needId=!CH&&!ME;
+  $('supF').innerHTML=!API?'':`${needId?`<input id="sNm" placeholder="${esc(L.supName)}" autocomplete="name" maxlength="80"><input id="sEm" type="email" placeholder="${esc(L.supEmail)}" autocomplete="email" dir="ltr">`:''}
+    <div class="rw"><textarea id="sMs" placeholder="${esc(L.supMsg)}" maxlength="2000" aria-label="${esc(L.supMsg)}"></textarea><button type="submit">${esc(L.supSend)}</button></div><p class="msg" id="sErr" hidden></p>`;
+  const ta=$('sMs');if(ta)ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('supF').requestSubmit()}});
+}
+function supBody(){
+  $('supBody').innerHTML=`<div class="hi">${esc(API?L.supHello:L.supOff)}</div>`;chLastId=0;
+}
+function addBubbles(ms,status){
+  if(ms.length){$('supBody').insertAdjacentHTML('beforeend',ms.map(m=>`<div class="bub ${m.sender==='admin'?'admin':'user'}">${esc(m.body)}<small>${esc(m.sender==='admin'?L.supTeam:L.supYou)} · ${nu(chTime(m.created))}</small></div>`).join(''));
+    chLastId=ms[ms.length-1].id;$('supBody').scrollTop=$('supBody').scrollHeight}
+  if(status==='closed'&&!$('supBody').querySelector('.swn'))$('supBody').insertAdjacentHTML('beforeend',`<div class="swn">${esc(L.supClosed)}</div>`);
+}
+async function chPoll(){
+  clearTimeout(chTimer);if(!CH||!API)return;
+  const open=!$('supW').hidden;
+  try{const r=await fetch(`/api/chat/${encodeURIComponent(CH.id)}?secret=${encodeURIComponent(CH.secret)}&after=${open?chLastId:chSeen}`);
+    if(r.status===404){CH=null;saveCH();return}
+    const j=await r.json();
+    if(open){addBubbles(j.messages,j.status);if(chLastId>chSeen){chSeen=chLastId;try{localStorage.setItem('kp_chat_seen',chSeen)}catch(e){}}}
+    else if(j.messages.some(m=>m.sender==='admin'))$('supDot').hidden=false;
+  }catch(e){}
+  chTimer=setTimeout(chPoll,open?4000:30000);
+}
+function openSup(){$('supW').hidden=false;$('supB').setAttribute('aria-expanded','true');$('supDot').hidden=true;supBody();supForm();chPoll();setTimeout(()=>($('sNm')||$('sMs'))?.focus(),50)}
+function closeSup(){$('supW').hidden=true;$('supB').setAttribute('aria-expanded','false');chPoll()}
+$('supB').addEventListener('click',()=>$('supW').hidden?openSup():closeSup());
+$('supX').addEventListener('click',closeSup);
+$('supF').addEventListener('submit',async e=>{
+  e.preventDefault();const body=$('sMs')?.value.trim();if(!body)return;const er=$('sErr');er.hidden=true;
+  try{
+    if(!CH){const h={'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;
+      const r=await fetch('/api/chat/start',{method:'POST',headers:h,body:JSON.stringify({name:$('sNm')?.value||'',email:$('sEm')?.value||'',lang})});
+      if(!r.ok)throw new Error(r.status===400?L.supEmail:L.err);CH=await r.json();saveCH();supForm()}
+    const r=await fetch(`/api/chat/${encodeURIComponent(CH.id)}/send`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:CH.secret,body})});
+    if(!r.ok)throw new Error(L.err);
+    $('sMs').value='';const first=chLastId===0;await chPoll();if(first)$('supBody').insertAdjacentHTML('beforeend',`<div class="swn">${esc(L.supWait)}</div>`);
+  }catch(err){er.textContent=err.message;er.hidden=false}
+});
+const _ra=renderAll;renderAll=function(){_ra();supStatic();if(!$('supW').hidden){supBody();supForm();chLastId=0;chPoll()}};
+supStatic();
+boot().then(()=>chPoll());
 }
 </script>
 </body>

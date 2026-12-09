@@ -112,6 +112,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
   <div class="w"><div class="tabs" role="tablist" id="tabs">
     <button role="tab" data-v="ov" aria-selected="true">گشتی</button>
     <button role="tab" data-v="us" aria-selected="false">بەکارهێنەران</button>
+    <button role="tab" data-v="su" aria-selected="false">پشتگیری <span class="bd" id="suBadge" hidden></span></button>
     <button role="tab" data-v="pa" aria-selected="false">پارەدانەکان</button>
     <button role="tab" data-v="se" aria-selected="false">ڕێکخستنەکان و API</button>
     <button role="tab" data-v="st" aria-selected="false">دۆخی سایت</button>
@@ -129,11 +130,17 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
   <section id="v-us" hidden>
     <div class="card"><h2>بەکارهێنەران <span class="n" id="uTot" style="color:var(--mute);font-weight:500"></span></h2>
       <div class="bar"><input type="search" id="uq" placeholder="گەڕان بە ئیمەیڵ"><button class="btn ghost" id="uGo" type="button">گەڕان</button></div>
-      <table class="stack"><thead><tr><th>ئیمەیڵ</th><th>دروستکراوە</th><th>پرێمیەم</th><th>پارەی دراو</th><th>کردار</th></tr></thead><tbody id="uRows"></tbody></table>
+      <div id="uRows" class="ul"></div>
       <button class="btn ghost" id="uMore" type="button" style="width:100%;margin-top:10px" hidden>زیاتر</button>
     </div>
     <div class="card"><h2>باکئەپ</h2><p class="sub">هەژمارەکان لەسەر دیسکی هەمیشەیی هەڵدەگیرێن و سێرڤەرەکە ڕۆژانە کۆپییەکیان دەگرێت (٧ ڕۆژی دوایی). بۆ دڵنیایی زیاتر، جاروبار کۆپییەک لە مۆبایل یان کۆمپیوتەرەکەت هەڵبگرە.</p>
       <div class="acts"><button class="btn" type="button" id="bkDb">داگرتنی باکئەپی تەواو</button><button class="btn ghost" type="button" id="bkCsv">داگرتنی لیستی ئەندامان (Excel/CSV)</button></div><p class="hint" id="bkMsg"></p>
+    </div>
+  </section>
+  <section id="v-su" hidden>
+    <div class="sp" id="sp">
+      <div class="card sl"><h2>گفتوگۆکان</h2><p class="sub">نامەی سەردانیکەران. هەر ٥ چرکە جارێک نوێ دەبێتەوە.</p><div id="chList"></div></div>
+      <div class="card st" id="chView"><div class="empty">گفتوگۆیەک هەڵبژێرە</div></div>
     </div>
   </section>
   <section id="v-pa" hidden>
@@ -160,6 +167,11 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
       <div class="acts" style="margin-top:10px"><button class="btn ghost sm" type="button" id="tNP">تاقیکردنەوەی پەیوەندی</button></div>
       <div id="rNP"></div>
     </div>
+    <div class="card"><h2>ئاگادارکردنەوەی تێلیگرام</h2><p class="sub">کاتێک کەسێک نامەیەک لە بەشی پشتگیری دەنێرێت، لە تێلیگرام ئاگادار دەکرێیتەوە.</p>
+      <ol class="hint" style="margin:0 0 10px;padding-inline-start:18px;line-height:1.8"><li>لە تێلیگرام بچۆ <b>@BotFather</b>، بنووسە <code>/newbot</code> و تۆکنەکە کۆپی بکە.</li><li>نامەیەک بۆ بۆتەکەت بنێرە، ئینجا بچۆ <b>@userinfobot</b> بۆ وەرگرتنی Chat ID ـەکەت.</li></ol>
+      <div class="grid2"><label class="f">Bot Token<input type="password" id="sTg" autocomplete="off" spellcheck="false"></label><label class="f">Chat ID<input type="text" id="sTc" autocomplete="off" dir="ltr"></label></div>
+      <div class="acts" style="margin-top:10px"><button class="btn ghost sm" type="button" id="tTG">ناردنی نامەی تاقیکردنەوە</button></div><div id="rTG"></div>
+    </div>
     <div class="card"><h2>نرخی پلانەکان (دۆلار)</h2><p class="sub">ئەندام بە USDT پارە دەدات، هاوتای ئەم نرخانە.</p>
       <div id="planF" style="display:grid;gap:10px"></div>
     </div>
@@ -185,6 +197,67 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
 </main>
 </div>
 
+<style>
+.bd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;margin-inline-start:4px}
+.ul{display:grid;gap:8px}
+.uc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px}
+.uc .em{font-weight:700;overflow-wrap:anywhere;direction:ltr;text-align:right}
+.uc .mt{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
+.uc .nt{grid-column:1/-1;font-size:13px;background:var(--sf2);border-radius:8px;padding:6px 10px}
+.dlg{position:fixed;inset:0;z-index:20;background:#0008;display:grid;place-items:center;padding:14px;overflow-y:auto}
+.dlg .bx{width:min(520px,100%);background:var(--sf);border-radius:18px;padding:18px;display:grid;gap:12px;max-height:calc(100dvh - 28px);overflow-y:auto}
+.dlg h3{margin:0;font-size:18px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer}
+.chips label:has(input:checked){border-color:var(--acc);background:var(--accbg);color:var(--acc);font-weight:700}
+.chips input{accent-color:var(--acc)}
+.ck{display:flex;align-items:center;gap:8px;font-size:14px}
+.ck input{width:18px;height:18px;accent-color:var(--acc)}
+textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:12px;background:var(--sf2);padding:10px 12px;font:16px inherit;font-family:inherit;color:inherit;resize:vertical}
+.danger{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.btn.red{background:var(--bad)}
+.sp{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:760px){.sp{grid-template-columns:1fr}.sp.open .sl{display:none}.sp:not(.open) .st{display:none}}
+.ci{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:10px;border-radius:12px;cursor:pointer;border:1px solid transparent;width:100%;text-align:start;background:none}
+.ci:hover,.ci.on{background:var(--sf2)}
+.ci b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ci small{grid-column:1/-1;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ci .tm{font-size:12px;color:var(--mute)}
+.ci.closed{opacity:.6}
+.th{display:flex;flex-direction:column;gap:8px;height:min(56dvh,520px);overflow-y:auto;padding:8px 2px;border-block:1px solid var(--line);margin:10px 0}
+.mg{max-width:80%;padding:8px 12px;border-radius:14px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mg small{display:block;font-size:11px;opacity:.7;margin-top:2px}
+.mg.user{align-self:flex-start;background:var(--sf2);border-end-start-radius:4px}
+.mg.admin{align-self:flex-end;background:var(--acc);color:#fff;border-end-end-radius:4px}
+.cmp{display:flex;gap:8px;align-items:flex-end}
+.cmp textarea{min-height:46px;height:46px}
+.hd2{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hd2 .em{direction:ltr;font-size:13px;color:var(--mute)}
+</style>
+<div class="dlg" id="ed" hidden><div class="bx" role="dialog" aria-modal="true" aria-labelledby="edH">
+  <h3 id="edH"></h3><div id="edS" class="hint" style="margin:0"></div>
+  <div><label class="f">پلان</label>
+    <div class="chips" id="edPlan">
+      <label><input type="radio" name="pm" value="keep" checked> وەک خۆی</label>
+      <label><input type="radio" name="pm" value="none"> بێ پرێمیەم</label>
+      <label><input type="radio" name="pm" value="week"> هەفتەیەک</label>
+      <label><input type="radio" name="pm" value="month"> مانگێک</label>
+      <label><input type="radio" name="pm" value="year"> ساڵێک</label>
+      <label><input type="radio" name="pm" value="days"> چەند ڕۆژێک</label>
+      <label><input type="radio" name="pm" value="date"> تا بەروارێک</label>
+    </div></div>
+  <div class="grid2"><label class="f">ژمارەی ڕۆژ<input type="number" id="edDays" min="1" max="3650" value="14"></label><label class="f">بەرواری کۆتایی<input type="date" id="edDate"></label></div>
+  <label class="ck"><input type="checkbox" id="edExt" checked> زیاد بکە بۆ سەر کاتی ماوەی ئێستا</label>
+  <label class="ck"><input type="checkbox" id="edGift"> خۆڕایی (دیاری)، بەبێ پارەدان</label>
+  <label class="f">تێبینی (تەنها تۆ دەیبینیت)<textarea id="edNote" maxlength="500" placeholder="بۆ نموونە: کێشەی پارەدانی هەبوو، ٧ ڕۆژی خۆڕاییم پێدا"></textarea></label>
+  <label class="f">وشەی نهێنی نوێ (ئەگەر بیری چووبێتەوە)<input type="text" id="edPw" autocomplete="off" placeholder="بەتاڵی بهێڵە بۆ ئەوەی نەگۆڕێت"></label>
+  <label class="ck"><input type="checkbox" id="edAdm"> ئەدمین</label>
+  <div class="acts"><button class="btn" type="button" id="edSave">پاشەکەوتکردن</button><button class="btn ghost" type="button" id="edClose">داخستن</button></div>
+  <p class="err" id="edErr"></p>
+  <div class="danger"><b>سڕینەوەی هەژمار</b><span class="hint" style="margin:0">بۆ پشتڕاستکردنەوە ئیمەیڵەکە بنووسە. ئەم کارە ناگەڕێتەوە.</span>
+    <input type="text" id="edConf" autocomplete="off" dir="ltr"><button class="btn red" type="button" id="edDel">سڕینەوە بە یەکجاری</button></div>
+</div></div>
+
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -206,9 +279,9 @@ $('loginF').addEventListener('submit',async e=>{e.preventDefault();$('lerr').tex
 $('out').addEventListener('click',e=>{e.preventDefault();try{localStorage.removeItem('kp_admin')}catch(_){}location.reload()});
 
 // ---- tabs
-const views=['ov','us','pa','se','st'];
+const views=['ov','us','su','pa','se','st'];
 function show(v){views.forEach(x=>{$('v-'+x).hidden=x!==v});$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ({ov:loadOv,us:()=>loadUsers(true),pa:loadPay,se:loadSet,st:loadSt})[v]()}
+  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:loadSet,st:loadSt})[v]()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
 
 // ---- overview
@@ -224,27 +297,74 @@ async function loadOv(){
     ['کۆی هەژمارەکان',num(o.users),`<small>${num(o.signups_today)} ئەمڕۆ</small>`],
     ['ئەندامی پرێمیەم',num(o.premium),`<small>${o.users?Math.round(o.premium/o.users*100):0}٪ی هەژمارەکان</small>`],
     ['داهاتی ٣٠ ڕۆژ',usd(o.revenue_30),`<small>کۆی گشتی: ${usd(o.revenue_total)}</small>`,'gold'],
+    ['نامەی نەخوێندراوەی پشتگیری',num(o.support_unread),'<small>لە بەشی پشتگیری</small>'],
   ].map(([a,b,c,k])=>`<div class="kpi ${k||''}"><span>${a}</span><b class="n">${b}</b>${c}</div>`).join('');
-  bars('chV','axV',o.series,'v','سەردانیکەر');bars('chS','axS',o.series,'s','هەژمار');
+  badge(o.support_unread);bars('chV','axV',o.series,'v','سەردانیکەر');bars('chS','axS',o.series,'s','هەژمار');
   const mx=Math.max(1,...o.langs.map(l=>l.n));
   $('langs').innerHTML=o.langs.length?o.langs.map(l=>`<div class="lr"><span class="n">${esc(l.lang)}</span><u style="--p:${l.n/mx*100}%"></u><b class="n">${num(l.n)}</b></div>`).join(''):'<div class="empty">هێشتا هیچ سەردانیکەرێک نییە</div>';
 }
 
 // ---- users
-let uPage=0;
-async function loadUsers(reset){if(reset){uPage=0;$('uRows').innerHTML=''}
+let uPage=0,U={},edU=null;
+const PLN={week:'هەفتەیەک',month:'مانگێک',year:'ساڵێک',custom:'تایبەت',gift:'خۆڕایی (دیاری)'};
+async function loadUsers(reset){if(reset){uPage=0;$('uRows').innerHTML='';U={}}
   const r=await api(`/api/admin/users?q=${encodeURIComponent($('uq').value)}&page=${uPage}`);
   $('uTot').textContent=`(${num(r.total)})`;
-  $('uRows').insertAdjacentHTML('beforeend',r.users.map(u=>`<tr><td data-l="ئیمەیڵ"><span class="n">${esc(u.email)}</span>${u.is_admin?' <span class="tag gold">ئەدمین</span>':''}</td><td data-l="دروستکراوە">${esc(dd(u.created))}</td>
-    <td data-l="پرێمیەم">${u.premium?`<span class="tag ok">تا ${esc(dd(u.premium_until))}</span>`:'<span class="tag no">نییە</span>'}</td><td data-l="پارەی دراو" class="n">${usd(u.paid)}</td>
-    <td data-l="کردار"><span class="acts"><button class="btn ghost sm" data-g="${u.id}" data-d="7">+٧ ڕۆژ</button><button class="btn ghost sm" data-g="${u.id}" data-d="30">+٣٠ ڕۆژ</button>${u.premium?`<button class="btn ghost sm" data-g="${u.id}" data-d="0">لابردن</button>`:''}</span></td></tr>`).join('')
-    ||(reset?'<tr><td colspan="5" class="empty">هیچ بەکارهێنەرێک نەدۆزرایەوە</td></tr>':''));
+  r.users.forEach(u=>U[u.id]=u);
+  $('uRows').insertAdjacentHTML('beforeend',r.users.map(u=>`<div class="uc"><span class="em">${esc(u.email)}</span><button class="btn ghost sm" type="button" data-e="${u.id}">دەستکاری</button>
+    <div class="mt">${u.is_admin?'<span class="tag gold">ئەدمین</span>':''}${u.premium?`<span class="tag ok">پرێمیەم${u.plan?' · '+esc(PLN[u.plan]||u.plan):''} · تا ${esc(dd(u.premium_until))}</span>`:'<span class="tag no">بێ پرێمیەم</span>'}
+      <span>دروستکراوە: ${esc(dd(u.created))}</span><span>پارەی دراو: <b class="n">${usd(u.paid)}</b></span></div>
+    ${u.note?`<div class="nt">${esc(u.note)}</div>`:''}</div>`).join('')||(reset?'<div class="empty">هیچ بەکارهێنەرێک نەدۆزرایەوە</div>':''));
   $('uMore').hidden=(uPage+1)*50>=r.total;}
 $('uGo').addEventListener('click',()=>loadUsers(true));
 $('uq').addEventListener('keydown',e=>{if(e.key==='Enter')loadUsers(true)});
 $('uMore').addEventListener('click',()=>{uPage++;loadUsers(false)});
-$('uRows').addEventListener('click',async e=>{const b=e.target.closest('[data-g]');if(!b)return;b.disabled=true;
-  await api('/api/admin/users/grant',{method:'POST',body:JSON.stringify({id:+b.dataset.g,days:+b.dataset.d})});loadUsers(true)});
+$('uRows').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)openEd(U[b.dataset.e])});
+function openEd(u){edU=u;$('edH').textContent=u.email;
+  $('edS').textContent=u.premium?`ئێستا: پرێمیەم${u.plan?' ('+(PLN[u.plan]||u.plan)+')':''} تا ${dd(u.premium_until)}`:'ئێستا: بێ پرێمیەم';
+  document.querySelector('#edPlan input[value=keep]').checked=true;$('edGift').checked=u.plan==='gift';$('edExt').checked=true;
+  $('edNote').value=u.note||'';$('edPw').value='';$('edAdm').checked=!!u.is_admin;$('edConf').value='';$('edErr').textContent='';
+  const d=new Date(Date.now()+30*864e5);$('edDate').value=d.toISOString().slice(0,10);
+  $('ed').hidden=false;}
+const closeEd=()=>{$('ed').hidden=true};
+$('edClose').addEventListener('click',closeEd);
+$('ed').addEventListener('click',e=>{if(e.target.id==='ed')closeEd()});
+$('edSave').addEventListener('click',async()=>{const mode=document.querySelector('#edPlan input:checked').value;$('edErr').textContent='';
+  try{await api('/api/admin/users/edit',{method:'POST',body:JSON.stringify({id:edU.id,mode,days:+$('edDays').value,date:$('edDate').value,extend:$('edExt').checked,gift:$('edGift').checked,note:$('edNote').value,password:$('edPw').value,admin:$('edAdm').checked})});
+    closeEd();loadUsers(true)}catch(err){$('edErr').textContent='هەڵە: '+err.message}});
+$('edDel').addEventListener('click',async()=>{$('edErr').textContent='';
+  try{await api('/api/admin/users/delete',{method:'POST',body:JSON.stringify({id:edU.id,confirm:$('edConf').value.trim()})});closeEd();loadUsers(true)}
+  catch(err){$('edErr').textContent=err.message.includes('confirm')?'ئیمەیڵەکە بە دروستی بنووسە بۆ پشتڕاستکردنەوە.':'هەڵە: '+err.message}});
+
+// ---- support chat
+let chOpen=null,chLast=0,chT=null,listT=null;
+const tm=s=>{const d=new Date(s);return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} · ${d.getDate()} ${MON[d.getMonth()]}`};
+async function loadChats(){
+  const r=await api('/api/admin/chats');badge(r.unread);
+  $('chList').innerHTML=r.chats.map(c=>`<button class="ci ${c.id===chOpen?'on':''} ${c.status}" type="button" data-c="${esc(c.id)}"><b>${esc(c.name||c.email)}${c.premium_until&&new Date(c.premium_until)>new Date()?' <span class="tag gold">پرێمیەم</span>':''}</b><span class="tm">${c.unread_admin?`<span class="bd">${c.unread_admin}</span>`:esc(tm(c.updated))}</span><small>${c.last_sender==='admin'?'تۆ: ':''}${esc(c.last||'')}</small></button>`).join('')||'<div class="empty">هێشتا هیچ نامەیەک نەهاتووە</div>';
+  clearTimeout(listT);if(!$('v-su').hidden)listT=setTimeout(loadChats,5000);}
+function badge(n){$('suBadge').hidden=!n;$('suBadge').textContent=n}
+$('chList').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)openChat(b.dataset.c)});
+async function openChat(id){chOpen=id;chLast=0;$('sp').classList.add('open');
+  const r=await api(`/api/admin/chats/${id}`);const c=r.chat;
+  $('chView').innerHTML=`<div class="hd2"><div><button class="btn ghost sm" type="button" id="chBack">← گەڕانەوە</button> <b>${esc(c.name||'')}</b> <span class="em">${esc(c.email)}</span>${c.lang?` <span class="tag no">${esc(c.lang)}</span>`:''}</div>
+    <button class="btn ghost sm" type="button" id="chSt">${c.status==='closed'?'کردنەوەی دووبارە':'داخستنی گفتوگۆ'}</button></div>
+    <div class="th" id="th"></div><form class="cmp" id="cmp"><textarea id="rep" placeholder="وەڵام بنووسە..." maxlength="4000"></textarea><button class="btn" type="submit">ناردن</button></form>`;
+  addMsgs(r.messages);loadChats();
+  $('chBack').addEventListener('click',()=>{chOpen=null;$('sp').classList.remove('open');loadChats()});
+  $('chSt').addEventListener('click',async()=>{await api(`/api/admin/chats/${id}/status`,{method:'POST',body:JSON.stringify({status:c.status==='closed'?'open':'closed'})});openChat(id)});
+  $('cmp').addEventListener('submit',async e=>{e.preventDefault();const v=$('rep').value.trim();if(!v)return;$('rep').value='';
+    await api(`/api/admin/chats/${id}/reply`,{method:'POST',body:JSON.stringify({body:v})});chPollA()});
+  $('rep').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('cmp').requestSubmit()}});
+  clearTimeout(chT);chT=setTimeout(chPollA,4000);}
+function addMsgs(ms){if(!ms.length)return;const th=$('th');const down=th.scrollHeight-th.scrollTop-th.clientHeight<60;
+  th.insertAdjacentHTML('beforeend',ms.map(m=>`<div class="mg ${m.sender}">${esc(m.body)}<small>${esc(tm(m.created))}</small></div>`).join(''));
+  chLast=ms[ms.length-1].id;if(down||chLast)th.scrollTop=th.scrollHeight;}
+async function chPollA(){if(!chOpen||$('v-su').hidden)return;const id=chOpen;
+  try{const r=await api(`/api/admin/chats/${id}?after=${chLast}`);if(id===chOpen)addMsgs(r.messages)}catch(e){}
+  clearTimeout(chT);chT=setTimeout(chPollA,4000);}
+// unread badge everywhere
+setInterval(async()=>{if(!tok||$('app').hidden)return;try{const r=await api('/api/admin/chats');badge(r.unread)}catch(e){}},20000);
 
 // ---- backups (fetch with the admin token, then save the file)
 async function dl(path,name){$('bkMsg').textContent='چاوەڕێ بکە...';
@@ -266,12 +386,13 @@ async function loadSet(){const s=await api('/api/admin/settings');
   $('sAF').value='';$('sAF').placeholder=s.set.api_football_key?s.api_football_key+' (دانراوە)':'هێشتا دانەنراوە';
   $('sNK').value='';$('sNK').placeholder=s.set.np_api_key?s.np_api_key+' (دانراوە)':'هێشتا دانەنراوە';
   $('sNS').value='';$('sNS').placeholder=s.set.np_ipn_secret?s.np_ipn_secret+' (دانراوە)':'هێشتا دانەنراوە';
+  $('sTg').value='';$('sTg').placeholder=s.set.tg_token?s.tg_token+' (دانراوە)':'هێشتا دانەنراوە';$('sTc').value=s.tg_chat||'';
   $('sCur').value=s.pay_currency;$('sFree').value=s.free_per_day;$('sHrs').value=Math.round(+s.build_every_hours);
   $('planF').innerHTML=Object.keys(PL).map(k=>`<div class="grid3" style="align-items:end"><b style="padding-bottom:10px">${PL[k]}</b><label class="f">نرخ ($)<input type="number" step="0.01" min="0.5" id="pp-${k}" value="${s.plans[k]?.price??''}"></label><label class="f">ژمارەی ڕۆژ<input type="number" min="1" id="pd-${k}" value="${s.plans[k]?.days??''}"></label></div>`).join('');
   $('ipnU').textContent=location.origin+'/api/ipn';}
 $('cpI').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ipnU').textContent);$('cpI').textContent='کۆپی کرا'}catch(e){}});
 $('setF').addEventListener('submit',async e=>{e.preventDefault();$('sMsg').className='okm';$('sMsg').textContent='';
-  const body={api_football_key:$('sAF').value,np_api_key:$('sNK').value,np_ipn_secret:$('sNS').value,pay_currency:$('sCur').value,
+  const body={tg_token:$('sTg').value,tg_chat:$('sTc').value,api_football_key:$('sAF').value,np_api_key:$('sNK').value,np_ipn_secret:$('sNS').value,pay_currency:$('sCur').value,
     free_per_day:+$('sFree').value,build_every_hours:+$('sHrs').value,plans:Object.fromEntries(Object.keys(PL).map(k=>[k,{price:+$('pp-'+k).value,days:+$('pd-'+k).value}]))};
   try{const r=await api('/api/admin/settings',{method:'POST',body:JSON.stringify(body)});$('sMsg').textContent='پاشەکەوت کرا.';
     if(body.api_football_key){await api('/api/admin/rebuild',{method:'POST'});$('sMsg').textContent='پاشەکەوت کرا. پێشبینییەکان بە کلیلە نوێیەکە نوێ دەکرێنەوە.'}
@@ -279,6 +400,7 @@ $('setF').addEventListener('submit',async e=>{e.preventDefault();$('sMsg').class
 async function test(btn,url,out,fmt){$(btn).disabled=true;$(out).className='res';$(out).textContent='چاوەڕێ بکە...';
   try{const r=await api(url);$(out).className='res '+(r.ok?'ok':'bad');$(out).textContent=r.ok?fmt(r):'کار ناکات: '+r.error}catch(e){$(out).className='res bad';$(out).textContent='هەڵە: '+e.message}$(btn).disabled=false}
 $('tAF').addEventListener('click',()=>test('tAF','/api/admin/test/api-football','rAF',r=>`کار دەکات ✓ پلان: ${r.plan||'?'} · ئەمڕۆ ${num(r.used)} لە ${num(r.limit)} داواکاری بەکار هاتووە${r.end?` · بەسەرچوون: ${dd(r.end)}`:''}`));
+$('tTG').addEventListener('click',()=>test('tTG','/api/admin/test/telegram','rTG',r=>'نامەکە نێردرا ✓ تێلیگرامەکەت بپشکنە.'));
 $('tNP').addEventListener('click',()=>test('tNP','/api/admin/test/nowpayments','rNP',r=>`کار دەکات ✓ API: ${r.api} · ${r.currency}${r.currency_enabled===false?' (ئەم دراوە لە هەژمارەکەتدا چالاک نییە!)':''} · IPN Secret: ${r.ipn_secret?'دانراوە':'دانەنراوە!'}`));
 
 // ---- status
