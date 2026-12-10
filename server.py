@@ -1116,6 +1116,22 @@ def index(request: Request):
     return FileResponse(fp, media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/robots.txt")
+def seo_robots():
+    return Response("User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: https://yalla90.app/sitemap.xml\n", media_type="text/plain")
+
+
+@app.get("/sitemap.xml")
+def seo_sitemap():
+    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://yalla90.app/</loc></url></urlset>', media_type="application/xml")
+
+
+@app.get("/favicon.svg")
+@app.get("/favicon.ico")
+def seo_favicon():
+    return Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#00875a"/><path d="M16 9l5 3.6-1.9 5.9h-6.2L11 12.6z" fill="#fff"/><path d="M16 9V4M21 12.6l4.6-1.7M19.1 18.5l4 5M12.9 18.5l-4 5M11 12.6l-4.6-1.7" stroke="#fff" stroke-width="1.6" fill="none"/></svg>', media_type="image/svg+xml")
+
+
 app.mount("/", StaticFiles(directory=DOCS), name="static")
 
 
