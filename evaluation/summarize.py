@@ -189,7 +189,7 @@ def main():
     (args.output/"summary.json").write_text(json.dumps(summary,sort_keys=True,indent=2)+"\n")
     with (args.output/"league-season.csv").open("w",newline="",encoding="utf-8") as stream:
         cols=("track","league","season","n","from","to",*KEYS[:11])
-        writer=csv.DictWriter(stream,cols,extrasaction="ignore")
+        writer=csv.DictWriter(stream,cols,extrasaction="ignore",lineterminator="\n")
         writer.writeheader()
         for track, rows in (("domestic",domestic),("final",final)):
             for (league,season),group in sorted(split(rows,lambda r:(r["league"],r["season"])).items()):
