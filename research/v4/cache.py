@@ -6,9 +6,10 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import shutil
 
 RESERVE = 200
-PRIORITY = ("fixtures", "leagues", "injuries", "fixtures/statistics", "fixtures/lineups",
+PRIORITY = ("fixtures", "leagues", "fixtures/events", "fixtures/headtohead", "teams/statistics", "injuries", "fixtures/statistics", "fixtures/lineups",
             "fixtures/players", "players", "players/squads", "coachs", "transfers", "standings",
             "predictions", "odds")
 
@@ -26,12 +27,14 @@ class Cache:
             raise ValueError("Cache requires private permissions")
 
     def get(self, endpoint, params, *, remaining=None, transport=None, quota_day=None,
-            cap=0, ttl_seconds=None):
+            cap=0, ttl_seconds=None, reserve=RESERVE, free_bytes=0):
         """No networking by default. An armed caller supplies verified quota and transport.
 
         A crash after reserving a request consumes that attempt. Research stops
         after an ambiguous failure, pending a fresh quota check.
         """
+        if type(reserve) is not int or reserve < RESERVE or free_bytes < 0:
+            raise ValueError("Invalid quota or storage reserve")
         if endpoint not in PRIORITY:
             raise ValueError("Unsupported endpoint")
         key = hashlib.sha256(json.dumps([endpoint, params], sort_keys=True).encode()).hexdigest()
@@ -55,7 +58,7 @@ class Cache:
                 "SELECT attempts,balance,blocked FROM budget WHERE day=?", (today,)
             ).fetchone() or (0, remaining, 0)
             balance = min(previous, remaining)
-            if blocked or used >= cap or balance <= RESERVE:
+            if blocked or used >= cap or balance <= reserve or shutil.disk_usage(self.path.parent).free < free_bytes:
                 raise BudgetUnavailable("Reserve, cap or interrupted request prevents acquisition")
             db.execute("INSERT OR REPLACE INTO budget VALUES(?,?,?,1)", (today,used+1,balance-1))
             db.commit()
