@@ -236,8 +236,10 @@ PUBLIC_DIR = os.environ.get("PUBLIC_DIR", os.path.join(HERE, "docs"))
 def write(public, premium, out=None, private=os.path.join(HERE, "private")):
     out = out or PUBLIC_DIR
     os.makedirs(out, exist_ok=True); os.makedirs(private, exist_ok=True)
-    with open(os.path.join(out, "data.json"), "w", encoding="utf-8") as f:
+    public_tmp = os.path.join(out, "data.json.tmp")
+    with open(public_tmp, "w", encoding="utf-8") as f:
         json.dump(public, f, ensure_ascii=False)
+    os.replace(public_tmp, os.path.join(out, "data.json"))
     tmp = os.path.join(private, "premium.json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(premium, f, ensure_ascii=False)

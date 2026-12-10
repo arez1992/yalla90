@@ -14,6 +14,7 @@ import base64, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sy
 from contextlib import closing
 
 import config
+import seo
 import geo
 
 HERE_ = os.path.dirname(os.path.abspath(__file__))
@@ -415,7 +416,8 @@ def scheduler():
 
 # --------------------------------------------------------------- web app
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from contextlib import asynccontextmanager
@@ -436,6 +438,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 _attempts = {}
 
@@ -474,6 +477,8 @@ async def headers(request: Request, call_next):
     r.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     if request.url.path.startswith("/api/"):
         r.headers["Cache-Control"] = "no-store"
+    if os.environ.get("SEO_NOINDEX") == "1":
+        r.headers["X-Robots-Tag"] = "noindex"
     return r
 
 
@@ -1107,76 +1112,64 @@ def count_visit(request):
         pass
 
 
-@app.get("/")
-def index(request: Request):
-    count_visit(request)
-    fp = PUBLIC_INDEX if os.path.exists(PUBLIC_INDEX) else os.path.join(DOCS, "index.html")
-    if not os.path.exists(fp):
-        return Response("Building predictions, please refresh in a minute.", media_type="text/plain")
-    return FileResponse(fp, media_type="text/html", headers={"Cache-Control": "no-cache"})
+def public_snapshot():
+    return seo.public_snapshot(os.path.dirname(PUBLIC_INDEX), DOCS)
+
+
+@app.get("/healthz", include_in_schema=False)
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/index.html")
+def legacy_index():
+    return RedirectResponse("/", status_code=308)
+
+
+@app.get("/data.json")
+def public_data():
+    _, raw = public_snapshot()
+    if raw is None:
+        raise HTTPException(503)
+    return Response(raw, media_type="application/json", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/robots.txt")
 def seo_robots():
-    return Response("User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: https://yalla90.app/sitemap.xml\n", media_type="text/plain")
-
-
-SEO_LANGS = {
-    "en": ("Football Predictions", "Football match predictions and analysis"),
-    "ar": ("توقعات كرة القدم", "توقعات وتحليل مباريات كرة القدم"),
-    "ku": ("پێشبینی تۆپی پێ", "پێشبینی و شیکردنەوەی یارییەکانی تۆپی پێ"),
-    "es": ("Pronósticos de fútbol", "Pronósticos y análisis de partidos de fútbol"),
-    "pt": ("Previsões de futebol", "Previsões e análise de jogos de futebol"),
-    "fr": ("Pronostics football", "Pronostics et analyse des matchs de football"),
-    "tr": ("Futbol tahminleri", "Futbol maç tahminleri ve analizleri"),
-    "fa": ("پیش‌بینی فوتبال", "پیش‌بینی و تحلیل مسابقات فوتبال"),
-    "id": ("Prediksi sepak bola", "Prediksi dan analisis pertandingan sepak bola"),
-    "hi": ("फुटबॉल भविष्यवाणी", "फुटबॉल मैच का पूर्वानुमान और विश्लेषण"),
-}
-SEO_BASE = "https://yalla90.app"
-
-
-def seo_public_matches():
-    fp = os.path.join(os.path.dirname(PUBLIC_INDEX), "data.json")
-    if not os.path.exists(fp):
-        fp = os.path.join(DOCS, "data.json")
-    try:
-        with open(fp, encoding="utf-8") as f:
-            data = json.load(f)
-        return {str(m["id"]): m for m in data.get("matches", [])
-                if re.fullmatch(r"[0-9]+", str(m.get("id", "")))}
-    except (OSError, ValueError, KeyError, TypeError):
-        return {}
+    rules = "User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /private/\n"
+    if os.environ.get("SEO_NOINDEX") != "1":
+        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\n"
+    return Response(rules, media_type="text/plain")
 
 
 @app.get("/sitemap.xml")
 def seo_sitemap():
-    from xml.etree.ElementTree import Element, SubElement, tostring
-    root = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
-    paths = ["/"] + ["/lang/" + k for k in SEO_LANGS if k != "en"]
-    for path in paths:
-        SubElement(SubElement(root, "url"), "loc").text = SEO_BASE + path
-    return Response(tostring(root, encoding="utf-8", xml_declaration=True), media_type="application/xml")
+    _, raw = public_snapshot()
+    return Response(seo.sitemap(PUBLIC_URL, raw), media_type="application/xml",
+                    headers={"Cache-Control": "public, max-age=300"})
 
 
+@app.get("/")
 @app.get("/lang/{language}")
-def seo_language(language: str):
-    from html import escape
-    if language not in SEO_LANGS:
+@app.get("/match/{match_id}")
+@app.get("/lang/{language}/match/{match_id}")
+def seo_page(request: Request, language: str = "en", match_id: str | None = None):
+    if language == "ckb":
+        language = "ku"
+    if language not in seo.LANGUAGES or (match_id and not seo.MATCH_ID.fullmatch(match_id)):
         raise HTTPException(404)
-    fp = PUBLIC_INDEX if os.path.exists(PUBLIC_INDEX) else os.path.join(DOCS, "index.html")
-    if not os.path.exists(fp):
-        return Response("Building predictions", status_code=503)
-    with open(fp, encoding="utf-8") as f:
-        page = f.read()
-    title, description = SEO_LANGS[language]
-    url = SEO_BASE + ("/" if language == "en" else "/lang/" + language)
-    page = re.sub(r"<title>.*?</title>", "<title>YALLA90 | " + escape(title) + "</title>", page, count=1)
-    page = re.sub(r'<meta name="description"[^>]*>', '<meta name="description" content="' + escape(description) + '">', page, count=1)
-    page = re.sub(r'<link rel="canonical"[^>]*>', '<link rel="canonical" href="' + url + '">', page, count=1)
-    page = page.replace('<html lang="en" dir="ltr">', '<html lang="' + ("ckb" if language == "ku" else language) + '" dir="' + ("rtl" if language in ("ar", "ku", "fa") else "ltr") + '">', 1)
+    canonical_path = seo.path(language, match_id)
+    if request.url.path != canonical_path:
+        return RedirectResponse(canonical_path, status_code=308)
+    data, _ = public_snapshot()
+    if data is None:
+        return Response("Building predictions, please refresh in a minute.", media_type="text/plain",
+                        status_code=503, headers={"Retry-After": "60"})
+    page = seo.render(PUBLIC_URL, language, data, match_id, os.environ.get("GOOGLE_SITE_VERIFICATION", ""))
+    if page is None:
+        raise HTTPException(404)
+    count_visit(request)
     return Response(page, media_type="text/html", headers={"Cache-Control": "no-cache"})
-
 
 
 @app.get("/favicon.svg")

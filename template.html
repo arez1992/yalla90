@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!--SEO_HEAD_START-->
 <title>YALLA90 | Football Predictions &amp; Match Analysis</title>
 <meta name="description" content="Explore football match predictions, win, draw and loss probabilities, expected goals and previous match results on YALLA90. Available in multiple languages.">
 <link rel="canonical" href="https://yalla90.app/">
@@ -13,6 +14,7 @@
 <meta property="og:url" content="https://yalla90.app/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"YALLA90","url":"https://yalla90.app/"}</script>
+<!--SEO_HEAD_END-->
 <meta name="claude:search" content="A multilingual football prediction website (English, Arabic, Kurdish, Spanish, Portuguese, French, Turkish, Persian, Indonesian and Hindi) styled like a modern sports app. Visitors pick a day and a league and see matches from about 30 competitions with club logos, win/draw/loss probabilities, expected goals, likely scores, form, league position, head-to-head and injuries. Three predictions a day are free; the rest unlock with a premium membership paid in USDT. Similar to FotMob, Sofascore or Forebet.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Vazirmatn:wght@400;500;600;700;800;900&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -153,6 +155,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .gh .c{margin-inline-start:auto;font-weight:500;font-size:13px;color:var(--mute);white-space:nowrap}
 .m+.m{border-top:1px solid var(--line)}
 .mr{width:100%;display:grid;grid-template-columns:52px minmax(0,1fr) auto 18px;align-items:center;gap:10px;padding:12px 14px;text-align:start}
+a.mr{color:inherit;text-decoration:none}
 .mr:hover{background:var(--sf2)}
 .mr{scroll-margin-top:170px}
 .tm{color:var(--mute);font-size:13px;text-align:center;display:grid;gap:4px;justify-items:center}
@@ -263,7 +266,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .see{position:relative;margin-top:14px;width:100%;min-height:42px;border-radius:12px;background:#ffffff1f;color:#fff;font-weight:700;font-size:14px}
 .empty{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);padding:48px 16px;text-align:center;color:var(--mute)}
 </style>
-  <div id="list"></div>
+  <div id="list"><!--CRAWL--></div>
 </main>
 
 <style>
@@ -438,10 +441,16 @@ document.addEventListener('load',e=>{if(e.target&&e.target.tagName==='IMG')e.tar
 const M=D?.matches||[],P=D?.past||[],bt=D?.backtest;
 P.forEach(m=>{m.done=true;m.id='p'+m.id});
 const ALL=[...P,...M];
+const route=location.pathname.match(/^(?:\/lang\/([a-z]+))?(?:\/match\/([0-9-]+))?\/?$/);
+const fixtureId=m=>String(m.id).replace(/^p/,'');
+const pagePath=(k,id)=>`${k==='en'?'':'/lang/'+(k==='ckb'?'ku':k)}${id?'/match/'+id:''}`||'/';
+const matchLink=m=>pagePath(lang,fixtureId(m));
+let selected=route?.[2]&&(M.find(m=>fixtureId(m)===route[2])||P.find(m=>fixtureId(m)===route[2]));
 ALL.forEach(m=>m.day=dayKey(m.kickoff));
 const days=[...new Set(ALL.map(m=>m.day))].sort();
 const yday=(()=>{const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)})();
 let day=days.includes(today)?today:(days.find(d=>d>=today)||(M[0]&&M[0].day)||days[days.length-1]),lg='all',open=null,shown=8;
+if(selected){day=selected.day;open=selected.id}
 let tok=null,ME=null,API=null,mode='plans',plan='month';
 try{tok=localStorage.getItem('kp_tok')}catch(e){}
 const has=m=>m.pH!=null;
@@ -464,7 +473,7 @@ async function loadPremium(){
 
 function renderLang(){$('lang').innerHTML=ORDER.filter(k=>I[k]).map(k=>`<option value="${k}" lang="${k}" ${k===lang?'selected':''}>${esc(I[k].name)}</option>`).join('')}
 function renderStatic(){
-  document.documentElement.lang=lang;document.documentElement.dir=L.dir;document.title=L.brand;
+  document.documentElement.lang=lang;document.documentElement.dir=L.dir;
   document.querySelectorAll('[data-t]').forEach(el=>{const k=el.dataset.t;if(/^n\d$/.test(k))el.textContent=nu(k[1]);else if(typeof L[k]==='string')el.textContent=nu(L[k])});
   $('premBtn').className='prem';$('premBtn').hidden=!!ME?.premium;
   $('premBtn').innerHTML=star+`<span>${esc(L.premium||'Premium')}</span>`;
@@ -566,11 +575,11 @@ function det(m){
 const res=m=>m.hg>m.ag?'H':m.hg===m.ag?'D':'A';
 function doneRow(m){
   const f=fav(m),r=res(m),t=tipOf(m),hit=!!tipHit(t.k,m.hg,m.ag);
-  return `<div class="m"><div class="mr done">
+  return `<div class="m"><a class="mr done" href="${matchLink(m)}">
   <span class="tm n">${hm(m.kickoff)}<span class="badge ft">${esc(L.ft)}</span></span>
   <span class="tt"><span class="tn ${r==='H'?'fav':r==='A'?'lose':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi><b class="gs n">${nu(m.hg)}</b></span><span class="tn ${r==='A'?'fav':r==='H'?'lose':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi><b class="gs n">${nu(m.ag)}</b></span></span>
   <span class="tq ${hit?'y':'x'}"><small>${esc(L.prim)}</small><b>${esc(tipLabel(m,t))}</b><small class="n">${pct(t.p)}</small></span>
-  <span class="ic ${hit?'y':'x'}" role="img" aria-label="${esc(hit?L.ok:L.bad)}">${hit?'✓':'✕'}</span></div></div>`;
+  <span class="ic ${hit?'y':'x'}" role="img" aria-label="${esc(hit?L.ok:L.bad)}">${hit?'✓':'✕'}</span></a></div>`;
 }
 function summary(Ls){
   const d=Ls.filter(m=>m.done);if(!d.length)return '';
@@ -582,16 +591,16 @@ function row(m){
   const ok=has(m),f=ok?fav(m):'',o=ok&&open===m.id;
   const odds=ok?`<span class="od"><span class="o ${f==='H'?'on':''}"><small>${nu(1)}</small><b class="n">${pct(m.pH)}</b></span><span class="o ${f==='D'?'on':''}"><small>X</small><b class="n">${pct(m.pD)}</b></span><span class="o ${f==='A'?'on':''}"><small>${nu(2)}</small><b class="n">${pct(m.pA)}</b></span></span>`
     :`<span class="od lock" aria-label="${esc(L.lockTitle)}"><span class="o"><small>${nu(1)}</small><b>00%</b></span><span class="o"><small>X</small><b>00%</b></span><span class="o"><small>${nu(2)}</small><b>00%</b></span></span>`;
-  return `<div class="m"><button class="mr" type="button" data-i="${esc(m.id)}" ${ok?`aria-expanded="${o}" aria-controls="d-${esc(m.id)}"`:'data-open="1"'}>
+  return `<div class="m"><a class="mr" href="${matchLink(m)}" data-i="${esc(m.id)}" ${ok?`aria-expanded="${o}" aria-controls="d-${esc(m.id)}"`:'data-open="1"'}>
   ${(()=>{const lv=LIVE[m.id],on=lv&&LIVE_ST.has(lv.st),fin=lv&&FIN_ST.has(lv.st);
     const tmc=on?`<span class="badge lv">${esc(L.liveL)}</span><span class="lvm n">${lv.st==='HT'?esc(L.htL):lv.el!=null?nu(lv.el)+"'":''}</span>`:fin?`<span class="badge ft">${esc(L.ft)}</span>`:(m.free?`<span class="badge">${esc(L.free)}</span>`:'');
     const g=x=>(on||fin)&&x!=null?`<b class="gs n${on?' lv':''}">${nu(x)}</b>`:'';
     return `<span class="tm n">${hm(m.kickoff)}${tmc}</span>
   <span class="tt"><span class="tn ${f==='H'?'fav':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi>${g(lv&&lv.hg)}</span><span class="tn ${f==='A'?'fav':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi>${g(lv&&lv.ag)}</span>`})()}${ok?`<span class="tp" title="${esc(L.prim)}">${star}<span>${esc(tipLabel(m))} · ${pct(tipOf(m).p)}</span></span>`:''}</span>
-  ${odds}${chev}</button>${o?det(m):''}</div>`;
+  ${odds}${chev}</a>${o?det(m):''}</div>`;
 }
 function renderList(){
-  const Ls=dayMatches().filter(m=>lg==='all'||m.league===lg);
+  const Ls=selected?[selected]:dayMatches().filter(m=>lg==='all'||m.league===lg);
   feat(Ls);renderCta();
   if(!Ls.length){$('list').innerHTML=`<div class="empty">${lg!=='all'&&!ALL.some(m=>m.league===lg)?esc(L.noUp):L.empty(esc(day?dLong(day):''))}</div>`;return}
   const sm=summary(Ls);
@@ -676,26 +685,28 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMe(
 setInterval(()=>{if(ME&&!ME.premium)refreshMe()},60000);
 
 function renderAll(){renderLang();renderStatic();if(!D){$('list').innerHTML=`<div class="empty">${esc(L.nodata)}</div>`;return}renderDays();renderLgs();renderList();renderAcc();if(!$('ov').hidden)renderModal()}
-function setLang(k,save){
-  if(!I[k])k='en';lang=k;L=I[k];setNum();
-  if(save){try{localStorage.setItem('kp_lang',k)}catch(e){}try{history.replaceState(null,'','#'+k)}catch(e){}}
-  renderAll();
+function setLang(k){
+  lang=I[k]?k:'en';L=I[lang];setNum();renderAll();
 }
-$('lang').addEventListener('change',e=>setLang(e.target.value,true));
-$('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;day=b.dataset.d;open=null;renderDays();renderLgs();renderList()});
-$('lgs').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;lg=b.dataset.l;open=null;
+function navigateLanguage(k){
+  if(k==='ku')k='ckb';
+  if(I[k])location.assign(pagePath(k,route?.[2])+(location.hash==='#paid'?'#paid':''));
+}
+$('lang').addEventListener('change',e=>navigateLanguage(e.target.value));
+$('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selected=null;day=b.dataset.d;open=null;renderDays();renderLgs();renderList()});
+$('lgs').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;selected=null;lg=b.dataset.l;open=null;
   if(lg!=='all'&&!dayMatches().some(m=>m.league===lg)){const nx=M.filter(m=>m.league===lg).map(m=>m.day).sort();const d=nx.find(x=>x>=today)||nx[0];if(d){day=d;renderDays()}}
   renderLgs();renderList()});
-document.addEventListener('click',e=>{if(e.target.closest('[data-open]')){openModal('plans')}});
-$('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b||b.dataset.open)return;const i=b.dataset.i;open=open===i?null:i;const y=b.getBoundingClientRect().top;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(i)}"]`);if(nb){window.scrollBy(0,nb.getBoundingClientRect().top-y);nb.focus({preventScroll:true})}});
+document.addEventListener('click',e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.target.closest('[data-open]')){e.preventDefault();openModal('plans')}});
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b||b.dataset.open||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();const i=b.dataset.i;open=open===i?null:i;const y=b.getBoundingClientRect().top;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(i)}"]`);if(nb){window.scrollBy(0,nb.getBoundingClientRect().top-y);nb.focus({preventScroll:true})}});
 $('more').addEventListener('click',()=>{shown+=8;renderAcc()});
 $('feat').addEventListener('click',e=>{const b=e.target.closest('[data-see]');if(!b)return;open=b.dataset.see;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(open)}"]`);if(nb){nb.scrollIntoView({block:'start',behavior:'smooth'});nb.focus({preventScroll:true})}});
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(I[h]&&h!==lang)setLang(h,true)});
+addEventListener('hashchange',()=>{if(!route?.[1])navigateLanguage(location.hash.slice(1))});
 
-let start='en';const h=location.hash.slice(1);
-if(I[h])start=h;else{let s=null;try{s=localStorage.getItem('kp_lang')}catch(e){}if(I[s])start=s;else{const nav=(navigator.languages||[navigator.language||'']).map(x=>String(x).toLowerCase().split('-')[0]);const hit=nav.find(x=>I[x]);if(hit)start=hit}}
-const seoLang=location.pathname.match(/^\/lang\/([a-z]+)\/?$/);if(seoLang&&I[seoLang[1]]&&!I[h])start=seoLang[1];
-setLang(start,false);
+const h=location.hash.slice(1);
+if(!route?.[1]&&h!=='en')navigateLanguage(h);
+setLang(route?.[1]==='ku'?'ckb':route?.[1]||'en');
 if(h==='paid'){$('toast').hidden=false;$('toastT').textContent=L.paid;let n=0;const t=setInterval(async()=>{n++;try{ME=await api('/api/me');if(ME.premium){clearInterval(t);await loadPremium();$('toast').hidden=true;renderAll()}}catch(e){}if(n>40)clearInterval(t)},15000)}
 // ---- live scores (from our own server, no API cost per visitor)
 let liveT=null;

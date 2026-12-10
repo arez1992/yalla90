@@ -1,0 +1,7 @@
+.git
+.env
+.env.*
+private/
+cache/
+__pycache__/
+tests/
