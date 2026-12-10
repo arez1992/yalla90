@@ -1121,9 +1121,62 @@ def seo_robots():
     return Response("User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: https://yalla90.app/sitemap.xml\n", media_type="text/plain")
 
 
+SEO_LANGS = {
+    "en": ("Football Predictions", "Football match predictions and analysis"),
+    "ar": ("توقعات كرة القدم", "توقعات وتحليل مباريات كرة القدم"),
+    "ku": ("پێشبینی تۆپی پێ", "پێشبینی و شیکردنەوەی یارییەکانی تۆپی پێ"),
+    "es": ("Pronósticos de fútbol", "Pronósticos y análisis de partidos de fútbol"),
+    "pt": ("Previsões de futebol", "Previsões e análise de jogos de futebol"),
+    "fr": ("Pronostics football", "Pronostics et analyse des matchs de football"),
+    "tr": ("Futbol tahminleri", "Futbol maç tahminleri ve analizleri"),
+    "fa": ("پیش‌بینی فوتبال", "پیش‌بینی و تحلیل مسابقات فوتبال"),
+    "id": ("Prediksi sepak bola", "Prediksi dan analisis pertandingan sepak bola"),
+    "hi": ("फुटबॉल भविष्यवाणी", "फुटबॉल मैच का पूर्वानुमान और विश्लेषण"),
+}
+SEO_BASE = "https://yalla90.app"
+
+
+def seo_public_matches():
+    fp = os.path.join(os.path.dirname(PUBLIC_INDEX), "data.json")
+    if not os.path.exists(fp):
+        fp = os.path.join(DOCS, "data.json")
+    try:
+        with open(fp, encoding="utf-8") as f:
+            data = json.load(f)
+        return {str(m["id"]): m for m in data.get("matches", [])
+                if re.fullmatch(r"[0-9]+", str(m.get("id", "")))}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
 @app.get("/sitemap.xml")
 def seo_sitemap():
-    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://yalla90.app/</loc></url></urlset>', media_type="application/xml")
+    from xml.etree.ElementTree import Element, SubElement, tostring
+    root = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    paths = ["/"] + ["/lang/" + k for k in SEO_LANGS if k != "en"]
+    for path in paths:
+        SubElement(SubElement(root, "url"), "loc").text = SEO_BASE + path
+    return Response(tostring(root, encoding="utf-8", xml_declaration=True), media_type="application/xml")
+
+
+@app.get("/lang/{language}")
+def seo_language(language: str):
+    from html import escape
+    if language not in SEO_LANGS:
+        raise HTTPException(404)
+    fp = PUBLIC_INDEX if os.path.exists(PUBLIC_INDEX) else os.path.join(DOCS, "index.html")
+    if not os.path.exists(fp):
+        return Response("Building predictions", status_code=503)
+    with open(fp, encoding="utf-8") as f:
+        page = f.read()
+    title, description = SEO_LANGS[language]
+    url = SEO_BASE + ("/" if language == "en" else "/lang/" + language)
+    page = re.sub(r"<title>.*?</title>", "<title>YALLA90 | " + escape(title) + "</title>", page, count=1)
+    page = re.sub(r'<meta name="description"[^>]*>', '<meta name="description" content="' + escape(description) + '">', page, count=1)
+    page = re.sub(r'<link rel="canonical"[^>]*>', '<link rel="canonical" href="' + url + '">', page, count=1)
+    page = page.replace('<html lang="en" dir="ltr">', '<html lang="' + ("ckb" if language == "ku" else language) + '" dir="' + ("rtl" if language in ("ar", "ku", "fa") else "ltr") + '">', 1)
+    return Response(page, media_type="text/html", headers={"Cache-Control": "no-cache"})
+
 
 
 @app.get("/favicon.svg")
