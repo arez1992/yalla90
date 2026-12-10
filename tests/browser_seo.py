@@ -54,6 +54,13 @@ with sync_playwright() as playwright:
         assert page.locator("#toast").is_visible()
         page.goto(base + "/#fr")
         page.wait_for_url(base + "/lang/fr")
+        page.goto(base + "/#paid")
+        page.wait_for_url(base + "/lang/fr#paid")
+        assert page.locator("#toast").is_visible()
+        page.locator("#lang").select_option("en")
+        page.wait_for_url(base + "/#paid")
+        page.reload(wait_until="domcontentloaded")
+        assert page.locator("#lang").input_value() == "en"
         assert not errors, errors
         print(f"{device}: 20 routes and language, modal, free details, payment fragment checks passed")
         page.close()

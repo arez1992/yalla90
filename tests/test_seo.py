@@ -112,6 +112,14 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(self.client.get("/").headers["x-robots-tag"], "noindex")
             self.assertNotIn("Sitemap:", self.client.get("/robots.txt").text)
 
+    def test_readiness_rejects_missing_database_without_creating_it(self):
+        missing = Path(self.scratch.name) / "missing.db"
+        with patch.object(server, "DB_PATH", str(missing)):
+            self.assertEqual(self.client.get("/healthz").status_code, 503)
+        self.assertFalse(missing.exists())
+        with patch.object(server, "public_snapshot", return_value=(None, None)):
+            self.assertEqual(self.client.get("/healthz").status_code, 503)
+
     def test_public_rebuild_updates_data_routes_and_sitemap(self):
         data = {**self.data, "matches": [{**self.data["matches"][0], "id": "123456789"}], "past": []}
         new = self.public.with_suffix(".tmp")

@@ -445,6 +445,7 @@ const route=location.pathname.match(/^(?:\/lang\/([a-z]+))?(?:\/match\/([0-9-]+)
 const fixtureId=m=>String(m.id).replace(/^p/,'');
 const pagePath=(k,id)=>`${k==='en'?'':'/lang/'+(k==='ckb'?'ku':k)}${id?'/match/'+id:''}`||'/';
 const matchLink=m=>pagePath(lang,fixtureId(m));
+const publishedIds=new Set(ALL.map(fixtureId));
 let selected=route?.[2]&&(M.find(m=>fixtureId(m)===route[2])||P.find(m=>fixtureId(m)===route[2]));
 ALL.forEach(m=>m.day=dayKey(m.kickoff));
 const days=[...new Set(ALL.map(m=>m.day))].sort();
@@ -575,11 +576,12 @@ function det(m){
 const res=m=>m.hg>m.ag?'H':m.hg===m.ag?'D':'A';
 function doneRow(m){
   const f=fav(m),r=res(m),t=tipOf(m),hit=!!tipHit(t.k,m.hg,m.ag);
-  return `<div class="m"><a class="mr done" href="${matchLink(m)}">
+  const published=publishedIds.has(fixtureId(m));
+  return `<div class="m">${published?`<a class="mr done" href="${esc(matchLink(m))}">`:'<div class="mr done">'}
   <span class="tm n">${hm(m.kickoff)}<span class="badge ft">${esc(L.ft)}</span></span>
   <span class="tt"><span class="tn ${r==='H'?'fav':r==='A'?'lose':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi><b class="gs n">${nu(m.hg)}</b></span><span class="tn ${r==='A'?'fav':r==='H'?'lose':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi><b class="gs n">${nu(m.ag)}</b></span></span>
   <span class="tq ${hit?'y':'x'}"><small>${esc(L.prim)}</small><b>${esc(tipLabel(m,t))}</b><small class="n">${pct(t.p)}</small></span>
-  <span class="ic ${hit?'y':'x'}" role="img" aria-label="${esc(hit?L.ok:L.bad)}">${hit?'✓':'✕'}</span></a></div>`;
+  <span class="ic ${hit?'y':'x'}" role="img" aria-label="${esc(hit?L.ok:L.bad)}">${hit?'✓':'✕'}</span>${published?'</a>':'</div>'}</div>`;
 }
 function summary(Ls){
   const d=Ls.filter(m=>m.done);if(!d.length)return '';
@@ -591,7 +593,7 @@ function row(m){
   const ok=has(m),f=ok?fav(m):'',o=ok&&open===m.id;
   const odds=ok?`<span class="od"><span class="o ${f==='H'?'on':''}"><small>${nu(1)}</small><b class="n">${pct(m.pH)}</b></span><span class="o ${f==='D'?'on':''}"><small>X</small><b class="n">${pct(m.pD)}</b></span><span class="o ${f==='A'?'on':''}"><small>${nu(2)}</small><b class="n">${pct(m.pA)}</b></span></span>`
     :`<span class="od lock" aria-label="${esc(L.lockTitle)}"><span class="o"><small>${nu(1)}</small><b>00%</b></span><span class="o"><small>X</small><b>00%</b></span><span class="o"><small>${nu(2)}</small><b>00%</b></span></span>`;
-  return `<div class="m"><a class="mr" href="${matchLink(m)}" data-i="${esc(m.id)}" ${ok?`aria-expanded="${o}" aria-controls="d-${esc(m.id)}"`:'data-open="1"'}>
+  return `<div class="m"><a class="mr" href="${esc(matchLink(m))}" data-i="${esc(m.id)}" ${ok?`aria-expanded="${o}" aria-controls="d-${esc(m.id)}"`:'data-open="1"'}>
   ${(()=>{const lv=LIVE[m.id],on=lv&&LIVE_ST.has(lv.st),fin=lv&&FIN_ST.has(lv.st);
     const tmc=on?`<span class="badge lv">${esc(L.liveL)}</span><span class="lvm n">${lv.st==='HT'?esc(L.htL):lv.el!=null?nu(lv.el)+"'":''}</span>`:fin?`<span class="badge ft">${esc(L.ft)}</span>`:(m.free?`<span class="badge">${esc(L.free)}</span>`:'');
     const g=x=>(on||fin)&&x!=null?`<b class="gs n${on?' lv':''}">${nu(x)}</b>`:'';
@@ -690,7 +692,9 @@ function setLang(k){
 }
 function navigateLanguage(k){
   if(k==='ku')k='ckb';
-  if(I[k])location.assign(pagePath(k,route?.[2])+(location.hash==='#paid'?'#paid':''));
+  if(!I[k])return;
+  try{localStorage.setItem('kp_lang',k)}catch(e){}
+  location.assign(pagePath(k,route?.[2])+(location.hash==='#paid'?'#paid':''));
 }
 $('lang').addEventListener('change',e=>navigateLanguage(e.target.value));
 $('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selected=null;day=b.dataset.d;open=null;renderDays();renderLgs();renderList()});
@@ -704,8 +708,21 @@ $('more').addEventListener('click',()=>{shown+=8;renderAcc()});
 $('feat').addEventListener('click',e=>{const b=e.target.closest('[data-see]');if(!b)return;open=b.dataset.see;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(open)}"]`);if(nb){nb.scrollIntoView({block:'start',behavior:'smooth'});nb.focus({preventScroll:true})}});
 addEventListener('hashchange',()=>{if(!route?.[1])navigateLanguage(location.hash.slice(1))});
 
+$('list').addEventListener('keydown',e=>{
+  if(e.key===' '&&e.target.matches('a[data-i]')){e.preventDefault();e.target.click()}
+});
 const h=location.hash.slice(1);
-if(!route?.[1]&&h!=='en')navigateLanguage(h);
+if(!route?.[1]&&(I[h]||h==='ku')){
+  navigateLanguage(h);
+}else if(location.pathname==='/'&&!route?.[1]){
+  let preferred;
+  try{preferred=localStorage.getItem('kp_lang')}catch(e){}
+  if(!I[preferred]){
+    preferred=(navigator.languages||[]).map(code=>code.toLowerCase().split('-')[0])
+      .map(code=>code==='ku'?'ckb':code).find(code=>I[code]);
+  }
+  if(preferred&&preferred!=='en')navigateLanguage(preferred);
+}
 setLang(route?.[1]==='ku'?'ckb':route?.[1]||'en');
 if(h==='paid'){$('toast').hidden=false;$('toastT').textContent=L.paid;let n=0;const t=setInterval(async()=>{n++;try{ME=await api('/api/me');if(ME.premium){clearInterval(t);await loadPremium();$('toast').hidden=true;renderAll()}}catch(e){}if(n>40)clearInterval(t)},15000)}
 // ---- live scores (from our own server, no API cost per visitor)

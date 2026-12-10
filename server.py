@@ -12,6 +12,7 @@ or later on the admin page (admin page values win).
 """
 import base64, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.request
 from contextlib import closing
+from pathlib import Path
 
 import config
 import seo
@@ -1118,6 +1119,16 @@ def public_snapshot():
 
 @app.get("/healthz", include_in_schema=False)
 def health():
+    try:
+        uri = Path(DB_PATH).resolve().as_uri() + "?mode=rw"
+        with closing(sqlite3.connect(uri, uri=True, timeout=2)) as c:
+            c.execute("SELECT 1 FROM users LIMIT 1").fetchone()
+            c.execute("SELECT 1 FROM payments LIMIT 1").fetchone()
+    except sqlite3.Error:
+        raise HTTPException(503, "database unavailable")
+    data, _ = public_snapshot()
+    if data is None:
+        raise HTTPException(503, "public predictions unavailable")
     return {"status": "ok"}
 
 

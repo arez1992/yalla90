@@ -43,7 +43,10 @@ def alternates(match_id=None):
 @lru_cache(maxsize=4)
 def load_snapshot(filename, revision):
     data = filename.read_bytes()
-    return json.loads(data), data
+    parsed = json.loads(data)
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("matches"), list):
+        raise ValueError("Invalid public snapshot")
+    return parsed, data
 
 
 def public_snapshot(public_dir, docs):
