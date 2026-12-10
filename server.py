@@ -17,6 +17,7 @@ from pathlib import Path
 
 import config
 import seo
+import league_seo
 import legal
 import geo
 
@@ -1306,6 +1307,26 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
         raise HTTPException(404)
     count_visit(request)
     return Response(page, media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/league/{league_id}")
+@app.get("/lang/{language}/league/{league_id}")
+def league_page(request: Request, league_id: str, language: str = "en"):
+    if language == "ckb":
+        language = "ku"
+    if language not in seo.LANGUAGES or not league_seo.LEAGUE_ID.fullmatch(league_id):
+        raise HTTPException(404)
+    canonical = league_seo.path(language, league_id)
+    data, _ = public_snapshot()
+    if data is None:
+        raise HTTPException(503, headers={"Retry-After": "60"})
+    matches = league_seo.grouped(data).get(league_id)
+    if not matches:
+        raise HTTPException(404)
+    if request.url.path != canonical:
+        return RedirectResponse(canonical, status_code=308)
+    return Response(league_seo.render(PUBLIC_URL, data, language, league_id, matches),
+                    media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/legal/{page}")

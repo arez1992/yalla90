@@ -49,6 +49,13 @@ def load_snapshot(filename, revision):
     parsed = json.loads(data)
     if not isinstance(parsed, dict) or not isinstance(parsed.get("matches"), list):
         raise ValueError("Invalid public snapshot")
+    # Keep locked upcoming rows on the same public allowlist used by the builder.
+    identity = {"id", "league", "kickoff", "hk", "ak"}
+    if any(set(row) - identity for row in parsed["matches"] if row.get("free") is not True):
+        parsed["matches"] = [row if row.get("free") is True else {
+            key: value for key, value in row.items() if key in identity
+        } for row in parsed["matches"]]
+        data = script_json(parsed).encode()
     return parsed, data
 
 
@@ -98,8 +105,9 @@ def metadata(origin, language, data, match_id, match, verification, legal_page=N
     if match:
         home, away, name = match_names(data, match, language)
         league = data.get("leagues", {}).get(match["league"], {}).get("name", match["league"])
-        title = f"{name} – {label}"
-        description = f"{detail}: {name} · {league} · {match['kickoff'][:10]} UTC."
+        title = f"{name} – {league} · {match['kickoff'][:10]} – {label}"
+        kickoff = match["kickoff"][:16].replace("T", " ")
+        description = f"{detail}: {name} · {league} · {kickoff} UTC."
         page["mainEntity"] = {
             "@type": "SportsEvent", "name": name, "url": url, "startDate": match["kickoff"],
             "sport": "Soccer", "homeTeam": {"@type": "SportsTeam", "name": home},
@@ -112,7 +120,7 @@ def metadata(origin, language, data, match_id, match, verification, legal_page=N
         f'<meta name="description" content="{escape(description)}">',
         f'<link rel="canonical" href="{escape(url)}">',
     ]
-    elements.extend(f'<link rel="alternate" hreflang="{code}" href="{escape(origin + alternate)}">'
+    elements.extend(f'<link rel="alternate" hreflang="{language_tag(code)}" href="{escape(origin + alternate)}">'
                     for code, alternate in alternates(match_id, legal_page))
     og = {"type": "website", "site_name": "YALLA90", "title": title, "description": description,
           "url": url, "image": origin + "/og-image.png", "image:width": "1200", "image:height": "630",
@@ -239,6 +247,13 @@ def render(origin, language, data, match_id=None, verification="", published=Non
             },
         }),
     }
+    if match:
+        import league_seo
+
+        panel, crumbs = league_seo.match_panel(origin, data, language, match)
+        values["<!--SEO-->"] += league_seo.STYLE + f'<script type="application/ld+json">{script_json({"@context": "https://schema.org", **crumbs})}</script>'
+        template = template.replace('<div id="list">', panel + '<div id="list">', 1)
+        values["<!--CRAWL-->"] = ""
     return SLOTS.sub(lambda hit: values[hit[0]], template)
 
 
@@ -247,6 +262,9 @@ def sitemap(origin, raw, published=False):
     data = json.loads(raw) if raw else None
     root = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9", attrib={"xmlns:xhtml": XHTML})
     groups = [alternates(match_id) for match_id in (None, *fixtures(data))]
+    import league_seo
+
+    groups.extend(league_seo.alternates(lid) for lid in league_seo.grouped(data))
     if published:
         groups.extend(alternates(legal_page=key) for key in legal.PAGES)
     for links in groups:
@@ -254,5 +272,5 @@ def sitemap(origin, raw, published=False):
             entry = SubElement(root, "url")
             SubElement(entry, "loc").text = origin + url
             for code, alternate in links:
-                SubElement(entry, "xhtml:link", rel="alternate", hreflang=code, href=origin + alternate)
+                SubElement(entry, "xhtml:link", rel="alternate", hreflang=language_tag(code), href=origin + alternate)
     return tostring(root, encoding="utf-8", xml_declaration=True)

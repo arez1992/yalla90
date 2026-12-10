@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import tempfile
+from urllib.parse import urlencode
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -14,6 +15,7 @@ from xml.etree import ElementTree
 from fastapi.testclient import TestClient
 
 import legal
+import league_seo
 import seo
 import server
 
@@ -183,7 +185,7 @@ class IntegrationTests(unittest.TestCase):
                     self.assertEqual(page.select("html")[0]["dir"], "rtl" if language in {"fa", "ar", "ku"} else "ltr")
                     self.assertEqual(page.select("link", rel="canonical"), [{"rel": "canonical", "href": ORIGIN + url}])
                     self.assertEqual([(a["hreflang"], a["href"]) for a in page.select("link", rel="alternate")],
-                                     [(k, ORIGIN + p) for k, p in seo.alternates(match_id)])
+                                     [(seo.language_tag(k), ORIGIN + p) for k, p in seo.alternates(match_id)])
                     self.assertEqual(page.select("meta", property="og:url")[0]["content"], ORIGIN + url)
                     self.assertEqual(page.select("meta", name="google-site-verification")[0]["content"], "test-token")
                     self.assertEqual(response.text.count("<title>"), 1)
@@ -211,7 +213,7 @@ class IntegrationTests(unittest.TestCase):
                     self.assertEqual(page.select("html")[0]["dir"], "rtl" if language in {"fa", "ar", "ku"} else "ltr")
                     self.assertEqual(page.select("link", rel="canonical")[0]["href"], ORIGIN + url)
                     self.assertEqual([(a["hreflang"], a["href"]) for a in page.select("link", rel="alternate")],
-                                     [(k, ORIGIN + p) for k, p in seo.alternates(legal_page=key)])
+                                     [(seo.language_tag(k), ORIGIN + p) for k, p in seo.alternates(legal_page=key)])
                     self.assertNotIn(MARKER, response.text)
         self.assertEqual(self.client.get("/legal/unknown").status_code, 404)
         self.assertEqual(self.client.get("/lang/ckb/legal/terms", follow_redirects=False).headers["location"],
@@ -220,7 +222,7 @@ class IntegrationTests(unittest.TestCase):
     def test_sitemap_and_site_endpoints(self):
         xml = ElementTree.fromstring(self.client.get("/sitemap.xml").content)
         locations = {node[0].text: node for node in xml}
-        self.assertEqual(len(locations), 10 * (1 + len(seo.fixtures(self.data)) + len(legal.PAGES)))
+        self.assertEqual(len(locations), 10 * (1 + len(seo.fixtures(self.data)) + len(legal.PAGES) + len(league_seo.grouped(self.data))))
         for url, node in locations.items():
             self.assertEqual(len(node), 12)
             self.assertIn(url, [link.get("href") for link in node])
@@ -238,6 +240,83 @@ class IntegrationTests(unittest.TestCase):
         with patch.dict(os.environ, {"SEO_NOINDEX": "1"}):
             self.assertEqual(self.client.get("/").headers["x-robots-tag"], "noindex")
             self.assertNotIn("Sitemap:", self.client.get("/robots.txt").text)
+
+    def test_league_localization_linking_schema_and_zero_provider_requests(self):
+        data = self.data
+        by_league = league_seo.grouped(data)
+        with patch("urllib.request.urlopen", side_effect=AssertionError("Outbound request")) as outbound:
+            for lid, fixtures in by_league.items():
+                for language in seo.LANGUAGES:
+                    url = league_seo.path(language, lid)
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 200)
+                    page = Page(response.text)
+                    self.assertEqual(page.select("html")[0]["lang"], seo.language_tag(language))
+                    self.assertEqual(page.select("link", rel="canonical")[0]["href"], ORIGIN + url)
+                    self.assertEqual({(a["hreflang"], a["href"]) for a in page.select("link", rel="alternate")},
+                                     {(seo.language_tag(k), ORIGIN + path) for k, path in league_seo.alternates(lid)})
+                    graphs = json.loads(response.text.split('<script type="application/ld+json">')[1].split("</script>")[0])["@graph"]
+                    self.assertEqual([entry["@type"] for entry in graphs], ["CollectionPage", "BreadcrumbList"])
+                    self.assertEqual(len(graphs[0]["mainEntity"]["itemListElement"]), len(fixtures))
+                    for match in fixtures:
+                        target = seo.path(language, str(match["id"]))
+                        self.assertTrue(page.select("a", href=target))
+                    target = seo.path(language, str(fixtures[0]["id"]))
+                    match_page = self.client.get(target)
+                    self.assertEqual(match_page.status_code, 200)
+                    self.assertTrue(Page(match_page.text).select("a", href=url))
+                    self.assertIn('"@type":"BreadcrumbList"', match_page.text)
+                    self.assertNotIn(MARKER, response.text)
+            outbound.assert_not_called()
+        first = next(iter(by_league))
+        for source in (f"/lang/en/league/{first}", f"/lang/ckb/league/{first}"):
+            response = self.client.get(source, follow_redirects=False)
+            self.assertEqual(response.status_code, 308)
+        for source in ("/league/99999999", f"/lang/xx/league/{first}"):
+            self.assertEqual(self.client.get(source).status_code, 404)
+
+    def test_cached_season_results_table_and_tournament_omission(self):
+        cache = Path(self.scratch.name) / "provider-cache"
+        cache.mkdir()
+        lid, season = "39", 2026
+        league = self.data["leagues"][lid]
+
+        def write(endpoint, rows, **params):
+            digest = hashlib.sha1(f"{endpoint}?{urlencode(sorted(params.items()))}".encode()).hexdigest()[:20]
+            (cache / f"{digest}.json").write_text(json.dumps({"response": rows}))
+
+        write("leagues", [{"league": {"id": 39, "name": league["name"]},
+                           "seasons": [{"year": season, "current": True}]}], id=lid)
+        write("fixtures", [{"league": {"id": 39, "season": season},
+                            "fixture": {"id": 99, "status": {"short": "FT"},
+                                        "date": "2026-09-02T15:00:00Z"},
+                            "teams": {"home": {"id": 1, "name": "Verified example H"},
+                                      "away": {"id": 2, "name": "Verified example A"}},
+                            "score": {"fulltime": {"home": 2, "away": 1}}}],
+              league=lid, season=season)
+        with patch.object(league_seo.sources, "CACHE", str(cache)):
+            response = self.client.get("/league/39")
+            self.assertIn("Season 2026", response.text)
+            self.assertIn("Verified example H", response.text)
+            self.assertTrue(Page(response.text).select("table"))
+            cup = {**self.data, "leagues": {**self.data["leagues"], lid: {**league, "kind": "cup"}}}
+            rendered = league_seo.render(ORIGIN, cup, "en", lid, league_seo.grouped(cup)[lid])
+            self.assertFalse(Page(rendered).select("table"))
+
+    def test_contaminated_locked_upcoming_snapshot_fails_closed(self):
+        folder = Path(self.scratch.name) / "contamination"
+        folder.mkdir()
+        source = folder / "data.json"
+        row = {**self.data["matches"][0], "free": False, "pH": 0.91, "tip": {"k": MARKER, "p": 0.91}}
+        source.write_text(json.dumps({**self.data, "matches": [row]}))
+        with patch.object(server, "PUBLIC_INDEX", str(folder / "index.html")):
+            for endpoint in ("/", "/data.json", seo.path("en", str(row["id"])),
+                             league_seo.path("en", row["league"])):
+                response = self.client.get(endpoint)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn(MARKER, response.text)
+            safe = self.client.get("/data.json").json()["matches"][0]
+            self.assertEqual(set(safe), {"id", "league", "kickoff", "hk", "ak"})
 
     def test_readiness_rejects_missing_database_without_creating_it(self):
         missing = Path(self.scratch.name) / "missing.db"
@@ -316,7 +395,8 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(premium.status_code, 200)
         self.assertEqual(premium.headers["cache-control"], "no-store")
         self.assertIn(MARKER, premium.text)
-        for url in ("/", "/data.json", "/api/live", f"/match/{self.match_id}", "/sitemap.xml"):
+        for url in ("/", "/data.json", "/api/live", f"/match/{self.match_id}", "/sitemap.xml",
+                    league_seo.path("en", self.data["matches"][0]["league"])):
             self.assertNotIn(MARKER, self.client.get(url, headers=auth).text)
 
     def test_compression_and_script_encoding(self):
