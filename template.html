@@ -775,8 +775,15 @@ $('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!
 $('lgs').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;selected=null;lg=b.dataset.l;open=null;
   if(lg!=='all'&&!dayMatches().some(m=>m.league===lg)){const nx=M.filter(m=>m.league===lg).map(m=>m.day).sort();const d=nx.find(x=>x>=today)||nx[0];if(d){day=d;renderDays()}}
   renderLgs();renderList()});
-document.addEventListener('click',e=>{if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.target.closest('[data-open]')){e.preventDefault();openModal('plans')}});
-$('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b||b.dataset.open||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+const isCurrentMatchCard=link=>link.matches('a[data-i]')&&link.pathname===location.pathname;
+document.addEventListener('click',e=>{
+  const trigger=e.target.closest('[data-open]');
+  if(!trigger||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  // Match links navigate until the visitor is on that match's detail page.
+  if(trigger.matches('a[data-i]')&&!isCurrentMatchCard(trigger))return;
+  e.preventDefault();openModal('plans');
+});
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b||!isCurrentMatchCard(b)||b.dataset.open||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   e.preventDefault();const i=b.dataset.i;open=open===i?null:i;const y=b.getBoundingClientRect().top;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(i)}"]`);if(nb){window.scrollBy(0,nb.getBoundingClientRect().top-y);nb.focus({preventScroll:true})}});
 $('more').addEventListener('click',()=>{shown+=8;renderAcc()});
 $('feat').addEventListener('click',e=>{const b=e.target.closest('[data-see]');if(!b)return;open=b.dataset.see;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(open)}"]`);if(nb){nb.scrollIntoView({block:'start',behavior:'smooth'});nb.focus({preventScroll:true})}});
