@@ -90,3 +90,43 @@ SQLite cache on the existing private mount. Do not copy the V4 research
 cache to Railway. Verify free disk with `df -Pk /app/private` through
 authorized service access and monitor ledger state and collector capacity
 before increasing activity. A full receipt cache intentionally fails closed.
+
+## Verification on the published candidate
+
+- All **24 automated tests** passed, including the existing simulated
+  NOWPayments tests, registration, legal, SEO and archive tests, plus new
+  quota, storage, outage, immutable receipt, lineup, missing-data and paid
+  Power access checks.
+- Chromium passed **320 tab checks** across the ten locales and 320, 375,
+  390 and 1440 px widths. The checks included active tabs, fixture
+  isolation, canonical and alternate URLs, RTL, lineup positions, Summary,
+  Table, tab-preserving language switches, refresh and Back/Forward.
+- With the same input snapshot, the ten homepage HTML responses were
+  byte-identical after normalizing the two local origins. The data JSON,
+  sitemap and robots responses were also identical after this
+  normalization. The anonymous Premium and Power endpoints returned 401.
+- The controlled full-page screenshot check returned **19/40 exact matches**.
+  By viewport, the scores were 4/10 at 320 px, 2/10 at 375 px, 4/10 at 390
+  px and 9/10 at 1440 px. This does not establish pixel-identical release
+  parity. There was no homepage code or template change. The earlier
+  pre-checkpoint viewport-only run returned 20/40 exact matches.
+- The isolated collector smoke test sent six live provider requests for
+  one existing fixture. It received and cached five fixture response
+  types, recorded five immutable receipts, and ended with a conservative
+  remaining quota of **6,592**. Including the separate preflight, the
+  upgrade used **seven requests**. The smoke cache occupied **61,440 bytes**.
+  Both cache and receipts remain in the Cloud workspace.
+- The local seeded Summary endpoint measured about **45 ms p50 / 105 ms
+  p95** across 40 requests during the test run. The local server process
+  showed about **46.5 MiB RSS** and **2.7% CPU** at the sample. These are
+  local app measurements under test workload. The Railway readings above
+  are the existing production service baseline.
+- Model promotion remains **NO-GO**. No genuine scored enriched cohort or
+  prospective shadow run was created. The owner-authorized prerequisites
+  are still required, including verified forecast chronology, a distinct
+  later lineup horizon, independently verified settlement, the untouched
+  5,000-fixture gate, and four weeks and 1,000 completed shadow fixtures.
+
+Release remains **NO-GO**. Backup recoverability, actual Railway free
+space, and exact homepage pixel parity are release blockers. The current
+production commit and deployment were preserved.
