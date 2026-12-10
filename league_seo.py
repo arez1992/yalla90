@@ -38,7 +38,16 @@ STYLE = """<style>
 .intel h3{font-size:14px;font-weight:800}
 .intel a{color:inherit;text-underline-offset:3px}
 .intel a:hover{color:var(--acc)}
-.intel .intel-crumb{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-block:0 10px;color:var(--mute);font-size:12px;line-height:1.55}
+.intel .intel-crumb{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-block:0 10px;color:var(--mute);font-size:12px;line-height:1.4}
+.intel .intel-crumb a,.intel .intel-crumb>bdi{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0;padding:6px 9px;border-radius:9px;font-weight:650;overflow-wrap:anywhere}
+.intel .intel-crumb a{min-height:32px;box-sizing:border-box;background:var(--sf);border:1px solid var(--line);color:var(--acc);text-decoration:none}
+.intel .intel-crumb a:hover{background:var(--accbg)}
+.intel .intel-crumb a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.intel .intel-crumb>bdi{background:var(--accbg);color:var(--ink)}
+.intel .intel-crumb>span{font-size:14px;color:var(--mute)}
+.intel .intel-crumb a:first-child:before{content:"";width:12px;height:12px;flex:none;background:currentColor;clip-path:polygon(50% 0,100% 42%,88% 42%,88% 100%,60% 100%,60% 65%,40% 65%,40% 100%,12% 100%,12% 42%,0 42%)}
+.intel .intel-crumb a:nth-of-type(2):before{content:"";width:12px;height:12px;flex:none;background:currentColor;clip-path:polygon(20% 0,80% 0,80% 15%,100% 15%,100% 48%,70% 65%,60% 70%,60% 85%,80% 85%,80% 100%,20% 100%,20% 85%,40% 85%,40% 70%,30% 65%,0 48%,0 15%,20% 15%)}
+[dir="rtl"] .intel .intel-crumb>span{transform:scaleX(-1)}
 .intel .intel-hero,.intel .intel-card{border:1px solid var(--line);border-radius:var(--r);background:var(--sf);box-shadow:0 3px 12px #10131708;overflow:hidden}
 .intel .intel-hero{background:var(--sf);border-block-start:3px solid var(--acc);padding:clamp(12px,3vw,24px)}
 .intel .intel-versus{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:9px;align-items:center;margin-block:12px 0;text-align:center}
