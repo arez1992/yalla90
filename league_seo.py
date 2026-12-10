@@ -90,6 +90,24 @@ STYLE = """<style>
 .match-details #list{margin-block:12px}
 .match-details #list .mr{scroll-margin-top:12px}
 .league-details main{padding-block:16px 32px}
+.league-details .intel-hero{background:linear-gradient(135deg,var(--sf),var(--accbg));padding:20px}
+.league-details .intel-league-hero img{width:58px;height:58px;background:var(--sf);border-radius:12px;padding:6px;box-sizing:border-box}
+.league-details .intel-statline{gap:8px;margin-block-start:16px}
+.league-details .intel-statline span{flex:1;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--mute)}
+.league-details .intel-statline strong{display:block;color:var(--acc);font-size:22px}
+.league-details .intel-card h2{padding:14px 16px;background:var(--sf2);border-inline-start:3px solid var(--acc)}
+.league-details .intel-result{padding:12px 14px;gap:7px 12px}
+.league-details .league-fixture{display:grid;gap:6px;text-decoration:none;font-weight:700;min-width:0}
+.league-details .league-fixture span,.league-details .league-team-cell{display:flex;align-items:center;gap:7px;min-width:0}
+.league-details .league-fixture:hover{color:var(--acc)}
+.league-details .intel-result-score{grid-row:1 / span 2;background:var(--accbg);color:var(--acc);padding:8px 10px;border-radius:9px;font-size:15px}
+.league-details .intel-result .intel-time{padding-inline-start:0}
+.league-details .league-team-cell small{min-width:15px;color:var(--mute);font-weight:600}
+.league-details .intel-card th:first-child{width:49%}
+.league-details .intel-card td:nth-child(3){font-weight:800;color:var(--acc)}
+.league-details .intel-card td,.league-details .intel-card th{padding:10px 5px;overflow-wrap:anywhere}
+.league-details .intel-card tbody tr:nth-child(even){background:var(--sf)}
+@media(max-width:380px){.league-details .league-team-cell{gap:4px}.league-details .league-team-cell img{width:16px;height:16px}.league-details .intel-card table{font-size:11px}}
 @media(max-width:620px){.intel .intel-grid{grid-template-columns:minmax(0,1fr)}
 .intel .intel-form-team{padding:8px}.intel .intel-result{padding-inline:7px;font-size:12px}
 .intel .intel-result .intel-time{font-size:11px}}
@@ -222,6 +240,18 @@ def result_line(data, language, row, linked=True):
     return f'<div class="intel-result">{label}{score}{time_tag(row["kickoff"], language)}</div>'
 
 
+def league_fixture_link(data, language, row):
+    return (f'<a class="league-fixture" href="{seo.path(language, str(row["id"]))}">'
+            f'<span>{team_image(data, row["hk"], 24)}<bdi>{escape(row["home"])}</bdi></span>'
+            f'<span>{team_image(data, row["ak"], 24)}<bdi>{escape(row["away"])}</bdi></span></a>')
+
+
+def league_result_line(data, language, row):
+    score = (f'<bdi class="intel-result-score">{row["hg"]}–{row["ag"]}</bdi>'
+             if row.get("hg") is not None else "")
+    return f'<div class="intel-result">{league_fixture_link(data, language, row)}{score}{time_tag(row["kickoff"], language)}</div>'
+
+
 def block(label, rows, extra=""):
     if not rows:
         return ""
@@ -312,7 +342,7 @@ def match_panel(origin, data, language, match, live=None):
     return panel, f'<div class="intel"><div class="intel-grid">{"".join(sections)}</div></div>', breadcrumb(origin, items)
 
 
-def result_table(language, rows):
+def result_table(language, rows, data=None):
     _, _, _, _, _, _, _, title, team, played, points, goals, *_ = LABELS[language]
     totals = defaultdict(lambda: [0, 0, 0, 0])
     names_by_id = {}
@@ -326,7 +356,7 @@ def result_table(language, rows):
             t[3] += conceded
     order = sorted(totals, key=lambda k: (-totals[k][0], totals[k][3] - totals[k][2], -totals[k][2], names_by_id[k]))
     head = "".join(f'<th scope="col">{escape(label)}</th>' for label in (team, played, points, goals))
-    body = "".join(f'<tr><th scope="row"><bdi>{escape(names_by_id[k])}</bdi></th><td>{n}</td>'
+    body = "".join(f'<tr><th scope="row"><span class="league-team-cell"><small>{order.index(k)+1}</small>{team_image(data or {}, k, 20)}<bdi>{escape(names_by_id[k])}</bdi></span></th><td>{n}</td>'
                    f'<td>{p}</td><td><bdi>{gf}–{ga}</bdi></td></tr>'
                    for k in order for p, n, gf, ga in [totals[k]])
     return f'<section class="intel-card intel-wide"><h2>{escape(title)}</h2><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></section>'
@@ -364,10 +394,10 @@ def render(origin, data, language, lid, matches):
         breadcrumb(origin, items)]}
     img = image(meta.get("logo"), 48)
     public_picks = [
-        f'<div class="intel-result">{fixture_link(data, language, m)}'
+        f'<div class="intel-result">{league_fixture_link(data, language, m)}'
         f'<bdi class="intel-result-score">{escape(m["tip"]["k"])} · {m["tip"]["p"]:.0%}</bdi></div>'
         for m in pending if m.get("free") is True and m.get("tip")]
-    table = result_table(language, history) if history and meta.get("kind") == "league" else ""
+    table = result_table(language, history, data) if history and meta.get("kind") == "league" else ""
     available = history or finished
     stats = (f'<div class="intel-statline"><span>{escape(played)} <strong>{len(available)}</strong></span>'
              f'<span>{escape(goals)} <strong>{sum(m["hg"] + m["ag"] for m in available)}</strong></span></div>'
@@ -381,10 +411,10 @@ def render(origin, data, language, lid, matches):
 <script type="application/ld+json">{seo.script_json(schema)}</script>{DESIGN}{STYLE}</head>
 <body class="league-details"><main class="w"><article class="intel">{visible_crumb(items)}
 <header class="intel-hero"><div class="intel-league-hero">{img}<div><h1><bdi>{escape(name)}</bdi></h1>
-<p>{escape(overview or competition)}</p></div></div>{stats}<nav class="intel-lang">{navigation}</nav></header>
+<p>{escape(overview or competition)}</p></div></div>{stats}</header>
 <div class="intel-grid">
-{block(upcoming, [result_line(data, language, m) for m in pending])}
-{block(results, [result_line(data, language, m) for m in finished])}
+{block(upcoming, [league_result_line(data, language, m) for m in pending])}
+{block(results, [league_result_line(data, language, m) for m in finished])}
 {block(pick, public_picks, "intel-wide")}{table}
 </div></article></main>
 <script>document.querySelector('.intel-crumb a').addEventListener('click',()=>{{
