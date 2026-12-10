@@ -51,7 +51,7 @@ STYLE = """<style>
 .mc-timeline{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 .mc-timeline li{padding:8px;background:var(--sf2);border-radius:8px}
 .mc-team-label{display:inline-flex;align-items:center;gap:6px}
-@media(max-width:460px){.match-details .top .lang select{max-width:min(112px,28vw)}}
+@media(max-width:460px){.match-details .top .lang{overflow:hidden;border-radius:999px}.match-details .top .lang select{max-width:min(130px,31vw);text-overflow:ellipsis}}
 </style>"""
 
 
