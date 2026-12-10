@@ -1,5 +1,6 @@
 """Read-only league and match intelligence from the existing public snapshot and provider cache."""
 from collections import defaultdict
+from datetime import datetime
 from functools import lru_cache
 from hashlib import sha1
 from html import escape
@@ -30,13 +31,82 @@ LEAGUE_ID = re.compile(r"[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*")
 RTL = {"ar", "ku", "fa"}
 DESIGN = seo.TEMPLATE[seo.TEMPLATE.index('<link rel="preconnect"'):seo.TEMPLATE.index("</head>")]
 STYLE = """<style>
-.intel {padding:16px;overflow-wrap:anywhere}.intel h1,.intel h2 {margin: 12px 0}
-.intel a {color:var(--acc);text-decoration:underline}.intel li {margin-block:6px}
-.intel table {width:100%;border-collapse:collapse}.intel td,.intel th
-{padding:6px;text-align:start;border-block-end:1px solid var(--line)}
-.intel nav {margin-block-end:12px}.intel nav a {margin-inline-end:8px}
-.intel img {vertical-align:middle;margin-inline-end:8px;object-fit:contain}
+.intel{color:var(--ink);min-width:0;overflow-wrap:anywhere}
+.intel h1,.intel h2,.intel h3,.intel p{margin:0}
+.intel h1{font-size:clamp(19px,3vw,27px);line-height:1.22;letter-spacing:-.025em}
+.intel h2{font-size:16px;font-weight:800;line-height:1.3}
+.intel h3{font-size:14px;font-weight:800}
+.intel a{color:inherit;text-underline-offset:3px}
+.intel a:hover{color:var(--acc)}
+.intel .intel-crumb{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-block:0 10px;color:var(--mute);font-size:12px;line-height:1.55}
+.intel .intel-hero,.intel .intel-card{border:1px solid var(--line);border-radius:var(--r);background:var(--sf);box-shadow:0 3px 12px #10131708;overflow:hidden}
+.intel .intel-hero{background:var(--sf);border-block-start:3px solid var(--acc);padding:clamp(12px,3vw,24px)}
+.intel .intel-versus{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:9px;align-items:center;margin-block:12px 0;text-align:center}
+.intel .intel-team{display:grid;justify-items:center;align-content:center;gap:6px;min-width:0;font-size:clamp(12px,2vw,15px);line-height:1.3;font-weight:750}
+.intel img{object-fit:contain;flex:none}
+.intel .intel-score{display:grid;gap:4px;justify-items:center;align-items:center;background:var(--sf2);padding:8px 10px;border-radius:12px;font-variant-numeric:tabular-nums}
+.intel .intel-score strong{font-size:clamp(22px,4.5vw,38px);line-height:1.12}
+.intel .intel-status{font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;color:var(--ink);background:var(--accbg)}
+.intel .intel-time{display:inline-flex;gap:4px 8px;flex-wrap:wrap;justify-content:center;color:var(--mute);font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums}
+.intel .intel-time bdi:last-child{font-weight:700}
+.intel .intel-match-name{text-align:center;margin-block-end:4px}
+.intel .intel-league-hero{display:flex;gap:12px;align-items:center}
+.intel .intel-league-hero p{color:var(--mute);font-size:13px;margin-block-start:4px}
+.intel .intel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-block:12px;align-items:start}
+.intel .intel-wide{grid-column:1/-1}
+.intel .intel-card h2{padding:10px 13px;border-block-end:1px solid var(--line)}
+.intel .intel-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.intel .intel-form-team{min-width:0;padding:10px 12px}
+.intel .intel-form-team+.intel-form-team{border-inline-start:1px solid var(--line)}
+.intel .intel-form-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.intel .intel-chips{display:flex;gap:4px;flex-wrap:wrap;margin-block:7px}
+.intel .intel-chip{display:inline-grid;place-items:center;min-width:22px;min-height:22px;padding-inline:3px;border-radius:5px;font-size:11px;font-weight:900;color:#fff}
+.intel .intel-win{background:#057451}.intel .intel-draw{background:#586270}.intel .intel-loss{background:#ad303f}
+.intel .intel-totals{color:var(--mute);font-size:12px;display:flex;gap:4px 12px;flex-wrap:wrap}
+.intel .intel-result{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 9px;padding:7px 12px;min-height:44px;font-size:13px}
+.intel .intel-result+.intel-result{border-block-start:1px solid var(--line)}
+.intel .intel-result a{font-weight:650}
+.intel .intel-result .intel-time{grid-column:1;justify-content:flex-start}
+.intel .intel-result-score{grid-row:1;grid-column:2;border-radius:6px;background:var(--sf2);padding:3px 6px;font-weight:800;white-space:nowrap}
+.intel .intel-card table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}
+.intel .intel-card th,.intel .intel-card td{padding:8px 6px;text-align:start;border-block-end:1px solid var(--line)}
+.intel .intel-card th:first-child{width:46%}
+.intel .intel-card thead{background:var(--sf2)}
+.intel .intel-card tbody tr:nth-child(even){background:var(--sf2)}
+.intel .intel-lang{display:flex;flex-wrap:wrap;gap:6px;margin-block-start:12px}
+.intel .intel-lang a{padding:5px 8px;background:var(--sf2);border-radius:6px;font-weight:700;font-size:12px}
+.intel .intel-statline{display:flex;gap:10px 18px;flex-wrap:wrap;font-size:13px;margin-block-start:11px}
+.match-details .strip,.match-details aside{position:static}
+.match-details #supB{position:relative;inset:auto;margin:0 16px 16px}
+.match-details #list{margin-block:12px}
+.match-details #list .mr{scroll-margin-top:12px}
+.league-details main{padding-block:16px 32px}
+@media(max-width:620px){.intel .intel-grid{grid-template-columns:minmax(0,1fr)}
+.intel .intel-form-team{padding:8px}.intel .intel-result{padding-inline:7px;font-size:12px}
+.intel .intel-result .intel-time{font-size:11px}}
 </style>"""
+
+FINAL_LABEL = dict(zip(LABELS, ("Final", "انتهت", "تەواو", "Finalizado", "Finalizado", "Terminé",
+                               "Bitti", "پایان‌یافته", "Selesai", "समाप्त")))
+KICKOFF_LABEL = dict(zip(LABELS, ("Kickoff", "انطلاق المباراة", "دەستپێک", "Inicio", "Início", "Coup d’envoi",
+                                 "Başlama", "شروع", "Sepak mula", "किकऑफ़")))
+FORM_LABEL = dict(zip(LABELS, (
+    ("Win", "Draw", "Loss"), ("فوز", "تعادل", "خسارة"), ("بردنەوە", "یەکسان", "دۆڕان"),
+    ("Victoria", "Empate", "Derrota"), ("Vitória", "Empate", "Derrota"), ("Victoire", "Nul", "Défaite"),
+    ("Galibiyet", "Beraberlik", "Mağlubiyet"), ("برد", "مساوی", "باخت"),
+    ("Menang", "Seri", "Kalah"), ("जीत", "ड्रॉ", "हार")
+)))
+
+
+def image(url, size):
+    if not isinstance(url, str) or urlsplit(url).scheme != "https":
+        return ""
+    return f'<img src="{escape(url)}" alt="" width="{size}" height="{size}" referrerpolicy="no-referrer" onerror="this.hidden=true">'
+
+
+def team_image(data, key, size):
+    fields = data.get("teams", {}).get(key, [])
+    return image(fields[4], size) if len(fields) > 4 else ""
 
 
 def path(language, lid):
@@ -103,8 +173,10 @@ def season_history(lid, meta):
     return season, list(results.values())
 
 
-def time_tag(value):
-    return f'<time datetime="{escape(value)}"><bdi>{escape(value[:16].replace("T", " "))} UTC</bdi></time>'
+def time_tag(value, language):
+    stamp = datetime.fromisoformat(value)
+    date = stamp.strftime("%d %b %Y" if language == "en" else "%d/%m/%Y")
+    return f'<time datetime="{escape(value)}" class="intel-time"><bdi>{date}</bdi><bdi>{stamp:%H:%M} UTC</bdi></time>'
 
 
 def fixture_link(data, language, row):
@@ -123,22 +195,31 @@ def breadcrumb(origin, items):
 
 
 def visible_crumb(items):
-    return '<nav>' + ' <span aria-hidden="true">›</span> '.join(
+    return '<nav class="intel-crumb">' + ' <span aria-hidden="true">›</span> '.join(
         f'<a href="{url}"><bdi>{escape(name)}</bdi></a>' for name, url in items[:-1]
     ) + f' <span aria-hidden="true">›</span> <bdi>{escape(items[-1][0])}</bdi></nav>'
 
 
 def result_line(data, language, row, linked=True):
-    score = f' · <bdi>{row["hg"]}–{row["ag"]}</bdi>' if row.get("hg") is not None else ""
+    score = (f'<bdi class="intel-result-score">{row["hg"]}–{row["ag"]}</bdi>'
+             if row.get("hg") is not None else "")
     label = (fixture_link(data, language, row) if linked else
              f'<bdi>{escape(seo.LANGUAGES[language][2].format(home=row["home"], away=row["away"]))}</bdi>')
-    return f'<li>{label} · {time_tag(row["kickoff"])}{score}</li>'
+    return f'<div class="intel-result">{label}{score}{time_tag(row["kickoff"], language)}</div>'
 
 
-def block(label, rows):
+def block(label, rows, extra=""):
     if not rows:
         return ""
-    return f'<section><h2>{escape(label)}</h2><ul>{"".join(rows)}</ul></section>'
+    return f'<section class="intel-card {extra}"><h2>{escape(label)}</h2>{"".join(rows)}</section>'
+
+
+def form_chip(language, gf, ga):
+    index = 0 if gf > ga else 1 if gf == ga else 2
+    label = FORM_LABEL[language][index]
+    css = ("win", "draw", "loss")[index]
+    return f'<span class="intel-chip intel-{css}" role="img" aria-label="{escape(label)}" title="{escape(label)}">{"WDL"[index]}</span>'
+
 
 
 def match_panel(origin, data, language, match):
@@ -167,23 +248,36 @@ def match_panel(origin, data, language, match):
         for team in team_ids:
             recent = [row for row in prior if (row[side] == team if side else team in (row["hk"], row["ak"]))][:5]
             if recent:
-                totals = [sum(row["hg"] if row["hk"] == team else row["ag"] for row in recent),
-                          sum(row["ag"] if row["hk"] == team else row["hg"] for row in recent)]
-                summaries.append(f'<li><bdi>{escape(names(data, team))}</bdi> · {escape(played)} {len(recent)}'
-                                 f' · {escape(goals)} <bdi>{totals[0]}–{totals[1]}</bdi><ul>' +
-                                 "".join(line(row) for row in recent) + '</ul></li>')
-        sections.append(block(label, summaries))
+                scores = [(row["hg"], row["ag"]) if row["hk"] == team else
+                          (row["ag"], row["hg"]) for row in recent]
+                gf, ga = map(sum, zip(*scores))
+                chips = "".join(form_chip(language, a, b) for a, b in scores)
+                summaries.append(
+                    f'<div class="intel-form-team"><div class="intel-form-title">{team_image(data, team, 20)}'
+                    f'<h3><bdi>{escape(names(data, team))}</bdi></h3></div><div class="intel-chips">{chips}</div>'
+                    f'<p class="intel-totals"><span>{escape(played)} {len(recent)}</span>'
+                    f'<span>{escape(goals)} <bdi>{gf}–{ga}</bdi></span></p>'
+                    f'{"".join(line(row) for row in recent)}</div>')
+        sections.append(block(label, [f'<div class="intel-form">{"".join(summaries)}</div>'] if summaries else [],
+                              "intel-wide" if side is None else ""))
     meetings = [row for row in prior if {row["hk"], row["ak"]} == set(team_ids)][:5]
     sections.append(block(h2h, [line(r) for r in meetings]))
     upcoming_rows = [r for r in matches if r.get("hg") is None and str(r["id"]) != str(match["id"])]
     upcoming_rows.sort(key=lambda row: (not set(team_ids).intersection((row["hk"], row["ak"])), row["kickoff"]))
     sections.append(block(upcoming, [result_line(data, language, r) for r in upcoming_rows[:6]]))
     sections.append(block(results, [line(r) for r in prior[:4]]))
-    time = time_tag(match["kickoff"])
-    score = f' · <bdi>{match["hg"]}–{match["ag"]}</bdi>' if match.get("hg") is not None else ""
-    panel = (f'<article class="grp intel">{visible_crumb(items)}'
-             f'<h1><bdi>{escape(name)}</bdi></h1><p>{time}{score}</p>{"".join(sections)}</article>')
-    return panel, breadcrumb(origin, items)
+    kickoff = time_tag(match["kickoff"], language)
+    score = (f'<strong><bdi>{match["hg"]}–{match["ag"]}</bdi></strong>'
+             if match.get("hg") is not None else "")
+    status = FINAL_LABEL[language] if score else KICKOFF_LABEL[language]
+    sides = [f'<div class="intel-team">{team_image(data, key, 46)}<bdi>{escape(names(data, key))}</bdi></div>'
+             for key in team_ids]
+    panel = (f'<article class="intel">{visible_crumb(items)}<div class="intel-hero">'
+             f'<h1 class="intel-match-name"><bdi>{escape(name)}</bdi></h1>'
+             f'<div class="intel-versus">{sides[0]}<div class="intel-score">'
+             f'<span class="intel-status">{escape(status)}</span>{score}{kickoff}</div>{sides[1]}</div>'
+             '</div></article>')
+    return panel, f'<div class="intel"><div class="intel-grid">{"".join(sections)}</div></div>', breadcrumb(origin, items)
 
 
 def result_table(language, rows):
@@ -203,7 +297,7 @@ def result_table(language, rows):
     body = "".join(f'<tr><th scope="row"><bdi>{escape(names_by_id[k])}</bdi></th><td>{n}</td>'
                    f'<td>{p}</td><td><bdi>{gf}–{ga}</bdi></td></tr>'
                    for k in order for p, n, gf, ga in [totals[k]])
-    return f'<section><h2>{escape(title)}</h2><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></section>'
+    return f'<section class="intel-card intel-wide"><h2>{escape(title)}</h2><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></section>'
 
 
 def render(origin, data, language, lid, matches):
@@ -225,7 +319,7 @@ def render(origin, data, language, lid, matches):
     direction = "rtl" if language in RTL else "ltr"
     links = "".join(f'<link rel="alternate" hreflang="{seo.language_tag(code)}" href="{escape(origin + url)}">'
                     for code, url in alternates(lid))
-    navigation = " · ".join(f'<a lang="{seo.language_tag(k)}" href="{url}">{seo.language_tag(k).upper()}</a>'
+    navigation = "".join(f'<a lang="{seo.language_tag(k)}" href="{url}">{seo.language_tag(k).upper()}</a>'
                             for k, url in alternates(lid)[:-1])
     event_links = [{"@type": "ListItem", "position": i,
                     "url": origin + seo.path(language, str(m["id"])),
@@ -236,17 +330,16 @@ def render(origin, data, language, lid, matches):
          "description": desc, "about": {"@type": "Thing", "name": name},
          "mainEntity": {"@type": "ItemList", "itemListElement": event_links}},
         breadcrumb(origin, items)]}
-    logo = meta.get("logo") or ""
-    img = (f'<img src="{escape(logo)}" alt="" width="40" height="40">'
-           if urlsplit(logo).scheme == "https" else "")
+    img = image(meta.get("logo"), 48)
     public_picks = [
-        f'<li>{fixture_link(data, language, m)} · <bdi>{m["tip"]["p"]:.0%}</bdi> · '
-        f'<bdi>{escape(m["tip"]["k"])}</bdi></li>'
+        f'<div class="intel-result">{fixture_link(data, language, m)}'
+        f'<bdi class="intel-result-score">{escape(m["tip"]["k"])} · {m["tip"]["p"]:.0%}</bdi></div>'
         for m in pending if m.get("free") is True and m.get("tip")]
     table = result_table(language, history) if history and meta.get("kind") == "league" else ""
     available = history or finished
-    stats = (f'<p>{escape(played)} {len(available)} · {escape(goals)} '
-             f'{sum(m["hg"] + m["ag"] for m in available)}</p>') if available else ""
+    stats = (f'<div class="intel-statline"><span>{escape(played)} <strong>{len(available)}</strong></span>'
+             f'<span>{escape(goals)} <strong>{sum(m["hg"] + m["ag"] for m in available)}</strong></span></div>'
+             if available else "")
     return f"""<!doctype html>
 <html lang="{tag}" dir="{direction}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -254,10 +347,11 @@ def render(origin, data, language, lid, matches):
 <link rel="canonical" href="{escape(canonical)}">{links}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script type="application/ld+json">{seo.script_json(schema)}</script>{DESIGN}{STYLE}</head>
-<body><main class="w"><article class="grp intel">{visible_crumb(items)}
-<h1>{img}<bdi>{escape(name)}</bdi></h1><p>{escape(overview or competition)}</p>
-<nav>{navigation}</nav>{stats}
+<body class="league-details"><main class="w"><article class="intel">{visible_crumb(items)}
+<header class="intel-hero"><div class="intel-league-hero">{img}<div><h1><bdi>{escape(name)}</bdi></h1>
+<p>{escape(overview or competition)}</p></div></div>{stats}<nav class="intel-lang">{navigation}</nav></header>
+<div class="intel-grid">
 {block(upcoming, [result_line(data, language, m) for m in pending])}
 {block(results, [result_line(data, language, m) for m in finished])}
-{block(pick, public_picks)}{table}
-</article></main></body></html>"""
+{block(pick, public_picks, "intel-wide")}{table}
+</div></article></main></body></html>"""

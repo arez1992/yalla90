@@ -250,9 +250,12 @@ def render(origin, language, data, match_id=None, verification="", published=Non
     if match:
         import league_seo
 
-        panel, crumbs = league_seo.match_panel(origin, data, language, match)
+        panel, detail_sections, crumbs = league_seo.match_panel(origin, data, language, match)
         values["<!--SEO-->"] += league_seo.STYLE + f'<script type="application/ld+json">{script_json({"@context": "https://schema.org", **crumbs})}</script>'
-        template = template.replace('<div id="list">', panel + '<div id="list">', 1)
+        template = template.replace("<body>", '<body class="match-details">', 1)
+        template = template.replace('<div id="feat"></div>', panel + '<div id="feat"></div>', 1)
+        template = template.replace('<div id="list"><!--CRAWL--></div>',
+                                    '<div id="list"><!--CRAWL--></div>' + detail_sections, 1)
         values["<!--CRAWL-->"] = ""
     return SLOTS.sub(lambda hit: values[hit[0]], template)
 
