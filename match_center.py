@@ -21,9 +21,9 @@ COPY = {
     "hi": "मैच से पहले|सारांश|पूर्वानुमान|ताकत|प्रदर्शन दर|टीम संयोजन|आमने-सामने|तालिका|डेटा उपलब्ध नहीं|केवल प्रीमियम सदस्यों के लिए|स्टेडियम|रेफ़री|मध्यांतर|सभी|घरेलू|बाहरी",
 }
 STYLE = """<style>
-.mc{min-width:0;margin-block:14px;display:grid;gap:12px}
-.mc-nav{display:flex;gap:6px;overflow:auto;padding:4px;background:var(--sf);border:1px solid var(--line);border-radius:var(--r);scrollbar-width:thin}
-.mc-nav a{display:grid;place-items:center;white-space:nowrap;min-block-size:44px;padding-inline:12px;text-decoration:none;font-weight:700;border-radius:9px}
+.mc{min-width:0;margin-block:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.mc-nav{display:flex;flex-wrap:nowrap;min-width:0;max-width:100%;box-sizing:border-box;gap:6px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding:4px;background:var(--sf);border:1px solid var(--line);border-radius:var(--r);scrollbar-width:thin}
+.mc-nav a{display:grid;place-items:center;flex:0 0 auto;min-width:max-content;white-space:nowrap;overflow-wrap:normal;word-break:normal;min-block-size:44px;padding-inline:12px;text-decoration:none;font-weight:700;border-radius:9px}
 .mc-nav a[aria-current="page"]{color:var(--acc);background:var(--accbg);box-shadow:inset 0 -2px var(--acc)}
 .mc-nav a:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .mc .intel-card{padding:14px;min-width:0}
