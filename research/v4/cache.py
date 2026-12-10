@@ -65,7 +65,8 @@ class Cache:
             raw, updated_remaining = transport(endpoint, params)
             receipt = datetime.now(timezone.utc).isoformat()
             payload = json.loads(raw)
-            if payload.get("errors") or not isinstance(payload.get("response"), list):
+            expected_type = dict if endpoint == "teams/statistics" else list
+            if payload.get("errors") or not isinstance(payload.get("response"), expected_type):
                 raise BudgetUnavailable("Provider error or rate limit. Interrupting acquisition.")
             if type(updated_remaining) is not int or updated_remaining < 0:
                 raise BudgetUnavailable("Provider did not return valid quota evidence")

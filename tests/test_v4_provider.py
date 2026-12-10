@@ -15,9 +15,9 @@ class ProviderTests(unittest.TestCase):
         raw = json.dumps({"response": {"account": {"email": "unused@example.test"},
                           "subscription": {"plan": "test", "active": True},
                           "requests": {"limit_day": 500, "current": 30}}}).encode()
-        with patch.object(api, "read", return_value=(raw, {"x-ratelimit-remaining": "4"})):
+        with patch.object(api, "read", return_value=(raw, {"x-ratelimit-remaining": "4", "x-ratelimit-requests-remaining": "465"})):
             status = api.status()
-        self.assertEqual(status["remaining"], 470)
+        self.assertEqual(status["remaining"], 465)
         self.assertEqual(status["rate_remaining"], 4)
         self.assertNotIn("account", status)
         with self.assertRaises(ValueError):
@@ -46,6 +46,20 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(api.calls, [1, 2])
             self.assertEqual(next(run.pages("players", {}, paginated=True))[::2], ([1], True))
             self.assertEqual(api.calls, [1, 2])
+
+    def test_team_statistics_accepts_documented_object(self):
+        with tempfile.TemporaryDirectory() as root:
+            cache = Cache(Path(root) / "cache.db")
+            day = datetime.now(timezone.utc).date().isoformat()
+            body = {"response": {"team": {"id": 1}}}
+            def acquire(endpoint, params):
+                return json.dumps(body).encode(), 499
+
+            result, _, cached = cache.get("teams/statistics", {"team": 1}, remaining=500,
+                                          transport=acquire, quota_day=day, cap=1)
+            self.assertEqual(result, body)
+            self.assertFalse(cached)
+            self.assertTrue(cache.get("teams/statistics", {"team": 1})[2])
 
     def test_statistics_require_identity_and_point_in_time_receipts(self):
         kick = datetime(2025, 1, 2, tzinfo=timezone.utc)

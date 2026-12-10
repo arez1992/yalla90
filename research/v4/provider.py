@@ -58,9 +58,10 @@ class Provider:
             limit, used = quota["limit_day"], quota["current"]
             if body.get("errors") or sub["active"] is not True or not 0 <= used <= limit:
                 raise ValueError
-            self.remaining = limit - used
+            reported_remaining = number(headers, "x-ratelimit-requests-remaining")
+            self.remaining = min(limit - used, reported_remaining) if reported_remaining is not None else limit - used
             return {"plan": sub["plan"], "limit": limit, "used": used,
-                    "remaining": limit - used, "rate_limit": number(headers, "x-ratelimit-limit"),
+                    "remaining": self.remaining, "rate_limit": number(headers, "x-ratelimit-limit"),
                     "rate_remaining": number(headers, "x-ratelimit-remaining")}
         except (KeyError, ValueError, TypeError):
             raise BudgetUnavailable("Status did not verify active subscription and quota") from None
@@ -160,7 +161,7 @@ def main():
         print(json.dumps({"status": run.initial}), flush=True)
         if args.catalog:
             for league, country, name, *_ in LEAGUES:
-                query = {"id": league} if league is not None else {"country": country, "search": "Iraqi League"}
+                query = {"id": league} if league is not None else {"country": country, "type": "league"}
                 for rows, _, _ in run.pages("leagues", query, ttl=7 * 86400):
                     for item in coverage(rows, name):
                         print(json.dumps(item), flush=True)
