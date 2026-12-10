@@ -685,7 +685,7 @@ async def ipn(request: Request):
 
 
 @app.get("/api/live")
-def get_live():
+def get_live(match_id: str | None = None):
     """Live scores + finished predictions for the page. Served from the server's own files: no API cost per visitor."""
     import predict, sources
     now = now_utc()
@@ -696,7 +696,13 @@ def get_live():
     keep = ("league", "kickoff", "hk", "ak", "free", "bf", "pH", "pD", "pA", "score", "o25", "btts", "xh", "xa", "tip", "hg", "ag")
     done = [dict({k: a.get(k) for k in keep}, id=mid) for mid, a in predict.load_archive().items()
             if a["kickoff"] >= recent and archive_policy.eligible(a, now, evidence.get(mid))]
-    body = json.dumps({"t": iso(now), "live": live, "done": done}, ensure_ascii=False)
+    payload = {"t": iso(now), "live": live, "done": done}
+    if match_id and seo.MATCH_ID.fullmatch(match_id):
+        import match_state
+        data, _ = public_snapshot()
+        fixture = seo.fixtures(data).get(match_id)
+        payload["mc"] = match_state.state(fixture, now) if fixture else None
+    body = json.dumps(payload, ensure_ascii=False)
     return Response(body, media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
@@ -1330,9 +1336,14 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
                         status_code=503, headers={"Retry-After": "60"})
     with closing(db()) as c:
         published = legal.publication(c)
+    tracked = None
+    if match_id:
+        import match_state
+        fixture = seo.fixtures(data).get(match_id)
+        tracked = match_state.state(fixture, now_utc()) if fixture else None
     page = seo.render(PUBLIC_URL, language, data, match_id, os.environ.get("GOOGLE_SITE_VERIFICATION", ""),
                       published=published, tab=tab,
-                      live=archive_policy.live_evidence(league_seo.sources.LIVE_FILE).get(match_id) if match_id else None)
+                      live=tracked)
     if page is None:
         raise HTTPException(404)
     count_visit(request)

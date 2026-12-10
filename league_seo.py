@@ -142,18 +142,23 @@ def _cache_file(file, revision):
         return json.load(stream)["response"]
 
 
-def cache_response(endpoint, **params):
+def cache_observed(endpoint, **params):
     """Read only the existing provider cache. No cache miss initiates a request."""
     key = sha1(f"{endpoint}?{urlencode(sorted(params.items()))}".encode()).hexdigest()[:20]
     file = Path(sources.CACHE) / f"{key}.json"
     try:
         stat = file.stat()
         if time() - stat.st_mtime > 7 * 86400:
-            return []
+            return [], None
         rows = _cache_file(file, (stat.st_ino, stat.st_mtime_ns, stat.st_size))
-        return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+        return ([row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else [],
+                int(stat.st_mtime))
     except (OSError, ValueError, KeyError, TypeError):
-        return []
+        return [], None
+
+
+def cache_response(endpoint, **params):
+    return cache_observed(endpoint, **params)[0]
 
 
 def season_history(lid, meta):
@@ -271,15 +276,15 @@ def match_panel(origin, data, language, match, live=None):
                               "intel-wide" if side is None else ""))
     meetings = [row for row in prior if {row["hk"], row["ak"]} == set(team_ids)][:5]
     sections.append(block(h2h, [line(r) for r in meetings]))
-    kickoff = time_tag(match["kickoff"], language)
+    kickoff = time_tag((live or {}).get("ko") or match["kickoff"], language)
     score = (f'<strong><bdi>{match["hg"]}–{match["ag"]}</bdi></strong>'
              if match.get("hg") is not None else "")
     live = live or {}
-    if live.get("ko") == match["kickoff"]:
+    if live and not live.get("stale"):
         h, a = live.get("hg"), live.get("ag")
         if all(type(n) is int and n >= 0 for n in (h, a)):
             score = f'<strong><bdi>{h}–{a}</bdi></strong>'
-    state = live.get("st") if live.get("ko") == match["kickoff"] else None
+    state = live.get("st") if not live.get("stale") else None
     minute = live.get("el")
     live_minute = f" {minute}′" if type(minute) is int and state in {"1H","2H","ET","LIVE"} else ""
     if state in {"FT","AET","PEN"} or (score and not state):
@@ -288,7 +293,13 @@ def match_panel(origin, data, language, match, live=None):
         from match_center import copy
         status = copy(language)[12]
     else:
-        status = state or KICKOFF_LABEL[language]
+        status = state if state and state not in {"NS","TBD"} else KICKOFF_LABEL[language]
+    if live.get("stale"):
+        from match_center import copy
+        status = copy(language)[8]
+    observed = live.get("observed")
+    updated = (f'<time data-mc-fresh datetime="{escape(observed)}"><bdi>{escape(observed[11:16])} UTC</bdi></time>'
+               if observed else '<time data-mc-fresh hidden></time>')
     badge = (f'<a class="mc-team-label" href="{path(language, lid)}">{image(league.get("logo"), 20)}'
              f'<bdi>{escape(league["name"])}</bdi></a>' if matches else "")
     sides = [f'<div class="intel-team">{team_image(data, key, 46)}<bdi>{escape(names(data, key))}</bdi></div>'
@@ -296,7 +307,7 @@ def match_panel(origin, data, language, match, live=None):
     panel = (f'<article class="intel">{visible_crumb(items)}<div class="intel-hero">'
              f'{badge}<h1 class="intel-match-name"><bdi>{escape(name)}</bdi></h1>'
              f'<div class="intel-versus">{sides[0]}<div class="intel-score">'
-             f'<span class="intel-status" data-mc-status>{escape(status + live_minute)}</span><div data-mc-score>{score}</div>{kickoff}</div>{sides[1]}</div>'
+             f'<span class="intel-status" data-mc-status data-phase="{escape(state or "")}">{escape(status + live_minute)}</span><div data-mc-score>{score}</div>{kickoff}{updated}</div>{sides[1]}</div>'
              '</div></article>')
     return panel, f'<div class="intel"><div class="intel-grid">{"".join(sections)}</div></div>', breadcrumb(origin, items)
 

@@ -56,15 +56,19 @@ def cache_key(endpoint, params):
     return endpoint + "?" + urlencode(sorted(params.items()))
 
 
-def read(endpoint, params):
+def read_observed(endpoint, params):
     try:
         uri = path().resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True, timeout=.15)) as db:
-            row = db.execute("SELECT data FROM responses WHERE key=? AND received>=?",
+            row = db.execute("SELECT data,received FROM responses WHERE key=? AND received>=?",
                              (cache_key(endpoint, params), stamp()-RETENTION)).fetchone()
-        return json.loads(zlib.decompress(row[0])) if row else None
+        return (json.loads(zlib.decompress(row[0])), row[1]) if row else (None, None)
     except (OSError, sqlite3.Error, ValueError, zlib.error):
-        return None
+        return None, None
+
+
+def read(endpoint, params):
+    return read_observed(endpoint, params)[0]
 
 
 def fetch(key, endpoint, params):
@@ -100,26 +104,32 @@ def fetch(key, endpoint, params):
 
 def jobs(matches, now):
     """Small active/recent window. Detailed refresh needs no visitor signal."""
-    for row in sorted(matches, key=lambda m: m["kickoff"]):
+    historical_jobs = 0
+    for row in sorted(matches, key=lambda m: m["kickoff"], reverse=True):
         mid, lid = str(row["id"]), str(row["league"])
         if not mid.isdecimal() or not lid.isdecimal():
             continue
         kickoff = datetime.fromisoformat(row["kickoff"].replace("Z", "+00:00"))
         age = (now - kickoff).total_seconds()
-        if not -26*3600 <= age <= 8*3600:
+        if not -26*3600 <= age <= 3*86400:
             continue
+        historical = age > 8*3600
+        if historical:
+            if historical_jobs >= 4:
+                continue
+            historical_jobs += 1
         live = 0 <= age <= 3*3600
         near = -3*3600 <= age <= 4*3600
-        yield "fixtures", {"id": mid}, 180 if live else 3600
-        if near:
-            yield "fixtures/lineups", {"fixture": mid}, 600 if age < 1800 else 86400
+        yield "fixtures", {"id": mid}, 180 if live else RETENTION if historical else 3600
+        if near or historical:
+            yield "fixtures/lineups", {"fixture": mid}, 600 if age < 1800 else RETENTION if historical else 86400
         if age >= 0:
             for endpoint in ("fixtures/events", "fixtures/statistics", "fixtures/players"):
-                yield endpoint, {"fixture": mid}, 300 if live else 7200
+                yield endpoint, {"fixture": mid}, 300 if live else RETENTION if historical else 7200
         if age < 0:
             yield "injuries", {"fixture": mid}, 7200
-            if str(row["hk"]).isdecimal() and str(row["ak"]).isdecimal():
-                yield "fixtures/headtohead", {"h2h": f"{row['hk']}-{row['ak']}", "last": 5}, 86400
+        if str(row["hk"]).isdecimal() and str(row["ak"]).isdecimal():
+            yield "fixtures/headtohead", {"h2h": f"{row['hk']}-{row['ak']}", "last": 5}, 86400
         # Use the season verified by this fixture response rather than calendar inference.
         fixtures = read("fixtures", {"id": mid}) or []
         leagues = [f.get("league", {}) for f in fixtures if str(f.get("fixture", {}).get("id")) == mid]
@@ -189,7 +199,13 @@ def collect_locked(db, key, matches, transport):
                        (today, attempts, remaining, pause))
 
     successes = 0
-    work = sorted(candidates.items(), key=lambda x: (x[1][0], PRIORITY.index(x[1][1]), x[0]))[:6]
+    # Keep verified live score work ahead of enrichment; retain insertion order for ties.
+    ranked = sorted(candidates.items(), key=lambda x: (PRIORITY.index(x[1][1]), x[1][0]))
+    fixture_jobs = [job for job in ranked if job[1][1] == "fixtures"]
+    detail_jobs = [job for job in ranked if job[1][1] != "fixtures"]
+    work = fixture_jobs[:2] + detail_jobs[:4]
+    chosen = {key for key, _ in work}
+    work.extend([job for job in ranked if job[0] not in chosen][:6-len(work)])
     if balance is None:
         work.insert(0, ("", (0, "status", {})))
         balance = RESERVE+1
