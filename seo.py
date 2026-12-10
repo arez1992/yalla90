@@ -7,6 +7,8 @@ from html import escape
 from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
 
+import legal
+
 LANGUAGES = {
     "en": ("Football Predictions", "Football match predictions, analysis and recent results", "{home} vs {away}", "Match details"),
     "ar": ("توقعات كرة القدم", "توقعات وتحليل مباريات كرة القدم وأحدث النتائج", "{home} ضد {away}", "تفاصيل المباراة"),
@@ -22,7 +24,7 @@ LANGUAGES = {
 MATCH_ID = re.compile(r"[0-9]+(?:-[0-9]+){0,2}")
 TEMPLATE = Path(__file__).with_name("template.html").read_text(encoding="utf-8")
 TEMPLATE = re.sub(r"<!--SEO_HEAD_START-->.*?<!--SEO_HEAD_END-->", "<!--SEO-->", TEMPLATE, flags=re.S)
-SLOTS = re.compile(r"<!--SEO-->|<!--CRAWL-->|/\*__I18N__\*/|/\*__DATA__\*/null")
+SLOTS = re.compile(r"<!--SEO-->|<!--CRAWL-->|<!--LEGAL_LINKS-->|/\*__LEGAL__\*/null|/\*__I18N__\*/|/\*__DATA__\*/null")
 TRANSLATIONS = Path(__file__).with_name("i18n.js").read_text(encoding="utf-8").replace("</", "<\\/")
 XHTML = "http://www.w3.org/1999/xhtml"
 
@@ -36,8 +38,9 @@ def path(language, match_id=None):
     return f"{prefix}/match/{match_id}" if match_id else prefix or "/"
 
 
-def alternates(match_id=None):
-    return [(k, path(k, match_id)) for k in LANGUAGES] + [("x-default", path("en", match_id))]
+def alternates(match_id=None, legal_page=None):
+    urls = {k: legal.url(k, legal_page) if legal_page else path(k, match_id) for k in LANGUAGES}
+    return [*urls.items(), ("x-default", urls["en"])]
 
 
 @lru_cache(maxsize=4)
@@ -81,9 +84,12 @@ def match_names(data, match, language):
     return home, away, LANGUAGES[language][2].format(home=home, away=away)
 
 
-def metadata(origin, language, data, match_id, match, verification):
+def metadata(origin, language, data, match_id, match, verification, legal_page=None):
     label, description, _, detail = LANGUAGES[language]
-    url = origin + path(language, match_id)
+    if legal_page:
+        document = legal.COPY[language]["pages"][legal_page]
+        label, description = document["title"], document["paragraphs"][0]
+    url = origin + (legal.url(language, legal_page) if legal_page else path(language, match_id))
     tag = language_tag(language)
     title = label
     site = {"@type": "WebSite", "@id": origin + "/#website", "name": "YALLA90", "url": origin + "/",
@@ -107,7 +113,7 @@ def metadata(origin, language, data, match_id, match, verification):
         f'<link rel="canonical" href="{escape(url)}">',
     ]
     elements.extend(f'<link rel="alternate" hreflang="{code}" href="{escape(origin + alternate)}">'
-                    for code, alternate in alternates(match_id))
+                    for code, alternate in alternates(match_id, legal_page))
     og = {"type": "website", "site_name": "YALLA90", "title": title, "description": description,
           "url": url, "image": origin + "/og-image.png", "image:width": "1200", "image:height": "630",
           "image:alt": "YALLA90"}
@@ -136,6 +142,48 @@ def crawl_content(data, language, matches, match_id):
     return f'<section class="grp"><h1 class="gh">{escape(label)}</h1><ul>{links}</ul></section>'
 
 
+def legal_links(language):
+    return " · ".join(
+        f'<a href="{legal.url(language, key)}">{escape(document["title"])}</a>'
+        for key, document in legal.COPY[language]["pages"].items()
+    )
+
+
+def render_legal(origin, language, key):
+    copy = legal.COPY[language]
+    document = copy["pages"][key]
+    title = escape(document["title"])
+    paragraphs = "".join(f"<p>{escape(p)}</p>" for p in document["paragraphs"])
+    home = path(language)
+    support = (f'<p><a href="{home}#support">{title}</a></p>' if key == "contact" else "")
+    direction = "rtl" if language in {"ar", "ku", "fa"} else "ltr"
+    # Use the site's font declarations, theme variables and responsive wrapper.
+    design = TEMPLATE[TEMPLATE.index('<link rel="preconnect"'):TEMPLATE.index("</head>")]
+    return f"""<!doctype html>
+<html lang="{language_tag(language)}" dir="{direction}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{metadata(origin, language, None, None, None, "", legal_page=key)}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{design}
+<style>
+main.w, footer.w {{max-width:820px; padding-block:18px}}
+article {{background:var(--sf); border:1px solid var(--line); border-radius:var(--r); padding:clamp(16px,4vw,32px)}}
+h1 {{line-height:1.2; margin-block-start:0}}
+a {{color:var(--acc)}}
+footer {{color:var(--mute); font-size:14px}}
+</style>
+</head>
+<body>
+<main class="w">
+<p><a href="{home}">{escape(copy["back"])}</a></p>
+<article><h1>{title}</h1><small>{escape(copy["version"])} {legal.VERSION}</small>{paragraphs}{support}</article>
+</main>
+<footer class="w">{legal_links(language)}</footer>
+</body>
+</html>"""
+
+
 def render(origin, language, data, match_id=None, verification=""):
     matches = fixtures(data)
     match = matches.get(match_id)
@@ -150,6 +198,13 @@ def render(origin, language, data, match_id=None, verification=""):
         "<!--CRAWL-->": crawl_content(data, language, matches, match_id),
         "/*__I18N__*/": TRANSLATIONS,
         "/*__DATA__*/null": script_json(data),
+        "<!--LEGAL_LINKS-->": legal_links(language),
+        "/*__LEGAL__*/null": script_json({
+            "version": legal.VERSION,
+            **legal.COPY[language]["ui"],
+            "links": {key: [legal.url(language, key), doc["title"]]
+                      for key, doc in legal.COPY[language]["pages"].items()},
+        }),
     }
     return SLOTS.sub(lambda hit: values[hit[0]], template)
 
@@ -158,11 +213,12 @@ def render(origin, language, data, match_id=None, verification=""):
 def sitemap(origin, raw):
     data = json.loads(raw) if raw else None
     root = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9", attrib={"xmlns:xhtml": XHTML})
-    for match_id in (None, *fixtures(data)):
-        links = alternates(match_id)
-        for language in LANGUAGES:
+    groups = [alternates(match_id) for match_id in (None, *fixtures(data))]
+    groups.extend(alternates(legal_page=key) for key in legal.PAGES)
+    for links in groups:
+        for _, url in links[:-1]:
             entry = SubElement(root, "url")
-            SubElement(entry, "loc").text = origin + path(language, match_id)
+            SubElement(entry, "loc").text = origin + url
             for code, alternate in links:
                 SubElement(entry, "xhtml:link", rel="alternate", hreflang=code, href=origin + alternate)
     return tostring(root, encoding="utf-8", xml_declaration=True)

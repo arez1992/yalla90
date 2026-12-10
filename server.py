@@ -16,6 +16,7 @@ from pathlib import Path
 
 import config
 import seo
+import legal
 import geo
 
 HERE_ = os.path.dirname(os.path.abspath(__file__))
@@ -75,6 +76,13 @@ def init_db():
           id INTEGER PRIMARY KEY, chat_id TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat_id, id);
         """)
+        # Serialize additive migrations so concurrent startups cannot add the same column.
+        c.execute("BEGIN IMMEDIATE")
+        for table in ("users", "payments"):
+            columns = {row["name"] for row in c.execute(f"PRAGMA table_info({table})")}
+            for column in ("consent_at", "consent_version", "consent_language"):
+                if column not in columns:
+                    c.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
         if ADMIN_EMAIL:
             c.execute("UPDATE users SET is_admin=1 WHERE email=?", (ADMIN_EMAIL,))
 
@@ -496,6 +504,9 @@ async def register(request: Request):
     if limited("reg:" + request.client.host, 5, 3600):
         raise HTTPException(429, "too many attempts")
     b = await request.json()
+    language = legal.validate_consent(b)
+    if language is None:
+        raise HTTPException(400, "consent_required")
     email, pw = str(b.get("email", "")).strip().lower(), str(b.get("password", ""))
     if not EMAIL.match(email) or len(email) > 200:
         raise HTTPException(400, "invalid email")
@@ -503,9 +514,13 @@ async def register(request: Request):
         raise HTTPException(400, "password must be at least 8 characters")
     try:
         with closing(db()) as c, c:
-            cur = c.execute("INSERT INTO users(email,pw,created,is_admin,country) VALUES(?,?,?,?,?)",
-                            (email, hash_pw(pw), iso(now_utc()), int(bool(ADMIN_EMAIL) and email == ADMIN_EMAIL),
-                             client_country(request)))
+            t = iso(now_utc())
+            cur = c.execute(
+                "INSERT INTO users(email,pw,created,is_admin,country,consent_at,consent_version,consent_language) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                (email, hash_pw(pw), t, int(bool(ADMIN_EMAIL) and email == ADMIN_EMAIL),
+                 client_country(request), t, legal.VERSION, language),
+            )
             uid = cur.lastrowid
             u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     except sqlite3.IntegrityError:
@@ -544,9 +559,12 @@ def premium(authorization: str = Header(None)):
 @app.post("/api/pay")
 async def pay(request: Request, authorization: str = Header(None)):
     u = user_from(authorization)
+    b = await request.json()
+    language = legal.validate_consent(b)
+    if language is None:
+        raise HTTPException(400, "consent_required")
     if not setting("np_api_key"):
         raise HTTPException(503, "payments not configured")
-    b = await request.json()
     plan = plans().get(b.get("plan"))
     if not plan:
         raise HTTPException(400, "unknown plan")
@@ -557,8 +575,12 @@ async def pay(request: Request, authorization: str = Header(None)):
     order_id = f"{u['id']}-{b['plan']}-{secrets.token_hex(6)}"
     t = iso(now_utc())
     with closing(db()) as c, c:
-        c.execute("INSERT INTO payments(order_id,user_id,plan,amount,status,created,updated) VALUES(?,?,?,?,?,?,?)",
-                  (order_id, u["id"], b["plan"], plan["price"], "created", t, t))
+        c.execute(
+            "INSERT INTO payments(order_id,user_id,plan,amount,status,created,updated,"
+            "consent_at,consent_version,consent_language) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (order_id, u["id"], b["plan"], plan["price"], "created", t, t,
+             t, legal.VERSION, language),
+        )
     try:
         inv = np_create_invoice(order_id, plan["price"], f"Premium {b['plan']} ({plan['days']} days)")
     except urllib.error.HTTPError as e:
@@ -1181,6 +1203,20 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
         raise HTTPException(404)
     count_visit(request)
     return Response(page, media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/legal/{page}")
+@app.get("/lang/{language}/legal/{page}")
+def legal_page(request: Request, page: str, language: str = "en"):
+    if language == "ckb":
+        language = "ku"
+    if language not in legal.COPY or page not in legal.PAGES:
+        raise HTTPException(404)
+    canonical = legal.url(language, page)
+    if request.url.path != canonical:
+        return RedirectResponse(canonical, status_code=308)
+    return Response(seo.render_legal(PUBLIC_URL, language, page), media_type="text/html",
+                    headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/favicon.svg")

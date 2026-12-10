@@ -292,6 +292,8 @@ aside{display:grid;gap:14px;position:sticky;top:150px}
 .how div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:13px;color:var(--mute)}
 .how b{width:28px;height:28px;border-radius:8px;background:var(--accbg);color:var(--acc);display:grid;place-items:center;font-weight:800}
 .how strong{display:block;margin-bottom:2px;color:var(--ink);font-size:14px}
+footer a{color:inherit}
+.legalLinks{margin-block-start:8px;line-height:1.85}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:12px;padding:18px 0 28px}
 </style>
 <aside>
@@ -318,11 +320,16 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:12px;padding
   </section>
 </aside>
 </div>
-<footer><div class="w" id="foot"></div></footer>
+<footer><div class="w"><div id="foot"></div><nav class="legalLinks"><!--LEGAL_LINKS--></nav></div></footer>
 
 <style>
 .ov{position:fixed;inset:0;z-index:50;background:#0009;display:grid;place-items:center;padding:16px;overflow-y:auto}
 .ov[hidden]{display:none}
+.consent{display:flex;align-items:start;gap:8px;margin:12px 0;color:var(--ink);font-size:13px}
+.consent input{flex:none;margin-block-start:.25em;accent-color:var(--acc)}
+.consent a,.refundNotice a{color:var(--acc)}
+.consentError:empty{display:none}
+.refundNotice{color:var(--mute);font-size:13px}
 .md{width:min(460px,100%);background:var(--sf);border-radius:20px;padding:22px 20px 20px;position:relative;box-shadow:0 20px 60px #0006;max-height:calc(100dvh - 32px);overflow-y:auto}
 .md h2{margin:0 36px 6px 0;font-size:22px;line-height:1.2}
 html[dir=rtl] .md h2{margin:0 0 6px 36px}
@@ -392,6 +399,7 @@ html[dir=rtl] .md h2{margin:0 0 6px 36px}
 <script>
 {
 const D=/*__DATA__*/null;
+const policies=/*__LEGAL__*/null;
 const I=window.I18N,ORDER=window.I18N_ORDER||Object.keys(I);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -627,6 +635,24 @@ function renderAcc(){
 // ---- premium window
 function openModal(m){mode=m||'plans';$('ov').hidden=false;renderModal();setTimeout(()=>($('em')||$('mdX')).focus(),0)}
 function closeModal(){$('ov').hidden=true}
+function policyLink(key){
+  const [url,title]=policies.links[key];
+  return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(title)}</a>`;
+}
+function consentControl(kind){
+  if(!policies)return '';
+  const text=esc(policies[kind]).replace(/\{(terms|privacy|refunds)\}/g,(_,key)=>policyLink(key));
+  return `<label class="consent"><input id="policyAccept" type="checkbox" required aria-describedby="policyError"><span>${text}</span></label>
+    <p class="msg consentError" id="policyError" aria-live="polite"></p>`;
+}
+function acceptedPolicy(kind){
+  if(!policies)return null;
+  const box=$('policyAccept');
+  if(box?.checked)return {accepted:true,version:policies.version,language:lang==='ckb'?'ku':lang};
+  $('policyError').textContent=policies[kind+'_error'];
+  box?.focus();
+  return null;
+}
 function renderModal(msg,okMsg){
   const P=(API&&API.plans)||D.plans||{};
   const auth=mode==='login'||mode==='signup',acct=mode==='account'&&ME;
@@ -641,7 +667,7 @@ function renderModal(msg,okMsg){
   }else if(ME&&!auth)h+=`<div class="acct"><span>${esc(ME.email)}</span><button type="button" id="out">${esc(L.logout)}</button></div>`;
   if(auth){
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${mode==='signup'?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
-      <button class="go" type="submit">${esc(mode==='login'?L.login:L.signup)}</button></form><button class="sw" type="button" id="swap">${esc(mode==='login'?L.toSignup:L.toLogin)}</button>`;
+      ${mode==='signup'?consentControl('register'):''}<button class="go" type="submit">${esc(mode==='login'?L.login:L.signup)}</button></form><button class="sw" type="button" id="swap">${esc(mode==='login'?L.toSignup:L.toLogin)}</button>`;
     if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
     $('mdB').innerHTML=h;return;
   }
@@ -652,29 +678,49 @@ function renderModal(msg,okMsg){
   else if(!ME){
     const su=mode!=='plans-login';
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${su?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
-      <button class="go" type="submit">${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
+      ${su?consentControl('register'):''}<button class="go" type="submit">${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
   }else{
-    h+=`<button class="go" type="button" id="payB" ${API.payments?'':'disabled'}>${esc(L.pay)}</button>`;
+    h+=`${policies?`<p class="refundNotice">${esc(policies.notice)} ${policyLink('refunds')}</p>`:''}
+      ${consentControl('purchase')}<button class="go" type="button" id="payB" ${API.payments?'':'disabled'}>${esc(L.pay)}</button>`;
   }
   if(msg)h+=`<p class="msg ${okMsg?'ok':''}">${esc(msg)}</p>`;
   h+=`<p class="fine">${esc(L.payNote)}</p>`;
   $('mdB').innerHTML=h;
 }
-$('mdB').addEventListener('change',e=>{if(e.target.name==='plan')plan=e.target.value});
+$('mdB').addEventListener('change',e=>{
+  if(e.target.name==='plan'){
+    plan=e.target.value;
+    if($('payB')&&$('policyAccept'))$('policyAccept').checked=false;
+  }
+  if(e.target.id==='policyAccept')$('policyError').textContent='';
+});
 $('mdB').addEventListener('click',async e=>{
   if(e.target.id==='swap'){mode=mode==='login'?'signup':mode==='signup'?'login':(mode==='plans-login'?'plans':'plans-login');renderModal();return}
   if(e.target.id==='out'){tok=null;ME=null;try{localStorage.removeItem('kp_tok')}catch(_){}location.reload();return}
-  if(e.target.id==='payB'){e.target.disabled=true;try{const r=await api('/api/pay',{method:'POST',body:JSON.stringify({plan})});if(r.invoice_url)location.href=r.invoice_url;else throw 0}catch(err){const m=/below minimum ([\d.]+)/.exec(err?.message||'');renderModal(m?L.err+' (USDT min $'+m[1]+')':L.err)}}
+  if(e.target.id==='payB'){
+    const consent=acceptedPolicy('purchase');if(policies&&!consent)return;
+    e.target.disabled=true;
+    try{
+      const r=await api('/api/pay',{method:'POST',body:JSON.stringify({plan,consent})});
+      if(r.invoice_url)location.href=r.invoice_url;else throw 0;
+    }catch(err){
+      const min=/below minimum ([\d.]+)/.exec(err?.message||'');
+      renderModal(err?.message==='consent_required'?(policies?.purchase_error||L.err):min?L.err+' ('+(policies?.minimum||'USDT')+' '+money(+min[1])+')':L.err);
+    }
+  }
 });
 $('mdB').addEventListener('submit',async e=>{
   e.preventDefault();const em=$('em').value.trim(),pw=$('pw').value;
-  if(pw.length<8&&mode!=='login'&&mode!=='plans-login'){renderModal(L.errPw);return}
-  try{const r=await api(mode==='login'||mode==='plans-login'?'/api/login':'/api/register',{method:'POST',body:JSON.stringify({email:em,password:pw})});
+  const signup=mode!=='login'&&mode!=='plans-login';
+  const consent=signup?acceptedPolicy('register'):null;
+  if(signup&&policies&&!consent)return;
+  if(pw.length<8&&signup){renderModal(L.errPw);return}
+  try{const r=await api(signup?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(signup?{email:em,password:pw,consent}:{email:em,password:pw})});
     tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}
     if(ME.premium){await loadPremium();closeModal();renderAll()}
     else if(mode==='login'||mode==='signup'){closeModal();renderAll()}
     else{mode='plans';renderStatic();renderModal()}
-  }catch(err){renderModal(err.status===401?L.errLogin:err.status===409?L.errExists:L.err)}
+  }catch(err){renderModal(err.message==='consent_required'?(policies?.register_error||L.err):err.status===401?L.errLogin:err.status===409?L.errExists:L.err)}
 });
 $('mdX').addEventListener('click',closeModal);
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
@@ -789,7 +835,7 @@ $('supF').addEventListener('submit',async e=>{
 });
 const _ra=renderAll;renderAll=function(){_ra();supStatic();if(!$('supW').hidden){supBody();supForm();chLastId=0;chPoll()}};
 supStatic();
-boot().then(()=>{chPoll();livePoll()});
+boot().then(()=>{if(location.hash==='#support')openSup();else chPoll();livePoll()});
 }
 </script>
 </body>

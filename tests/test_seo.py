@@ -13,6 +13,7 @@ from xml.etree import ElementTree
 
 from fastapi.testclient import TestClient
 
+import legal
 import seo
 import server
 
@@ -90,10 +91,30 @@ class IntegrationTests(unittest.TestCase):
                         self.assertTrue(page.select("a", href=seo.path(language, self.match_id)))
                     self.assertNotIn(MARKER, response.text)
 
+    def test_legal_pages_and_localized_footer(self):
+        for language in seo.LANGUAGES:
+            home = Page(self.client.get(seo.path(language)).text)
+            for key in legal.PAGES:
+                with self.subTest(language=language, page=key):
+                    url = legal.url(language, key)
+                    self.assertTrue(home.select("a", href=url))
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 200)
+                    page = Page(response.text)
+                    self.assertEqual(page.select("html")[0]["lang"], seo.language_tag(language))
+                    self.assertEqual(page.select("html")[0]["dir"], "rtl" if language in {"fa", "ar", "ku"} else "ltr")
+                    self.assertEqual(page.select("link", rel="canonical")[0]["href"], ORIGIN + url)
+                    self.assertEqual([(a["hreflang"], a["href"]) for a in page.select("link", rel="alternate")],
+                                     [(k, ORIGIN + p) for k, p in seo.alternates(legal_page=key)])
+                    self.assertNotIn(MARKER, response.text)
+        self.assertEqual(self.client.get("/legal/unknown").status_code, 404)
+        self.assertEqual(self.client.get("/lang/ckb/legal/terms", follow_redirects=False).headers["location"],
+                         "/lang/ku/legal/terms")
+
     def test_sitemap_and_site_endpoints(self):
         xml = ElementTree.fromstring(self.client.get("/sitemap.xml").content)
         locations = {node[0].text: node for node in xml}
-        self.assertEqual(len(locations), 10 * (1 + len(seo.fixtures(self.data))))
+        self.assertEqual(len(locations), 10 * (1 + len(seo.fixtures(self.data)) + len(legal.PAGES)))
         for url, node in locations.items():
             self.assertEqual(len(node), 12)
             self.assertIn(url, [link.get("href") for link in node])
@@ -136,9 +157,16 @@ class IntegrationTests(unittest.TestCase):
     def test_public_prediction_boundary_and_simulated_payment(self):
         self.assertEqual(self.client.get("/api/premium").status_code, 401)
         creds = {"email": "member@example.test", "password": "test-password-only"}
-        reg = self.client.post("/api/register", json=creds)
+        consent = {"accepted": True, "version": legal.VERSION, "language": "ku"}
+        for invalid in ({}, {"consent": {**consent, "accepted": 1}},
+                        {"consent": {**consent, "version": "old"}},
+                        {"consent": {**consent, "language": "xx"}}):
+            refused = self.client.post("/api/register", json={**creds, **invalid})
+            self.assertEqual((refused.status_code, refused.json()["detail"]), (400, "consent_required"))
+        server._attempts.clear()
+        reg = self.client.post("/api/register", json={**creds, "consent": consent})
         self.assertEqual(reg.status_code, 200)
-        self.assertEqual(self.client.post("/api/register", json=creds).status_code, 409)
+        self.assertEqual(self.client.post("/api/register", json={**creds, "consent": consent}).status_code, 409)
         self.assertEqual(self.client.post("/api/login", json={**creds, "password": "bad"}).status_code, 401)
         login = self.client.post("/api/login", json=creds)
         self.assertEqual(login.status_code, 200)
@@ -150,9 +178,20 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn("week", self.client.get("/api/plans").json()["plans"])
         mock_invoice = {"id": "test-invoice", "invoice_url": "https://payments.example.test/invoice"}
         with patch.object(server, "np_min_usd", return_value=0), patch.object(server, "np_create_invoice", return_value=mock_invoice) as invoice:
-            payment = self.client.post("/api/pay", json={"plan": "week"}, headers=auth)
+            with patch.object(server, "np_min_usd") as minimum:
+                rejected = self.client.post("/api/pay", json={"plan": "week"}, headers=auth)
+                self.assertEqual((rejected.status_code, rejected.json()["detail"]), (400, "consent_required"))
+                minimum.assert_not_called()
+                invoice.assert_not_called()
+            payment = self.client.post("/api/pay", json={"plan": "week", "consent": consent}, headers=auth)
             self.assertEqual(payment.status_code, 200)
             invoice.assert_called_once()
+        with server.closing(server.db()) as conn:
+            for table in ("users", "payments"):
+                rows = conn.execute(f"SELECT consent_at,consent_version,consent_language FROM {table}").fetchall()
+                self.assertEqual(len(rows), 1)
+                self.assertRegex(rows[0]["consent_at"], r"^\d{4}-\d{2}-\d{2}T.*Z$")
+                self.assertEqual(tuple(rows[0])[1:], (legal.VERSION, "ckb"))
         payload = {"order_id": payment.json()["order_id"], "payment_status": "finished",
                    "price_currency": "usd", "price_amount": invoice.call_args.args[1], "payment_id": "test-payment"}
         self.assertEqual(self.client.post("/api/ipn", json=payload).status_code, 400)
