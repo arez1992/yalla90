@@ -6,11 +6,12 @@ from datetime import date, timedelta
 import hashlib
 import json
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, process_time
+import resource
 import tracemalloc
 
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import minimize, minimize_scalar
 from scipy.special import gammaln, softmax
 
 import baseline as ref
@@ -165,12 +166,40 @@ def logistic_fit(x, y):
     return result.x.reshape(x.shape[-1],3)
 
 
+def calibrate_grid(grid, goals):
+    """Fit one joint-grid temperature on the earlier chronological calibration set."""
+    labels = np.where(goals[:, 0] > goals[:, 1], 0, np.where(goals[:, 0] == goals[:, 1], 1, 2))
+
+    def loss(power):
+        p = markets(normalize(grid ** power))[:, :3]
+        return -np.log(p[np.arange(len(p)), labels]).mean()
+
+    fit = minimize_scalar(loss, bounds=(.8, 1.2), method="bounded")
+    if not fit.success:
+        raise ValueError(fit.message)
+    return float(fit.x)
+
+
+def calibration_fold(days, start, train, test, x, goals, lam, rho):
+    calibration_start = start - timedelta(days=182)
+    early = train & (days < (calibration_start - timedelta(days=4)).isoformat())
+    cal = train & (days >= calibration_start.isoformat())
+    pre, rest = scaled(x[early].reshape(-1, len(GROUPS)), x[cal | test].reshape(-1, len(GROUPS)))
+    beta = poisson_fit(pre, goals[early].ravel(), lam[early].ravel())
+    adjusted = lam[cal | test] * np.exp(np.clip(rest @ beta, -.4, .4)).reshape(-1, 2)
+    joint = grids(adjusted, rho[cal | test])
+    n_cal = int(cal.sum())
+    power = calibrate_grid(joint[:n_cal], goals[cal])
+    return markets(normalize(joint[n_cal:] ** power)), power
+
+
 def evaluate(records):
     days, league, season, home_count, away_count, goals, x, lam, rho, avg, baseline_p = (
         np.array(c) for c in zip(*records))
     support=np.minimum(home_count,away_count)
     outputs=defaultdict(list)
     selected=[]
+    calibration_powers={}
     for yr in range(2019,2024):
         for month in (1,7):
             start=date(yr,month,1)
@@ -194,6 +223,9 @@ def evaluate(records):
                 if name=="challenger":
                     last_index=int(np.flatnonzero(test)[0])
                     last_params=(last_index,b[:2,keep].copy(),beta.copy())
+            calibrated, power = calibration_fold(days, start, train, test, x, goals, lam, rho)
+            outputs["calibrated_challenger"].append(calibrated)
+            calibration_powers[start.isoformat()] = power
             elo=x[test,0,0]
             elo_rates=np.column_stack((avg[test]*np.exp(.15+.25*elo),avg[test]*np.exp(-.25*elo)))
             outputs["elo"].append(markets(grids(elo_rates,rho[test])))
@@ -237,7 +269,7 @@ def evaluate(records):
                 "thin":int(sum((support[index]>0)&(support[index]<5))),
                 "neutral_or_unknown_venue":"excluded as a separate feature: no verified flag"},
             "local_mean_ms_per_fixture":ms,"local_python_allocation_peak_bytes":peak,
-            "provider_requests":0}
+            "provider_requests":0, "calibration_powers": calibration_powers}
 
 
 def main():
@@ -249,15 +281,21 @@ def main():
         assert hashlib.sha256((ref.ROOT/name).read_bytes()).hexdigest()==expected
     assert ref.manifest(args.source,"domestic")==json.loads(Path(__file__).with_name("domestic-manifest.json").read_text())
     t=perf_counter()
+    cpu_start=process_time()
     with ProcessPoolExecutor(max_workers=2) as pool:
         replay=list(pool.map(build_league,[(args.source,l,c) for l,c in ref.DOMESTIC.items()]))
     rows=sorted(row for items in replay for row in items)
     replay_seconds=perf_counter()-t
+    children=resource.getrusage(resource.RUSAGE_CHILDREN)
+    replay_cpu=children.ru_utime+children.ru_stime+process_time()-cpu_start
     t=perf_counter()
+    evaluation_start=process_time()
     result=evaluate(rows)
     result.update(replay_wall_seconds=replay_seconds, evaluation_wall_seconds=perf_counter()-t,
-                  retrospective_inputs_hash=ref.integrity.digest(rows))
-    args.output.write_text(json.dumps(result,indent=2,ensure_ascii=False)+"\n")
+                  replay_cpu_seconds=replay_cpu, evaluation_cpu_seconds=process_time()-evaluation_start,
+                  process_peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                  worker_peak_rss_kib=children.ru_maxrss, retrospective_inputs_hash=ref.integrity.digest(rows))
+    args.output.write_text(json.dumps(result,separators=(",",":"),ensure_ascii=False)+"\n")
 
 
 if __name__=="__main__":
