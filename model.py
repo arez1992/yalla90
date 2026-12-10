@@ -1,6 +1,8 @@
 """Poisson (Maher) model with time decay, plus match stats computed from the same history (no extra API calls)."""
 import datetime as dt, math
 
+from forecast_integrity import eligible_result, eligible_xg, parse_time
+
 XI = 0.0019          # time decay per day (half-life ≈ 1 year)
 PRIOR = 3.0          # shrinkage toward an average team
 MAX_GOALS = 10
@@ -13,8 +15,11 @@ def _days(a, b):
     return (dt.datetime.fromisoformat(a.replace("Z", "+00:00")) - dt.datetime.fromisoformat(b.replace("Z", "+00:00"))).days
 
 
-def fit(matches, as_of):
-    played = [m for m in matches if m["hg"] is not None and m["kickoff"] < as_of]
+def fit(matches, as_of, *, historical=True):
+    cutoff = parse_time(as_of)
+    if cutoff is None:
+        raise ValueError("Invalid fit cutoff")
+    played = [m for m in matches if eligible_result(m, cutoff, historical=historical)]
     if len(played) < 30:
         return None
     teams = sorted({m["hk"] for m in played} | {m["ak"] for m in played})
@@ -22,12 +27,18 @@ def fit(matches, as_of):
     n = len(teams)
     def eff(g, x):  # blend real goals with xG when the match has it
         return g if x is None or not XG_WEIGHT else (1 - XG_WEIGHT) * g + XG_WEIGHT * x
-    rows = [(ix[m["hk"]], ix[m["ak"]], eff(m["hg"], m.get("hx")), eff(m["ag"], m.get("ax")),
-             math.exp(-XI * max(0, _days(as_of, m["kickoff"]))), m["hg"], m["ag"]) for m in played]
+    rows = []
+    for m in played:
+        use_xg = XG_WEIGHT and eligible_xg(m, cutoff)
+        rows.append((ix[m["hk"]], ix[m["ak"]], eff(m["hg"], m.get("hx") if use_xg else None),
+                     eff(m["ag"], m.get("ax") if use_xg else None),
+                     math.exp(-XI * max(0, _days(as_of, m["kickoff"]))), m["hg"], m["ag"]))
     tw = sum(r[4] for r in rows)
     rows7 = rows
     rows = [r[:5] for r in rows7]
     base = sum(r[4] * (r[2] + r[3]) for r in rows) / (2 * tw)
+    if not math.isfinite(base) or base <= 0:
+        return None
     att, dfn, H = [1.0] * n, [1.0] * n, 1.2
     for _ in range(ITER):
         num = [PRIOR * base] * n; den = [PRIOR * base] * n
@@ -103,7 +114,14 @@ def _tau(i, j, lh, la, rho):
 
 
 def _pois(k, lam):
-    return math.exp(-lam) * lam ** k / math.factorial(k)
+    try:
+        return math.exp(-lam) * lam ** k / math.factorial(k)
+    except OverflowError:
+        return math.nan
+
+
+class InvalidScoreGrid(ValueError):
+    """The baseline generated an invalid probability grid."""
 
 
 def predict(model, hk, ak, neutral=False, absent=(0, 0), effect=0.015):
@@ -115,6 +133,8 @@ def predict(model, hk, ak, neutral=False, absent=(0, 0), effect=0.015):
     eh, ea = effect * min(absent[0], 5), effect * min(absent[1], 5)
     lh *= (1 - eh) * (1 + ea / 2)
     la *= (1 - ea) * (1 + eh / 2)
+    if not all(math.isfinite(rate) and rate >= 0 for rate in (lh, la)):
+        raise InvalidScoreGrid("Invalid Poisson rate")
     ph = [_pois(i, lh) for i in range(MAX_GOALS + 1)]
     pa = [_pois(j, la) for j in range(MAX_GOALS + 1)]
     pH = pD = pA = o25 = btts = 0.0
@@ -123,6 +143,8 @@ def predict(model, hk, ak, neutral=False, absent=(0, 0), effect=0.015):
     tot = 0.0
     grid = [[ph[i] * pa[j] * (_tau(i, j, lh, la, rho) if rho else 1.0) for j in range(MAX_GOALS + 1)] for i in range(MAX_GOALS + 1)]
     tot = sum(map(sum, grid))
+    if not math.isfinite(tot) or tot <= 0 or any(not math.isfinite(p) or p < 0 for row in grid for p in row):
+        raise InvalidScoreGrid("Invalid Dixon–Coles cell or total")
     for i in range(MAX_GOALS + 1):
         for j in range(MAX_GOALS + 1):
             p = grid[i][j] / tot
@@ -133,6 +155,8 @@ def predict(model, hk, ak, neutral=False, absent=(0, 0), effect=0.015):
             if i and j: btts += p
     s = pH + pD + pA
     P = [[grid[i][j] / tot for j in range(MAX_GOALS + 1)] for i in range(MAX_GOALS + 1)]
+    if not math.isclose(sum(map(sum, P)), 1.0, rel_tol=0, abs_tol=1e-6):
+        raise InvalidScoreGrid("Normalized probability grid does not sum to one")
     cells = sorted(((P[i][j], i, j) for i in range(MAX_GOALS + 1) for j in range(MAX_GOALS + 1)), reverse=True)
     R = range(MAX_GOALS + 1)
     r3 = lambda x: round(x, 3)
@@ -141,6 +165,8 @@ def predict(model, hk, ak, neutral=False, absent=(0, 0), effect=0.015):
     hh, ha = lh * 0.44, la * 0.44
     hp = [[_pois(i, hh) * _pois(j, ha) for j in range(9)] for i in range(9)]
     hts = sum(map(sum, hp))
+    if not math.isfinite(hts) or hts <= 0:
+        raise InvalidScoreGrid("Invalid half-time probability grid")
     ht = {"pH": r3(sum(hp[i][j] for i in range(9) for j in range(9) if i > j) / hts),
           "pD": r3(sum(hp[i][i] for i in range(9)) / hts),
           "pA": r3(sum(hp[i][j] for i in range(9) for j in range(9) if i < j) / hts),
@@ -228,8 +254,9 @@ class Stats:
 
 
 # --------------------------------------------------------------- backtest
-def backtest(matches, leagues, days=180):
-    played = sorted([m for m in matches if m["hg"] is not None and leagues.get(m["league"], {}).get("kind") == "league"],
+def backtest(matches, leagues, days=180, *, as_of, historical=True):
+    played = sorted([m for m in matches if eligible_result(m, as_of, historical=historical)
+                     and leagues.get(m["league"], {}).get("kind") == "league"],
                     key=lambda m: m["kickoff"])
     if not played:
         return None
@@ -247,11 +274,14 @@ def backtest(matches, leagues, days=180):
             target = [m for m in lm if w0 <= m["kickoff"] < w1]
             if not target:
                 continue
-            model = fit(lm, w0)
+            model = fit(lm, w0, historical=historical)
             if not model:
                 continue
             for m in target:
-                p = predict(model, m["hk"], m["ak"])
+                try:
+                    p = predict(model, m["hk"], m["ak"])
+                except InvalidScoreGrid:
+                    continue
                 res = "H" if m["hg"] > m["ag"] else "D" if m["hg"] == m["ag"] else "A"
                 pick = max(("H", p["pH"]), ("D", p["pD"]), ("A", p["pA"]), key=lambda x: x[1])[0]
                 n += 1; hits += pick == res; home_wins += res == "H"
@@ -261,7 +291,8 @@ def backtest(matches, leagues, days=180):
                 brier += sum((p["p" + k] - (res == k)) ** 2 for k in "HDA")
                 ll -= math.log(max(p["p" + res], 1e-9))
                 recent.append({"home": m["home"], "away": m["away"], "hk": m["hk"], "ak": m["ak"], "kickoff": m["kickoff"],
-                               "hg": m["hg"], "ag": m["ag"], "pick": pick, "res": res, "p": p["p" + pick], "tip": p["tip"]})
+                               "hg": m["hg"], "ag": m["ag"], "pick": pick, "res": res, "p": p["p" + pick], "tip": p["tip"],
+                               "forecast_kind": "historical_simulation", "simulated_at": w0, "feature_cutoff_at": w0})
         week = nxt
     if not n:
         return None

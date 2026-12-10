@@ -8,6 +8,7 @@ from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 import legal
+from forecast_integrity import parse_time, result_ready
 
 LANGUAGES = {
     "en": ("Football Predictions", "Football match predictions, analysis and recent results", "{home} vs {away}", "Match details"),
@@ -49,6 +50,26 @@ def load_snapshot(filename, revision):
     parsed = json.loads(data)
     if not isinstance(parsed, dict) or not isinstance(parsed.get("matches"), list):
         raise ValueError("Invalid public snapshot")
+    cutoff = parse_time(parsed.get("generated"))
+    if cutoff:
+        changed = False
+        if (stamp := parse_time(parsed.get("last_result"))) and stamp > cutoff:
+            parsed["last_result"] = None
+            changed = True
+        backtest = parsed.get("backtest")
+        if backtest and (str(backtest.get("to") or "") > cutoff.date().isoformat()
+                         or any((ready := result_ready(row.get("kickoff"))) is None or ready > cutoff
+                                for row in backtest.get("recent", []))):
+            parsed["backtest"] = None
+            changed = True
+        past = parsed.get("past", [])
+        safe = [row for row in past if (ready := result_ready(row.get("result_kickoff", row.get("kickoff"))))
+                and ready <= cutoff]
+        if len(safe) != len(past):
+            parsed["past"] = safe
+            changed = True
+        if changed:
+            data = json.dumps(parsed, ensure_ascii=False).encode("utf-8")
     return parsed, data
 
 

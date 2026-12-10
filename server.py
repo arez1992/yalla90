@@ -18,6 +18,7 @@ from pathlib import Path
 import config
 import seo
 import legal
+import forecast_integrity as integrity
 import geo
 
 HERE_ = os.path.dirname(os.path.abspath(__file__))
@@ -267,7 +268,7 @@ def build_due():
         hours = float(setting("build_every_hours") or 6)
     except (OSError, ValueError):
         return True
-    code = max(os.path.getmtime(os.path.join(HERE, f)) for f in ("template.html", "i18n.js", "model.py", "predict.py"))
+    code = max(os.path.getmtime(os.path.join(HERE, f)) for f in ("template.html", "i18n.js", "model.py", "predict.py", "sources.py", "forecast_integrity.py"))
     return time.time() - built > hours * 3600 or code > built
 
 
@@ -359,7 +360,7 @@ def live_tick(now=None, fetch=None):
     kick, leagues = _public_kickoffs()
     live = sources.load_live()
     lo, hi = iso(now - dt.timedelta(hours=6)), iso(now + dt.timedelta(minutes=3))
-    active = [k for mid, k in kick.items() if lo <= k <= hi and not (live.get(mid) or {}).get("ft")]
+    active = [k for mid, k in kick.items() if lo <= k <= hi and not integrity.live_result(live.get(mid) or {}, now)]
     st = read_status().get("live", {})
     today = now.strftime("%Y-%m-%d")
     if st.get("day") != today:
@@ -369,7 +370,8 @@ def live_tick(now=None, fetch=None):
         _save_live_status(st)
         return {"active": 0}
     days = sorted({k[:10] for k in active})
-    if fetch is None:
+    fetch_was_live = fetch is None
+    if fetch_was_live:
         api = sources.ApiFootball(key)
         fetch = lambda d: sources.fetch_live(api, d, leagues)
     try:
@@ -378,19 +380,42 @@ def live_tick(now=None, fetch=None):
         st.update({"last_check": iso(now), "error": str(e)[:200]})
         _save_live_status(st)
         return {"error": str(e)}
-    live.update(fresh)
-    cutoff = iso(now - dt.timedelta(days=3))
-    live = {k: v for k, v in live.items() if (v.get("ko") or "") >= cutoff}
+    received_at = dt.datetime.now(dt.timezone.utc) if fetch_was_live else now
+    for mid, observation in fresh.items():
+        old = integrity.parse_time((live.get(mid) or {}).get("observed_at"))
+        observed = integrity.parse_time(observation.get("observed_at"))
+        if observed and observed <= received_at and (old is None or observed > old):
+            if observation.get("st") not in sources.DONE or integrity.live_result(observation, received_at):
+                live[mid] = observation
+    cutoff = received_at - dt.timedelta(days=3)
+    live = {k: v for k, v in live.items() if (integrity.parse_time(v.get("ko")) or dt.datetime.min.replace(tzinfo=dt.timezone.utc)) >= cutoff}
     sources.save_live(live)
-    # finished matches: attach the final score to the published prediction right away
-    if not _build_lock.locked():
-        arch, changed = predict.load_archive(), False
-        for mid, v in live.items():
-            if v.get("ft") and mid in arch and arch[mid].get("hg") is None:
-                arch[mid]["hg"], arch[mid]["ag"] = v["ft"]
-                changed = True
-        if changed:
-            predict.save_archive(arch)
+    # The same lock protects realtime score corrections and scheduled archive publication.
+    try:
+        with integrity.archive_lock(predict.ARCHIVE, blocking=False):
+            arch, changed, revisions, legacy = predict.load_archive(), False, [], {}
+            for mid, v in live.items():
+                result = integrity.live_result(v, received_at)
+                if not result or not all(v.get(k) for k in ("league", "hk", "ak")):
+                    continue
+                result.update(hk=v["hk"], ak=v["ak"])
+                key = integrity.fixture_key("api-football", mid, v["league"], v["hk"], v["ak"])
+                revisions.append((key, result))
+                entry = arch.get(mid)
+                if entry and entry.get("league") == v["league"]:
+                    before = dict(entry)
+                    if predict.apply_result(entry, result, received_at):
+                        legacy[mid] = before
+                        changed = True
+            if revisions:
+                with integrity.journal(predict.ARCHIVE) as conn:
+                    recorded_at = integrity.timestamp(received_at)
+                    integrity.preserve_legacy(conn, legacy, recorded_at)
+                    integrity.record_revisions(conn, revisions, recorded_at)
+            if changed:
+                predict.save_archive(arch)
+    except BlockingIOError:
+        pass  # The saved observation is available for reconciliation at the next build or tick.
     st.update({"last_check": iso(now), "last_fetch": iso(now), "active": len(active), "calls": st.get("calls", 0) + len(days), "error": None})
     _save_live_status(st)
     _live_cache["t"] = 0
@@ -672,10 +697,11 @@ def get_live():
     now = now_utc()
     recent = iso(now - dt.timedelta(hours=36))
     live = {k: {x: v.get(x) for x in ("st", "el", "hg", "ag", "ko")} for k, v in sources.load_live().items()
-            if (v.get("ko") or "") >= recent and v.get("st") not in ("NS", "TBD", None)}
-    keep = ("league", "kickoff", "hk", "ak", "free", "pH", "pD", "pA", "score", "o25", "btts", "xh", "xa", "tip", "hg", "ag")
+            if (v.get("ko") or "") >= recent and sources.display_live(v, now)}
+    keep = ("league", "kickoff", "hk", "ak", "free", "pH", "pD", "pA", "score", "o25", "btts", "xh", "xa", "tip", "hg", "ag",
+            "bf", "forecast_kind", "forecast_id", "issued_at", "simulated_at", "feature_cutoff_at", "pre_kickoff_verified")
     done = [dict({k: a.get(k) for k in keep}, id=mid) for mid, a in predict.load_archive().items()
-            if a.get("hg") is not None and a["kickoff"] >= recent]
+            if a["kickoff"] >= recent and predict.visible_result(a, now)]
     body = json.dumps({"t": iso(now), "live": live, "done": done}, ensure_ascii=False)
     _live_cache.update({"t": time.time(), "body": body})
     return Response(body, media_type="application/json")
