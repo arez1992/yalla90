@@ -10,6 +10,7 @@ Writes:
   private/premium.json              every prediction with full details (served to paying members by server.py)
 """
 import argparse, datetime as dt, json, os, sys
+import archive_policy
 import config, model, sources
 from teams import team_info
 
@@ -107,7 +108,7 @@ def build(data, now, source):
     by_id = {str(m["id"]): m for m in matches}
     for m in upcoming:
         mid = str(m["id"])
-        if mid in full and m["kickoff"] > now_s:          # only while the match has not started
+        if mid in full and mid not in archive and m["kickoff"] > now_s:          # only while the match has not started
             p = full[mid]
             archive[mid] = {"league": m["league"], "kickoff": m["kickoff"], "hk": m["hk"], "ak": m["ak"],
                             "home": m["home"], "away": m["away"], "free": mid in free,
@@ -116,13 +117,15 @@ def build(data, now, source):
     live = sources.load_live()
     for mid, a in archive.items():
         src = by_id.get(mid)
-        if src and src["hg"] is not None:
-            a["hg"], a["ag"] = src["hg"], src["ag"]
-        elif (live.get(mid) or {}).get("ft") and a.get("hg") is None:
-            a["hg"], a["ag"] = live[mid]["ft"]
+        if mid in data.get("archive_status", {}):
+            archive_policy.block(a)
+        elif mid in live:
+            archive_policy.settle_live(a, live[mid], now)
+        elif src:
+            archive_policy.settle(a, src["kickoff"], src["status"], (src["hg"], src["ag"]), now)
     cutoff = (now - dt.timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
     archive = {k: v for k, v in archive.items() if v["kickoff"] >= cutoff}
-    done = [dict(v, id=k) for k, v in archive.items() if v.get("hg") is not None]
+    done = [dict(v, id=k) for k, v in archive.items() if archive_policy.eligible(v, now)]
     past_days = sorted({v["kickoff"][:10] for v in done})[-7:]
     past = sorted([v for v in done if v["kickoff"][:10] in past_days], key=lambda v: v["kickoff"])
 

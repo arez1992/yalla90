@@ -110,7 +110,7 @@ def load_api_football(key, now):
     First run ~130 requests; afterwards ~34 per build (past seasons are cached forever)."""
     api = ApiFootball(key)
     leagues = resolve_leagues(api)
-    matches, teams = [], {}
+    matches, teams, archive_status = [], {}, {}
     for lid, meta in leagues.items():
         # two finished seasons (fetched once, cached forever) + the current one (refreshed every 6 hours)
         # results arrive every few minutes through the live feed, so the season list only needs a daily refresh
@@ -126,6 +126,7 @@ def load_api_football(key, now):
             for f in data.get("response", []):
                 m = _norm_fixture(f, lid, season)
                 if not m:
+                    archive_status[str(f["fixture"]["id"])] = f["fixture"]["status"]["short"]
                     continue
                 matches.append(m)
                 hl, al = m.pop("hlogo"), m.pop("alogo")
@@ -155,7 +156,7 @@ def load_api_football(key, now):
             print(f"  ! injuries {day}: {e}", file=sys.stderr)
     print(f"  API-Football: {api.calls} new requests, {api.remaining if api.remaining is not None else '?'} left today")
     return {"leagues": leagues, "matches": matches, "teams": teams, "injuries": injuries,
-            "api": {"calls": api.calls, "remaining": api.remaining, **getattr(api, "xg", {})}}
+            "archive_status": archive_status, "api": {"calls": api.calls, "remaining": api.remaining, **getattr(api, "xg", {})}}
 
 
 def load_live():

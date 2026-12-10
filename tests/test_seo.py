@@ -15,6 +15,9 @@ from xml.etree import ElementTree
 from fastapi.testclient import TestClient
 
 import legal
+import archive_policy
+import predict
+import sources
 import league_seo
 import seo
 import server
@@ -66,6 +69,9 @@ class IntegrationTests(unittest.TestCase):
         cls.addClassCleanup(cls.scratch.cleanup)
         directory = Path(cls.scratch.name)
         cls.data = json.loads(Path(server.DOCS, "data.json").read_text())
+        for row in cls.data["past"]:
+            # Explicit terminal evidence for the isolated regression fixture.
+            archive_policy.settle(row, row["kickoff"], "FT", (row["hg"], row["ag"]), server.now_utc())
         cls.public = directory / "data.json"
         cls.public.write_text(json.dumps(cls.data))
         private = directory / "premium.json"
@@ -317,6 +323,44 @@ class IntegrationTests(unittest.TestCase):
                 self.assertNotIn(MARKER, response.text)
             safe = self.client.get("/data.json").json()["matches"][0]
             self.assertEqual(set(safe), {"id", "league", "kickoff", "hk", "ak"})
+
+    def test_archive_public_paths_and_live_cache_invalidation(self):
+        directory = Path(self.scratch.name) / "settlement"
+        directory.mkdir()
+        source = directory / "data.json"
+        live = directory / "live.json"
+        now = server.now_utc()
+        kickoff = server.iso(now - server.dt.timedelta(hours=3))
+        base = self.data["past"][0]
+        valid = {**base, "id": "99101", "kickoff": kickoff, "hg": 1, "ag": 0, "free": False}
+        archive_policy.settle(valid, kickoff, "FT", [1, 0], now)
+        missing = {k: v for k, v in valid.items() if k != "settlement"}
+        missing.update(id="99102", tip={"k": MARKER})
+        contested = {**valid, "id": "99103", "tip": {"k": MARKER}}
+        source.write_text(json.dumps({**self.data, "past": [valid, missing, contested]}))
+        live.write_text(json.dumps({"99103": {"ko": kickoff, "st": "PST", "ft": [1, 0]}}))
+        archive = {row["id"]: row for row in (valid, missing, contested)}
+        with patch.object(server, "PUBLIC_INDEX", str(directory / "index.html")), \
+             patch.object(sources, "LIVE_FILE", str(live)), \
+             patch.object(predict, "load_archive", return_value=archive):
+            for route in ("/data.json", "/api/live"):
+                response = self.client.get(route)
+                self.assertEqual(response.headers["cache-control"], "no-store")
+                body = response.json()
+                self.assertEqual([r["id"] for r in body.get("past", body.get("done"))], ["99101"])
+            for route in ("/", "/lang/ar", "/match/99101", "/lang/ar/match/99101", "/sitemap.xml",
+                          league_seo.path("en", valid["league"])):
+                response = self.client.get(route)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn(MARKER, response.text)
+                self.assertNotIn("99103", response.text)
+            self.assertEqual(self.client.get("/match/99103").status_code, 404)
+            new_live = directory / "new-live.json"
+            new_live.write_text(json.dumps({"99101": {"ko": kickoff, "st": "ABD", "ft": [1, 0]},
+                                           "99103": {"ko": kickoff, "st": "PST"}}))
+            new_live.replace(live)
+            self.assertNotIn("99101", [r["id"] for r in self.client.get("/api/live").json()["done"]])
+            self.assertNotIn("99101", self.client.get("/sitemap.xml").text)
 
     def test_readiness_rejects_missing_database_without_creating_it(self):
         missing = Path(self.scratch.name) / "missing.db"

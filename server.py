@@ -16,6 +16,7 @@ from contextlib import closing
 from pathlib import Path
 
 import config
+import archive_policy
 import seo
 import league_seo
 import legal
@@ -329,9 +330,6 @@ def daily_backup():
 
 
 # --------------------------------------------------------------- live scores
-_live_cache = {"t": 0, "body": None}
-
-
 def _public_kickoffs():
     """Kick-off times of every match on the site (upcoming list + prediction archive)."""
     out = {}
@@ -384,17 +382,20 @@ def live_tick(now=None, fetch=None):
     live = {k: v for k, v in live.items() if (v.get("ko") or "") >= cutoff}
     sources.save_live(live)
     # finished matches: attach the final score to the published prediction right away
-    if not _build_lock.locked():
-        arch, changed = predict.load_archive(), False
-        for mid, v in live.items():
-            if v.get("ft") and mid in arch and arch[mid].get("hg") is None:
-                arch[mid]["hg"], arch[mid]["ag"] = v["ft"]
-                changed = True
-        if changed:
-            predict.save_archive(arch)
+    if _build_lock.acquire(blocking=False):
+        try:
+            arch, changed = predict.load_archive(), False
+            for mid, v in fresh.items():
+                if mid in arch:
+                    previous = arch[mid].copy()
+                    archive_policy.settle_live(arch[mid], v, now)
+                    changed |= previous != arch[mid]
+            if changed:
+                predict.save_archive(arch)
+        finally:
+            _build_lock.release()
     st.update({"last_check": iso(now), "last_fetch": iso(now), "active": len(active), "calls": st.get("calls", 0) + len(days), "error": None})
     _save_live_status(st)
-    _live_cache["t"] = 0
     return {"active": len(active), "days": days, "updated": len(fresh)}
 
 
@@ -667,19 +668,17 @@ async def ipn(request: Request):
 @app.get("/api/live")
 def get_live():
     """Live scores + finished predictions for the page. Served from the server's own files: no API cost per visitor."""
-    if _live_cache["body"] is not None and time.time() - _live_cache["t"] < 30:
-        return Response(_live_cache["body"], media_type="application/json")
     import predict, sources
     now = now_utc()
     recent = iso(now - dt.timedelta(hours=36))
-    live = {k: {x: v.get(x) for x in ("st", "el", "hg", "ag", "ko")} for k, v in sources.load_live().items()
+    evidence = archive_policy.live_evidence(sources.LIVE_FILE)
+    live = {k: {x: v.get(x) for x in ("st", "el", "hg", "ag", "ko")} for k, v in evidence.items()
             if (v.get("ko") or "") >= recent and v.get("st") not in ("NS", "TBD", None)}
-    keep = ("league", "kickoff", "hk", "ak", "free", "pH", "pD", "pA", "score", "o25", "btts", "xh", "xa", "tip", "hg", "ag")
+    keep = ("league", "kickoff", "hk", "ak", "free", "bf", "pH", "pD", "pA", "score", "o25", "btts", "xh", "xa", "tip", "hg", "ag")
     done = [dict({k: a.get(k) for k in keep}, id=mid) for mid, a in predict.load_archive().items()
-            if a.get("hg") is not None and a["kickoff"] >= recent]
+            if a["kickoff"] >= recent and archive_policy.eligible(a, now, evidence.get(mid))]
     body = json.dumps({"t": iso(now), "live": live, "done": done}, ensure_ascii=False)
-    _live_cache.update({"t": time.time(), "body": body})
-    return Response(body, media_type="application/json")
+    return Response(body, media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
 # --------------------------------------------------------------- live support chat
@@ -1235,7 +1234,17 @@ def count_visit(request):
 
 
 def public_snapshot():
-    return seo.public_snapshot(os.path.dirname(PUBLIC_INDEX), DOCS)
+    import sources
+
+    data, raw = seo.public_snapshot(os.path.dirname(PUBLIC_INDEX), DOCS)
+    if data is None:
+        return data, raw
+    past = data.get("past", [])
+    eligible = archive_policy.public_past(past, archive_policy.live_evidence(sources.LIVE_FILE), now_utc())
+    if len(past) == len(eligible):
+        return data, raw
+    filtered = {**data, "past": eligible}
+    return filtered, seo.script_json(filtered).encode()
 
 
 @app.get("/healthz", include_in_schema=False)
@@ -1263,7 +1272,7 @@ def public_data():
     _, raw = public_snapshot()
     if raw is None:
         raise HTTPException(503)
-    return Response(raw, media_type="application/json", headers={"Cache-Control": "no-cache"})
+    return Response(raw, media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/robots.txt")
@@ -1306,7 +1315,7 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
     if page is None:
         raise HTTPException(404)
     count_visit(request)
-    return Response(page, media_type="text/html", headers={"Cache-Control": "no-cache"})
+    return Response(page, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/league/{league_id}")
