@@ -49,7 +49,14 @@ STYLE = """<style>
 .mc-compare meter{width:100%;accent-color:var(--acc)}
 .mc-nums{display:flex;justify-content:space-between;gap:6px}
 .mc-timeline{list-style:none;padding:0;margin:0;display:grid;gap:8px}
-.mc-timeline li{padding:8px;background:var(--sf2);border-radius:8px}
+.mc-timeline li.mc-event{display:grid;grid-template-columns:42px 30px minmax(0,1fr);align-items:center;gap:8px;padding:10px 6px;background:transparent;border-radius:0;border-block-end:1px solid var(--line)}
+.mc-timeline li.mc-away{grid-template-columns:minmax(0,1fr) 30px 42px}
+.mc-away time{grid-column:3;grid-row:1}.mc-away .mc-event-icon{grid-column:2;grid-row:1}.mc-away .mc-event-body{grid-column:1;grid-row:1;text-align:end}
+.mc-event time{font-weight:800;font-size:13px;color:var(--mute);text-align:center}
+.mc-event-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--sf2);font-weight:800;font-size:16px}
+.mc-event-body{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}.mc-event-body strong{font-size:14px}.mc-event-body small{font-size:12px;color:var(--mute)}
+.mc-event-icon.mc-goal,.mc-event-icon.mc-sub,.mc-in{color:var(--acc)}.mc-event-icon.mc-red,.mc-event-icon.mc-miss,.mc-out{color:#b83242}.mc-event-icon.mc-yellow{color:#c58b00}
+
 .mc-team-label{display:inline-flex;align-items:center;gap:6px}
 @media(max-width:460px){.match-details .top .lang{overflow:hidden;border-radius:999px}.match-details .top .lang select{max-width:min(130px,31vw);text-overflow:ellipsis}}
 </style>"""
@@ -197,19 +204,40 @@ def comparison(rows, match):
 
 
 def timeline(rows, match):
-    ids = {str(match[k]) for k in ("hk", "ak")}
+    ids = {str(match["hk"]): "home", str(match["ak"]): "away"}
     out = []
     for row in rows:
         clock = row.get("time") or {}
         minute, extra = clock.get("elapsed"), clock.get("extra")
-        if type(minute) is not int or str(row.get("team", {}).get("id")) not in ids:
+        side = ids.get(str((row.get("team") or {}).get("id")))
+        if type(minute) is not int or not side:
             continue
         suffix = f"+{extra}" if type(extra) is int and extra > 0 else ""
-        fields = (row.get("type"), row.get("detail"), (row.get("player") or {}).get("name"),
-                  (row.get("assist") or {}).get("name"))
-        out.append(f'<li><bdi>{minute}{suffix}′</bdi> · ' +
-                   " · ".join(f"<bdi>{text(value)}</bdi>" for value in fields if value) + "</li>")
+        kind, detail = row.get("type") or "", row.get("detail") or ""
+        player = text((row.get("player") or {}).get("name"))
+        assist = text((row.get("assist") or {}).get("name"))
+        icon, style = "•", "other"
+        if kind == "Goal":
+            icon, style = ("×", "miss") if detail == "Missed Penalty" else ("⚽", "goal")
+        elif kind == "Card":
+            icon, style = "■", "red" if "Red" in detail else "yellow"
+        elif kind == "subst":
+            icon, style = "⇄", "sub"
+        elif kind == "Var":
+            icon, style = "VAR", "other"
+        if style == "sub":
+            body = (f'<strong class="mc-out">↓ <bdi>{player}</bdi></strong>' if player else "")
+            body += (f'<strong class="mc-in">↑ <bdi>{assist}</bdi></strong>' if assist else "")
+        else:
+            body = f'<strong><bdi>{player}</bdi></strong>' if player else ""
+            if assist:
+                body += f'<small><bdi>{assist}</bdi></small>'
+        body += f'<small><bdi>{text(detail or kind)}</bdi></small>'
+        out.append(f'<li class="mc-event mc-{side}"><time><bdi>{minute}{suffix}′</bdi></time>'
+                   f'<span class="mc-event-icon mc-{style}" aria-hidden="true">{icon}</span>'
+                   f'<div class="mc-event-body">{body}</div></li>')
     return f'<ol class="mc-timeline">{"".join(out)}</ol>' if out else ""
+
 
 
 def lineups(rows, match, language, player_rows=(), events=()):
