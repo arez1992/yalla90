@@ -57,6 +57,8 @@ STYLE = """<style>
 .mc-event-body{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}.mc-event-body strong{font-size:14px}.mc-event-body small{font-size:12px;color:var(--mute)}
 .mc-event-icon.mc-goal,.mc-event-icon.mc-sub,.mc-in{color:var(--acc)}.mc-event-icon.mc-red,.mc-event-icon.mc-miss,.mc-out{color:#b83242}.mc-event-icon.mc-yellow{color:#c58b00}
 
+.mc-period{text-align:center;background:var(--sf2);border-radius:8px;padding:8px;font-weight:700;font-size:13px;color:var(--mute)}
+.mc-event-score{color:var(--acc);font-size:14px;font-variant-numeric:tabular-nums}
 .mc-team-label{display:inline-flex;align-items:center;gap:6px}
 @media(max-width:460px){.match-details .top .lang{overflow:hidden;border-radius:999px}.match-details .top .lang select{max-width:min(130px,31vw);text-overflow:ellipsis}}
 </style>"""
@@ -203,9 +205,11 @@ def comparison(rows, match):
     return "".join(out)
 
 
-def timeline(rows, match):
+def timeline(rows, match, half="", half_label="Half-time", final=""):
     ids = {str(match["hk"]): "home", str(match["ak"]): "away"}
     out = []
+    goals = {"home": 0, "away": 0}
+    valid_goals = {"Normal Goal", "Own Goal", "Penalty"}
     for row in rows:
         clock = row.get("time") or {}
         minute, extra = clock.get("elapsed"), clock.get("extra")
@@ -233,10 +237,31 @@ def timeline(rows, match):
             if assist:
                 body += f'<small><bdi>{assist}</bdi></small>'
         body += f'<small><bdi>{text(detail or kind)}</bdi></small>'
-        out.append(f'<li class="mc-event mc-{side}"><time><bdi>{minute}{suffix}′</bdi></time>'
+        if kind == "Goal" and detail in valid_goals:
+            goals[side] += 1
+        out.append((minute, extra if type(extra) is int else 0, side, kind, detail, f'<li class="mc-event mc-{side}"><time><bdi>{minute}{suffix}′</bdi></time>'
                    f'<span class="mc-event-icon mc-{style}" aria-hidden="true">{icon}</span>'
-                   f'<div class="mc-event-body">{body}</div></li>')
-    return f'<ol class="mc-timeline">{"".join(out)}</ol>' if out else ""
+                   f'<div class="mc-event-body">{body}</div></li>'))
+    if not out:
+        return ""
+    out.sort(key=lambda item: item[:2])
+    # Only display reconstructed scores when ordinary regulation goals reconcile with both verified totals.
+    first = {side: sum(1 for m, e, s, k, d, h in out if m <= 45 and s == side and k == "Goal" and d in valid_goals) for side in goals}
+    reliable = bool(half and final and half == f"{first['home']}–{first['away']}" and final == f"{goals['home']}–{goals['away']}" and all(m <= 90 and d != "Own Goal" and k != "Var" for m,e,s,k,d,h in out))
+    running = {"home": 0, "away": 0}
+    rendered = []
+    inserted = False
+    for minute, extra, side, kind, detail, html in out:
+        if minute > 45 and half and not inserted:
+            rendered.append(f'<li class="mc-period">{text(half_label)} · <bdi>{text(half)}</bdi></li>')
+            inserted = True
+        if reliable and kind == "Goal" and detail in valid_goals:
+            running[side] += 1
+            html = html.replace("</div></li>", f'<b class="mc-event-score"><bdi>{running["home"]}–{running["away"]}</bdi></b></div></li>')
+        rendered.append(html)
+    if half and not inserted:
+        rendered.append(f'<li class="mc-period">{text(half_label)} · <bdi>{text(half)}</bdi></li>')
+    return f'<ol class="mc-timeline">{"".join(rendered)}</ol>'
 
 
 
@@ -369,7 +394,10 @@ def render(data, language, match, tab, existing_details):
         half = score((record.get("score") or {}).get("halftime"))
         content = f"<p>{text(words[12])} · <bdi>{half}</bdi></p>" if half else ""
         if params:
-            content += timeline(fixture_detail(record,observed,"fixtures/events",params), match)
+            events = fixture_detail(record,observed,"fixtures/events",params)
+            final = score((record.get("score") or {}).get("fulltime")) if (record.get("fixture") or {}).get("status", {}).get("short") == "FT" else ""
+            if events:
+                content = timeline(events, match, half, words[12], final) or content
             content += comparison(fixture_detail(record,observed,"fixtures/statistics",params), match)
     elif tab == "power":
         endpoint = f"/api/match-center/{match['id']}/power?language={language}"
