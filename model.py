@@ -229,7 +229,8 @@ class Stats:
 
 # --------------------------------------------------------------- backtest
 def backtest(matches, leagues, days=180):
-    played = sorted([m for m in matches if m["hg"] is not None and leagues.get(m["league"], {}).get("kind") == "league"],
+    cutoff = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    played = sorted([m for m in matches if m["hg"] is not None and m["ag"] is not None and m["kickoff"] < cutoff and leagues.get(m["league"], {}).get("kind") == "league"],
                     key=lambda m: m["kickoff"])
     if not played:
         return None
@@ -268,5 +269,5 @@ def backtest(matches, leagues, days=180):
     recent.sort(key=lambda r: r["kickoff"])
     return {"n": n, "acc": round(hits / n, 3), "tip_acc": round(t_hit / n, 3),
             "by_tip": {k: [v[0], round(v[1] / v[0], 3)] for k, v in sorted(by_tip.items(), key=lambda kv: -kv[1][0])}, "over_acc": round(o_hit / n, 3), "brier": round(brier / n, 4), "logloss": round(ll / n, 4),
-            "home_baseline": round(home_wins / n, 3), "from": start.date().isoformat(), "to": end.date().isoformat(),
+            "home_baseline": round(home_wins / n, 3), "from": recent[0]["kickoff"][:10], "to": recent[-1]["kickoff"][:10],
             "recent": recent[-40:]}
