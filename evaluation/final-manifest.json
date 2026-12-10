@@ -1,0 +1,14 @@
+{
+  "engine": "f3eed45a6cbd07f08f7ed247cae65b4d51f71406",
+  "files": {
+    "football-data/extra/CHN.csv": "cb3cdac480ea3e29a7fd0940fb33c73882034076fac01d7eea2880f8e6c68953",
+    "football-data/extra/FIN.csv": "ba7c6e03e4233f448c301afbc08edf384e052608c0c3d100a38f26e045d902c2",
+    "football-data/extra/IRL.csv": "2948cb0a4972603d5b9d7434f2ce4eb77aad327641d2989c19e4176e920a3f55",
+    "football-data/extra/NOR.csv": "dcd962aa4d4bc34c5730f1bc2e6704cf3f5f83799ea9ba4f6e5ed3892e8ebf53",
+    "football-data/extra/POL.csv": "57c34bd1bbbf415289b332a3d3e663de862a1e1c09da0e97465ed3f274f2663c",
+    "football-data/extra/ROM.csv": "10a5e90e53fef41a4b51b9eea1408e6d65021c8f62c0d567c6bcd4a19afe01ff",
+    "football-data/extra/RUS.csv": "433389a0e6cab9d84c519fdf5195994b86cc92687acefe10920b1d06eaacaf7b",
+    "football-data/extra/SWE.csv": "13f64df6010dda07cde808701adca124d3e78a677ace76cc30f8cc9e90b40ca1"
+  },
+  "track": "final"
+}
