@@ -14,10 +14,17 @@ LANGUAGES = ("en", "ar", "ku", "es", "pt", "fr", "tr", "fa", "id", "hi")
 WIDTHS = (320, 375, 390, 1440)
 
 
-async def check(browser, width, before, after, generated, robust=False):
+async def check(browser, width, before, after, generated, mode):
     context = await browser.new_context(viewport={"width": width, "height": 900},
                                         has_touch=width < 500, timezone_id="UTC",
                                         reduced_motion="reduce", color_scheme="light")
+    if mode == "fixed-scroll":
+        await context.add_init_script("""
+            const original = Element.prototype.scrollIntoView;
+            Element.prototype.scrollIntoView = function(...args) {
+                if (!this.closest('#days, #lgs')) return original.apply(this, args);
+            };
+        """)
     page = await context.new_page()
     await page.clock.set_fixed_time(generated)
     document = b""
@@ -54,17 +61,20 @@ async def check(browser, width, before, after, generated, robust=False):
             # Require a repeated modal frame so a compositor outlier cannot certify parity.
             frames = {}
             frequencies = Counter()
-            for _ in range(5 if robust else 1):
+            for _ in range(5 if mode == "majority" else 1):
                 shot = Image.open(io.BytesIO(await page.screenshot(
                     animations="disabled", full_page=True))).convert("RGB")
                 signature = hashlib.sha256(shot.tobytes()).digest()
                 frames[signature] = shot
                 frequencies[signature] += 1
-                if robust and frequencies[signature] >= 3:
+                if mode == "majority" and frequencies[signature] >= 3:
                     break
             top, frequency = frequencies.most_common(1)[0]
-            if robust and frequency < 3:
+            if mode == "majority" and frequency < 3:
                 print(json.dumps({"unsettled": language, "width": width}), flush=True)
+            if mode == "fixed-scroll":
+                assert await page.evaluate("""() => window.scrollY === 0 &&
+                    ['days','lgs'].every(id => document.getElementById(id).scrollLeft === 0)""")
             images.append(frames[top])
         delta = ImageChops.difference(images[0], images[1]).getbbox()
         control = ImageChops.difference(images[0], images[2]).getbbox()
@@ -84,13 +94,16 @@ async def main(before, after, mode="single"):
             "--no-sandbox", "--disable-gpu", "--disable-threaded-scrolling",
             "--disable-threaded-animation", "--disable-lcd-text", "--hide-scrollbars",
             "--run-all-compositor-stages-before-draw"])
-        results = sum(await asyncio.gather(*(check(browser, w, before, after, generated, mode=="majority")
+        results = sum(await asyncio.gather(*(check(browser, w, before, after, generated, mode)
                                              for w in WIDTHS)), [])
         await browser.close()
-    print(json.dumps({"exact": sum(not r["baseline_candidate_diff"] for r in results),
-                      "repeat_exact": sum(not r["baseline_repeat_diff"] for r in results),
-                      "same_document": sum(r["same_document"] for r in results),
-                      "pairs": len(results)}))
+    summary = {"exact": sum(not r["baseline_candidate_diff"] for r in results),
+               "repeat_exact": sum(not r["baseline_repeat_diff"] for r in results),
+               "same_document": sum(r["same_document"] for r in results),
+               "pairs": len(results)}
+    print(json.dumps(summary))
+    if mode == "fixed-scroll" and set(summary.values()) != {len(WIDTHS)*len(LANGUAGES)}:
+        raise SystemExit("Controlled homepage parity did not pass")
 
 
 if __name__ == "__main__":

@@ -177,3 +177,46 @@ This follow-up used one API status request. The account returned an
 active Pro plan and 6,591 requests remaining. Production and rollback
 remain on the previously verified deployment and no paid resources were
 added.
+
+### Final parity and deployment decision
+
+The independent same-origin run served byte-identical homepage documents
+for all 40 language/viewport combinations. Before controlling date-strip
+scroll, it produced 33/40 exact baseline/candidate captures and 32/40
+exact baseline/baseline captures, establishing that a difference could
+occur with unchanged application code. Geometry probes measured the
+existing date carousel at different scroll offsets, including 0 versus
+343 px in English and 0 versus -350 px in Arabic. The affected region
+matched the date controls. Repeated modal captures alone did not eliminate
+this startup scroll race.
+
+The release harness now holds both date and league strips at the same
+verified scroll position during capture, intercepting automatic centering
+only in the test browser. It keeps the full page and application CSS in
+the screenshot, uses the same local assets and fixed timestamp, and fails
+if any comparison differs. Run
+`python tests/browser_home_parity.py BEFORE_ORIGIN AFTER_ORIGIN fixed-scroll`.
+It passed **40/40 exact full-page pairs** and **40/40 baseline-repeat
+controls** across all ten languages and four widths. The final runtime
+also produced identical homepage HTML in all ten languages. No production
+homepage code or CSS was modified.
+
+All **26 automated tests** passed. A fixed prediction input with 70
+settled and four scheduled fixtures produced identical serialized public
+output, Premium probabilities and archive data on both the production
+reference and the follow-up. SHA-256 for each was
+`8e01b92d7077a18d81986522d6cebcd0436ddd8ab33d0ac130d7bff96acd67e2`.
+The eight-tab browser and Premium checks from the Match Center checkpoint
+remain applicable because the follow-up does not change those templates.
+
+A cached live provider response for the smoke fixture lacked a first
+period start and final regulation score while it was in the second half.
+Real settlement availability and genuine evaluation coverage therefore
+remain unverified. Collection and model shadow evaluation remain off.
+
+**Deployment remains NO-GO on the verified backup and actual mounted
+free-space gates.** Homepage visual parity is cleared by the controlled
+comparison. Existing production returned HTTP 200 for homepage, health,
+match, sitemap and live score endpoints, and HTTP 401 for anonymous
+Premium access. There is no new deployment ID because the production
+branch and Railway service were preserved.
