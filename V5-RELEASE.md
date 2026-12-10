@@ -130,3 +130,50 @@ before increasing activity. A full receipt cache intentionally fails closed.
 Release remains **NO-GO**. Backup recoverability, actual Railway free
 space, and exact homepage pixel parity are release blockers. The current
 production commit and deployment were preserved.
+
+## Release-gates follow-up
+
+The production build can record forecasts in a separate private SQLite ledger
+after publication. `ENABLE_FORECAST_EVIDENCE=1` is required and remains off.
+The evidence captures the actual post-publication UTC observation, a digest
+of the loaded feature snapshot, a model-code identifier, and the original
+probabilities. It skips synthetic builds and fixtures at or beyond kickoff.
+The primary 22–26 hour cohort, 30–90 minute baseline cohort, and other
+issuances are distinct. The later cohort is not labeled lineup-aware.
+
+Authoritative fixture observations from the Match Center collector feed
+append-only settlement revisions. The journal uses regulation-time scores,
+requires the same fixture, teams and competition, and requires provider
+first-period start, original schedule consistency and terminal status
+before accepting 24-hour settlement. A later cancellation or revision is
+appended and can revoke eligibility. Settlement eligibility is independent
+of feature-history qualification for model evaluation. Inputs retain their
+actual observation boundary. The feature snapshot digest does not
+backdate the original availability of provider features.
+
+The collector checks actual available disk before each fetch in addition to
+its existing caps. The cache and forecast ledger are capped at 32 and 16 MiB.
+The previous real smoke test logged 7,757 compressed bytes across five
+receipts. At 120 daily acquisitions that sample average implies about
+186 KB/day of immutable receipt payloads, or roughly 372 KB/day including
+the initial cached copies, before SQLite metadata. The estimate is
+sample-dependent. Both stores suspend writes near capacity, pruning only
+disposable cache entries. Existing account and prediction files are outside
+these stores.
+
+Production snapshot ID `68389dea-97b9-47da-81da-8b0c727d8f40` still
+exists. Railway lists no isolated environment fork. Its available restore
+operation stages a volume swap in the target service, so it was not used
+against production. The minimum owner action is to grant read-only access
+to an existing Railway shell to run
+`python scripts/verify_release_volume.py /app/private` (or provide that
+mount-level output), and securely provide a production SQLite backup from
+the existing authenticated admin Backup function for integrity and isolated
+restore verification. Keep the payload out of chat, logs, and GitHub.
+The restore verification already in the repository can be run on that
+private export. Do not restore into the live volume.
+
+This follow-up used one API status request. The account returned an
+active Pro plan and 6,591 requests remaining. Production and rollback
+remain on the previously verified deployment and no paid resources were
+added.

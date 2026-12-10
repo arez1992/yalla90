@@ -420,6 +420,7 @@ def live_loop():
 
 
 def match_collection_loop():
+    import forecast_evidence
     import match_data
 
     while True:
@@ -427,6 +428,8 @@ def match_collection_loop():
             data, _ = public_snapshot()
             if data:
                 match_data.collect(setting("api_football_key"), seo.fixtures(data).values())
+                if forecast_evidence.enabled():
+                    forecast_evidence.reconcile(forecast_evidence.default_path(), match_data.path())
         except Exception:
             # Never log credential or provider bodies.
             print("Match Center collection paused", file=sys.stderr)

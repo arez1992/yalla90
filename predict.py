@@ -258,16 +258,31 @@ def write(public, premium, out=None, private=os.path.join(HERE, "private")):
 
 
 def run(source="auto", now=None):
+    observed_run = now is None
     now = now or dt.datetime.now(UTC)
     key = os.environ.get("API_FOOTBALL_KEY", "")
     src = source if source != "auto" else ("api-football" if key else "openfootball")
     print(f"[{now:%Y-%m-%d %H:%M}Z] source: {src}")
     data = sources.load_api_football(key, now) if src == "api-football" else sources.load_openfootball(now)
     print(f"  leagues: {len(data['leagues'])}  matches: {len(data['matches'])}  finished: {sum(m['hg'] is not None for m in data['matches'])}")
+    evidence = None
+    if observed_run and src == "api-football":
+        import forecast_evidence
+        if forecast_evidence.enabled():
+            try:
+                evidence = forecast_evidence.digest(data), dt.datetime.now(UTC)
+            except (TypeError, ValueError):
+                print("Forecast evidence unavailable for this build")
     public, premium, archive = build(data, now, src)
     status = public.pop("_status")
     write(public, premium)
     save_archive(archive)
+    if evidence:
+        issued = dt.datetime.now(UTC)
+        try:
+            forecast_evidence.capture(forecast_evidence.default_path(), public, premium, *evidence, issued)
+        except (OSError, ValueError, forecast_evidence.sqlite3.Error):
+            print("Forecast evidence paused")
     info = {"source": src, "leagues": len(data["leagues"]), "matches": len(data["matches"]),
             "upcoming": len(public["matches"]), "free": sum(1 for m in public["matches"] if m.get("free")),
             "past": len(public["past"]), "accuracy": (public["backtest"] or {}).get("acc"), **data.get("api", {}), **status}

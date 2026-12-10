@@ -153,6 +153,13 @@ def collect(key, matches, transport=fetch):
         os.close(lock)
 
 
+def used_pages_bytes(db):
+    page_size = db.execute("PRAGMA page_size").fetchone()[0]
+    pages = db.execute("PRAGMA page_count").fetchone()[0]
+    free_pages = db.execute("PRAGMA freelist_count").fetchone()[0]
+    return (pages-free_pages)*page_size
+
+
 def collect_locked(db, key, matches, transport):
     now = datetime.now(timezone.utc)
     today, clock = now.date().isoformat(), stamp()
@@ -189,6 +196,9 @@ def collect_locked(db, key, matches, transport):
     for cache_id, (_, endpoint, params) in work:
         if attempts >= CAP or balance <= RESERVE or datetime.now(timezone.utc).date() != now.date():
             break
+        if (used_pages_bytes(db) > MAX_DB-RECEIPT_PAGES_HEADROOM
+                or shutil.disk_usage(path().parent).free < MIN_DISK):
+            break
         attempts += 1
         budget(balance-1 if endpoint != "status" else -1, stamp()+600)
         try:
@@ -205,10 +215,7 @@ def collect_locked(db, key, matches, transport):
                 checksum = sha256(encoded).hexdigest()
                 identifier = sha256(f"{cache_id}|{received}|{checksum}".encode()).hexdigest()
                 with db:
-                    page_size = db.execute("PRAGMA page_size").fetchone()[0]
-                    pages = db.execute("PRAGMA page_count").fetchone()[0]
-                    free_pages = db.execute("PRAGMA freelist_count").fetchone()[0]
-                    if (pages-free_pages)*page_size + 2*len(packed) > MAX_DB-RECEIPT_PAGES_HEADROOM:
+                    if used_pages_bytes(db) + 2*len(packed) > MAX_DB-RECEIPT_PAGES_HEADROOM:
                         raise ValueError("Receipt store near capacity")
                     db.execute("INSERT OR IGNORE INTO receipts VALUES(?,?,?,?,?)",
                                (identifier, cache_id, received, checksum, packed))
