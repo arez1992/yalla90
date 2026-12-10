@@ -24,6 +24,10 @@ LANGUAGES = {
 MATCH_ID = re.compile(r"[0-9]+(?:-[0-9]+){0,2}")
 TEMPLATE = Path(__file__).with_name("template.html").read_text(encoding="utf-8")
 TEMPLATE = re.sub(r"<!--SEO_HEAD_START-->.*?<!--SEO_HEAD_END-->", "<!--SEO-->", TEMPLATE, flags=re.S)
+HOME_SECTIONS = re.compile(r"<!--HOME_ONLY_START-->(.*?)<!--HOME_ONLY_END-->", re.S)
+MATCH_TEMPLATE = HOME_SECTIONS.sub("", TEMPLATE)
+TEMPLATE = HOME_SECTIONS.sub(r"\1", TEMPLATE)
+
 SLOTS = re.compile(r"<!--SEO-->|<!--CRAWL-->|<!--LEGAL_LINKS-->|/\*__LEGAL__\*/null|/\*__I18N__\*/|/\*__DATA__\*/null")
 TRANSLATIONS = Path(__file__).with_name("i18n.js").read_text(encoding="utf-8").replace("</", "<\\/")
 XHTML = "http://www.w3.org/1999/xhtml"
@@ -228,7 +232,7 @@ def render(origin, language, data, match_id=None, verification="", published=Non
         return None
     tag = language_tag(language)
     direction = "rtl" if language in {"ar", "ku", "fa"} else "ltr"
-    template = TEMPLATE.replace('<html lang="en" dir="ltr">', f'<html lang="{tag}" dir="{direction}">', 1)
+    template = (MATCH_TEMPLATE if match else TEMPLATE).replace('<html lang="en" dir="ltr">', f'<html lang="{tag}" dir="{direction}">', 1)
     policy_copy = (published["copy"] if published else legal.COPY)[language]
     values = {
         "<!--SEO-->": metadata(origin, language, data, match_id, match, verification)
@@ -253,10 +257,18 @@ def render(origin, language, data, match_id=None, verification="", published=Non
         panel, detail_sections, crumbs = league_seo.match_panel(origin, data, language, match)
         values["<!--SEO-->"] += league_seo.STYLE + f'<script type="application/ld+json">{script_json({"@context": "https://schema.org", **crumbs})}</script>'
         template = template.replace("<body>", '<body class="match-details">', 1)
-        template = template.replace('<div id="feat"></div>', panel + '<div id="feat"></div>', 1)
         template = template.replace('<div id="list"><!--CRAWL--></div>',
-                                    '<div id="list"><!--CRAWL--></div>' + detail_sections, 1)
+                                    panel + '<div id="list"><!--CRAWL--></div>' + detail_sections, 1)
         values["<!--CRAWL-->"] = ""
+        upcoming = match.get("hg") is None
+        values["/*__DATA__*/null"] = script_json({
+            **{key: data[key] for key in ("generated", "source", "plans") if key in data},
+            "matches": [match] if upcoming else [],
+            "past": [] if upcoming else [match],
+            "teams": {key: data["teams"][key] for key in (match["hk"], match["ak"])
+                      if key in data.get("teams", {})},
+            "leagues": {match["league"]: data.get("leagues", {}).get(match["league"], {})},
+        })
     return SLOTS.sub(lambda hit: values[hit[0]], template)
 
 

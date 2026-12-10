@@ -87,7 +87,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   </div>
 </header>
 <div class="toast" id="toast" hidden><div class="w" id="toastT"></div></div>
-<div class="info" id="note" hidden><div class="w" id="noteT"></div></div>
+<!--HOME_ONLY_START--><div class="info" id="note" hidden><div class="w" id="noteT"></div></div><!--HOME_ONLY_END-->
 
 <style>
 .strip{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
@@ -107,12 +107,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .lg[aria-pressed=true] small{color:inherit;opacity:.7}
 .row.lgs{padding:6px 0 12px}
 </style>
-<nav class="strip" aria-label="Days and leagues">
+<!--HOME_ONLY_START--><nav class="strip" aria-label="Days and leagues">
   <div class="w">
     <div class="row" id="days" role="group" aria-label="Day"></div>
     <div class="row lgs" id="lgs" role="group" aria-label="League"></div>
   </div>
-</nav>
+</nav><!--HOME_ONLY_END-->
 
 <style>
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start;padding-block:20px 40px}
@@ -144,8 +144,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 </style>
 <div class="w layout">
 <main>
-  <div id="feat"></div>
-  <div id="cta"></div>
+  <!--HOME_ONLY_START--><div id="feat"></div>
+  <div id="cta"></div><!--HOME_ONLY_END-->
 
 <style>
 .grp{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px;overflow:hidden}
@@ -296,7 +296,7 @@ footer a{color:inherit}
 .legalLinks{margin-block-start:8px;line-height:1.85}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:12px;padding:18px 0 28px}
 </style>
-<aside>
+<!--HOME_ONLY_START--><aside>
   <section class="card" id="acc" aria-labelledby="accH">
     <h2 id="accH" data-t="accH"></h2>
     <p id="accP"></p>
@@ -318,7 +318,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:12px;padding
     </div>
     <p style="margin-top:14px" data-t="disc"></p>
   </section>
-</aside>
+</aside><!--HOME_ONLY_END-->
 </div>
 <footer><div class="w"><div id="foot"></div><nav class="legalLinks"><!--LEGAL_LINKS--></nav></div></footer>
 
@@ -454,7 +454,8 @@ const fixtureId=m=>String(m.id).replace(/^p/,'');
 const pagePath=(k,id)=>`${k==='en'?'':'/lang/'+(k==='ckb'?'ku':k)}${id?'/match/'+id:''}`||'/';
 const matchLink=m=>pagePath(lang,fixtureId(m));
 const publishedIds=new Set(ALL.map(fixtureId));
-let selected=route?.[2]&&(M.find(m=>fixtureId(m)===route[2])||P.find(m=>fixtureId(m)===route[2]));
+const matchPage=Boolean(route?.[2]);
+const selected=matchPage&&ALL.find(m=>fixtureId(m)===route[2]);
 ALL.forEach(m=>m.day=dayKey(m.kickoff));
 const days=[...new Set(ALL.map(m=>m.day))].sort();
 const yday=(()=>{const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)})();
@@ -492,7 +493,7 @@ function renderStatic(){
   $('accBtn').hidden=!API;
   if(!D)return;
   const stale=D.last_result&&(new Date(D.generated)-new Date(D.last_result))/864e5>10;
-  $('note').hidden=!stale;if(stale)$('noteT').textContent=L.note(dFull(D.last_result));
+  if(!matchPage){$('note').hidden=!stale;if(stale)$('noteT').textContent=L.note(dFull(D.last_result));}
   $('foot').textContent=L.foot(D.source==='api-football'?'API-Football':'openfootball',dFull(D.generated),hm(D.generated));
 }
 function renderDays(){
@@ -610,7 +611,8 @@ function row(m){
   ${odds}${chev}</a>${o?det(m):''}</div>`;
 }
 function renderList(){
-  const Ls=selected?[selected]:dayMatches().filter(m=>lg==='all'||m.league===lg);
+  if(matchPage){$('list').innerHTML=selected?'<section class="grp">'+row(selected)+'</section>':'';return}
+  const Ls=dayMatches().filter(m=>lg==='all'||m.league===lg);
   feat(Ls);renderCta();
   if(!Ls.length){$('list').innerHTML=`<div class="empty">${lg!=='all'&&!ALL.some(m=>m.league===lg)?esc(L.noUp):L.empty(esc(day?dLong(day):''))}</div>`;return}
   const sm=summary(Ls);
@@ -760,7 +762,7 @@ async function refreshMe(){if(!API||!tok)return;try{const was=!!ME?.premium;ME=a
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMe()});
 setInterval(()=>{if(ME&&!ME.premium)refreshMe()},60000);
 
-function renderAll(){renderLang();renderStatic();if(!D){$('list').innerHTML=`<div class="empty">${esc(L.nodata)}</div>`;return}renderDays();renderLgs();renderList();renderAcc();if(!$('ov').hidden)renderModal()}
+function renderAll(){renderLang();renderStatic();if(!D){$('list').innerHTML=`<div class="empty">${esc(L.nodata)}</div>`;return}if(matchPage){renderList()}else{renderDays();renderLgs();renderList();renderAcc()}if(!$('ov').hidden)renderModal()}
 function setLang(k){
   lang=I[k]?k:'en';L=I[lang];setNum();renderAll();
 }
@@ -771,8 +773,8 @@ function navigateLanguage(k){
   location.assign(pagePath(k,route?.[2])+(location.hash==='#paid'?'#paid':''));
 }
 $('lang').addEventListener('change',e=>navigateLanguage(e.target.value));
-$('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selected=null;day=b.dataset.d;open=null;renderDays();renderLgs();renderList()});
-$('lgs').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;selected=null;lg=b.dataset.l;open=null;
+$('days')?.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;day=b.dataset.d;open=null;renderDays();renderLgs();renderList()});
+$('lgs')?.addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;lg=b.dataset.l;open=null;
   if(lg!=='all'&&!dayMatches().some(m=>m.league===lg)){const nx=M.filter(m=>m.league===lg).map(m=>m.day).sort();const d=nx.find(x=>x>=today)||nx[0];if(d){day=d;renderDays()}}
   renderLgs();renderList()});
 const isCurrentMatchCard=link=>link.matches('a[data-i]')&&link.pathname===location.pathname;
@@ -785,8 +787,8 @@ document.addEventListener('click',e=>{
 });
 $('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b||!isCurrentMatchCard(b)||b.dataset.open||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   e.preventDefault();const i=b.dataset.i;open=open===i?null:i;const y=b.getBoundingClientRect().top;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(i)}"]`);if(nb){window.scrollBy(0,nb.getBoundingClientRect().top-y);nb.focus({preventScroll:true})}});
-$('more').addEventListener('click',()=>{shown+=8;renderAcc()});
-$('feat').addEventListener('click',e=>{const b=e.target.closest('[data-see]');if(!b)return;open=b.dataset.see;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(open)}"]`);if(nb){nb.scrollIntoView({block:'start',behavior:'smooth'});nb.focus({preventScroll:true})}});
+$('more')?.addEventListener('click',()=>{shown+=8;renderAcc()});
+$('feat')?.addEventListener('click',e=>{const b=e.target.closest('[data-see]');if(!b)return;open=b.dataset.see;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(open)}"]`);if(nb){nb.scrollIntoView({block:'start',behavior:'smooth'});nb.focus({preventScroll:true})}});
 addEventListener('hashchange',()=>{if(!route?.[1])navigateLanguage(location.hash.slice(1))});
 
 $('list').addEventListener('keydown',e=>{
@@ -795,7 +797,7 @@ $('list').addEventListener('keydown',e=>{
 const h=location.hash.slice(1);
 if(!route?.[1]&&(I[h]||h==='ku')){
   navigateLanguage(h);
-}else if(location.pathname==='/'&&!route?.[1]){
+}else if(location.pathname==='/'&&!route?.[1]&&!history.state?.yalla90Home&&performance.getEntriesByType('navigation')[0]?.type!=='back_forward'){
   let preferred;
   try{preferred=localStorage.getItem('kp_lang')}catch(e){}
   if(!I[preferred]){
@@ -803,8 +805,12 @@ if(!route?.[1]&&(I[h]||h==='ku')){
       .map(code=>code==='ku'?'ckb':code).find(code=>I[code]);
   }
   if(preferred&&preferred!=='en')navigateLanguage(preferred);
+  else history.replaceState({...history.state,yalla90Home:true},'');
 }
 setLang(route?.[1]==='ku'?'ckb':route?.[1]||'en');
+if(matchPage)document.querySelector('.intel-crumb a')?.addEventListener('click',()=>{
+  try{localStorage.setItem('kp_lang',lang)}catch(e){}
+});
 if(h==='paid'){$('toast').hidden=false;$('toastT').textContent=L.paid;let n=0;const t=setInterval(async()=>{n++;try{ME=await api('/api/me');if(ME.premium){clearInterval(t);await loadPremium();$('toast').hidden=true;renderAll()}}catch(e){}if(n>40)clearInterval(t)},15000)}
 // ---- live scores (from our own server, no API cost per visitor)
 let liveT=null;
@@ -812,12 +818,12 @@ async function livePoll(){
   clearTimeout(liveT);if(!API||!D)return;
   try{const r=await fetch('/api/live');if(r.ok){const j=await r.json();let changed=false;
     for(const k in LIVE)if(!j.live[k]){delete LIVE[k];changed=true}
-    for(const [k,v] of Object.entries(j.live)){if(JSON.stringify(LIVE[k])!==JSON.stringify(v)){LIVE[k]=v;changed=true}
+    for(const [k,v] of Object.entries(j.live)){if(matchPage&&k!==route[2])continue;if(JSON.stringify(LIVE[k])!==JSON.stringify(v)){LIVE[k]=v;changed=true}
       const mk=v.ko&&M.find(x=>x.id===k);if(mk&&mk.kickoff!==v.ko&&!isNaN(Date.parse(v.ko))){mk.kickoff=new Date(v.ko).toISOString().replace('.000','');changed=true}}
-    for(const d of j.done){const m=M.find(x=>x.id===d.id);
+    for(const d of j.done){if(matchPage&&d.id!==route[2])continue;const m=M.find(x=>x.id===d.id);
       if(m){if(!m.done){Object.assign(m,d,{id:m.id,done:true,day:m.day});changed=true}}
       else if(!P.some(x=>x.id==='p'+d.id)){const n={...d,id:'p'+d.id,done:true,day:dayKey(d.kickoff)};P.push(n);ALL.push(n);changed=true}}
-    if(changed){renderList();renderAcc();renderLgs()}}}catch(e){}
+    if(changed){renderList();if(!matchPage){renderAcc();renderLgs()}}}}catch(e){}
   liveT=setTimeout(livePoll,Object.keys(LIVE).length?45000:90000);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)livePoll()});

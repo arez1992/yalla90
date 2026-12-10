@@ -205,6 +205,24 @@ class IntegrationTests(unittest.TestCase):
                         self.assertTrue(page.select("a", href=seo.path(language, self.match_id)))
                     self.assertNotIn(MARKER, response.text)
 
+    def test_match_has_only_its_own_state_and_no_homepage_markup(self):
+        row = next(m for m in self.data["matches"] if not m.get("free"))
+        for language in seo.LANGUAGES:
+            home = self.client.get(seo.path(language)).text
+            path = seo.path(language, str(row["id"]))
+            detail = self.client.get(path).text
+            self.assertNotIn('class="intel-hero"', home)
+            self.assertIn('class="intel-hero"', detail)
+            for element in ("days", "lgs", "feat", "cta", "acc", "recent", "note"):
+                self.assertIn(f'id="{element}"', home)
+                self.assertNotIn(f'id="{element}"', detail)
+            snapshot = json.loads(detail.split("const D=", 1)[1].split(";\n", 1)[0])
+            self.assertEqual(snapshot["matches"], [row])
+            self.assertEqual(snapshot["past"], [])
+            self.assertEqual(set(snapshot["teams"]), {row["hk"], row["ak"]})
+            self.assertEqual(set(snapshot["leagues"]), {row["league"]})
+            self.assertNotIn("backtest", snapshot)
+
     def test_legal_pages_and_localized_footer(self):
         for language in seo.LANGUAGES:
             home = Page(self.client.get(seo.path(language)).text)

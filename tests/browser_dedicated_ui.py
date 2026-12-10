@@ -61,7 +61,7 @@ def main():
                         assert page.locator(".intel-score strong").inner_text() == f'{final["hg"]}–{final["ag"]}'
                         assert page.locator(".intel-status").inner_text() == league_seo.FINAL_LABEL[lang]
                         assert page.locator(f'article.intel nav a[href="{lp}"]').count() == 1
-                        assert page.locator(".strip").evaluate("e => getComputedStyle(e).position") == "static"
+                        assert page.locator(".strip").count() == 0
                         assert page.locator("#supB").evaluate("e => getComputedStyle(e).position") == "relative"
                     else:
                         assert page.locator(".intel-result a").count() > 0

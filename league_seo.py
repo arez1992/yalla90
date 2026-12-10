@@ -76,7 +76,7 @@ STYLE = """<style>
 .intel .intel-lang{display:flex;flex-wrap:wrap;gap:6px;margin-block-start:12px}
 .intel .intel-lang a{padding:5px 8px;background:var(--sf2);border-radius:6px;font-weight:700;font-size:12px}
 .intel .intel-statline{display:flex;gap:10px 18px;flex-wrap:wrap;font-size:13px;margin-block-start:11px}
-.match-details .strip,.match-details aside{position:static}
+.match-details .layout{display:block;max-width:920px}
 .match-details #supB{position:relative;inset:auto;margin:0 16px 16px}
 .match-details #list{margin-block:12px}
 .match-details #list .mr{scroll-margin-top:12px}
@@ -223,7 +223,7 @@ def form_chip(language, gf, ga):
 
 
 def match_panel(origin, data, language, match):
-    home, upcoming, results, form, h2h, home_form, away_form, _, _, played, _, goals, _, _, _ = LABELS[language]
+    home, _, _, form, h2h, home_form, away_form, _, _, played, _, goals, _, _, _ = LABELS[language]
     lid = match["league"]
     name = seo.match_names(data, match, language)[2]
     items = [(home, seo.path(language))]
@@ -262,10 +262,6 @@ def match_panel(origin, data, language, match):
                               "intel-wide" if side is None else ""))
     meetings = [row for row in prior if {row["hk"], row["ak"]} == set(team_ids)][:5]
     sections.append(block(h2h, [line(r) for r in meetings]))
-    upcoming_rows = [r for r in matches if r.get("hg") is None and str(r["id"]) != str(match["id"])]
-    upcoming_rows.sort(key=lambda row: (not set(team_ids).intersection((row["hk"], row["ak"])), row["kickoff"]))
-    sections.append(block(upcoming, [result_line(data, language, r) for r in upcoming_rows[:6]]))
-    sections.append(block(results, [line(r) for r in prior[:4]]))
     kickoff = time_tag(match["kickoff"], language)
     score = (f'<strong><bdi>{match["hg"]}–{match["ag"]}</bdi></strong>'
              if match.get("hg") is not None else "")
@@ -354,4 +350,7 @@ def render(origin, data, language, lid, matches):
 {block(upcoming, [result_line(data, language, m) for m in pending])}
 {block(results, [result_line(data, language, m) for m in finished])}
 {block(pick, public_picks, "intel-wide")}{table}
-</div></article></main></body></html>"""
+</div></article></main>
+<script>document.querySelector('.intel-crumb a').addEventListener('click',()=>{{
+  try{{localStorage.setItem('kp_lang',document.documentElement.lang)}}catch(e){{}}
+}});</script></body></html>"""
