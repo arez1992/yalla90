@@ -1,0 +1,92 @@
+# V5 Match Center integration checkpoint
+
+The integration branch starts at exact production revision
+`d1eb2bd91c9a709b1cdd43f8a97c149757fe16ef`. The live prediction engine,
+prediction artifacts, account database, payment implementation, homepage
+template and Railway configuration are preserved. The independent V4
+research branch remains separate.
+
+## Implemented
+
+- Server-rendered, match-scoped tabs in all ten languages, with query deep
+  links and the existing canonical URL. Only the selected tab is rendered,
+  and language switching retains it. Existing score polling updates the
+  selected fixture header without adding a provider request per visitor.
+- Prematch uses existing recent, home and away form, plus cached stadium,
+  referee and injuries. Summary uses verified score data and cached
+  timeline and team statistics. Missing data has a localized empty state.
+- The Predictions tab uses the existing access checks and cards. New Power
+  calculations require an active Premium membership on the server. They
+  are descriptive neutral-site Elo (initial 1500, K=20) from prior finals in
+  the available competition sample, plus goals scored and conceded per
+  match over up to ten results. They do not influence public forecasts.
+- Success Rate reports denominators for the last up to ten eligible
+  competition results per team. Line-Ups uses official positions when all
+  11 grid positions are verified, falling back to a list otherwise.
+  H2H shows the local competition sample and related published fixture
+  links. Table reads verified match-season standings and group and
+  home/away splits. It leaves unavailable splits and values blank.
+- The opt-in collector has a single local lock, batch and daily limits,
+  paced refresh, a 1,700-request reserve, no visitor-triggered requests,
+  documented fallback to existing shared cache, and backoff after
+  ambiguous errors. Isolated tests use an injected transport. Requests are
+  journaled before I/O, and response receipts are appended with actual
+  UTC capture time and digest. Expiry prunes only disposable cache
+  entries. A 32 MiB SQLite limit and 256 MiB disk floor protect storage.
+- No forecast issuance or shadow evaluation was activated. The receipt
+  journal is a prerequisite for that work. A verified kickoff source,
+  forecast issuance and result revision integration, season-specific
+  acquisition controls, real workload soak, and evidence-retention
+  operating capacity still need verification. There is no enriched model
+  promotion candidate. Existing performance gates remain in force.
+
+## Production preflight
+
+Railway service `web` in `production` is running deployment
+`2ad35fc8-2236-4f0f-a73e-d42819bbbc6e` at the expected Git commit, with
+rollback available. The mounted service volume is `/app/private`.
+Railway reported 0.800 GB disk usage, 0.293 GB RAM and 0.016 CPU units
+in the current preflight samples. The connector result did not expose
+live filesystem free space. The backup list contained snapshot
+`68389dea-97b9-47da-81da-8b0c727d8f40`, labeled “Online resize to 5000MB,”
+with size 495 MB. The label is not a filesystem capacity or restore
+verification. No production backup was downloaded, restored or modified.
+No authorized isolated snapshot restore or authenticated app database
+export was available in this session.
+
+The production `/healthz` endpoint returned HTTP 200. The provider
+authenticated as Pro with 7,500 daily and 300 per minute, reporting **6,605**
+daily remaining at the preflight. The preflight used one provider status
+request. Existing verified provider coverage is documented on the V4
+research branch. Local UI tests used explicit synthetic response fixtures
+and did not call the provider. No new recurring cost was incurred.
+
+**Deployment remains NO-GO** until a production backup can be exported and
+verified with an isolated restoration or the existing volume snapshot can
+be restored to an authorized isolated location and validated. Verify the
+actual free disk space and test the collector on representative real traffic
+before enabling it. Do not restore over the live volume. The prior one-time
+waivers do not apply. Preserve the preceding deployment as the application
+rollback target.
+
+## Reproduction and continuation
+
+From the integration branch, run
+`python -m unittest discover -s tests -q`. Use the same frozen public
+snapshot for both before and after local servers, with `PUBLIC_DIR` pointing
+at that snapshot, different SQLite `DB_PATH` values and `PUBLIC_URL` set to
+each local origin. Set `DISABLE_LIVE=1 DISABLE_GEO=1 DISABLE_SCHEDULER=1` and
+leave `ENABLE_MATCH_DATA` unset. The Playwright test entry point is
+`python tests/browser_match_center.py BEFORE_ORIGIN AFTER_ORIGIN`.
+It expects the Villarreal–Sabah FA fixture in the snapshot and its
+synthetic match-statistics, event, lineup and standings responses in an
+isolated Match Center cache. Use `tests/seed_match_center.py` to create
+that test-only cache.
+
+Default production behavior is read-only Match Center rendering. Optional
+collection requires setting `ENABLE_MATCH_DATA=1` only after release
+verification and can be stopped by turning the flag off. Keep the private
+SQLite cache on the existing private mount. Do not copy the V4 research
+cache to Railway. Verify free disk with `df -Pk /app/private` through
+authorized service access and monitor ledger state and collector capacity
+before increasing activity. A full receipt cache intentionally fails closed.

@@ -1,0 +1,222 @@
+"""Bounded shared Match Center cache. Web requests open it read-only."""
+from contextlib import closing
+from datetime import datetime, timezone
+import fcntl
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import time
+from urllib.parse import urlencode
+import zlib
+
+import config
+
+RESERVE = 1700
+CAP = 120
+MAX_DB = 32 * 1024 * 1024
+MIN_DISK = 256 * 1024 * 1024
+MAX_PAYLOAD = 4 * 1024 * 1024
+RECEIPT_PAGES_HEADROOM = 2 * 1024 * 1024
+RETENTION = 7 * 86400
+PRIORITY = ("fixtures", "fixtures/lineups", "fixtures/events", "fixtures/statistics",
+            "fixtures/players", "injuries", "fixtures/headtohead", "standings")
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS responses (
+    key TEXT PRIMARY KEY, received INTEGER NOT NULL, data BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mc_expiration ON responses(received);
+CREATE TABLE IF NOT EXISTS receipts (
+    identifier TEXT PRIMARY KEY, key TEXT NOT NULL, received TEXT NOT NULL,
+    digest TEXT NOT NULL, payload BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mc_receipt_time ON receipts(key, received);
+CREATE TRIGGER IF NOT EXISTS mc_receipt_no_delete BEFORE DELETE ON receipts
+BEGIN SELECT RAISE(ABORT, 'Immutable provider receipt'); END;
+CREATE TRIGGER IF NOT EXISTS mc_receipt_no_update BEFORE UPDATE ON receipts
+BEGIN SELECT RAISE(ABORT, 'Immutable provider receipt'); END;
+CREATE TABLE IF NOT EXISTS quota (
+    day TEXT PRIMARY KEY, attempts INTEGER NOT NULL, remaining INTEGER NOT NULL,
+    resume INTEGER NOT NULL
+);
+"""
+
+
+def path():
+    return Path(os.environ.get("MATCH_DATA_CACHE", str(Path(__file__).parent / "private/match-center.sqlite")))
+
+
+def stamp():
+    return int(time.time())
+
+
+def cache_key(endpoint, params):
+    return endpoint + "?" + urlencode(sorted(params.items()))
+
+
+def read(endpoint, params):
+    try:
+        uri = path().resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=.15)) as db:
+            row = db.execute("SELECT data FROM responses WHERE key=? AND received>=?",
+                             (cache_key(endpoint, params), stamp()-RETENTION)).fetchone()
+        return json.loads(zlib.decompress(row[0])) if row else None
+    except (OSError, sqlite3.Error, ValueError, zlib.error):
+        return None
+
+
+def fetch(key, endpoint, params):
+    from urllib.request import build_opener, HTTPRedirectHandler, Request
+
+    class DenyRedirect(HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    url = "https://v3.football.api-sports.io/" + cache_key(endpoint, params)
+    req = Request(url, headers={"x-apisports-key": key, "Accept": "application/json"})
+    with build_opener(DenyRedirect()).open(req, timeout=12) as response:
+        body = response.read(MAX_PAYLOAD+1)
+        headers = response.headers
+    if len(body) > MAX_PAYLOAD:
+        raise ValueError("Payload limit exceeded")
+    data = json.loads(body)
+    if data.get("errors"):
+        raise ValueError("Provider response error")
+    daily = int(headers["x-ratelimit-requests-remaining"])
+    minute = int(headers["x-ratelimit-remaining"])
+    if minute < 2 or daily < 0:
+        raise ValueError("Provider quota unavailable")
+    if endpoint == "status":
+        data = data["response"]
+        if data["subscription"]["active"] is not True:
+            raise ValueError("Inactive provider account")
+        return None, min(daily, data["requests"]["limit_day"] - data["requests"]["current"])
+    if not isinstance(data.get("response"), list):
+        raise ValueError("Unexpected provider payload")
+    return data["response"], daily
+
+
+def jobs(matches, now):
+    """Small active/recent window. Detailed refresh needs no visitor signal."""
+    for row in sorted(matches, key=lambda m: m["kickoff"]):
+        mid, lid = str(row["id"]), str(row["league"])
+        if not mid.isdecimal() or not lid.isdecimal():
+            continue
+        kickoff = datetime.fromisoformat(row["kickoff"].replace("Z", "+00:00"))
+        age = (now - kickoff).total_seconds()
+        if not -26*3600 <= age <= 8*3600:
+            continue
+        live = 0 <= age <= 3*3600
+        near = -3*3600 <= age <= 4*3600
+        yield "fixtures", {"id": mid}, 180 if live else 3600
+        if near:
+            yield "fixtures/lineups", {"fixture": mid}, 600 if age < 1800 else 86400
+        if age >= 0:
+            for endpoint in ("fixtures/events", "fixtures/statistics", "fixtures/players"):
+                yield endpoint, {"fixture": mid}, 300 if live else 7200
+        if age < 0:
+            yield "injuries", {"fixture": mid}, 7200
+            if str(row["hk"]).isdecimal() and str(row["ak"]).isdecimal():
+                yield "fixtures/headtohead", {"h2h": f"{row['hk']}-{row['ak']}", "last": 5}, 86400
+        # Use the season verified by this fixture response rather than calendar inference.
+        fixtures = read("fixtures", {"id": mid}) or []
+        leagues = [f.get("league", {}) for f in fixtures if str(f.get("fixture", {}).get("id")) == mid]
+        if len(leagues) == 1 and str(leagues[0].get("id")) == lid and type(leagues[0].get("season")) is int:
+            yield "standings", {"league": lid, "season": leagues[0]["season"]}, 6*3600
+
+
+def collect(key, matches, transport=fetch):
+    """One bounded pass. Persist quota before networking and fail closed on errors."""
+    if not key:
+        return 0
+    location = path()
+    folder = location.parent
+    if not folder.is_dir() or shutil.disk_usage(folder).free < MIN_DISK:
+        return 0
+    lock = os.open(str(location)+".lock", os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+    try:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        if not location.exists():
+            os.close(os.open(location, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        if location.is_symlink() or location.stat().st_mode & 0o077:
+            return 0
+        with closing(sqlite3.connect(location)) as db:
+            db.execute(f"PRAGMA max_page_count={MAX_DB // db.execute('PRAGMA page_size').fetchone()[0]}")
+            db.executescript(SCHEMA)
+            return collect_locked(db, key, matches, transport)
+    finally:
+        os.close(lock)
+
+
+def collect_locked(db, key, matches, transport):
+    now = datetime.now(timezone.utc)
+    today, clock = now.date().isoformat(), stamp()
+    with db:
+        db.execute("DELETE FROM responses WHERE received < ?", (clock-RETENTION,))
+        db.execute("DELETE FROM quota WHERE day < ?", (today,))
+    candidates = {}
+    for endpoint, params, ttl in jobs(matches, now):
+        cache_id = cache_key(endpoint, params)
+        if cache_id in candidates:
+            continue
+        row = db.execute("SELECT received FROM responses WHERE key=?", (cache_id,)).fetchone()
+        if not row or clock-row[0] >= ttl:
+            candidates[cache_id] = (row[0] if row else 0, endpoint, params)
+    if not candidates:
+        return 0
+    row = db.execute("SELECT attempts,remaining,resume FROM quota WHERE day=?", (today,)).fetchone()
+    attempts, balance, resume = row or (0, None, 0)
+    if balance == -1:
+        balance = None
+    if resume > clock or attempts >= CAP or (balance is not None and balance <= RESERVE):
+        return 0
+
+    def budget(remaining, pause):
+        with db:
+            db.execute("INSERT OR REPLACE INTO quota VALUES(?,?,?,?)",
+                       (today, attempts, remaining, pause))
+
+    successes = 0
+    work = sorted(candidates.items(), key=lambda x: (x[1][0], PRIORITY.index(x[1][1]), x[0]))[:6]
+    if balance is None:
+        work.insert(0, ("", (0, "status", {})))
+        balance = RESERVE+1
+    for cache_id, (_, endpoint, params) in work:
+        if attempts >= CAP or balance <= RESERVE or datetime.now(timezone.utc).date() != now.date():
+            break
+        attempts += 1
+        budget(balance-1 if endpoint != "status" else -1, stamp()+600)
+        try:
+            payload, daily = transport(key, endpoint, params)
+            received = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+            if type(daily) is not int or daily < 0:
+                raise ValueError("Invalid quota reading")
+            balance = daily if endpoint == "status" else min(balance-1, daily)
+            if endpoint != "status":
+                encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+                if len(encoded) > MAX_PAYLOAD:
+                    raise ValueError("Payload limit exceeded")
+                packed = zlib.compress(encoded)
+                checksum = sha256(encoded).hexdigest()
+                identifier = sha256(f"{cache_id}|{received}|{checksum}".encode()).hexdigest()
+                with db:
+                    page_size = db.execute("PRAGMA page_size").fetchone()[0]
+                    pages = db.execute("PRAGMA page_count").fetchone()[0]
+                    free_pages = db.execute("PRAGMA freelist_count").fetchone()[0]
+                    if (pages-free_pages)*page_size + 2*len(packed) > MAX_DB-RECEIPT_PAGES_HEADROOM:
+                        raise ValueError("Receipt store near capacity")
+                    db.execute("INSERT OR IGNORE INTO receipts VALUES(?,?,?,?,?)",
+                               (identifier, cache_id, received, checksum, packed))
+                    db.execute("INSERT OR REPLACE INTO responses VALUES(?,?,?)",
+                               (cache_id, stamp(), packed))
+                successes += 1
+            budget(balance, 0)
+        except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+            # The attempt was already persisted. A later pass retries only within the cap.
+            break
+    return successes

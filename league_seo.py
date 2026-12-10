@@ -231,7 +231,7 @@ def form_chip(language, gf, ga):
 
 
 
-def match_panel(origin, data, language, match):
+def match_panel(origin, data, language, match, live=None):
     home, _, _, form, h2h, home_form, away_form, _, _, played, _, goals, _, _, _ = LABELS[language]
     lid = match["league"]
     name = seo.match_names(data, match, language)[2]
@@ -274,13 +274,29 @@ def match_panel(origin, data, language, match):
     kickoff = time_tag(match["kickoff"], language)
     score = (f'<strong><bdi>{match["hg"]}–{match["ag"]}</bdi></strong>'
              if match.get("hg") is not None else "")
-    status = FINAL_LABEL[language] if score else KICKOFF_LABEL[language]
+    live = live or {}
+    if live.get("ko") == match["kickoff"]:
+        h, a = live.get("hg"), live.get("ag")
+        if all(type(n) is int and n >= 0 for n in (h, a)):
+            score = f'<strong><bdi>{h}–{a}</bdi></strong>'
+    state = live.get("st") if live.get("ko") == match["kickoff"] else None
+    minute = live.get("el")
+    live_minute = f" {minute}′" if type(minute) is int and state in {"1H","2H","ET","LIVE"} else ""
+    if state in {"FT","AET","PEN"} or (score and not state):
+        status = FINAL_LABEL[language]
+    elif state == "HT":
+        from match_center import copy
+        status = copy(language)[12]
+    else:
+        status = state or KICKOFF_LABEL[language]
+    badge = (f'<a class="mc-team-label" href="{path(language, lid)}">{image(league.get("logo"), 20)}'
+             f'<bdi>{escape(league["name"])}</bdi></a>' if matches else "")
     sides = [f'<div class="intel-team">{team_image(data, key, 46)}<bdi>{escape(names(data, key))}</bdi></div>'
              for key in team_ids]
     panel = (f'<article class="intel">{visible_crumb(items)}<div class="intel-hero">'
-             f'<h1 class="intel-match-name"><bdi>{escape(name)}</bdi></h1>'
+             f'{badge}<h1 class="intel-match-name"><bdi>{escape(name)}</bdi></h1>'
              f'<div class="intel-versus">{sides[0]}<div class="intel-score">'
-             f'<span class="intel-status">{escape(status)}</span>{score}{kickoff}</div>{sides[1]}</div>'
+             f'<span class="intel-status" data-mc-status>{escape(status + live_minute)}</span><div data-mc-score>{score}</div>{kickoff}</div>{sides[1]}</div>'
              '</div></article>')
     return panel, f'<div class="intel"><div class="intel-grid">{"".join(sections)}</div></div>', breadcrumb(origin, items)
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 import legal
+from match_client import isolate
 
 LANGUAGES = {
     "en": ("Football Predictions", "Football match predictions, analysis and recent results", "{home} vs {away}", "Match details"),
@@ -25,7 +26,7 @@ MATCH_ID = re.compile(r"[0-9]+(?:-[0-9]+){0,2}")
 TEMPLATE = Path(__file__).with_name("template.html").read_text(encoding="utf-8")
 TEMPLATE = re.sub(r"<!--SEO_HEAD_START-->.*?<!--SEO_HEAD_END-->", "<!--SEO-->", TEMPLATE, flags=re.S)
 HOME_SECTIONS = re.compile(r"<!--HOME_ONLY_START-->(.*?)<!--HOME_ONLY_END-->", re.S)
-MATCH_TEMPLATE = HOME_SECTIONS.sub("", TEMPLATE)
+MATCH_TEMPLATE = isolate(HOME_SECTIONS.sub("", TEMPLATE))
 TEMPLATE = HOME_SECTIONS.sub(r"\1", TEMPLATE)
 
 SLOTS = re.compile(r"<!--SEO-->|<!--CRAWL-->|<!--LEGAL_LINKS-->|/\*__LEGAL__\*/null|/\*__I18N__\*/|/\*__DATA__\*/null")
@@ -225,7 +226,7 @@ dt {{font-weight:700}} dd {{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:a
 </html>"""
 
 
-def render(origin, language, data, match_id=None, verification="", published=None):
+def render(origin, language, data, match_id=None, verification="", published=None, tab="prematch", live=None):
     matches = fixtures(data)
     match = matches.get(match_id)
     if match_id and match is None:
@@ -254,11 +255,15 @@ def render(origin, language, data, match_id=None, verification="", published=Non
     if match:
         import league_seo
 
-        panel, detail_sections, crumbs = league_seo.match_panel(origin, data, language, match)
-        values["<!--SEO-->"] += league_seo.STYLE + f'<script type="application/ld+json">{script_json({"@context": "https://schema.org", **crumbs})}</script>'
+        import match_center
+
+        tab = tab if tab in match_center.TABS else "prematch"
+        panel, detail_sections, crumbs = league_seo.match_panel(origin, data, language, match, live)
+        center = match_center.render(data, language, match, tab, detail_sections)
+        values["<!--SEO-->"] += league_seo.STYLE + match_center.STYLE + f'<script type="application/ld+json">{script_json({"@context": "https://schema.org", **crumbs})}</script>'
         template = template.replace("<body>", '<body class="match-details">', 1)
         template = template.replace('<div id="list"><!--CRAWL--></div>',
-                                    panel + '<div id="list"><!--CRAWL--></div>' + detail_sections, 1)
+                                    panel + center, 1)
         values["<!--CRAWL-->"] = ""
         upcoming = match.get("hg") is None
         values["/*__DATA__*/null"] = script_json({

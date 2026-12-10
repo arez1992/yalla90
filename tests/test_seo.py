@@ -98,6 +98,23 @@ class IntegrationTests(unittest.TestCase):
         assert published.status_code == 200, published.text
         cls.version = published.json()["version"]
 
+    def test_match_center_power_requires_paid_membership(self):
+        url = f"/api/match-center/{self.match_id}/power"
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.get(url, headers=self.admin).status_code, 402)
+        with server.closing(server.db()) as conn, conn:
+            member = conn.execute("INSERT INTO users(email,pw,created,premium_until) VALUES(?,?,?,?)",
+                                  ("match-center@example.test", "unused", server.iso(server.now_utc()),
+                                   "2099-01-01T00:00:00Z"))
+            headers = {"Authorization": "Bearer " + server.make_token(member.lastrowid)}
+        response = self.client.get(url, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response.headers["cache-control"])
+        for tab in ("prematch", "summary", "predictions", "power", "success-rate", "lineups", "h2h", "table"):
+            html = self.client.get(f"/match/{self.match_id}?tab={tab}").text
+            self.assertIn(f'data-match-tab="{tab}"', html)
+            self.assertNotIn(MARKER, html)
+
     def test_legal_settings_publication_and_renewal(self):
         isolated = Path(self.scratch.name) / "legal-admin.db"
         with patch.object(server, "DB_PATH", str(isolated)):

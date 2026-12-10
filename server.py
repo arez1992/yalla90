@@ -419,6 +419,20 @@ def live_loop():
         time.sleep(max(every, 1) * 60)
 
 
+def match_collection_loop():
+    import match_data
+
+    while True:
+        try:
+            data, _ = public_snapshot()
+            if data:
+                match_data.collect(setting("api_football_key"), seo.fixtures(data).values())
+        except Exception:
+            # Never log credential or provider bodies.
+            print("Match Center collection paused", file=sys.stderr)
+        time.sleep(90)
+
+
 def scheduler():
     while True:
         try:
@@ -452,6 +466,8 @@ async def lifespan(_app):
         threading.Thread(target=geo.ensure, daemon=True).start()
     if os.environ.get("DISABLE_LIVE") != "1":
         threading.Thread(target=live_loop, daemon=True).start()
+    if os.environ.get("ENABLE_MATCH_DATA") == "1":
+        threading.Thread(target=match_collection_loop, daemon=True).start()
     yield
 
 
@@ -1296,14 +1312,15 @@ def seo_sitemap():
 @app.get("/lang/{language}")
 @app.get("/match/{match_id}")
 @app.get("/lang/{language}/match/{match_id}")
-def seo_page(request: Request, language: str = "en", match_id: str | None = None):
+def seo_page(request: Request, language: str = "en", match_id: str | None = None, tab: str = "prematch"):
     if language == "ckb":
         language = "ku"
     if language not in seo.LANGUAGES or (match_id and not seo.MATCH_ID.fullmatch(match_id)):
         raise HTTPException(404)
     canonical_path = seo.path(language, match_id)
     if request.url.path != canonical_path:
-        return RedirectResponse(canonical_path, status_code=308)
+        suffix = f"?tab={tab}" if match_id and tab in {"summary","predictions","power","success-rate","lineups","h2h","table"} else ""
+        return RedirectResponse(canonical_path + suffix, status_code=308)
     data, _ = public_snapshot()
     if data is None:
         return Response("Building predictions, please refresh in a minute.", media_type="text/plain",
@@ -1311,11 +1328,28 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
     with closing(db()) as c:
         published = legal.publication(c)
     page = seo.render(PUBLIC_URL, language, data, match_id, os.environ.get("GOOGLE_SITE_VERIFICATION", ""),
-                      published=published)
+                      published=published, tab=tab,
+                      live=archive_policy.live_evidence(league_seo.sources.LIVE_FILE).get(match_id) if match_id else None)
     if page is None:
         raise HTTPException(404)
     count_visit(request)
     return Response(page, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/match-center/{match_id}/power")
+def match_power(match_id: str, language: str = "en", authorization: str = Header(None)):
+    import match_center
+
+    if not me(user_from(authorization))["premium"]:
+        raise HTTPException(402, "premium required")
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    match = seo.fixtures(data).get(match_id)
+    if not match:
+        raise HTTPException(404)
+    return Response(match_center.power(data, match, language), media_type="text/html",
+                    headers={"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex"})
 
 
 @app.get("/league/{league_id}")

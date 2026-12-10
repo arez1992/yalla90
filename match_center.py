@@ -1,0 +1,351 @@
+"""Fixture-scoped rendering from shared provider caches and the public snapshot."""
+from collections import Counter
+from html import escape
+import math
+import re
+
+import league_seo as league
+import seo
+
+TABS = ("prematch", "summary", "predictions", "power", "success-rate", "lineups", "h2h", "table")
+COPY = {
+    "en": "Prematch|Summary|Predictions|Power|Success Rate|Line-Ups|H2H|Table|Data unavailable|Premium members only|Stadium|Referee|Half-time|All|Home|Away",
+    "ar": "قبل المباراة|الملخص|التوقعات|القوة|نسب الأداء|التشكيلات|المواجهات|الترتيب|البيانات غير متاحة|لأعضاء بريميوم فقط|الملعب|الحكم|الشوط الأول|الكل|داخل الأرض|خارج الأرض",
+    "ku": "پێش یاری|پوختە|پێشبینییەکان|هێز|ڕێژەی سەرکەوتن|پێکهاتەکان|ڕووبەڕوو|خشتە|داتا بەردەست نییە|تەنها ئەندامانی پرێمیەم|یاریگا|ناوبژیوان|نیوەی یەکەم|هەموو|ماڵەوە|دەرەوە",
+    "es": "Previa|Resumen|Pronósticos|Potencia|Rendimiento|Alineaciones|Cara a cara|Clasificación|Datos no disponibles|Solo para miembros Premium|Estadio|Árbitro|Descanso|Todos|Local|Visitante",
+    "pt": "Pré-jogo|Resumo|Previsões|Força|Desempenho|Escalações|Confrontos|Classificação|Dados indisponíveis|Só para membros Premium|Estádio|Árbitro|Intervalo|Todos|Casa|Fora",
+    "fr": "Avant-match|Résumé|Pronostics|Puissance|Performances|Compositions|Confrontations|Classement|Données indisponibles|Réservé aux membres Premium|Stade|Arbitre|Mi-temps|Tous|Domicile|Extérieur",
+    "tr": "Maç önü|Özet|Tahminler|Güç|Başarı oranı|Kadrolar|Karşılaşmalar|Puan durumu|Veri mevcut değil|Yalnızca Premium üyeler|Stadyum|Hakem|Devre arası|Tümü|İç saha|Deplasman",
+    "fa": "پیش‌مسابقه|خلاصه|پیش‌بینی‌ها|قدرت|نرخ عملکرد|ترکیب‌ها|رویارویی|جدول|داده در دسترس نیست|ویژه اعضای پریمیوم|ورزشگاه|داور|نیمه اول|همه|خانگی|خارج از خانه",
+    "id": "Pralaga|Ringkasan|Prediksi|Kekuatan|Tingkat keberhasilan|Susunan pemain|Rekor pertemuan|Klasemen|Data tidak tersedia|Khusus anggota Premium|Stadion|Wasit|Babak pertama|Semua|Kandang|Tandang",
+    "hi": "मैच से पहले|सारांश|पूर्वानुमान|ताकत|प्रदर्शन दर|टीम संयोजन|आमने-सामने|तालिका|डेटा उपलब्ध नहीं|केवल प्रीमियम सदस्यों के लिए|स्टेडियम|रेफ़री|मध्यांतर|सभी|घरेलू|बाहरी",
+}
+STYLE = """<style>
+.mc{min-width:0;margin-block:14px;display:grid;gap:12px}
+.mc-nav{display:flex;gap:6px;overflow:auto;padding:4px;background:var(--sf);border:1px solid var(--line);border-radius:var(--r);scrollbar-width:thin}
+.mc-nav a{display:grid;place-items:center;white-space:nowrap;min-block-size:44px;padding-inline:12px;text-decoration:none;font-weight:700;border-radius:9px}
+.mc-nav a[aria-current="page"]{color:var(--acc);background:var(--accbg);box-shadow:inset 0 -2px var(--acc)}
+.mc-nav a:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mc .intel-card{padding:14px;min-width:0}
+.mc .intel-card h2{margin-block-end:12px}
+.mc .mc-body{min-width:0}
+.mc-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.mc-scroll{overflow:auto}
+.mc table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.mc td,.mc th{padding:7px;border-block-end:1px solid var(--line);text-align:start}
+.mc tr[data-playing]{background:var(--accbg)}
+.mc-pitch{display:grid;gap:5px;background:var(--accbg);border:1px solid var(--acc);border-radius:12px;padding:8px}
+.mc-gridline{display:flex;justify-content:space-evenly;gap:4px;align-items:start}
+.mc-player{min-width:0;text-align:center;font-size:12px;overflow-wrap:anywhere}
+.mc-compare{display:grid;gap:4px;margin-block:10px}
+.mc-compare meter{width:100%;accent-color:var(--acc)}
+.mc-nums{display:flex;justify-content:space-between;gap:6px}
+.mc-timeline{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.mc-timeline li{padding:8px;background:var(--sf2);border-radius:8px}
+.mc-team-label{display:inline-flex;align-items:center;gap:6px}
+</style>"""
+
+
+def copy(language):
+    return COPY[language].split("|")
+
+
+def text(value):
+    return escape(str(value)) if value is not None else ""
+
+
+def score(value):
+    if not isinstance(value, dict):
+        return ""
+    pair = value.get("home"), value.get("away")
+    return f"{pair[0]}–{pair[1]}" if all(type(n) is int and n >= 0 for n in pair) else ""
+
+
+def source(endpoint, **params):
+    from match_data import read
+    cached = read(endpoint, params)
+    return cached if cached is not None else league.cache_response(endpoint, **params)
+
+
+def context(data, match):
+    lid = match["league"]
+    meta = data.get("leagues", {}).get(lid, {})
+    published = league.grouped(data).get(lid, [])
+    season, cached = league.season_history(lid, meta) if published else (None, [])
+    rows = {str(m["id"]): m for m in cached}
+    rows.update({str(m["id"]): m for m in published
+                 if type(m.get("hg")) is int and type(m.get("ag")) is int})
+    prior = sorted((m for m in rows.values() if m["kickoff"] < match["kickoff"]),
+                   key=lambda m: m["kickoff"], reverse=True)
+    current = []
+    if str(match["id"]).isdecimal() and lid.isdecimal():
+        current = [r for r in source("fixtures", id=match["id"])
+                   if str(r.get("fixture", {}).get("id")) == str(match["id"])
+                   and str(r.get("league", {}).get("id")) == lid
+                   and all(str(r.get("teams", {}).get(side, {}).get("id")) == str(match[key])
+                           for side, key in (("home", "hk"), ("away", "ak")))]
+    return meta, prior, current[0] if len(current) == 1 else {}, season
+
+
+def scopes(match):
+    if str(match["id"]).isdecimal() and match["league"].isdecimal():
+        return {"fixture": match["id"]}
+    return None
+
+
+def labels(language):
+    from i18n_match import WORDS
+    return dict(zip(("wins", "draws", "losses", "btts", "o15", "o25", "u25", "clean",
+                     "scored", "conceded", "subs", "coach", "lineups_pending",
+                     "played", "points", "goal_diff"), WORDS[language].split("|")))
+
+
+def metrics(rows, team, limit=10):
+    sample = [row for row in rows if team in (row["hk"], row["ak"])][:limit]
+    totals = Counter()
+    for row in sample:
+        gf, ga = (row["hg"], row["ag"]) if row["hk"] == team else (row["ag"], row["hg"])
+        totals.update({"wins": gf > ga, "draws": gf == ga, "losses": gf < ga, "btts": min(gf, ga) > 0,
+                       "o15": gf+ga > 1, "o25": gf+ga > 2, "u25": gf+ga < 3,
+                       "clean": ga == 0, "scored": gf > 0, "conceded": ga > 0})
+    return len(sample), totals
+
+
+def success(data, match, prior, language):
+    names = labels(language)
+    sections = []
+    for team in (match["hk"], match["ak"]):
+        count, values = metrics(prior, team)
+        if count:
+            rows = "".join(f"<tr><th scope='row'>{text(names[key])}</th><td>{value}/{count}</td>"
+                           f"<td>{value/count:.0%}</td></tr>" for key, value in values.items())
+            title = f"{text(league.names(data, team))} · {text(names['played'])}: {count}/10"
+            sections.append(f"<section><h3>{title}</h3><table>{rows}</table></section>")
+    return f'<div class="mc-pair">{"".join(sections)}</div>' if sections else ""
+
+
+def comparison(rows, match):
+    index = {str(r.get("team", {}).get("id")): r.get("statistics", []) for r in rows}
+    sides = []
+    for team in (match["hk"], match["ak"]):
+        sides.append({r["type"]: r["value"] for r in index.get(str(team), [])
+                      if isinstance(r.get("type"), str) and r.get("value") is not None})
+    a, b = sides
+    out = []
+    def numeric(value):
+        try:
+            return float(str(value).rstrip("%"))
+        except (TypeError, ValueError):
+            return math.nan
+    for key in dict.fromkeys((*a, *b)):
+        left, right = a.get(key), b.get(key)
+        x, y = numeric(left), numeric(right)
+        bar = (f'<meter value="{x}" max="{x+y}" aria-label="{text(key)}"></meter>'
+               if math.isfinite(x) and math.isfinite(y) and min(x, y) >= 0 and x+y > 0 else "")
+        out.append(f'<div class="mc-compare"><div class="mc-nums"><bdi>{text(left) or "—"}</bdi>'
+                   f'<bdi>{text(key)}</bdi><bdi>{text(right) or "—"}</bdi></div>{bar}</div>')
+    return "".join(out)
+
+
+def timeline(rows, match):
+    ids = {str(match[k]) for k in ("hk", "ak")}
+    out = []
+    for row in rows:
+        clock = row.get("time") or {}
+        minute, extra = clock.get("elapsed"), clock.get("extra")
+        if type(minute) is not int or str(row.get("team", {}).get("id")) not in ids:
+            continue
+        suffix = f"+{extra}" if type(extra) is int and extra > 0 else ""
+        fields = (row.get("type"), row.get("detail"), (row.get("player") or {}).get("name"),
+                  (row.get("assist") or {}).get("name"))
+        out.append(f'<li><bdi>{minute}{suffix}′</bdi> · ' +
+                   " · ".join(f"<bdi>{text(value)}</bdi>" for value in fields if value) + "</li>")
+    return f'<ol class="mc-timeline">{"".join(out)}</ol>' if out else ""
+
+
+def lineups(rows, match, language, player_rows=(), events=()):
+    words = labels(language)
+    clubs = {str(match[k]) for k in ("hk", "ak")}
+    enriched = {}
+    for team in player_rows:
+        tid = str(team.get("team", {}).get("id"))
+        for item in team.get("players", []):
+            stats = item.get("statistics") or []
+            player = item.get("player") or {}
+            if player.get("id") is not None and len(stats) == 1:
+                enriched[tid, player["id"]] = (player, stats[0])
+    substitutions = {((event.get("team") or {}).get("id"), ((event.get("player") or {}).get("id")))
+                     for event in events if event.get("type") == "subst"}
+
+    def person(player, team):
+        ident = player.get("id")
+        meta, stats = enriched.get((str(team), ident), ({}, {}))
+        shirt = player.get("number")
+        goals, cards, games = (stats.get(k) or {} for k in ("goals", "cards", "games"))
+        badges = [f"⚽ {goals['total']}"] if goals.get("total") else []
+        for key, icon in (("assists", "↗"),):
+            if goals.get(key):
+                badges.append(f"{icon} {goals[key]}")
+        for key, icon in (("yellow", "🟨"), ("red", "🟥")):
+            if cards.get(key):
+                badges.append(f"{icon} {cards[key]}")
+        if (team, ident) in substitutions:
+            badges.append("⇄")
+        if games.get("rating") is not None:
+            badges.append(str(games["rating"]))
+        return (f'{league.image(meta.get("photo"), 22)}<bdi>{text(shirt)} {text(player.get("name"))}</bdi>'
+                + (f'<small><bdi>{text(" · ".join(badges))}</bdi></small>' if badges else ""))
+
+    output = []
+    for row in rows:
+        team = row.get("team") or {}
+        starts = [item["player"] for item in row.get("startXI", []) if isinstance(item.get("player"), dict)]
+        if str(team.get("id")) not in clubs or not starts:
+            continue
+        grids = [re.fullmatch(r"([1-9]):([1-9])", str(p.get("grid"))) for p in starts]
+        if len(starts) == 11 and row.get("formation") and all(grids) and len({m[0] for m in grids}) == 11:
+            groups = {}
+            for p, pos in sorted(zip(starts, grids), key=lambda pair: pair[1][0]):
+                groups.setdefault(pos[1], []).append(f'<div class="mc-player">{person(p, team.get("id"))}</div>')
+            eleven = '<div class="mc-pitch" dir="ltr">' + "".join(
+                f'<div class="mc-gridline">{"".join(players)}</div>' for players in groups.values()) + "</div>"
+        else:
+            eleven = "<ul>" + "".join(f'<li>{person(p, team.get("id"))}</li>' for p in starts) + "</ul>"
+        bench = [person(x["player"], team.get("id")) for x in row.get("substitutes", []) if isinstance(x.get("player"), dict)]
+        reserve = (f'<details><summary>{text(words["subs"])}</summary><ul>' +
+                   "".join(f"<li>{name}</li>" for name in bench) + "</ul></details>") if bench else ""
+        coach = (row.get("coach") or {}).get("name")
+        output.append(f'<section><h3><bdi>{text(team.get("name"))} {text(row.get("formation"))}</bdi></h3>'
+                      + (f'<p>{text(words["coach"])} · <bdi>{text(coach)}</bdi></p>' if coach else "")
+                      + eleven + reserve + "</section>")
+    return f'<div class="mc-pair">{"".join(output)}</div>' if output else ""
+
+
+def standings(rows, match, language, season):
+    words = labels(language)
+    tabs = copy(language)
+    scoped = [r["league"] for r in rows if str(r.get("league", {}).get("id")) == match["league"]
+              and r["league"].get("season") == season]
+    if len(scoped) != 1:
+        return ""
+    output = []
+    for group in scoped[0].get("standings", []):
+        if not group:
+            continue
+        for index, side in enumerate(("all", "home", "away")):
+            if not all(isinstance(r.get(side), dict) and any(v is not None for v in r[side].values()) for r in group):
+                continue
+            header = ("#", league.LABELS[language][8], words["played"], words["wins"], words["draws"],
+                      words["losses"], "GF", "GA", words["goal_diff"], words["points"])
+            body = []
+            for item in group:
+                team, totals = item.get("team") or {}, item[side]
+                goals = totals.get("goals") or {}
+                cols = (item.get("rank") if side == "all" else None,
+                        f'{league.image(team.get("logo"),21)} <bdi>{text(team.get("name"))}</bdi>',
+                        totals.get("played"), totals.get("win"), totals.get("draw"), totals.get("lose"),
+                        goals.get("for"), goals.get("against"), item.get("goalsDiff") if side == "all" else None,
+                        item.get("points") if side == "all" else None)
+                cells = "".join(f'<td>{val if i == 1 else text(val) or "—"}</td>' for i,val in enumerate(cols))
+                attr = " data-playing" if str(team.get("id")) in {str(match["hk"]),str(match["ak"])} else ""
+                body.append(f"<tr{attr}>{cells}</tr>")
+            output.append(f'<details {"open" if index==0 else ""}><summary><bdi>{text(group[0].get("group"))}</bdi> · '
+                          f'{text(tabs[13+index])}</summary><div class="mc-scroll"><table><thead><tr>'
+                          + "".join(f"<th scope='col'>{text(label)}</th>" for label in header)
+                          + f'</tr></thead><tbody>{"".join(body)}</tbody></table></div></details>')
+    return "".join(output)
+
+
+def render(data, language, match, tab, existing_details):
+    words = copy(language)
+    root = seo.path(language, str(match["id"]))
+    links = "".join(f'<a href="{root}{"?tab="+key if key!="prematch" else ""}"'
+                    f'{" aria-current=page" if key==tab else ""}>{text(label)}</a>'
+                    for key,label in zip(TABS,words))
+    content = ""
+    _, prior, record, _ = context(data, match)
+    params = scopes(match)
+    if tab == "prematch":
+        info = record.get("fixture", {})
+        values = ((words[10], (info.get("venue") or {}).get("name")), (words[11], info.get("referee")))
+        content = "".join(f'<p>{text(label)} · <bdi>{text(value)}</bdi></p>' for label,value in values if value)
+        params = scopes(match)
+        if params:
+            injuries = source("injuries", **params)
+            entries = [f'<li><bdi>{text((r.get("player") or {}).get("name"))}</bdi>'
+                       f' · <bdi>{text((r.get("player") or {}).get("reason"))}</bdi></li>'
+                       for r in injuries if str((r.get("team") or {}).get("id")) in {str(match["hk"]),str(match["ak"])}]
+            if entries:
+                content += "<ul>" + "".join(entries) + "</ul>"
+        content += existing_details
+    elif tab == "summary":
+        half = score((record.get("score") or {}).get("halftime"))
+        content = f"<p>{text(words[12])} · <bdi>{half}</bdi></p>" if half else ""
+        if params:
+            content += timeline(source("fixtures/events", **params), match)
+            content += comparison(source("fixtures/statistics", **params), match)
+    elif tab == "power":
+        endpoint = f"/api/match-center/{match['id']}/power?language={language}"
+        content = (f'<div id="mc-power"><p>{text(words[9])}</p></div>'
+                   f'<script>(()=>{{let token;try{{token=localStorage.getItem("kp_tok")}}catch{{}}'
+                   f'if(token)fetch("{endpoint}",{{headers:{{Authorization:"Bearer "+token}},cache:"no-store"}})'
+                   '.then(async r=>{if(r.ok)document.getElementById("mc-power").innerHTML=await r.text()}).catch(()=>{})})()</script>')
+    elif tab == "success-rate":
+        content = success(data, match, prior, language)
+    elif tab == "lineups" and params:
+        content = lineups(source("fixtures/lineups", **params), match, language,
+                          source("fixtures/players", **params), source("fixtures/events", **params))
+        if not content:
+            content = f'<p>{text(labels(language)["lineups_pending"])}</p>'
+    elif tab == "h2h":
+        home, away = match["hk"], match["ak"]
+        published = seo.fixtures(data)
+        selections = ((words[6], [r for r in prior if {home,away} == {r["hk"],r["ak"]}]),
+                      (league.names(data, home), [r for r in prior if home in (r["hk"],r["ak"])]),
+                      (league.names(data, away), [r for r in prior if away in (r["hk"],r["ak"])]))
+        for index,(title,rows) in enumerate(selections):
+            lines = "".join(league.result_line(data,language,r, str(r["id"]) in published) for r in rows[:10])
+            content += (f'<details {"open" if index==0 else ""}><summary><bdi>{text(title)}</bdi></summary>'
+                        f'{lines or text(words[8])}</details>')
+    elif tab == "table":
+        season = record.get("league", {}).get("season")
+        if season is not None:
+            content = standings(source("standings", league=match["league"], season=season),match,language,season)
+    title = words[TABS.index(tab)]
+    if tab == "predictions":
+        content = '<div id="list"><!--CRAWL--></div>'
+    shadow_list = '' if tab == "predictions" else '<div hidden id="list"><!--CRAWL--></div>'
+    return (f'<div class="intel mc"><nav class="mc-nav" aria-label="{text(seo.LANGUAGES[language][3])}">{links}</nav>'
+            f'<section class="intel-card mc-body" data-match-tab="{tab}"><h2>{text(title)}</h2>'
+            f'{content or "<p>"+text(words[8])+"</p>"}</section>{shadow_list}</div>')
+
+
+def power(data, match, language):
+    """Calculated neutral-site Elo (initial 1500, K=20) from this competition's prior finals."""
+    _, prior, _, _ = context(data, match)
+    ratings = {}
+    counts = Counter()
+    for item in reversed(prior):
+        home, away = item["hk"], item["ak"]
+        h, a = ratings.get(home, 1500), ratings.get(away, 1500)
+        expected = 1 / (1 + 10 ** ((a-h)/400))
+        gh, ga = item["hg"], item["ag"]
+        actual = 1 if gh > ga else .5 if gh == ga else 0
+        delta = 20*(actual-expected)
+        ratings[home], ratings[away] = h+delta, a-delta
+        counts.update((home, away))
+    output = []
+    for team in (match["hk"], match["ak"]):
+        if team not in ratings:
+            continue
+        count = counts[team]
+        recent = [r for r in prior if team in (r["hk"], r["ak"])][:10]
+        a = d = 0
+        for row in recent:
+            gf, ga = (row["hg"], row["ag"]) if row["hk"] == team else (row["ag"], row["hg"])
+            a, d = a+gf, d+ga
+        output.append(f'<section><h3><bdi>{text(league.names(data, team))}</bdi></h3>'
+                      f'<p><bdi>Elo {ratings[team]:.0f} · n={count}</bdi></p>'
+                      f'<p><bdi>GF {a/len(recent):.2f} · GA {d/len(recent):.2f} · n={len(recent)}</bdi></p></section>')
+    return (f'<div class="mc-pair">{"".join(output)}</div>'
+            if output else f'<p>{text(copy(language)[8])}</p>')
