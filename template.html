@@ -694,6 +694,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(I[h]&&h!==l
 
 let start='en';const h=location.hash.slice(1);
 if(I[h])start=h;else{let s=null;try{s=localStorage.getItem('kp_lang')}catch(e){}if(I[s])start=s;else{const nav=(navigator.languages||[navigator.language||'']).map(x=>String(x).toLowerCase().split('-')[0]);const hit=nav.find(x=>I[x]);if(hit)start=hit}}
+const seoLang=location.pathname.match(/^\/lang\/([a-z]+)\/?$/);if(seoLang&&I[seoLang[1]]&&!I[h])start=seoLang[1];
 setLang(start,false);
 if(h==='paid'){$('toast').hidden=false;$('toastT').textContent=L.paid;let n=0;const t=setInterval(async()=>{n++;try{ME=await api('/api/me');if(ME.premium){clearInterval(t);await loadPremium();$('toast').hidden=true;renderAll()}}catch(e){}if(n>40)clearInterval(t)},15000)}
 // ---- live scores (from our own server, no API cost per visitor)
