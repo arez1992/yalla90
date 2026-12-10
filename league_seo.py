@@ -241,9 +241,10 @@ def result_line(data, language, row, linked=True):
 
 
 def league_fixture_link(data, language, row):
+    home, away, _ = seo.match_names(data, row, language)
     return (f'<a class="league-fixture" href="{seo.path(language, str(row["id"]))}">'
-            f'<span>{team_image(data, row["hk"], 24)}<bdi>{escape(row["home"])}</bdi></span>'
-            f'<span>{team_image(data, row["ak"], 24)}<bdi>{escape(row["away"])}</bdi></span></a>')
+            f'<span>{team_image(data, row["hk"], 24)}<bdi>{escape(home)}</bdi></span>'
+            f'<span>{team_image(data, row["ak"], 24)}<bdi>{escape(away)}</bdi></span></a>')
 
 
 def league_result_line(data, language, row):
