@@ -36,7 +36,7 @@ def main():
         browser = p.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
         for device, options in (("desktop", {"viewport": {"width": 1440, "height": 900}}),
                                 ("mobile", p.devices["Pixel 7"])):
-            page = browser.new_page(**options, timezone_id="UTC", color_scheme="light")
+            page = browser.new_page(**options, timezone_id="UTC", color_scheme="light", reduced_motion="reduce")
             page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(
                 (args.before + "/", args.after + "/")) else r.abort())
             page.clock.set_fixed_time(day + "T12:00:00Z")
@@ -54,7 +54,14 @@ def main():
                 frames = []
                 for origin in (args.before, args.after):
                     assert page.goto(origin + home, wait_until="networkidle").status == 200
-                    page.evaluate("document.fonts.ready")
+                    page.evaluate("""async () => {
+                        await document.fonts.ready;
+                        for (const id of ['days', 'lgs']) {
+                            document.getElementById(id).scrollTo({left: 0, behavior: 'instant'});
+                        }
+                        window.scrollTo({top: 0, behavior: 'instant'});
+                        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                    }""")
                     frames.append(Image.open(BytesIO(page.screenshot(
                         full_page=True, animations="disabled"))).convert("RGB"))
                 assert frames[0].size == frames[1].size
