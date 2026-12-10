@@ -84,10 +84,10 @@ def match_names(data, match, language):
     return home, away, LANGUAGES[language][2].format(home=home, away=away)
 
 
-def metadata(origin, language, data, match_id, match, verification, legal_page=None):
+def metadata(origin, language, data, match_id, match, verification, legal_page=None, policy_copy=None):
     label, description, _, detail = LANGUAGES[language]
     if legal_page:
-        document = legal.COPY[language]["pages"][legal_page]
+        document = (policy_copy or legal.COPY)[language]["pages"][legal_page]
         label, description = document["title"], document["paragraphs"][0]
     url = origin + (legal.url(language, legal_page) if legal_page else path(language, match_id))
     tag = language_tag(language)
@@ -149,13 +149,41 @@ def legal_links(language):
     )
 
 
-def render_legal(origin, language, key):
-    copy = legal.COPY[language]
+LEGAL_PAGE_FIELDS = {
+    "terms": ("operator_type", "operator_name", "address", "country", "support_email", "registration", "licenses", "jurisdiction"),
+    "privacy": ("controller_name", "address", "country", "support_email"),
+    "refunds": ("operator_name", "support_email"),
+    "disclaimer": ("operator_name", "licenses"),
+    "cookies": ("controller_name", "support_email"),
+    "contact": ("operator_name", "controller_name", "address", "country", "support_email", "registration"),
+}
+
+
+def render_legal(origin, language, key, published):
+    bundle = published["copy"] if published else legal.COPY
+    copy = bundle[language]
     document = copy["pages"][key]
+    labels = copy["labels"]
     title = escape(document["title"])
     paragraphs = "".join(f"<p>{escape(p)}</p>" for p in document["paragraphs"])
     home = path(language)
     support = (f'<p><a href="{home}#support">{title}</a></p>' if key == "contact" else "")
+    if published:
+        fields = published["fields"]
+        details = []
+        for name in (*LEGAL_PAGE_FIELDS[key], "effective_date"):
+            if not fields.get(name):
+                continue
+            value = escape(labels[fields[name]] if name == "operator_type" else fields[name])
+            if name == "support_email":
+                from urllib.parse import quote
+                value = f'<a href="mailto:{quote(fields[name], safe="@")}"><bdi>{value}</bdi></a>'
+            details.append(f'<dt>{escape(labels[name])}</dt><dd>{value}</dd>')
+        status = f'<small>{escape(copy["version"])} {escape(published["version"])}</small>'
+        information = "<dl>" + "".join(details) + "</dl>"
+    else:
+        status = f'<p><strong>{escape(labels["draft"])}</strong></p>'
+        information = ""
     direction = "rtl" if language in {"ar", "ku", "fa"} else "ltr"
     # Use the site's font declarations, theme variables and responsive wrapper.
     design = TEMPLATE[TEMPLATE.index('<link rel="preconnect"'):TEMPLATE.index("</head>")]
@@ -163,7 +191,7 @@ def render_legal(origin, language, key):
 <html lang="{language_tag(language)}" dir="{direction}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-{metadata(origin, language, None, None, None, "", legal_page=key)}
+{metadata(origin, language, None, None, None, "", legal_page=key, policy_copy=bundle)}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 {design}
 <style>
@@ -172,19 +200,20 @@ article {{background:var(--sf); border:1px solid var(--line); border-radius:var(
 h1 {{line-height:1.2; margin-block-start:0}}
 a {{color:var(--acc)}}
 footer {{color:var(--mute); font-size:14px}}
+dt {{font-weight:700}} dd {{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}}
 </style>
 </head>
 <body>
 <main class="w">
 <p><a href="{home}">{escape(copy["back"])}</a></p>
-<article><h1>{title}</h1><small>{escape(copy["version"])} {legal.VERSION}</small>{paragraphs}{support}</article>
+<article><h1>{title}</h1>{status}{information}{paragraphs}{support}</article>
 </main>
 <footer class="w">{legal_links(language)}</footer>
 </body>
 </html>"""
 
 
-def render(origin, language, data, match_id=None, verification=""):
+def render(origin, language, data, match_id=None, verification="", published=None):
     matches = fixtures(data)
     match = matches.get(match_id)
     if match_id and match is None:
@@ -192,6 +221,7 @@ def render(origin, language, data, match_id=None, verification=""):
     tag = language_tag(language)
     direction = "rtl" if language in {"ar", "ku", "fa"} else "ltr"
     template = TEMPLATE.replace('<html lang="en" dir="ltr">', f'<html lang="{tag}" dir="{direction}">', 1)
+    policy_copy = (published["copy"] if published else legal.COPY)[language]
     values = {
         "<!--SEO-->": metadata(origin, language, data, match_id, match, verification)
         + '\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
@@ -200,21 +230,25 @@ def render(origin, language, data, match_id=None, verification=""):
         "/*__DATA__*/null": script_json(data),
         "<!--LEGAL_LINKS-->": legal_links(language),
         "/*__LEGAL__*/null": script_json({
-            "version": legal.VERSION,
-            **legal.COPY[language]["ui"],
-            "links": {key: [legal.url(language, key), doc["title"]]
-                      for key, doc in legal.COPY[language]["pages"].items()},
+            "version": published["version"] if published else None,
+            **policy_copy["ui"],
+            **{k: policy_copy["labels"][k] for k in ("draft", "renew", "renew_notice", "reload")},
+            "links": {
+                key: [legal.url(language, key) + ("?v=" + published["version"] if published else ""), doc["title"]]
+                for key, doc in policy_copy["pages"].items()
+            },
         }),
     }
     return SLOTS.sub(lambda hit: values[hit[0]], template)
 
 
 @lru_cache(maxsize=4)
-def sitemap(origin, raw):
+def sitemap(origin, raw, published=False):
     data = json.loads(raw) if raw else None
     root = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9", attrib={"xmlns:xhtml": XHTML})
     groups = [alternates(match_id) for match_id in (None, *fixtures(data))]
-    groups.extend(alternates(legal_page=key) for key in legal.PAGES)
+    if published:
+        groups.extend(alternates(legal_page=key) for key in legal.PAGES)
     for links in groups:
         for _, url in links[:-1]:
             entry = SubElement(root, "url")

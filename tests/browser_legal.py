@@ -10,6 +10,7 @@ import legal
 import seo
 
 base = os.environ.get("TEST_BASE", "http://127.0.0.1:8765")
+version = os.environ.get("TEST_POLICY_VERSION", "1.1")
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM", "/usr/bin/chromium"),
@@ -60,7 +61,7 @@ with sync_playwright() as playwright:
             check.check()
             page.locator("#auth button[type=submit]").click()
             expect(page.locator("#ov")).to_be_hidden()
-            assert events.pop()[1]["consent"] == {"accepted": True, "version": legal.VERSION, "language": language}
+            assert events.pop()[1]["consent"] == {"accepted": True, "version": version, "language": language}
             page.locator("#premBtn").click()
             expect(check).not_to_be_checked()
             expect(page.locator(".refundNotice")).to_contain_text(copy["ui"]["notice"])
@@ -71,7 +72,7 @@ with sync_playwright() as playwright:
             with page.expect_response(lambda r: r.url.endswith("/api/pay")):
                 page.locator("#payB").click()
             kind, body = events.pop()
-            assert kind == "pay" and body["consent"] == {"accepted": True, "version": legal.VERSION, "language": language}
+            assert kind == "pay" and body["consent"] == {"accepted": True, "version": version, "language": language}
             expect(page.locator("#payB")).to_be_enabled()
         page.evaluate("localStorage.clear()")
         page.goto(base + "/lang/ar", wait_until="domcontentloaded")
@@ -80,7 +81,7 @@ with sync_playwright() as playwright:
         page.goto(base + "/", wait_until="domcontentloaded")
         page.wait_for_url(base + "/lang/ku")
         page.goto(base + legal.url("ku", "contact"))
-        page.locator("article a").click()
+        page.locator("article a[href$='#support']").click()
         page.wait_for_url(base + "/lang/ku#support")
         expect(page.locator("#supW")).to_be_visible()
         assert not errors, errors

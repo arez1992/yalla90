@@ -115,6 +115,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
     <button role="tab" data-v="su" aria-selected="false">پشتگیری <span class="bd" id="suBadge" hidden></span></button>
     <button role="tab" data-v="pa" aria-selected="false">پارەدانەکان</button>
     <button role="tab" data-v="se" aria-selected="false">ڕێکخستنەکان و API</button>
+    <button role="tab" data-v="legal" aria-selected="false" lang="en">Legal Settings</button>
     <button role="tab" data-v="st" aria-selected="false">دۆخی سایت</button>
   </div></div>
 </header>
@@ -194,6 +195,40 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
       <button class="btn" type="submit">پاشەکەوتکردن</button><p id="sMsg" class="okm"></p>
     </div>
     </form>
+  </section>
+  <section id="v-legal" hidden lang="en" dir="ltr">
+    <div class="card">
+      <h2>Legal Settings</h2>
+      <p class="sub">Save a draft, then approve publication. Only published details appear on the public policies.</p>
+      <form id="legalForm" novalidate>
+        <fieldset id="legalFields" style="border:0;padding:0;margin:0" disabled>
+          <div class="grid2">
+            <label class="f">Legal operator type
+              <select name="operator_type" required><option value="">Select type</option><option value="individual">Individual</option><option value="company">Registered Company</option></select>
+            </label>
+            <label class="f">Legal operator name<input name="operator_name" type="text" maxlength="160" required></label>
+            <label class="f">Data controller name<input name="controller_name" type="text" maxlength="160" required></label>
+            <label class="f">Business or service address<input name="address" type="text" maxlength="500" required></label>
+            <label class="f">Country of operation<input name="country" type="text" maxlength="120" required></label>
+            <label class="f">Support email<input name="support_email" type="email" maxlength="200" required></label>
+            <label class="f">Business registration number<input name="registration" type="text" maxlength="120"></label>
+            <label class="f">Licensing information, if applicable<input name="licenses" type="text" maxlength="500"></label>
+            <label class="f">Legal jurisdiction, if applicable<input name="jurisdiction" type="text" maxlength="200"></label>
+            <label class="f">Policy effective date<input name="effective_date" type="date" required></label>
+          </div>
+          <div class="acts" style="margin-block:12px"><button class="btn ghost" type="submit">Save draft</button></div>
+        </fieldset>
+      </form>
+      <form id="legalPublish" hidden>
+        <label class="f">Does this release require renewed consent from existing users?
+          <select id="legalRenewal" required><option value="">Choose after legal review</option><option value="yes">Yes, renewed consent is required</option><option value="no">No, renewed consent is not required</option></select>
+        </label>
+        <p><label><input type="checkbox" id="legalApprove" required> I confirm the draft is accurate, includes every applicable disclosure, and is approved for public release.</label></p>
+        <div class="acts"><button class="btn" type="submit">Publish approved policies</button></div>
+      </form>
+      <p id="legalMessage" class="hint" role="status"></p>
+    </div>
+    <div class="card"><h2>Publication history</h2><ul id="legalHistory"></ul></div>
   </section>
   <section id="v-st" hidden>
     <div class="card"><h2>دوایین نوێکردنەوەی پێشبینییەکان</h2><div id="stBox"></div>
@@ -306,9 +341,9 @@ $('loginF').addEventListener('submit',async e=>{e.preventDefault();$('lerr').tex
 $('out').addEventListener('click',e=>{e.preventDefault();try{localStorage.removeItem('kp_admin')}catch(_){}location.reload()});
 
 // ---- tabs
-const views=['ov','us','su','pa','se','st'];
+const views=['ov','us','su','pa','se','legal','st'];
 function show(v){views.forEach(x=>{$('v-'+x).hidden=x!==v});$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:loadSet,st:loadSt})[v]()}
+  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:loadSet,legal:loadLegal,st:loadSt})[v]()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
 
 // ---- overview
@@ -430,6 +465,68 @@ $('bkCsv').addEventListener('click',()=>dl('/api/admin/users.csv',`members-${tod
 async function loadPay(){const r=await api('/api/admin/payments');
   const tag=s=>s==='finished'?'ok':['failed','expired','refunded'].includes(s)?'bad':s==='partially_paid'?'gold':'no';
   $('pRows').innerHTML=r.payments.map(p=>`<tr><td data-l="بەروار">${esc(dt(p.created))}</td><td data-l="ئیمەیڵ" class="n">${esc(p.email)}</td><td data-l="پلان">${esc({week:'هەفتەیەک',month:'مانگێک',year:'ساڵێک'}[p.plan]||p.plan)}</td><td data-l="بڕ" class="n">${usd(p.amount)}</td><td data-l="دۆخ"><span class="tag ${tag(p.status)}">${esc(p.status)}</span></td></tr>`).join('')||'<tr><td colspan="5" class="empty">هێشتا هیچ پارەدانێک نییە</td></tr>'}
+
+// ---- legal settings
+let legalRevision=null;
+const resetLegalApproval=()=>{
+  $('legalApprove').checked=false;
+  $('legalRenewal').value='';
+};
+async function loadLegal(){
+  $('legalFields').disabled=true;
+  $('legalPublish').hidden=true;
+  resetLegalApproval();
+  try{
+    const {draft,history}=await api('/api/admin/legal');
+    legalRevision=draft.revision;
+    for(const [key,value] of Object.entries(draft.fields))$('legalForm').elements.namedItem(key).value=value;
+    const items=history.map(row=>{
+      const item=document.createElement('li'), link=document.createElement('a');
+      link.href='/legal/terms?v='+encodeURIComponent(row.version);
+      link.target='_blank';link.rel='noopener';link.textContent=row.version;
+      item.append(link,' · '+row.published_at+(row.renewal_required?' · Renewal required':''));
+      return item;
+    });
+    $('legalHistory').replaceChildren(...items);
+    if(!history.length)$('legalHistory').textContent='No published policies.';
+    $('legalFields').disabled=false;
+    $('legalPublish').hidden=!draft.revision;
+  }catch(err){$('legalMessage').textContent=err.message}
+}
+$('legalForm').addEventListener('input',()=>{
+  $('legalPublish').hidden=true;
+  resetLegalApproval();
+});
+$('legalForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const fields=Object.fromEntries(new FormData(e.currentTarget));
+  $('legalFields').disabled=true;
+  $('legalPublish').hidden=true;
+  resetLegalApproval();
+  try{
+    const draft=await api('/api/admin/legal',{method:'PUT',body:JSON.stringify({revision:legalRevision,fields})});
+    legalRevision=draft.revision;
+    $('legalMessage').textContent='Draft saved.';
+    $('legalPublish').hidden=false;
+  }catch(err){$('legalMessage').textContent=err.message}
+  finally{$('legalFields').disabled=false}
+});
+$('legalPublish').addEventListener('submit',async e=>{
+  e.preventDefault();
+  $('legalPublish').hidden=true;
+  $('legalFields').disabled=true;
+  try{
+    const result=await api('/api/admin/legal/publish',{method:'POST',body:JSON.stringify({
+      approved:$('legalApprove').checked,revision:legalRevision,renewal_required:$('legalRenewal').value==='yes'
+    })});
+    $('legalMessage').textContent='Published policy version '+result.version+'.';
+    await loadLegal();
+  }catch(err){
+    $('legalMessage').textContent=err.message;
+    $('legalFields').disabled=false;
+    $('legalPublish').hidden=false;
+  }finally{resetLegalApproval()}
+});
 
 // ---- settings
 const PL={week:'هەفتەیەک',month:'مانگێک',year:'ساڵێک'};

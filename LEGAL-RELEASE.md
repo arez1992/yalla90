@@ -29,3 +29,30 @@ all writes. Do not restore an older database for a code rollback. Verify that
 the previously deployed release is serving its own frontend and clear any stale
 client cache before testing the rolled-back checkout. Keep the current
 production build, payment settings, and volume until release approval.
+
+## Legal Settings publication
+
+An existing administrator opens **Legal Settings**, enters the real operator
+and controller information, and saves the draft. A company must provide a
+registration number. Licensing and jurisdiction disclosures are filled where
+applicable. The effective date cannot be in the future because publication is
+immediate. Review the multilingual text and the saved fields, decide with
+counsel whether existing users need to renew consent, and explicitly approve
+publication. Only approved snapshots appear as finalized. Before the first
+publication legal links show a noindex draft and new registrations and
+invoices are unavailable. Existing sign-in and paid access continue.
+
+Each publication keeps an immutable snapshot of the fields and all policy
+translations. The first approved release is 1.1. The original 1.0 draft
+remains in Git and any existing 1.0 consent records remain untouched. Each
+purchase and registration must use the current approved version. When
+renewal is marked required, earlier users can accept from their account or
+checkout before making a new purchase. Renewal is appended separately and
+does not overwrite registration or payment evidence. A later non-material
+publication does not silently clear an outstanding renewal requirement.
+
+Existing administrator roles continue to work. If no administrator exists,
+use `python server.py create-admin <authorized-admin-email>` in the trusted
+app shell. To promote an existing account after verifying its owner, use
+`python server.py make-admin <email>`. Public signup does not establish
+administrator privileges.

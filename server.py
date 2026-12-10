@@ -2,8 +2,9 @@
 """Website server: serves the site, member accounts, USDT payments through NOWPayments, premium predictions.
 
 Run:        uvicorn server:app --host 0.0.0.0 --port 8000
-Admin page: https://your-site/admin   (log in with the ADMIN_EMAIL account)
-CLI:        python server.py make-admin someone@example.com
+Admin page: https://your-site/admin   (log in with an administrator account)
+CLI:        python server.py create-admin someone@example.com
+            python server.py make-admin someone@example.com
             python server.py grant someone@example.com 30      (give 30 premium days by hand)
             python server.py users                             (list members)
 
@@ -75,6 +76,14 @@ def init_db():
         CREATE TABLE IF NOT EXISTS messages(
           id INTEGER PRIMARY KEY, chat_id TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat_id, id);
+        CREATE TABLE IF NOT EXISTS legal_publications(
+          id INTEGER PRIMARY KEY, version TEXT NOT NULL UNIQUE, fields TEXT NOT NULL,
+          copy TEXT NOT NULL, published_at TEXT NOT NULL, published_by INTEGER NOT NULL,
+          renewal_floor INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS legal_renewals(
+          user_id INTEGER NOT NULL, account_created TEXT NOT NULL, publication_id INTEGER NOT NULL,
+          accepted_at TEXT NOT NULL, language TEXT NOT NULL,
+          PRIMARY KEY(user_id, account_created, publication_id));
         """)
         # Serialize additive migrations so concurrent startups cannot add the same column.
         c.execute("BEGIN IMMEDIATE")
@@ -83,8 +92,6 @@ def init_db():
             for column in ("consent_at", "consent_version", "consent_language"):
                 if column not in columns:
                     c.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
-        if ADMIN_EMAIL:
-            c.execute("UPDATE users SET is_admin=1 WHERE email=?", (ADMIN_EMAIL,))
 
 
 # --------------------------------------------------------------- settings (admin page values override .env)
@@ -474,9 +481,13 @@ def user_from(auth):
 
 
 def me(u):
+    with closing(db()) as c:
+        current = legal.publication(c)
+        renewal = legal.needs_renewal(c, u, current)
     until = parse(u["premium_until"])
     return {"email": u["email"], "premium": bool(until and until > now_utc()), "until": u["premium_until"],
-            "plan": u["plan"] if until and until > now_utc() else None, "admin": bool(u["is_admin"])}
+            "plan": u["plan"] if until and until > now_utc() else None, "admin": bool(u["is_admin"]),
+            "legal_renewal": renewal}
 
 
 @app.middleware("http")
@@ -499,27 +510,53 @@ def get_plans():
             "payments": bool(setting("np_api_key"))}
 
 
+def require_policy(conn, body):
+    current = legal.publication(conn)
+    if current is None:
+        raise HTTPException(503, "policies_unpublished")
+    language = legal.validate_consent(body, current["version"])
+    if language is None:
+        raise HTTPException(400, "consent_required")
+    return current, language
+
+
+@app.post("/api/legal/renew")
+async def renew_legal(request: Request, authorization: str = Header(None)):
+    user = user_from(authorization)
+    body = await request.json()
+    with closing(db()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        current, language = require_policy(c, body)
+        if legal.needs_renewal(c, user, current):
+            c.execute("INSERT INTO legal_renewals VALUES(?,?,?,?,?)",
+                      (user["id"], user["created"], current["id"], iso(now_utc()), language))
+    return me(user)
+
+
 @app.post("/api/register")
 async def register(request: Request):
     if limited("reg:" + request.client.host, 5, 3600):
         raise HTTPException(429, "too many attempts")
     b = await request.json()
-    language = legal.validate_consent(b)
-    if language is None:
+    if not isinstance(b, dict):
         raise HTTPException(400, "consent_required")
     email, pw = str(b.get("email", "")).strip().lower(), str(b.get("password", ""))
     if not EMAIL.match(email) or len(email) > 200:
         raise HTTPException(400, "invalid email")
+    if ADMIN_EMAIL and email == ADMIN_EMAIL:
+        raise HTTPException(409, "email unavailable")
     if len(pw) < 8 or len(pw) > 200:
         raise HTTPException(400, "password must be at least 8 characters")
     try:
         with closing(db()) as c, c:
+            c.execute("BEGIN IMMEDIATE")
+            policy, language = require_policy(c, b)
             t = iso(now_utc())
             cur = c.execute(
                 "INSERT INTO users(email,pw,created,is_admin,country,consent_at,consent_version,consent_language) "
                 "VALUES(?,?,?,?,?,?,?,?)",
-                (email, hash_pw(pw), t, int(bool(ADMIN_EMAIL) and email == ADMIN_EMAIL),
-                 client_country(request), t, legal.VERSION, language),
+                (email, hash_pw(pw), t, 0,
+                 client_country(request), t, policy["version"], language),
             )
             uid = cur.lastrowid
             u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
@@ -560,9 +597,10 @@ def premium(authorization: str = Header(None)):
 async def pay(request: Request, authorization: str = Header(None)):
     u = user_from(authorization)
     b = await request.json()
-    language = legal.validate_consent(b)
-    if language is None:
-        raise HTTPException(400, "consent_required")
+    with closing(db()) as c:
+        policy, language = require_policy(c, b)
+        if legal.needs_renewal(c, u, policy):
+            raise HTTPException(409, "legal_renewal_required")
     if not setting("np_api_key"):
         raise HTTPException(503, "payments not configured")
     plan = plans().get(b.get("plan"))
@@ -575,11 +613,15 @@ async def pay(request: Request, authorization: str = Header(None)):
     order_id = f"{u['id']}-{b['plan']}-{secrets.token_hex(6)}"
     t = iso(now_utc())
     with closing(db()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        policy, language = require_policy(c, b)
+        if legal.needs_renewal(c, u, policy):
+            raise HTTPException(409, "legal_renewal_required")
         c.execute(
             "INSERT INTO payments(order_id,user_id,plan,amount,status,created,updated,"
             "consent_at,consent_version,consent_language) VALUES(?,?,?,?,?,?,?,?,?,?)",
             (order_id, u["id"], b["plan"], plan["price"], "created", t, t,
-             t, legal.VERSION, language),
+             t, policy["version"], language),
         )
     try:
         inv = np_create_invoice(order_id, plan["price"], f"Premium {b['plan']} ({plan['days']} days)")
@@ -953,6 +995,62 @@ def admin_payments(authorization: str = Header(None)):
     return {"payments": [dict(r) for r in rows]}
 
 
+@app.get("/api/admin/legal")
+def admin_legal(authorization: str = Header(None)):
+    admin_from(authorization)
+    with closing(db()) as c:
+        history = [dict(row) for row in c.execute(
+            "SELECT version,published_at,renewal_floor=id AS renewal_required FROM legal_publications ORDER BY id DESC"
+        )]
+        return {"draft": legal.draft(c), "history": history}
+
+
+@app.put("/api/admin/legal")
+async def save_legal(request: Request, authorization: str = Header(None)):
+    admin_from(authorization)
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Invalid draft.")
+    try:
+        fields = legal.settings(body.get("fields"))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    with closing(db()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        revision = legal.draft(c)["revision"]
+        if type(body.get("revision")) is not int or body["revision"] != revision:
+            raise HTTPException(409, "Draft changed. Reload Legal Settings.")
+        updated = {"revision": revision + 1, "fields": fields}
+        c.execute("INSERT OR REPLACE INTO settings VALUES(?,?)", (legal.DRAFT_KEY, json.dumps(updated)))
+    return updated
+
+
+@app.post("/api/admin/legal/publish")
+async def publish_legal(request: Request, authorization: str = Header(None)):
+    admin = admin_from(authorization)
+    body = await request.json()
+    if not isinstance(body, dict) or body.get("approved") is not True or type(body.get("renewal_required")) is not bool:
+        raise HTTPException(400, "Explicitly approve publication and choose whether renewal is required.")
+    with closing(db()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        draft = legal.draft(c)
+        if type(body.get("revision")) is not int or body["revision"] != draft["revision"]:
+            raise HTTPException(409, "Draft changed. Reload Legal Settings.")
+        try:
+            fields = legal.settings(draft["fields"], publish=True)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        previous = legal.publication(c)
+        if previous and previous["fields"] == fields and previous["copy"] == legal.COPY:
+            raise HTTPException(409, "These policies are already published.")
+        next_id = previous["id"] + 1 if previous else 1
+        version = f"{legal.VERSION.split('.')[0]}.{next_id}"
+        floor = next_id if body["renewal_required"] else previous["renewal_floor"] if previous else 0
+        c.execute("INSERT INTO legal_publications VALUES(?,?,?,?,?,?,?)",
+                  (next_id, version, json.dumps(fields), json.dumps(legal.COPY), iso(now_utc()), admin["id"], floor))
+    return {"version": version}
+
+
 @app.get("/api/admin/settings")
 def admin_settings(authorization: str = Header(None)):
     admin_from(authorization)
@@ -1178,8 +1276,10 @@ def seo_robots():
 @app.get("/sitemap.xml")
 def seo_sitemap():
     _, raw = public_snapshot()
-    return Response(seo.sitemap(PUBLIC_URL, raw), media_type="application/xml",
-                    headers={"Cache-Control": "public, max-age=300"})
+    with closing(db()) as c:
+        published = legal.publication(c) is not None
+    return Response(seo.sitemap(PUBLIC_URL, raw, published), media_type="application/xml",
+                    headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/")
@@ -1198,7 +1298,10 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
     if data is None:
         return Response("Building predictions, please refresh in a minute.", media_type="text/plain",
                         status_code=503, headers={"Retry-After": "60"})
-    page = seo.render(PUBLIC_URL, language, data, match_id, os.environ.get("GOOGLE_SITE_VERIFICATION", ""))
+    with closing(db()) as c:
+        published = legal.publication(c)
+    page = seo.render(PUBLIC_URL, language, data, match_id, os.environ.get("GOOGLE_SITE_VERIFICATION", ""),
+                      published=published)
     if page is None:
         raise HTTPException(404)
     count_visit(request)
@@ -1207,16 +1310,23 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
 
 @app.get("/legal/{page}")
 @app.get("/lang/{language}/legal/{page}")
-def legal_page(request: Request, page: str, language: str = "en"):
+def legal_page(request: Request, page: str, language: str = "en", v: str | None = None):
     if language == "ckb":
         language = "ku"
     if language not in legal.COPY or page not in legal.PAGES:
         raise HTTPException(404)
     canonical = legal.url(language, page)
     if request.url.path != canonical:
-        return RedirectResponse(canonical, status_code=308)
-    return Response(seo.render_legal(PUBLIC_URL, language, page), media_type="text/html",
-                    headers={"Cache-Control": "no-cache"})
+        suffix = "?" + request.url.query if v else ""
+        return RedirectResponse(canonical + suffix, status_code=308)
+    with closing(db()) as c:
+        published = legal.publication(c, v)
+    if v and published is None:
+        raise HTTPException(404)
+    headers = {"Cache-Control": "no-cache"}
+    if v or published is None:
+        headers["X-Robots-Tag"] = "noindex"
+    return Response(seo.render_legal(PUBLIC_URL, language, page, published), media_type="text/html", headers=headers)
 
 
 @app.get("/favicon.svg")
@@ -1238,6 +1348,22 @@ if __name__ == "__main__":
                 sys.exit("no such user")
             start = max(now_utc(), parse(u["premium_until"]) or now_utc())
             c.execute("UPDATE users SET premium_until=? WHERE id=?", (iso(start + dt.timedelta(days=int(sys.argv[3]))), u["id"]))
+        print("ok")
+    elif len(sys.argv) == 3 and sys.argv[1] == "create-admin":
+        from getpass import getpass
+
+        email = sys.argv[2].lower().strip()
+        if not EMAIL.fullmatch(email) or len(email) > 200:
+            sys.exit("invalid email")
+        password = getpass("Password: ")
+        if not 12 <= len(password) <= 200 or getpass("Confirm password: ") != password:
+            sys.exit("password must be 12–200 characters and match confirmation")
+        try:
+            with closing(db()) as c, c:
+                c.execute("INSERT INTO users(email,pw,created,is_admin) VALUES(?,?,?,1)",
+                          (email, hash_pw(password), iso(now_utc())))
+        except sqlite3.IntegrityError:
+            sys.exit("account already exists")
         print("ok")
     elif len(sys.argv) >= 3 and sys.argv[1] == "make-admin":
         with closing(db()) as c, c:

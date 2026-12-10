@@ -22,6 +22,28 @@ ORIGIN = "https://yalla90.test"
 MARKER = "PRIVATE_PREDICTION_TEST_MARKER"
 
 
+LEGAL_FIELDS = {
+    "operator_type": "individual", "operator_name": "Test Operator", "controller_name": "Test Controller",
+    "address": "Test service address", "country": "Test country", "support_email": "help@example.test",
+    "effective_date": "2026-01-01",
+}
+
+
+def seed_admin():
+    with server.closing(server.db()) as c, c:
+        row = c.execute("INSERT INTO users(email,pw,created,is_admin) VALUES(?,?,?,1)",
+                        ("admin@example.test", server.hash_pw("synthetic-password"), server.iso(server.now_utc())))
+        return {"Authorization": "Bearer " + server.make_token(row.lastrowid)}
+
+
+def save_publish(client, admin, fields, revision=0, renewal=False):
+    saved = client.put("/api/admin/legal", headers=admin, json={"fields": fields, "revision": revision})
+    assert saved.status_code == 200, saved.text
+    return client.post("/api/admin/legal/publish", headers=admin, json={
+        "revision": saved.json()["revision"], "approved": True, "renewal_required": renewal,
+    })
+
+
 class Page(HTMLParser):
     def __init__(self, html):
         super().__init__()
@@ -63,6 +85,90 @@ class IntegrationTests(unittest.TestCase):
         context = TestClient(server.app, headers={"user-agent": "headless-integration-test"})
         cls.client = context.__enter__()
         cls.addClassCleanup(context.__exit__, None, None, None)
+        cls.admin = seed_admin()
+        published = save_publish(cls.client, cls.admin, LEGAL_FIELDS)
+        assert published.status_code == 200, published.text
+        cls.version = published.json()["version"]
+
+    def test_legal_settings_publication_and_renewal(self):
+        isolated = Path(self.scratch.name) / "legal-admin.db"
+        with patch.object(server, "DB_PATH", str(isolated)):
+            server.init_db()
+            admin = seed_admin()
+            for method, endpoint in (("GET", "/api/admin/legal"), ("PUT", "/api/admin/legal"),
+                                     ("POST", "/api/admin/legal/publish")):
+                self.assertEqual(self.client.request(method, endpoint).status_code, 401)
+            member_details = {"email": "legacy@example.test", "password": "legacy-password"}
+            with server.closing(server.db()) as conn, conn:
+                cur = conn.execute("INSERT INTO users(email,pw,created) VALUES(?,?,?)",
+                                   (member_details["email"], server.hash_pw(member_details["password"]), "old"))
+                member = {"Authorization": "Bearer " + server.make_token(cur.lastrowid)}
+            for method, endpoint in (("GET", "/api/admin/legal"), ("PUT", "/api/admin/legal"),
+                                     ("POST", "/api/admin/legal/publish")):
+                self.assertEqual(self.client.request(method, endpoint, headers=member).status_code, 403)
+            draft = self.client.get("/api/admin/legal", headers=admin).json()
+            self.assertEqual(draft["history"], [])
+            self.assertTrue(all(value == "" for value in draft["draft"]["fields"].values()))
+            self.assertEqual(self.client.get("/legal/terms").headers["x-robots-tag"], "noindex")
+            self.assertNotIn("/legal/terms", self.client.get("/sitemap.xml").text)
+            self.assertEqual(self.client.post("/api/register", json={
+                "email": "new@example.test", "password": "test-password",
+                "consent": {"accepted": True, "version": "1.0", "language": "en"},
+            }).json()["detail"], "policies_unpublished")
+            self.assertEqual(save_publish(self.client, admin, {}).status_code, 400)
+            self.assertEqual(save_publish(self.client, admin, {**LEGAL_FIELDS, "operator_type": "company"}, 1).status_code, 400)
+            self.assertEqual(self.client.put("/api/admin/legal", headers=admin, json={
+                "fields": {**LEGAL_FIELDS, "support_email": "not-an-email"}, "revision": 2,
+            }).status_code, 400)
+            first = save_publish(self.client, admin, {**LEGAL_FIELDS, "operator_name": "<script>draft marker</script>"}, 2, True)
+            self.assertEqual(first.status_code, 200, first.text)
+            old = first.json()["version"]
+            self.assertFalse("noindex" in self.client.get("/legal/terms").headers.get("x-robots-tag", ""))
+            self.assertIn("/legal/terms", self.client.get("/sitemap.xml").text)
+            for language in legal.COPY:
+                terms = self.client.get(legal.url(language, "terms")).text
+                privacy = self.client.get(legal.url(language, "privacy")).text
+                for key in ("operator_type", "individual", "effective_date"):
+                    self.assertIn(legal.COPY[language]["labels"][key], terms)
+                self.assertIn("&lt;script&gt;draft marker&lt;/script&gt;", terms)
+                self.assertNotIn("<script>draft marker</script>", terms)
+                self.assertIn(LEGAL_FIELDS["controller_name"], privacy)
+            self.assertEqual(self.client.post("/api/admin/legal/publish", headers=admin, json={
+                "revision": 3, "approved": False, "renewal_required": True,
+            }).status_code, 400)
+            saved = self.client.put("/api/admin/legal", headers=admin, json={"revision": 3, "fields": LEGAL_FIELDS})
+            self.assertEqual(saved.status_code, 200)
+            self.assertNotIn(LEGAL_FIELDS["operator_name"], self.client.get("/legal/terms").text)
+            with server.closing(server.db()) as conn:
+                self.assertEqual(legal.draft(conn)["fields"], legal.settings(LEGAL_FIELDS))
+            self.assertEqual(self.client.post("/api/admin/legal/publish", headers=admin, json={
+                "revision": 3, "approved": True, "renewal_required": False,
+            }).status_code, 409)
+            second = self.client.post("/api/admin/legal/publish", headers=admin, json={
+                "revision": 4, "approved": True, "renewal_required": False,
+            })
+            new = second.json()["version"]
+            self.assertIn(LEGAL_FIELDS["operator_name"], self.client.get("/legal/terms").text)
+            self.assertIn("draft marker", self.client.get(f"/legal/terms?v={old}").text)
+            self.assertEqual(self.client.get(f"/legal/terms?v={old}").headers["x-robots-tag"], "noindex")
+            self.assertTrue(self.client.get("/api/me", headers=member).json()["legal_renewal"])
+            consent = {"accepted": True, "version": new, "language": "ar"}
+            self.assertEqual(self.client.post("/api/legal/renew", headers=member, json={
+                "consent": {**consent, "version": old},
+            }).status_code, 400)
+            with patch.object(server, "np_create_invoice") as invoice:
+                denied = self.client.post("/api/pay", headers=member, json={"plan": "week", "consent": consent})
+                self.assertEqual(denied.json()["detail"], "legal_renewal_required")
+                invoice.assert_not_called()
+            for _ in range(2):
+                confirmed = self.client.post("/api/legal/renew", headers=member, json={"consent": consent})
+                self.assertFalse(confirmed.json()["legal_renewal"])
+            with server.closing(server.db()) as conn:
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM legal_renewals").fetchone()[0], 1)
+                self.assertIsNone(conn.execute("SELECT consent_version FROM users WHERE email=?", (member_details["email"],)).fetchone()[0])
+                self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            self.assertEqual(len(self.client.get("/api/admin/legal", headers=admin).json()["history"]), 2)
+        server._attempts.clear()
 
     def test_language_pages_and_fixture_pages(self):
         finished = str(self.data["past"][0]["id"])
@@ -157,7 +263,7 @@ class IntegrationTests(unittest.TestCase):
     def test_public_prediction_boundary_and_simulated_payment(self):
         self.assertEqual(self.client.get("/api/premium").status_code, 401)
         creds = {"email": "member@example.test", "password": "test-password-only"}
-        consent = {"accepted": True, "version": legal.VERSION, "language": "ku"}
+        consent = {"accepted": True, "version": self.version, "language": "ku"}
         for invalid in ({}, {"consent": {**consent, "accepted": 1}},
                         {"consent": {**consent, "version": "old"}},
                         {"consent": {**consent, "language": "xx"}}):
@@ -189,9 +295,10 @@ class IntegrationTests(unittest.TestCase):
         with server.closing(server.db()) as conn:
             for table in ("users", "payments"):
                 rows = conn.execute(f"SELECT consent_at,consent_version,consent_language FROM {table}").fetchall()
+                rows = [row for row in rows if row["consent_at"] is not None]
                 self.assertEqual(len(rows), 1)
                 self.assertRegex(rows[0]["consent_at"], r"^\d{4}-\d{2}-\d{2}T.*Z$")
-                self.assertEqual(tuple(rows[0])[1:], (legal.VERSION, "ckb"))
+                self.assertEqual(tuple(rows[0])[1:], (self.version, "ckb"))
         payload = {"order_id": payment.json()["order_id"], "payment_status": "finished",
                    "price_currency": "usd", "price_amount": invoice.call_args.args[1], "payment_id": "test-payment"}
         self.assertEqual(self.client.post("/api/ipn", json=payload).status_code, 400)

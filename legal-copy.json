@@ -54,6 +54,24 @@
           "Never send passwords, wallet seed phrases or private keys in chat. Use the same conversation to follow up."
         ]
       }
+    },
+    "labels": {
+      "draft": "Draft. These policies have not been approved for publication.",
+      "operator_type": "Legal operator type",
+      "individual": "Individual",
+      "company": "Registered company",
+      "operator_name": "Legal operator",
+      "controller_name": "Data controller",
+      "address": "Business or service address",
+      "country": "Country of operation",
+      "support_email": "Support email",
+      "registration": "Business registration number",
+      "licenses": "Licensing information",
+      "jurisdiction": "Legal jurisdiction",
+      "effective_date": "Policy effective date",
+      "renew": "Accept updated policies",
+      "renew_notice": "Review the updated policies and renew your acceptance before making a purchase.",
+      "reload": "Policies have changed. Reload this page to review the current version."
     }
   },
   "ar": {
@@ -111,6 +129,24 @@
           "لا ترسل كلمة مرور أو عبارة استرداد محفظة أو مفتاحاً خاصاً. تابع من خلال المحادثة نفسها."
         ]
       }
+    },
+    "labels": {
+      "draft": "مسودة. لم تُعتمد هذه السياسات للنشر بعد.",
+      "operator_type": "نوع المشغّل القانوني",
+      "individual": "فرد",
+      "company": "شركة مسجلة",
+      "operator_name": "المشغّل القانوني",
+      "controller_name": "المتحكم في البيانات",
+      "address": "عنوان العمل أو الخدمة",
+      "country": "بلد التشغيل",
+      "support_email": "البريد الإلكتروني للدعم",
+      "registration": "رقم السجل التجاري",
+      "licenses": "معلومات الترخيص",
+      "jurisdiction": "الاختصاص القضائي",
+      "effective_date": "تاريخ سريان السياسة",
+      "renew": "قبول السياسات المحدّثة",
+      "renew_notice": "راجع السياسات المحدّثة وجدّد موافقتك قبل الشراء.",
+      "reload": "تغيّرت السياسات. أعد تحميل الصفحة للاطلاع على النسخة الحالية."
     }
   },
   "ku": {
@@ -168,6 +204,24 @@
           "وشەی نهێنی، دەستەواژەی گەڕاندنەوەی جزدان یان کلیلی تایبەت مەنێرە. بە هەمان گفتوگۆ بەدواداچوون بکە."
         ]
       }
+    },
+    "labels": {
+      "draft": "ڕەشنووس. ئەم سیاسەتانە هێشتا بۆ بڵاوکردنەوە پەسەند نەکراون.",
+      "operator_type": "جۆری بەڕێوەبەری یاسایی",
+      "individual": "تاک",
+      "company": "کۆمپانیای تۆمارکراو",
+      "operator_name": "بەڕێوەبەری یاسایی",
+      "controller_name": "بەڕێوەبەری داتا",
+      "address": "ناونیشانی کار یان خزمەتگوزاری",
+      "country": "وڵاتی چالاکی",
+      "support_email": "ئیمەیڵی پشتگیری",
+      "registration": "ژمارەی تۆماری بازرگانی",
+      "licenses": "زانیاری مۆڵەت",
+      "jurisdiction": "دەسەڵاتی دادوەری",
+      "effective_date": "بەرواری جێبەجێبوونی سیاسەت",
+      "renew": "قبوڵکردنی سیاسەتە نوێکان",
+      "renew_notice": "سیاسەتە نوێکان بخوێنەوە و پێش کڕین ڕەزامەندیت نوێ بکەوە.",
+      "reload": "سیاسەتەکان گۆڕاون. ئەم پەڕەیە نوێ بکەوە بۆ بینینی وەشانی ئێستا."
     }
   },
   "es": {
@@ -225,6 +279,24 @@
           "Nunca compartas contraseñas, frases de recuperación ni claves privadas. Continúa en la misma conversación."
         ]
       }
+    },
+    "labels": {
+      "draft": "Borrador. Estas políticas aún no se han aprobado para su publicación.",
+      "operator_type": "Tipo de operador legal",
+      "individual": "Persona física",
+      "company": "Empresa registrada",
+      "operator_name": "Operador legal",
+      "controller_name": "Responsable del tratamiento",
+      "address": "Dirección comercial o de servicio",
+      "country": "País de operación",
+      "support_email": "Correo de asistencia",
+      "registration": "Número de registro mercantil",
+      "licenses": "Información de licencias",
+      "jurisdiction": "Jurisdicción legal",
+      "effective_date": "Fecha de entrada en vigor",
+      "renew": "Aceptar las políticas actualizadas",
+      "renew_notice": "Revisa las políticas actualizadas y renueva tu aceptación antes de comprar.",
+      "reload": "Las políticas han cambiado. Recarga la página para consultar la versión actual."
     }
   },
   "pt": {
@@ -282,6 +354,24 @@
           "Nunca envie senhas, frases de recuperação ou chaves privadas. Use a mesma conversa para continuar."
         ]
       }
+    },
+    "labels": {
+      "draft": "Rascunho. Estas políticas ainda não foram aprovadas para publicação.",
+      "operator_type": "Tipo de operador legal",
+      "individual": "Pessoa física",
+      "company": "Empresa registrada",
+      "operator_name": "Operador legal",
+      "controller_name": "Controlador dos dados",
+      "address": "Endereço comercial ou de serviço",
+      "country": "País de operação",
+      "support_email": "E-mail de suporte",
+      "registration": "Número de registro empresarial",
+      "licenses": "Informações de licenciamento",
+      "jurisdiction": "Jurisdição legal",
+      "effective_date": "Data de vigência",
+      "renew": "Aceitar as políticas atualizadas",
+      "renew_notice": "Leia as políticas atualizadas e renove sua aceitação antes de comprar.",
+      "reload": "As políticas mudaram. Recarregue a página para consultar a versão atual."
     }
   },
   "fr": {
@@ -339,6 +429,24 @@
           "Ne communiquez jamais de mot de passe, de phrase de récupération ou de clé privée. Réutilisez la même conversation pour le suivi."
         ]
       }
+    },
+    "labels": {
+      "draft": "Brouillon. La publication de ces politiques n’a pas encore été approuvée.",
+      "operator_type": "Type d’exploitant légal",
+      "individual": "Personne physique",
+      "company": "Société immatriculée",
+      "operator_name": "Exploitant légal",
+      "controller_name": "Responsable du traitement",
+      "address": "Adresse professionnelle ou de service",
+      "country": "Pays d’exploitation",
+      "support_email": "Courriel d’assistance",
+      "registration": "Numéro d’immatriculation",
+      "licenses": "Informations sur les licences",
+      "jurisdiction": "Juridiction compétente",
+      "effective_date": "Date d’entrée en vigueur",
+      "renew": "Accepter les politiques mises à jour",
+      "renew_notice": "Consultez les politiques mises à jour et renouvelez votre acceptation avant tout achat.",
+      "reload": "Les politiques ont changé. Rechargez cette page pour consulter la version actuelle."
     }
   },
   "tr": {
@@ -396,6 +504,24 @@
           "Parola, cüzdan kurtarma ifadesi veya özel anahtar göndermeyin. Takip için aynı görüşmeyi kullanın."
         ]
       }
+    },
+    "labels": {
+      "draft": "Taslak. Bu politikalar henüz yayımlanmak üzere onaylanmadı.",
+      "operator_type": "Yasal işletmeci türü",
+      "individual": "Gerçek kişi",
+      "company": "Kayıtlı şirket",
+      "operator_name": "Yasal işletmeci",
+      "controller_name": "Veri sorumlusu",
+      "address": "İş veya hizmet adresi",
+      "country": "Faaliyet ülkesi",
+      "support_email": "Destek e-postası",
+      "registration": "Ticaret sicil numarası",
+      "licenses": "Lisans bilgileri",
+      "jurisdiction": "Yargı yetkisi",
+      "effective_date": "Politikanın yürürlük tarihi",
+      "renew": "Güncel politikaları kabul et",
+      "renew_notice": "Satın almadan önce güncel politikaları inceleyip kabulünüzü yenileyin.",
+      "reload": "Politikalar değişti. Güncel sürüm için bu sayfayı yenileyin."
     }
   },
   "fa": {
@@ -453,6 +579,24 @@
           "رمز عبور، عبارت بازیابی کیف پول یا کلید خصوصی ارسال نکنید. از همان گفت‌وگو پیگیری کنید."
         ]
       }
+    },
+    "labels": {
+      "draft": "پیش‌نویس. این سیاست‌ها هنوز برای انتشار تأیید نشده‌اند.",
+      "operator_type": "نوع گرداننده قانونی",
+      "individual": "شخص حقیقی",
+      "company": "شرکت ثبت‌شده",
+      "operator_name": "گرداننده قانونی",
+      "controller_name": "کنترل‌کننده داده‌ها",
+      "address": "نشانی کسب‌وکار یا خدمت",
+      "country": "کشور محل فعالیت",
+      "support_email": "ایمیل پشتیبانی",
+      "registration": "شماره ثبت کسب‌وکار",
+      "licenses": "اطلاعات مجوز",
+      "jurisdiction": "حوزه قضایی",
+      "effective_date": "تاریخ اجرای سیاست",
+      "renew": "پذیرش سیاست‌های به‌روز",
+      "renew_notice": "پیش از خرید سیاست‌های جدید را بررسی و پذیرش خود را تمدید کنید.",
+      "reload": "سیاست‌ها تغییر کرده‌اند. برای مشاهده نسخه فعلی صفحه را دوباره بارگیری کنید."
     }
   },
   "id": {
@@ -510,6 +654,24 @@
           "Jangan kirim kata sandi, frasa pemulihan dompet, atau kunci pribadi. Gunakan percakapan yang sama untuk tindak lanjut."
         ]
       }
+    },
+    "labels": {
+      "draft": "Draf. Kebijakan ini belum disetujui untuk dipublikasikan.",
+      "operator_type": "Jenis operator hukum",
+      "individual": "Perorangan",
+      "company": "Perusahaan terdaftar",
+      "operator_name": "Operator hukum",
+      "controller_name": "Pengendali data",
+      "address": "Alamat usaha atau layanan",
+      "country": "Negara operasi",
+      "support_email": "Email dukungan",
+      "registration": "Nomor pendaftaran usaha",
+      "licenses": "Informasi perizinan",
+      "jurisdiction": "Yurisdiksi hukum",
+      "effective_date": "Tanggal berlaku kebijakan",
+      "renew": "Terima kebijakan terbaru",
+      "renew_notice": "Tinjau kebijakan terbaru dan perbarui persetujuan sebelum membeli.",
+      "reload": "Kebijakan telah berubah. Muat ulang halaman untuk melihat versi terbaru."
     }
   },
   "hi": {
@@ -567,6 +729,24 @@
           "पासवर्ड, वॉलेट का पुनर्प्राप्ति वाक्यांश या निजी कुंजी कभी न भेजें। आगे की बातचीत उसी चैट में करें।"
         ]
       }
+    },
+    "labels": {
+      "draft": "मसौदा। इन नीतियों को अभी प्रकाशन की मंज़ूरी नहीं मिली है।",
+      "operator_type": "कानूनी संचालक का प्रकार",
+      "individual": "व्यक्ति",
+      "company": "पंजीकृत कंपनी",
+      "operator_name": "कानूनी संचालक",
+      "controller_name": "डेटा नियंत्रक",
+      "address": "व्यवसाय या सेवा का पता",
+      "country": "संचालन का देश",
+      "support_email": "सहायता ईमेल",
+      "registration": "व्यवसाय पंजीकरण संख्या",
+      "licenses": "लाइसेंस की जानकारी",
+      "jurisdiction": "कानूनी अधिकार क्षेत्र",
+      "effective_date": "नीति लागू होने की तारीख",
+      "renew": "अपडेट की गई नीतियाँ स्वीकार करें",
+      "renew_notice": "खरीदने से पहले अपडेट की गई नीतियाँ पढ़ें और अपनी स्वीकृति दोबारा दें।",
+      "reload": "नीतियाँ बदल गई हैं। वर्तमान संस्करण देखने के लिए यह पृष्ठ फिर से लोड करें।"
     }
   }
 }

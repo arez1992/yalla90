@@ -641,16 +641,30 @@ function policyLink(key){
 }
 function consentControl(kind){
   if(!policies)return '';
+  if(!policies.version)return `<p class="msg">${esc(policies.draft)}</p>`;
   const text=esc(policies[kind]).replace(/\{(terms|privacy|refunds)\}/g,(_,key)=>policyLink(key));
   return `<label class="consent"><input id="policyAccept" type="checkbox" required aria-describedby="policyError"><span>${text}</span></label>
     <p class="msg consentError" id="policyError" aria-live="polite"></p>`;
 }
 function acceptedPolicy(kind){
-  if(!policies)return null;
+  if(!policies?.version)return null;
   const box=$('policyAccept');
   if(box?.checked)return {accepted:true,version:policies.version,language:lang==='ckb'?'ku':lang};
   $('policyError').textContent=policies[kind+'_error'];
   box?.focus();
+  return null;
+}
+function renewalControl(){
+  return `<p class="refundNotice">${esc(policies.renew_notice)}</p>${consentControl('register')}
+    <button class="go" type="button" id="renewLegal">${esc(policies.renew)}</button>`;
+}
+function policyError(err){
+  if(err.message==='consent_required')return policies?.reload||L.err;
+  if(err.message==='policies_unpublished')return policies?.draft||L.err;
+  if(err.message==='legal_renewal_required'){
+    if(ME)ME.legal_renewal=true;
+    return policies?.renew_notice||L.err;
+  }
   return null;
 }
 function renderModal(msg,okMsg){
@@ -662,12 +676,17 @@ function renderModal(msg,okMsg){
   let h='';
   if(acct){
     h+=`<div class="stt ${ME.premium?'pm':''}"><b>${esc(ME.premium?`${L.premium||'Premium'}${ME.plan&&L.plan[ME.plan]?' · '+L.plan[ME.plan]:''}`:L.freeAcc)}</b>${ME.premium?`<span>${esc(L.active(dFull(ME.until)))}</span>`:''}<span>${esc(ME.email)}</span></div>`;
+    if(ME.legal_renewal&&policies?.version){
+      h+=renewalControl()+`<button class="go" type="button" id="out">${esc(L.logout)}</button>`;
+      if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
+      $('mdB').innerHTML=h;return;
+    }
     if(ME.premium){h+=`<button class="go" type="button" id="out" style="background:var(--sf2);color:var(--ink)">${esc(L.logout)}</button>`;$('mdB').innerHTML=h;return}
     h+=`<p style="margin:0 0 12px;color:var(--mute);font-size:14px">${esc(L.unlockSub)}</p>`;
   }else if(ME&&!auth)h+=`<div class="acct"><span>${esc(ME.email)}</span><button type="button" id="out">${esc(L.logout)}</button></div>`;
   if(auth){
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${mode==='signup'?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
-      ${mode==='signup'?consentControl('register'):''}<button class="go" type="submit">${esc(mode==='login'?L.login:L.signup)}</button></form><button class="sw" type="button" id="swap">${esc(mode==='login'?L.toSignup:L.toLogin)}</button>`;
+      ${mode==='signup'?consentControl('register'):''}<button class="go" type="submit" ${mode==='signup'&&policies&&!policies.version?'disabled':''}>${esc(mode==='login'?L.login:L.signup)}</button></form><button class="sw" type="button" id="swap">${esc(mode==='login'?L.toSignup:L.toLogin)}</button>`;
     if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
     $('mdB').innerHTML=h;return;
   }
@@ -678,10 +697,12 @@ function renderModal(msg,okMsg){
   else if(!ME){
     const su=mode!=='plans-login';
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${su?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
-      ${su?consentControl('register'):''}<button class="go" type="submit">${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
+      ${su?consentControl('register'):''}<button class="go" type="submit" ${su&&policies&&!policies.version?'disabled':''}>${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
+  }else if(ME.legal_renewal&&policies?.version){
+    h+=renewalControl();
   }else{
     h+=`${policies?`<p class="refundNotice">${esc(policies.notice)} ${policyLink('refunds')}</p>`:''}
-      ${consentControl('purchase')}<button class="go" type="button" id="payB" ${API.payments?'':'disabled'}>${esc(L.pay)}</button>`;
+      ${consentControl('purchase')}<button class="go" type="button" id="payB" ${API.payments&&(!policies||policies.version)?'':'disabled'}>${esc(L.pay)}</button>`;
   }
   if(msg)h+=`<p class="msg ${okMsg?'ok':''}">${esc(msg)}</p>`;
   h+=`<p class="fine">${esc(L.payNote)}</p>`;
@@ -697,6 +718,13 @@ $('mdB').addEventListener('change',e=>{
 $('mdB').addEventListener('click',async e=>{
   if(e.target.id==='swap'){mode=mode==='login'?'signup':mode==='signup'?'login':(mode==='plans-login'?'plans':'plans-login');renderModal();return}
   if(e.target.id==='out'){tok=null;ME=null;try{localStorage.removeItem('kp_tok')}catch(_){}location.reload();return}
+  if(e.target.id==='renewLegal'){
+    const consent=acceptedPolicy('register');if(!consent)return;
+    e.target.disabled=true;
+    try{ME=await api('/api/legal/renew',{method:'POST',body:JSON.stringify({consent})});renderAll()}
+    catch(err){renderModal(policyError(err)||L.err)}
+    return;
+  }
   if(e.target.id==='payB'){
     const consent=acceptedPolicy('purchase');if(policies&&!consent)return;
     e.target.disabled=true;
@@ -705,7 +733,7 @@ $('mdB').addEventListener('click',async e=>{
       if(r.invoice_url)location.href=r.invoice_url;else throw 0;
     }catch(err){
       const min=/below minimum ([\d.]+)/.exec(err?.message||'');
-      renderModal(err?.message==='consent_required'?(policies?.purchase_error||L.err):min?L.err+' ('+(policies?.minimum||'USDT')+' '+money(+min[1])+')':L.err);
+      renderModal(policyError(err)||(min?L.err+' ('+(policies?.minimum||'USDT')+' '+money(+min[1])+')':L.err));
     }
   }
 });
@@ -720,7 +748,7 @@ $('mdB').addEventListener('submit',async e=>{
     if(ME.premium){await loadPremium();closeModal();renderAll()}
     else if(mode==='login'||mode==='signup'){closeModal();renderAll()}
     else{mode='plans';renderStatic();renderModal()}
-  }catch(err){renderModal(err.message==='consent_required'?(policies?.register_error||L.err):err.status===401?L.errLogin:err.status===409?L.errExists:L.err)}
+  }catch(err){renderModal(policyError(err)||(err.status===401?L.errLogin:err.status===409?L.errExists:L.err))}
 });
 $('mdX').addEventListener('click',closeModal);
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
