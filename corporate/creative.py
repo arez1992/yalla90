@@ -279,7 +279,7 @@ def render(template, facts, layout, *, sample=False, assets=None):
             artwork("clubs",facts.get(side+"_id"),size,(x,y))
             panel(facts[side],x,1280,275,110,57,minimum=28,lines=2,abbreviate=True)
             for i,goal in enumerate(facts.get("goals",{}).get(side,[])[:3]):
-                panel(goal,344 if side=="home" else 819,1445+i*59,330,46,34,
+                panel(goal,363 if side=="home" else 819,1445+i*59,310,46,34,
                       minimum=25,abbreviate=True)
         panel("–".join(map(str,facts["score"])),534,1208,225,152,138,minimum=71,fill=DARK)
     elif template=="Starting XI":
