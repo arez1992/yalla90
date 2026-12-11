@@ -1,0 +1,227 @@
+(() => {
+  const root=document.getElementById('v-corp'), setting=document.getElementById('corporate-provider-settings');
+  if(!root||!setting)return;
+  const words={
+    en:['Corporate Center','Executive Office','Departments','Operations','Finance','AI Models & Usage','Approvals','Reports','Memory','Command Center','Emergency stop','Refresh','Available','Save','Role','Provider settings'],
+    ku:['ناوەندی کۆمپانیا','نووسینگەی بەڕێوەبەر','بەشەکان','کارگێڕی','دارایی','مۆدێل و بەکارهێنان','پەسەندکردن','ڕاپۆرتەکان','بیرگە','ناوەندی فرمان','ڕاگرتنی فریاکەوتن','نوێکردنەوە','بەردەست','پاشەکەوت','ڕۆڵ','ڕێکخستنی دابینکەران'],
+    ar:['مركز الشركة','المكتب التنفيذي','الأقسام','العمليات','المالية','النماذج والاستخدام','الموافقات','التقارير','الذاكرة','مركز الأوامر','إيقاف طارئ','تحديث','متاح','حفظ','الدور','إعدادات المزودين']
+  };
+  let lang='ku', pane=1, role='', query='', state=null, active='', pending=0, notice='';
+  const $=(tag,text,cls)=>{const element=document.createElement(tag);
+    if(text!==undefined)element.textContent=text;
+    if(cls)element.className=cls;
+    return element;
+  };
+  const label=(i)=>words[lang][i];
+  const api=async(op,data,opt='')=>{
+    const auth=localStorage.getItem('kp_admin');
+    const headers={Authorization:'Bearer '+auth};
+    if(data){headers['Content-Type']='application/json';headers['X-Corporate-CSRF']=state.csrf}
+    const r=await fetch('/api/admin/corporate'+(op?'/'+op:'')+opt,
+      {method:data?'POST':'GET',headers,cache:'no-store',...(data?{body:JSON.stringify(data)}:{})});
+    const response=await r.json();
+    if(!r.ok)throw new Error(typeof response.detail==='string'?response.detail:'Corporate request failed');
+    return response;
+  };
+  const btn=(title,handler,cls='btn')=>{const b=$('button',title,cls);
+    b.type='button';b.addEventListener('click',async()=>{b.disabled=true;try{await handler()}catch(e){notice=e.message;render()}finally{b.disabled=false}});return b;};
+  const box=(title,...children)=>{const out=$('section',undefined,'card');out.append($('h2',title),...children);return out;};
+  const pre=(v)=>$('pre',typeof v==='string'?v:JSON.stringify(v,null,2));
+  const detail=(title,v,...controls)=>{const out=$('details');out.append($('summary',title),pre(v));if(controls.length){const toolbar=$('div',undefined,'cc-actions');toolbar.append(...controls);out.append(toolbar)}return out;};
+  const grid=(...nodes)=>{const g=$('div',undefined,'cc-grid');g.append(...nodes);return g;};
+  const money=(n)=>new Intl.NumberFormat('en',{style:'currency',currency:'USD',maximumFractionDigits:6}).format((n||0)/1e6);
+  const select=(pairs)=>{const s=$('select');pairs.forEach(([id,name])=>{const o=$('option',name);o.value=id;s.add(o)});return s;};
+  const form=(title,fields,submit)=>{
+    const f=$('form'),stack=$('div',undefined,'cc-fields'), fieldsByName={};
+    for(const [name,description,type,value,choices] of fields){
+      const l=$('label',description,'f');
+      const input=type==='select'?select(choices):$(type==='textarea'?'textarea':'input');
+      if(type!=='select'&&type!=='textarea')input.type=type;
+      if(type==='checkbox')input.checked=!!value;else input.value=value??'';
+      input.name=name;
+      if(type==='password'){input.autocomplete='new-password';input.spellcheck=false}
+      if(type==='number')input.min='0';
+      l.append(input);stack.append(l);fieldsByName[name]=[input,type];
+    }
+    const send=$('button',title,'btn');send.type='submit';
+    f.append(stack,send);
+    f.addEventListener('submit',async e=>{
+      e.preventDefault();send.disabled=true;
+      const out={};
+      for(const [key,[input,type]] of Object.entries(fieldsByName)){
+        out[key]=type==='checkbox'?input.checked:type==='number'&&input.value!==''?Number(input.value):input.value;
+        if(type==='password')input.value='';
+      }
+      try{await submit(out)}catch(err){notice=err.message;render()}finally{send.disabled=false}
+    });
+    return f;
+  };
+  const post=async(op,payload)=>{const r=await api(op,payload);notice=r.approval?
+    'Approval created · '+r.approval+(r.estimated_max_micro_usd===undefined?'':' · '+money(r.estimated_max_micro_usd)):
+    (r.state||r.status||'Saved');await refresh();return r;};
+  async function refresh(){
+    const key=++pending;
+    try{
+      const p=new URLSearchParams();
+      if(role&&pane===2)p.set('role',role);
+      if(query&&pane===8)p.set('q',query);
+      const next=await api('',null,p.size?'?'+p:'');
+      if(key===pending)state=next;
+    }catch(e){if(key===pending){state=null;notice=e.message}}
+    if(key===pending)render();
+  }
+  const caps=(record)=>[['monthly','Monthly limit · micro USD','number',record.monthly],
+    ['daily','Daily limit · micro USD','number',record.daily]];
+  const roleOptions=()=>state.roles.map(x=>[x.id,x.id+' · '+x.department]);
+  const models=()=>[['','—'],...state.models.map(x=>[x.id,x.name])];
+  function providerUI(){
+    return grid(...state.providers.map(r=>box(r.name==='openai'?'OpenAI':'Google Gemini',
+      $('p',(r.configured?'•••••• configured':'Not configured')+' · '+r.status,'cc-muted'),
+      pre({last_success:r.verified_at,error:r.error,monthly:money(r.monthly),daily:money(r.daily)}),
+      form('Save key',[['key','API key','password',''],['confirm','Confirm replacement','checkbox',false]],
+        p=>post('credentials',{...p,provider:r.name})),
+      form(label(13),[['enabled','Provider enabled','checkbox',r.enabled],...caps(r)],
+        p=>post('provider',{...p,id:r.name})),
+      $('p',r.name==='openai'?'Registry tiers: economy, standard, executive.':'Registry tiers: Flash-Lite, Flash, approved alternative.','cc-muted'),
+      btn('Test connection (model list)',()=>post('test-provider',{provider:r.name})),
+      btn('Remove key',()=>{if(confirm('Remove the saved key?'))return post('credentials',{provider:r.name,remove:true,confirm:true})})
+    )));
+  }
+  function taskForm(command=false,selected='CEO'){
+    return form(command?'Create scoped command':'Create task',[
+      ['role',label(14),'select',selected,roleOptions()],['title','Title','text',''],
+      ['objective',lang==='ku'?'ئامانج یان فرمان':'Objective or directive','textarea',''],
+      ['priority','Priority','select','normal',[['low','Low'],['normal','Normal'],['high','High'],['critical','Critical']]],
+      ['mode','Execution mode','select','deterministic',[['deterministic','Local report'],['assisted','AI recommendation · requires approval']]],
+      ['deadline','Deadline with offset (optional)','text',''],['dependencies','Dependency task IDs, comma separated','text',''],
+      ['sources','Source references, comma separated','text','']
+    ],p=>post(command?'command':'task',{...p,
+      title:p.title||(command?'Executive directive':''),
+      deadline:p.deadline||null,dependencies:p.dependencies.split(',').map(x=>x.trim()).filter(Boolean),
+      sources:p.sources.split(',').map(x=>x.trim()).filter(Boolean)}));
+  }
+  function taskUI(tasks){
+    return tasks.map(t=>{
+      const controls=[];
+      if(!['running','completed','cancelled'].includes(t.state)){
+        const allowed=state.approvals.find(a=>a.task===t.id&&a.action==='generate'&&a.status==='approved');
+        controls.push(btn(allowed?'Run approved request':t.mode==='assisted'?'Estimate and request approval':'Run locally',
+          ()=>post('execute',{id:t.id,...(allowed?{approval:allowed.id}:{})})));
+        if(t.mode==='deterministic')controls.push(btn('Queue',()=>post('queue',{id:t.id})));
+        controls.push(btn('Cancel',()=>post('cancel',{id:t.id})));
+      }
+      return detail(t.role+' · '+t.title+' · '+t.state,{...t,estimated:money(t.estimate),spent:money(t.actual)},...controls);
+    });
+  }
+  function modelUI(){
+    return form('Save model',[
+      ['provider','Provider','select','openai',[['openai','OpenAI'],['gemini','Gemini']]],['model_id','Exact provider ID','text',''],
+      ['name','Display name','text',''],['tier','Tier','select','standard',['economy','standard','executive'].map(x=>[x,x])],
+      ['availability','Account availability','select','unverified',['unverified','available','unavailable','retired'].map(x=>[x,x])],
+      ['enabled','Model enabled','checkbox',false],['pricing_source','Official pricing source','text',''],
+      ['verified_at','Pricing verification timestamp with offset','text',''],
+      ...['input','cached','output','thinking'].map(x=>[x+'_rate',x+' price · milli USD per million tokens','number','']),
+      ...[['context_limit',4096],['input_limit',3000],['output_limit',500],['thinking_limit',0]].map(([x,v])=>[x,x.replace('_',' '),'number',v])
+    ],p=>post('model',{...p,name:p.name||p.model_id,verified_at:p.verified_at||null,
+      ...Object.fromEntries(['input','cached','output','thinking'].filter(x=>p[x+'_rate']==='').map(x=>[x+'_rate',null]))}));
+  }
+  function memUI(item={}){
+    return form(item.id?'Save next version':'Save memory',[
+      ['kind','Category','select',item.kind||'objective',['objective','responsibility','policy','strategy','decision','directive','kpi','expense','proposal','risk','incident','report'].map(x=>[x,x])],
+      ['role',label(14),'select',item.role||'',[['','Shared'],...roleOptions()]],
+      ['title','Title','text',item.title],['body','Body','textarea',item.body]
+    ],p=>post('memory',{...p,role:p.role||null,...(item.id?{id:item.id,version:item.version}:{})}));
+  }
+  function renderPane(){
+    const queue=state.tasks, metrics=state.metrics, settings=state.settings;
+    if(pane===1)return [
+      grid(...[['Monthly AI spend',money(state.budget.month_used)],['Remaining',money(state.budget.month_remaining)],
+        ['Pending approvals',state.approvals.filter(a=>a.status==='pending').length],['Completed tasks',state.counts.completed||0]]
+        .map(([k,v])=>box(k,$('p',v,'cc-stat')))),
+      box('Executive status',pre({active:settings.enabled,emergency_stop:settings.stop,
+        configured_providers:state.providers.map(x=>[x.name,x.status]),enabled_roles:state.roles.filter(x=>x.enabled).length,
+        tasks:state.counts,budget_warning:state.budget.warning})),box('Verified KPIs',pre(metrics)),
+      box('Objectives, risks and directives',...state.memory.filter(m=>['objective','decision','strategy','risk','directive'].includes(m.kind)).slice(0,12)
+        .map(m=>detail(m.title,m.body))),box('Latest executive report',...taskUI(queue.filter(t=>t.role==='CEO'&&t.result).slice(0,1)))];
+    if(pane===2){
+      const directory=grid(...state.roles.map(x=>box(x.id+' · '+x.department,$('p',x.responsibilities,'cc-muted'),
+        $('p',x.enabled?'Enabled':'Disabled'),btn('View department',async()=>{role=x.id;await refresh()}))));
+      const selected=state.roles.find(x=>x.id===role);
+      if(!selected)return [directory];
+      return [directory,box(selected.department,pre(selected),
+        form('Save role assignment',[['enabled','Enabled','checkbox',selected.enabled],
+        ['model','Default model','select',selected.model||'',models()],['fallback','Approved escalation','select',selected.fallback||'',models()],...caps(selected)],
+        p=>post('role',{...p,id:role,model:p.model||null,fallback:p.fallback||null}))),
+        box('Department objectives, risks and policy',...state.memory.map(m=>detail(m.title,m.body))),
+        box('Department tasks and verified reports',taskForm(false,role),...taskUI(queue)),
+        box('Department usage',...state.usage.map(u=>detail(u.provider+' · '+u.status,u)))];
+    }
+    if(pane===3)return [box('Schedules and operational settings',pre(state.schedule),
+      form(label(13),[['enabled','Corporate system enabled','checkbox',settings.enabled],['schedule','Scheduler enabled','checkbox',settings.schedule],['zone','Time zone','text',settings.zone]],p=>post('settings',p))),
+      box('Task queue',taskForm(),...taskUI(queue)),box('Audit and incidents',...state.audit.map(a=>detail(a.created+' · '+a.action,a)))];
+    if(pane===4)return [grid(box('Verified payments',pre(metrics.payments)),box('Subscriptions',pre(metrics.customers)),
+      box('Costs and limits',pre({ai_month:money(state.budget.month_used),ai_today:money(state.budget.daily_used),railway:metrics.railway_billing}))),
+      box('Manual expenses',form('Record expense',[
+        ['title','Expense','text',''],['date','Date','date',''],['cents','Amount in USD cents','number',''],
+        ['kind','Classification','select','actual',[['actual','Recorded actual'],['estimated','Estimate']]],
+        ['reference','Source reference','text','']
+      ],p=>post('expense',p)),...state.expenses.map(e=>detail(e.title+' · '+e.kind,e))),
+      box('Finance reports',...taskUI(queue.filter(t=>t.role==='CFO'&&t.result)))];
+    if(pane===5)return [providerUI(),box('Model registry',modelUI(),...state.models.map(m=>detail(m.id,m,btn('Verify exact model access',()=>post('test-provider',{provider:m.provider,model:m.id}))))),
+      box('Budget controls',form(label(13),[...caps(settings),['request','Maximum request · micro USD','number',settings.request],
+       ['concurrency','Concurrent requests','number',settings.concurrency],['requests_day','Requests per UTC day','number',settings.requests_day],
+       ['confirmed','Budget confirmed','checkbox',settings.confirmed],['confirm_budget','Confirm this budget','checkbox',false]],p=>post('settings',p))),
+      box('Routing and usage',pre(state.routing_totals),...state.usage.map(u=>detail(u.provider+' · '+u.status,u,
+        ...(u.status==='uncertain'?[form('Reconcile verified billing',[
+          ['cost','Verified cost · micro USD','number',''],['reference','Evidence reference','text',''],
+          ['confirm','Confirm the billing evidence','checkbox',false]
+        ],p=>post('reconcile-usage',{...p,id:u.id}))]:[]))))];
+    if(pane===6)return [box('Human-only action proposal',form('Request a decision',[
+      ['id','Source task','select','',[['','Select task'],...queue.map(t=>[t.id,t.title])]],
+      ['category','Category','select','spending',['spending','pricing','refund','outreach','publishing','legal','deployment','credentials','commercial','maintenance'].map(x=>[x,x])],
+      ...['action','justification','benefit','risk','evidence'].map(x=>[x,x,'text','']),
+      ['cost','Estimated cost · micro USD','number',0]
+    ],p=>post('proposal',p))),box('Exact owner approvals',...state.approvals.map(a=>{
+      const buttons=a.status==='pending'?['approve','reject','revise'].map(verdict=>btn(verdict,()=>post('approve',{id:a.id,fingerprint:a.fingerprint,verdict}))) :
+        a.status==='approved'&&!['generate','proposal'].includes(a.action)?[btn('Apply approved settings',()=>post('apply-approval',{id:a.id}))]:[];
+      return detail(a.action+' · '+a.status,a,...buttons);
+    }))];
+    if(pane===7){
+      const filter=select([['','All departments'],...roleOptions()]), out=$('div');
+      const update=()=>out.replaceChildren(...taskUI(queue.filter(t=>t.result&&(!filter.value||filter.value===t.role))));
+      filter.addEventListener('change',update);update();
+      return [box('Reports',filter,out)];
+    }
+    if(pane===8)return [box('Shared memory',form('Search',[['query','Search','text',query]],async p=>{query=p.query;await refresh()}),
+      memUI(),...state.memory.map(m=>detail(m.kind+' · '+m.title+' · v'+m.version,m,memUI(m))))];
+    return [box('Owner to CEO', $('p','Choose a workflow and enter an English, Kurdish or Arabic directive. Text stays private.','cc-muted'),
+      taskForm(true)),box('Executive requests',...taskUI(queue))];
+  }
+  function render(){
+    const host=active==='se'?setting:root;
+    const shell=$('div',undefined,'cc-shell');
+    shell.lang=lang==='ku'?'ckb':lang;shell.dir=lang==='en'?'ltr':'rtl';
+    const header=$('header',undefined,'cc-hero');
+    const languages=select([['en','English'],['ku','کوردی'],['ar','العربية']]);
+    languages.value=lang;languages.setAttribute('aria-label','Corporate language');
+    languages.addEventListener('change',()=>{lang=languages.value;render()});
+    header.append($('h1',label(active==='se'?15:0)),languages);
+    shell.append(header);
+    if(notice)shell.append($('p',notice,'cc-muted'));
+    if(!state){host.replaceChildren(shell);return}
+    if(active==='se')shell.append(providerUI());
+    else{
+      const actions=$('div',undefined,'cc-actions');
+      actions.append(btn(label(11),refresh),btn(settingsStopLabel(),()=>post('settings',{stop:!state.settings.stop}),'btn red'));
+      const menu=$('nav',undefined,'cc-toolbar');
+      for(let i=1;i<=9;i++){const b=btn(label(i),async()=>{pane=i;await refresh()});b.setAttribute('aria-pressed',String(pane===i));menu.append(b)}
+      shell.append(actions,menu,...renderPane());
+    }
+    host.replaceChildren(shell);
+  }
+  function settingsStopLabel(){return state.settings.stop?'Release emergency stop':label(10)}
+  document.addEventListener('corporate:section',event=>{
+    active=event.detail;notice='';
+    if(active==='corp'||active==='se')refresh();
+  });
+})();

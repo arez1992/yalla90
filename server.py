@@ -471,7 +471,17 @@ async def lifespan(_app):
         threading.Thread(target=live_loop, daemon=True).start()
     if os.environ.get("ENABLE_MATCH_DATA") == "1":
         threading.Thread(target=match_collection_loop, daemon=True).start()
-    yield
+    corporate_stop = threading.Event()
+    corporate_thread = None
+    if os.environ.get("CORPORATE_SCHEDULER") == "1":
+        corporate_thread = threading.Thread(target=corporate_worker, args=(corporate_stop,),daemon=True)
+        corporate_thread.start()
+    try:
+        yield
+    finally:
+        corporate_stop.set()
+        if corporate_thread:
+            corporate_thread.join(timeout=1)
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -1412,6 +1422,13 @@ def legal_page(request: Request, page: str, language: str = "en", v: str | None 
 def seo_favicon():
     return Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#00875a"/><path d="M16 9l5 3.6-1.9 5.9h-6.2L11 12.6z" fill="#fff"/><path d="M16 9V4M21 12.6l4.6-1.7M19.1 18.5l4 5M12.9 18.5l-4 5M11 12.6l-4.6-1.7" stroke="#fff" stroke-width="1.6" fill="none"/></svg>', media_type="image/svg+xml")
 
+
+from corporate.web import install as install_corporate
+
+corporate_worker = install_corporate(
+    app, authenticate=admin_from, owner_email=lambda:ADMIN_EMAIL, secret=lambda:SECRET_KEY,
+    account_path=lambda:DB_PATH, origin=lambda:PUBLIC_URL, health_root=lambda:Path(DB_PATH).parent,
+)
 
 app.mount("/", StaticFiles(directory=DOCS), name="static")
 

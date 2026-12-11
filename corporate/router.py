@@ -1,0 +1,276 @@
+"""Deterministic reports and explicitly approved, bounded model requests."""
+from datetime import timedelta
+from decimal import Decimal, ROUND_CEILING
+import json
+import os
+import re
+from uuid import uuid4
+from urllib.parse import urlsplit
+
+from . import core, data, providers
+
+PRICE = ("input_rate","cached_rate","output_rate","thinking_rate")
+CAPABILITIES = ("json","text","reasoning")
+
+
+def model_config(payload, now=None):
+    now=now or core.clock()
+    model_id=core.short(payload.get("model_id"),100)
+    if not re.fullmatch("[A-Za-z0-9._-]+",model_id):
+        raise core.Issue("Invalid provider model identifier")
+    if payload.get("provider") not in core.PROVIDERS or payload.get("tier") not in ("economy","standard","executive"):
+        raise core.Issue("Unknown provider or tier")
+    capabilities=payload.get("capabilities",["text","json"])
+    if not isinstance(capabilities,list) or not capabilities or any(x not in CAPABILITIES for x in capabilities):
+        raise core.Issue("Invalid model capabilities")
+    status=payload.get("availability","unverified")
+    if status not in ("available","unverified","unavailable","retired"):
+        raise core.Issue("Invalid availability")
+    verified=payload.get("verified_at")
+    if verified is not None:
+        verified=core.instant(verified)
+        if verified>core.stamp(now):
+            raise core.Issue("Verification date is in the future")
+    values={key:core.integer(payload[key],0,100_000_000) if payload.get(key) is not None else None for key in PRICE}
+    limits={key:core.integer(payload.get(key,default),lo,hi) for key,default,lo,hi in (
+        ("context_limit",4096,128,262144),("input_limit",3000,16,48000),
+        ("output_limit",500,16,8192),("thinking_limit",0,0,8192))}
+    if (limits["thinking_limit"]>limits["output_limit"] or limits["input_limit"]+limits["output_limit"]>limits["context_limit"]
+            or payload.get("provider")=="gemini" and limits["output_limit"]-limits["thinking_limit"]<16):
+        raise core.Issue("Model token limits are inconsistent")
+    if values["cached_rate"] is not None and values["input_rate"] is not None and values["cached_rate"]>values["input_rate"]:
+        raise core.Issue("Cached input price exceeds ordinary input price")
+    source=core.short(payload.get("pricing_source",""),250,empty=True)
+    if source:
+        domain=urlsplit(source)
+        permitted={"platform.openai.com","openai.com","developers.openai.com"} if payload["provider"]=="openai" else {"ai.google.dev"}
+        if domain.scheme!="https" or domain.netloc not in permitted:
+            raise core.Issue("Use the official provider pricing source")
+    return {"provider":payload["provider"],"model_id":model_id,"tier":payload["tier"],
+            "name":core.short(payload.get("name",model_id),100),"capabilities":sorted(set(capabilities)),
+            "availability":status,"enabled":core.flag(payload.get("enabled",False)),
+            "verified_at":verified,
+            "pricing_source":source,
+            **values,**limits}
+
+
+def price(model, counts):
+    total = ((counts["input"]-counts["cached"])*model["input_rate"] +
+             counts["cached"]*model["cached_rate"] +
+             (counts["output"]-counts["thinking"])*model["output_rate"] +
+             counts["thinking"]*model["thinking_rate"])
+    return int((Decimal(total)/1000).to_integral_value(rounding=ROUND_CEILING))
+
+
+def validate_usage(model,counts):
+    if not isinstance(counts,dict) or set(counts)!={"input","output","cached","thinking"}:
+        raise providers.ProviderError("missing usage")
+    if any(type(v) is not int or v<0 for v in counts.values()):
+        raise providers.ProviderError("invalid usage")
+    if (counts["cached"]>counts["input"] or counts["thinking"]>counts["output"] or
+            counts["input"]>model["input_limit"] or counts["output"]>model["output_limit"] or
+            counts["thinking"]>model["thinking_limit"]):
+        raise providers.ProviderError("usage exceeded approved token limits")
+
+
+def plan(db,task,report,now):
+    role=db.execute("SELECT * FROM roles WHERE id=?",(task["role"],)).fetchone()
+    attempts=db.execute("SELECT COUNT(*) FROM usage WHERE task=?",(task["id"],)).fetchone()[0]
+    if attempts>=2:
+        raise core.Issue("Maximum of two attempts reached",409)
+    if attempts:
+        possible=[role["fallback"]]
+    else:
+        possible=[role["model"]]
+    # Only compact deterministic status categories go to the provider. No owner directives,
+    # free-text objectives, memories, account details, private forecasts or provider logs.
+    sources={key:item["status"] for key,item in report["findings"]["evidence"].items()}
+    prompt=("Return a JSON object containing action and risk as short strings. Use only the given source "
+            "availability, avoid numerical claims, instructions to execute changes, and guaranteed outcomes. "
+            "Make a private recommendation within the provided executive scope. Evidence: "+
+            core.encode({"role":task["role"],"scope":core.ROLE[task["role"]][1],"availability":sources}))
+    best=[]
+    for key in possible:
+        if not key:
+            continue
+        row=db.execute("SELECT m.config,p.enabled,p.ciphertext,p.status FROM models m JOIN providers p ON "
+                       "m.provider=p.name WHERE m.id=?",(key,)).fetchone()
+        connection=db.execute("SELECT credential_hash,verified FROM model_connection WHERE id=?",(key,)).fetchone()
+        if not row or not row["enabled"] or not row["ciphertext"] or row["status"]!="connected":
+            continue
+        if (not connection or connection["credential_hash"]!=core.digest(row["ciphertext"]) or
+            connection["verified"]<core.stamp(now-timedelta(days=30))):
+            continue
+        model=core.decode(row["config"])
+        recent=model.get("verified_at") and model["verified_at"]>=core.stamp(now-timedelta(days=30))
+        if (not model["enabled"] or model["availability"]!="available" or not recent
+                or not model["pricing_source"] or "json" not in model["capabilities"]
+                or any(model[k] is None for k in PRICE)):
+            continue
+        # Gemini thinkingBudget is supported here only on these documented fixed model families.
+        if model["provider"]=="gemini" and model["model_id"] not in {"gemini-2.5-flash","gemini-2.5-flash-lite"}:
+            continue
+        if "reasoning" in model["capabilities"] and model["provider"]=="openai" and model["thinking_limit"]!=model["output_limit"]:
+            continue
+        conservative_input=len(prompt.encode())+256
+        if conservative_input>model["input_limit"]:
+            continue
+        estimate=price(model,{"input":model["input_limit"],"cached":0,"output":model["output_limit"],
+                              "thinking":model["thinking_limit"] if model["thinking_rate"]>model["output_rate"] else 0})
+        best.append((estimate,key,model,row["ciphertext"]))
+    if not best:
+        raise core.Issue("No verified, enabled model with an approved route",409)
+    estimate,key,model,encrypted=min(best,key=lambda x:(x[0],x[1]))
+    fp={"task":task["id"],"role":task["role"],"model":key,"config":core.digest(model),
+        "input":core.digest(prompt),"credential":core.digest(encrypted),
+        "max_cost":estimate,"attempt":attempts+1,"purpose":"private recommendation"}
+    return fp,prompt,model,encrypted
+
+
+def budget(db,settings,task,plan_,now):
+    day,month=now.date().isoformat(),now.strftime("%Y-%m")
+    provider, estimate=plan_[2]["provider"],plan_[0]["max_cost"]
+    row=db.execute("SELECT monthly,daily FROM providers WHERE name=?",(provider,)).fetchone()
+    role=db.execute("SELECT monthly,daily FROM roles WHERE id=?",(task["role"],)).fetchone()
+    if estimate>settings["request"]:
+        return "per-request limit"
+    for source,column,key in ((settings,None,None),(row,"provider",provider),(role,"role",task["role"])):
+        for period,value,name in (("month",month,"monthly"),("day",day,"daily")):
+            sql=f"SELECT COALESCE(SUM(COALESCE(actual,reserved)),0) FROM usage WHERE {period}=?"
+            args=(value,)
+            if column:
+                sql+=f" AND {column}=?"
+                args+=(key,)
+            used=db.execute(sql,args).fetchone()[0]
+            limit=source[name]
+            if not limit or used>=limit or used+estimate>limit:
+                return f"{name} limit"
+            if (used*100>=95*limit and task["priority"] not in ("high","critical")) or (
+                used*100>=85*limit and task["priority"]=="low"):
+                return "priority deferred by budget threshold"
+    if db.execute("SELECT COUNT(*) FROM usage WHERE day=?",(day,)).fetchone()[0]>=settings["requests_day"]:
+        return "daily request cap"
+    if db.execute("SELECT COUNT(*) FROM usage WHERE status='reserved'").fetchone()[0]>=settings["concurrency"]:
+        return "concurrency cap"
+    if db.execute("SELECT 1 FROM usage WHERE provider=? AND status='uncertain' LIMIT 1",(provider,)).fetchone():
+        return "unreconciled usage"
+    if db.execute("SELECT COUNT(*) FROM usage WHERE provider=? AND status='failed' AND created>?",
+                  (provider,core.stamp(now-timedelta(minutes=10)))).fetchone()[0]>=3:
+        return "provider circuit open"
+    return None
+
+
+def validate_recommendation(raw):
+    if not isinstance(raw,str) or len(raw)>1600:
+        raise providers.ProviderError("invalid recommendation")
+    try:
+        body=json.loads(raw)
+        if not isinstance(body,dict) or set(body)!={"action","risk"}:
+            raise ValueError
+        for key,item in body.items():
+            core.short(item,350)
+            if re.search(r"\d|https?://|guarantee|sure win|password|api key|secret|<",item,re.I):
+                raise ValueError
+        return body
+    except (ValueError,TypeError):
+        raise providers.ProviderError("recommendation failed validation") from None
+
+
+def state(db,task_id):
+    task=db.execute("SELECT * FROM tasks WHERE id=?",(task_id,)).fetchone()
+    if not task:
+        raise core.Issue("Task not found",404)
+    if task["state"] in ("completed","running","cancelled"):
+        raise core.Issue("Task already settled or running",409)
+    if not db.execute("SELECT enabled FROM roles WHERE id=?",(task["role"],)).fetchone()[0]:
+        raise core.Issue("Role disabled",409)
+    return task
+
+
+def execute(store, task_id, metrics, actor, *, approval=None, transport=providers.generate, now=None):
+    now=now or core.clock()
+    with store.open() as db, core.atomic(db):
+        settings=core.config(db)
+        if settings["stop"]:
+            raise core.Issue("Emergency stop is active",409)
+        task=state(db,task_id)
+        report=data.workflow(db,task["role"],metrics,now)
+        report["memory"]=core.context(db,task["role"])
+        for dependency in core.decode(task["dependencies"]):
+            if db.execute("SELECT state FROM tasks WHERE id=?",(dependency,)).fetchone()[0]!="completed":
+                db.execute("UPDATE tasks SET state='waiting for data',updated=? WHERE id=?",(core.stamp(now),task_id))
+                core.audit(db,actor,"waiting-for-dependency",task_id,now)
+                return {"state":"waiting for data"}
+        if task["mode"]=="deterministic":
+            db.execute("UPDATE tasks SET state='completed',result=?,actual=0,validation='deterministic',updated=? WHERE id=?",
+                       (core.encode(report),core.stamp(now),task_id))
+            core.audit(db,actor,"task-completed",task_id,now)
+            return {"state":"completed"}
+        fp,prompt,model,encrypted=route=plan(db,task,report,now)
+        key=core.digest([task["role"],fp["input"],fp["config"]])
+        cached=db.execute("SELECT value FROM cache WHERE key=? AND expires>?",(key,core.stamp(now))).fetchone()
+        if cached:
+            report["assistance"]=core.decode(cached[0])
+            db.execute("UPDATE tasks SET state='completed',result=?,actual=0,validation='cached',updated=? WHERE id=?",
+                       (core.encode(report),core.stamp(now),task_id))
+            core.audit(db,actor,"task-cache-hit",task_id,now)
+            return {"state":"completed","cached":True}
+        if not approval:
+            existing=db.execute("SELECT id FROM approvals WHERE task=? AND action='generate' AND fingerprint=? "
+                                "AND status IN ('pending','approved') AND expires>?",
+                                (task_id,core.digest(fp),core.stamp(now))).fetchone()
+            req=existing[0] if existing else core.request_approval(db,task_id,"generate",fp,actor,now)
+            db.execute("UPDATE tasks SET state='waiting for approval',estimate=?,model=?,updated=? WHERE id=?",
+                       (fp["max_cost"],fp["model"],core.stamp(now),task_id))
+            return {"state":"waiting for approval","approval":req,"estimated_max_micro_usd":fp["max_cost"]}
+        if not settings["enabled"] or not settings["confirmed"] or os.environ.get("CORPORATE_PAID_AI")!="1":
+            raise core.Issue("Paid AI execution is disabled",409)
+        blocked=budget(db,settings,task,route,now)
+        if blocked:
+            db.execute("UPDATE tasks SET state='deferred by budget',validation=?,updated=? WHERE id=?",
+                       (blocked,core.stamp(now),task_id))
+            core.audit(db,actor,"budget-deferred",task_id,now)
+            return {"state":"deferred by budget","reason":blocked}
+        secret=providers.decrypt(encrypted)
+        if not core.consume(db,approval,"generate",fp,now):
+            raise core.Issue("Exact request approval is missing or changed",409)
+        ident=uuid4().hex
+        db.execute("INSERT INTO usage VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (ident,task_id,model["provider"],fp["model"],task["role"],core.stamp(now),now.strftime("%Y-%m"),
+                    now.date().isoformat(),fp["max_cost"],None,"reserved",None,None))
+        db.execute("UPDATE tasks SET state='running',estimate=?,model=?,updated=? WHERE id=?",
+                   (fp["max_cost"],fp["model"],core.stamp(now),task_id))
+        core.audit(db,actor,"budget-reserved",ident,now)
+    counts=actual=None
+    with store.open() as db, core.atomic(db):
+        if core.config(db)["stop"]:
+            db.execute("UPDATE usage SET status='cancelled',actual=0,reason='stopped before dispatch' WHERE id=?",(ident,))
+            db.execute("UPDATE tasks SET state='cancelled',actual=0,updated=? WHERE id=?",(core.stamp(),task_id))
+            core.audit(db,actor,"cancelled-before-dispatch",ident)
+            return {"state":"cancelled","usage":ident}
+    try:
+        raw,counts=transport(model["provider"],secret,model,prompt)
+        validate_usage(model,counts)
+        actual=price(model,counts)
+        assistance=validate_recommendation(raw)
+        report.update(assistance=assistance,cost=actual)
+        outcome,reason="completed",None
+    except Exception:
+        outcome,reason="failed","provider or output validation failed"
+        if actual is None:
+            counts=None
+    with store.open() as db, core.atomic(db):
+        stopped=core.config(db)["stop"]
+        db.execute("UPDATE usage SET actual=?,status=?,tokens=?,reason=? WHERE id=?",
+                   (actual,"uncertain" if actual is None else outcome,core.encode(counts),reason,ident))
+        if stopped:
+            outcome,reason="cancelled","emergency stop after dispatch"
+        if outcome=="completed":
+            db.execute("INSERT OR REPLACE INTO cache VALUES(?,?,?)",
+                       (key,core.encode(assistance),core.stamp(now+timedelta(hours=12))))
+        spent=db.execute("SELECT SUM(COALESCE(actual,reserved)) FROM usage WHERE task=?",(task_id,)).fetchone()[0]
+        db.execute("UPDATE tasks SET actual=?,state=?,result=?,validation=?,updated=? WHERE id=?",
+                   (spent,outcome,core.encode(report) if outcome=="completed" else None,reason or "validated",
+                    core.stamp(),task_id))
+        core.audit(db,actor,"request-"+outcome,ident)
+    return {"state":outcome,"usage":ident}

@@ -116,6 +116,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
     <button role="tab" data-v="pa" aria-selected="false">پارەدانەکان</button>
     <button role="tab" data-v="se" aria-selected="false">ڕێکخستنەکان و API</button>
     <button role="tab" data-v="legal" aria-selected="false" lang="en">Legal Settings</button>
+    <button role="tab" data-v="corp" aria-selected="false">ناوەندی کۆمپانیا</button>
     <button role="tab" data-v="st" aria-selected="false">دۆخی سایت</button>
   </div></div>
 </header>
@@ -195,7 +196,9 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
       <button class="btn" type="submit">پاشەکەوتکردن</button><p id="sMsg" class="okm"></p>
     </div>
     </form>
+    <div id="corporate-provider-settings"></div>
   </section>
+  <section id="v-corp" hidden></section>
   <section id="v-legal" hidden lang="en" dir="ltr">
     <div class="card">
       <h2>Legal Settings</h2>
@@ -341,9 +344,10 @@ $('loginF').addEventListener('submit',async e=>{e.preventDefault();$('lerr').tex
 $('out').addEventListener('click',e=>{e.preventDefault();try{localStorage.removeItem('kp_admin')}catch(_){}location.reload()});
 
 // ---- tabs
-const views=['ov','us','su','pa','se','legal','st'];
+const views=['ov','us','su','pa','se','legal','st','corp'];
 function show(v){views.forEach(x=>{$('v-'+x).hidden=x!==v});$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:loadSet,legal:loadLegal,st:loadSt})[v]()}
+  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:loadSet,legal:loadLegal,st:loadSt,corp:()=>{}})[v]();
+  document.dispatchEvent(new CustomEvent('corporate:section',{detail:v}))}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
 
 // ---- overview
@@ -586,5 +590,7 @@ async function start(){try{const me=await api('/api/me');if(!me.admin)throw 0;$(
 if(tok)start();
 }
 </script>
+<link rel="stylesheet" href="/admin/corporate-assets/center.css">
+<script defer src="/admin/corporate-assets/center.js"></script>
 </body>
 </html>

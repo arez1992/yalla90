@@ -1,0 +1,380 @@
+"""Admin-only corporate API and opt-in deterministic scheduler."""
+from contextlib import suppress
+from datetime import date, timedelta
+import fcntl
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import sqlite3
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from . import core, data, providers, router
+
+ASSETS = Path(__file__).parent
+
+
+def install(app, *, authenticate, owner_email, secret, account_path, origin, health_root):
+    routes=APIRouter()
+
+    def owner(auth):
+        user=authenticate(auth)
+        email=owner_email()
+        if not email or not hmac.compare_digest(str(user["email"]).lower(),email.lower()):
+            raise HTTPException(403,"Corporate owner access required")
+        return str(user["id"])
+
+    def csrf(auth):
+        return hmac.new(secret().encode(),("corporate\n"+auth).encode(),hashlib.sha256).hexdigest()
+
+    def store():
+        return core.Store(Path(account_path()).parent/"corporate-v1.sqlite")
+
+    def metrics():
+        return data.read(account_path(), health_root())
+
+    def report_rows(db, table, columns="*", where="", args=()):
+        # All identifiers and filters originate from this module, never from a request.
+        order="rowid DESC"
+        return [dict(r) for r in db.execute(f"SELECT {columns} FROM {table} {where} ORDER BY {order} LIMIT 100",args)]
+
+    @routes.get("/admin/corporate-assets/{name}")
+    def assets(name:str):
+        if name not in ("center.css","center.js"):
+            raise HTTPException(404)
+        return FileResponse(ASSETS/name,headers={"Cache-Control":"no-cache","X-Content-Type-Options":"nosniff"})
+
+    @routes.get("/api/admin/corporate")
+    def overview(authorization:str=Header(None), role:str|None=None,q:str=""):
+        actor=owner(authorization)
+        if role is not None and role not in core.ROLE:
+            raise HTTPException(404)
+        try:
+            with store().open() as db:
+                settings=core.config(db)
+                roles=[dict(r,department=core.ROLE[r["id"]][0],responsibilities=core.ROLE[r["id"]][1],
+                            suggested_provider=core.ROLE[r["id"]][2],suggested_tier=core.ROLE[r["id"]][3])
+                       for r in db.execute("SELECT * FROM roles")]
+                fold="WHERE role=?" if role else ""
+                args=(role,) if role else ()
+                tasks=report_rows(db,"tasks",where=fold,args=args)
+                for t in tasks:
+                    for field in ("result","sources","dependencies"):
+                        t[field]=core.decode(t[field])
+                query=core.short(q,100,empty=True)
+                mem=[dict(r) for r in db.execute("SELECT * FROM memory WHERE (? IS NULL OR role=? OR role IS NULL) "
+                    "AND (instr(lower(title),lower(?))>0 OR instr(lower(body),lower(?))>0) ORDER BY created DESC LIMIT 100",
+                    (role,role,query,query))]
+                providers_state=report_rows(db,"providers",
+                    "name, ciphertext IS NOT NULL AS configured, enabled, status, verified_at, error, monthly,daily")
+                models=[dict(core.decode(r["config"]),id=r["id"],account_verified_at=r["verified"]) for r in db.execute(
+                    "SELECT m.*,c.verified FROM models m LEFT JOIN model_connection c ON m.id=c.id")]
+                usage=report_rows(db,"usage",where=fold,args=args)
+                for item in usage:
+                    item["tokens"]=core.decode(item["tokens"])
+                approvals=report_rows(db,"approvals")
+                for item in approvals:
+                    item["params"]=core.decode(item["params"])
+                day=core.clock().date().isoformat()
+                monthly=db.execute("SELECT COALESCE(SUM(COALESCE(actual,reserved)),0) FROM usage WHERE month=?",
+                                   (day[:7],)).fetchone()[0]
+                daily=db.execute("SELECT COALESCE(SUM(COALESCE(actual,reserved)),0) FROM usage WHERE day=?",(day,)).fetchone()[0]
+                counts={r[0]:r[1] for r in db.execute("SELECT state,COUNT(*) FROM tasks "+fold+" GROUP BY state",args)}
+                distribution=[dict(r) for r in db.execute(
+                    "SELECT provider,model,role,COUNT(*) n,SUM(COALESCE(actual,reserved)) spent "
+                    "FROM usage WHERE month=? GROUP BY provider,model,role",(day[:7],))]
+                return JSONResponse({"csrf":csrf(authorization),"settings":settings,
+                            "paid_runtime_allowed":os.environ.get("CORPORATE_PAID_AI")=="1",
+                            "roles":roles,"tasks":tasks,"memory":mem,"providers":providers_state,"models":models,
+                            "usage":usage,"expenses":report_rows(db,"expenses"),"approvals":approvals,"metrics":metrics(),"counts":counts,
+                            "schedule":core.SCHEDULE,"audit":report_rows(db,"audit"),"routing_totals":distribution,
+                            "budget":{"month_used":monthly,"daily_used":daily,
+                                      "month_remaining":max(0,settings["monthly"]-monthly),
+                                      "warning": bool(settings["monthly"] and monthly*100>=70*settings["monthly"])}},
+                            headers={"Cache-Control":"no-store"})
+        except core.Issue as error:
+            raise HTTPException(error.status,str(error)) from None
+        except (sqlite3.Error,OSError):
+            raise HTTPException(503,"Corporate store temporarily unavailable") from None
+
+    def settings_action(db,p,actor):
+        current=core.config(db)
+        updates={}
+        for name in ("enabled","stop","schedule","confirmed"):
+            if name in p:
+                updates[name]=core.flag(p[name])
+        for name in ("monthly","daily","request","concurrency","requests_day"):
+            if name in p:
+                updates[name]=core.integer(p[name],0,2 if name=="concurrency" else 50 if name=="requests_day" else 100_000_000_000)
+        if "zone" in p:
+            try:
+                updates["zone"]=str(ZoneInfo(core.short(p["zone"],80)))
+            except ZoneInfoNotFoundError:
+                raise core.Issue("Unknown time zone") from None
+        if updates.get("confirmed") is True and p.get("confirm_budget") is not True:
+            raise core.Issue("Explicit budget confirmation required")
+        increases={k:v for k,v in updates.items() if k in ("monthly","daily","request","concurrency","requests_day") and v>current[k]}
+        if increases and not core.consume(db,p.get("approval"),"budget",updates,core.clock()):
+            return {"approval":core.request_approval(db,None,"budget",updates,actor)}
+        db.executemany("UPDATE settings SET value=? WHERE name=?",((core.encode(v),k) for k,v in updates.items()))
+        core.audit(db,actor,"settings-updated")
+        return {"saved":True}
+
+    def mutate(operation,p,actor):
+        if operation=="execute":
+            return router.execute(store(),core.short(p.get("id"),64),metrics(),actor,approval=p.get("approval"))
+        if operation=="test-provider":
+            provider=p.get("provider")
+            if provider not in core.PROVIDERS:
+                raise core.Issue("Unknown provider")
+            if os.environ.get("CORPORATE_PROVIDER_CONNECTIVITY")!="1":
+                raise core.Issue("External connectivity checks are disabled",409)
+            with store().open() as db, core.atomic(db):
+                cipher=db.execute("SELECT ciphertext FROM providers WHERE name=?",(provider,)).fetchone()[0]
+                credential=providers.decrypt(cipher)
+                model_key=p.get("model")
+                if model_key is not None:
+                    model_row=db.execute("SELECT config FROM models WHERE id=? AND provider=?",(model_key,provider)).fetchone()
+                    if not model_row:
+                        raise core.Issue("Unknown provider model",404)
+                    model=core.decode(model_row[0])
+                recent=db.execute("SELECT COUNT(*) FROM audit WHERE action='provider-test-started' AND subject=? AND created>?",
+                                  (provider,core.stamp(core.clock()-timedelta(minutes=1)))).fetchone()[0]
+                if recent:
+                    raise core.Issue("Please wait before another connection test",429)
+                core.audit(db,actor,"provider-test-started",provider)
+            try:
+                if model_key is None:
+                    providers.test(provider,credential)
+                else:
+                    providers.verify_model(provider,credential,model["model_id"])
+                status,error="connected",None
+            except providers.ProviderError:
+                status,error="failed","Provider connection failed"
+            with store().open() as db, core.atomic(db):
+                db.execute("UPDATE providers SET status=?,error=?,verified_at=COALESCE(?,verified_at) "
+                           "WHERE name=? AND ciphertext=?",(status,error,core.stamp() if not error else None,provider,cipher))
+                if model_key is not None:
+                    if error is None:
+                        db.execute("INSERT OR REPLACE INTO model_connection VALUES(?,?,?)",
+                                   (model_key,core.digest(cipher),core.stamp()))
+                    else:
+                        db.execute("DELETE FROM model_connection WHERE id=?",(model_key,))
+                core.audit(db,actor,"provider-test-finished",provider)
+            return {"status":status}
+        with store().open() as db, core.atomic(db):
+            if operation=="settings":
+                return settings_action(db,p,actor)
+            if operation=="credentials":
+                provider=p.get("provider")
+                if provider not in core.PROVIDERS or p.get("confirm") is not True:
+                    raise core.Issue("Confirm credential replacement or removal")
+                ciphertext=None if p.get("remove") is True else providers.encrypt(p.get("key"))
+                db.execute("UPDATE providers SET ciphertext=?,enabled=0,status='not connected',verified_at=NULL,error=NULL "
+                           "WHERE name=?",(ciphertext,provider))
+                core.audit(db,actor,"credential-removed" if ciphertext is None else "credential-replaced",provider)
+                return {"configured":bool(ciphertext),"enabled":False}
+            if operation in ("provider","role"):
+                ident=p.get("id")
+                table, identifiers=("providers",core.PROVIDERS) if operation=="provider" else ("roles",core.ROLE)
+                lookup="name" if operation=="provider" else "id"
+                if ident not in identifiers:
+                    raise core.Issue("Unknown assignment")
+                row=db.execute(f"SELECT * FROM {table} WHERE {lookup}=?",(ident,)).fetchone()
+                enabled=core.flag(p.get("enabled",bool(row["enabled"])))
+                limits={k:core.integer(p.get(k,row[k])) for k in ("monthly","daily")}
+                approved={"kind":operation,"id":ident,"enabled":enabled,**limits}
+                if operation=="role":
+                    approved.update({k:p.get(k,row[k]) for k in ("model","fallback")})
+                    if any(x is not None and (not isinstance(x,str) or not db.execute(
+                        "SELECT 1 FROM models WHERE id=?",(x,)).fetchone()) for x in (approved["model"],approved["fallback"])):
+                        raise core.Issue("Unknown assigned model")
+                if (any(limits[k]>row[k] for k in limits) or enabled and not row["enabled"] or
+                    operation=="role" and any(approved[k]!=row[k] for k in ("model","fallback"))):
+                    if not core.consume(db,p.get("approval"),"assignment",approved,core.clock()):
+                        return {"approval":core.request_approval(db,None,"assignment",approved,actor)}
+                db.execute(f"UPDATE {table} SET enabled=?,monthly=?,daily=? WHERE {lookup}=?",
+                           (enabled,limits["monthly"],limits["daily"],ident))
+                if operation=="role":
+                    db.execute("UPDATE roles SET model=?,fallback=? WHERE id=?",(approved["model"],approved["fallback"],ident))
+                core.audit(db,actor,"assignment-updated",ident)
+                return {"saved":True}
+            if operation=="model":
+                model=router.model_config(p)
+                ident=f"{model['provider']}:{model['model_id']}"
+                if model["enabled"] and not core.consume(db,p.get("approval"),"model",model,core.clock()):
+                    return {"approval":core.request_approval(db,None,"model",model,actor)}
+                db.execute("INSERT INTO models VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config",
+                           (ident,model["provider"],core.encode(model)))
+                core.audit(db,actor,"model-saved",ident)
+                return {"id":ident}
+            if operation=="task":
+                return {"id":core.create_task(db,p,actor)}
+            if operation=="command":
+                prompt=core.short(p.get("objective"),1500)
+                # Owner chooses the bounded workflow. Kurdish objectives remain private.
+                item={**p,"objective":prompt,"title":p.get("title","Executive directive")}
+                return {"id":core.create_task(db,item,actor)}
+            if operation in ("queue","cancel"):
+                ident=core.short(p.get("id"),64)
+                row=db.execute("SELECT * FROM tasks WHERE id=?",(ident,)).fetchone()
+                if not row or row["state"] in ("running","completed","cancelled") or operation=="queue" and row["mode"]!="deterministic":
+                    raise core.Issue("Task can't transition",409)
+                db.execute("UPDATE tasks SET state=?,updated=? WHERE id=?",
+                           ("queued" if operation=="queue" else "cancelled",core.stamp(),ident))
+                core.audit(db,actor,operation,ident)
+                return {"saved":True}
+            if operation=="proposal":
+                ident=core.short(p.get("id"),64)
+                task=db.execute("SELECT role FROM tasks WHERE id=?",(ident,)).fetchone()
+                if not task:
+                    raise core.Issue("Task not found",404)
+                if p.get("category") not in core.PROPOSALS:
+                    raise core.Issue("Unknown controlled proposal category")
+                params={"category":p["category"],"requesting_role":task["role"],
+                        **{k:core.short(p.get(k),600) for k in ("action","justification","benefit","risk","evidence")},
+                        "estimated_cost_micro_usd":core.integer(p.get("cost",0)),
+                        "permission":"Owner decision only. This application cannot execute it."}
+                return {"approval":core.request_approval(db,ident,"proposal",params,actor)}
+            if operation=="approve":
+                core.decide(db,core.short(p.get("id"),64),p.get("verdict"),actor,p.get("fingerprint"))
+                return {"saved":True}
+            if operation=="apply-approval":
+                ident=core.short(p.get("id"),64)
+                row=db.execute("SELECT action,params,status,expires FROM approvals WHERE id=?",(ident,)).fetchone()
+                if not row or row["status"]!="approved" or row["expires"]<=core.stamp():
+                    raise core.Issue("Approved action unavailable",409)
+                params=core.decode(row["params"])
+                action=row["action"]
+                if action=="budget":
+                    return settings_action(db,{**params,"approval":ident,"confirm_budget":True},actor)
+                if action=="assignment":
+                    table,key=("providers","name") if params["kind"]=="provider" else ("roles","id")
+                    if not core.consume(db,ident,action,params,core.clock()):
+                        raise core.Issue("Approval already used",409)
+                    db.execute(f"UPDATE {table} SET enabled=?,monthly=?,daily=? WHERE {key}=?",
+                        (params["enabled"],params["monthly"],params["daily"],params["id"]))
+                    if table=="roles":
+                        db.execute("UPDATE roles SET model=?,fallback=? WHERE id=?",
+                                   (params["model"],params["fallback"],params["id"]))
+                elif action=="model":
+                    if not core.consume(db,ident,action,params,core.clock()):
+                        raise core.Issue("Approval already used",409)
+                    key=f"{params['provider']}:{params['model_id']}"
+                    db.execute("INSERT INTO models VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config",
+                               (key,params["provider"],core.encode(params)))
+                elif action=="proposal":
+                    raise core.Issue("Owner decisions are recorded. External execution is unavailable.")
+                else:
+                    raise core.Issue("This approval is applied through its exact task")
+                core.audit(db,actor,"approval-applied",ident)
+                return {"saved":True}
+            if operation=="reconcile-usage":
+                if p.get("confirm") is not True:
+                    raise core.Issue("Confirm the provider billing evidence")
+                ident=core.short(p.get("id"),64)
+                reference=core.short(p.get("reference"),240)
+                cents=core.integer(p.get("cost"))
+                row=db.execute("SELECT task FROM usage WHERE id=? AND status='uncertain'",(ident,)).fetchone()
+                if not row:
+                    raise core.Issue("Usage already settled or not found",409)
+                db.execute("UPDATE usage SET actual=?,status='reconciled',reason=? WHERE id=?",
+                           (cents,"Manual billing evidence · "+reference,ident))
+                db.execute("UPDATE tasks SET actual=(SELECT SUM(COALESCE(actual,reserved)) FROM usage WHERE task=?) WHERE id=?",
+                           (row["task"],row["task"]))
+                core.audit(db,actor,"usage-reconciled",ident)
+                return {"saved":True}
+            if operation=="expense":
+                title=core.short(p.get("title"),180)
+                reference=core.short(p.get("reference"),240)
+                due=date.fromisoformat(p.get("date")).isoformat()
+                cents=core.integer(p.get("cents"),0,100_000_000)
+                category=p.get("kind")
+                if category not in ("actual","estimated"):
+                    raise core.Issue("Unknown expense category")
+                key=core.digest([title,due,cents,category,reference])
+                db.execute("INSERT OR IGNORE INTO expenses VALUES(?,?,?,?,?,?,?)",
+                           (key,title,due,cents,category,reference,actor))
+                core.audit(db,actor,"expense-recorded",key)
+                return {"id":key}
+            if operation=="memory":
+                return {"id":core.memory(db,p,actor)}
+            raise core.Issue("Unknown operation",404)
+
+    @routes.post("/api/admin/corporate/{operation}")
+    async def action(operation:str,request:Request,authorization:str=Header(None),
+                     x_corporate_csrf:str=Header("")):
+        actor=owner(authorization)
+        request_origin=request.headers.get("origin")
+        if (request_origin and request_origin!=origin()) or not hmac.compare_digest(x_corporate_csrf,csrf(authorization)):
+            raise HTTPException(403,"Corporate CSRF validation failed")
+        if request.headers.get("content-type","").split(";")[0]!="application/json":
+            raise HTTPException(415)
+        try:
+            blob=bytearray()
+            async for chunk in request.stream():
+                if len(blob)+len(chunk)>12288:
+                    raise HTTPException(413)
+                blob.extend(chunk)
+            payload=json.loads(blob)
+            if not isinstance(payload,dict):
+                raise core.Issue("Invalid request object")
+            result=await run_in_threadpool(mutate,operation,payload,actor)
+            return JSONResponse(result,headers={"Cache-Control":"no-store"})
+        except core.Issue as error:
+            raise HTTPException(error.status,str(error)) from None
+        except (TypeError,ValueError,KeyError,OverflowError):
+            raise HTTPException(400,"Invalid corporate parameters") from None
+        except (sqlite3.Error,OSError):
+            raise HTTPException(503,"Corporate store temporarily unavailable") from None
+
+    app.include_router(routes)
+    return lambda stop: worker(stop,store,metrics)
+
+
+def worker(stop, store, metrics):
+    if os.environ.get("CORPORATE_SCHEDULER")!="1":
+        return
+    lock = str(store().filename)+".scheduler.lock"
+    try:
+        descriptor=os.open(lock,os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW,0o600)
+    except OSError:
+        return
+    try:
+        try:
+            fcntl.flock(descriptor,fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        _run_worker(stop,store,metrics)
+    finally:
+        os.close(descriptor)
+
+
+def _run_worker(stop,store,metrics):
+    while not stop.is_set():
+        with suppress(core.Issue,sqlite3.Error,OSError):
+            backend=store()
+            with backend.open() as db, core.atomic(db):
+                now=core.clock()
+                core.recover(db,now)
+                core.cleanup(db,now)
+                core.schedule(db,now)
+                settings=core.config(db)
+                if settings["enabled"] and settings["schedule"] and not settings["stop"]:
+                    rows=[r[0] for r in db.execute("SELECT id FROM tasks WHERE state='queued' AND mode='deterministic' "
+                                               "ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, created LIMIT 4")]
+                else:
+                    rows=[]
+            if rows:
+                snapshot=metrics()
+                for task in rows:
+                    if stop.is_set():
+                        break
+                    with suppress(core.Issue):
+                        router.execute(backend,task,snapshot,"scheduler")
+        stop.wait(30)
