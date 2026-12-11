@@ -6,7 +6,7 @@
     ku:['ناوەندی کۆمپانیا','نووسینگەی بەڕێوەبەر','بەشەکان','کارگێڕی','دارایی','مۆدێل و بەکارهێنان','پەسەندکردن','ڕاپۆرتەکان','بیرگە','ناوەندی فرمان','ڕاگرتنی فریاکەوتن','نوێکردنەوە','بەردەست','پاشەکەوت','ڕۆڵ','ڕێکخستنی دابینکەران'],
     ar:['مركز الشركة','المكتب التنفيذي','الأقسام','العمليات','المالية','النماذج والاستخدام','الموافقات','التقارير','الذاكرة','مركز الأوامر','إيقاف طارئ','تحديث','متاح','حفظ','الدور','إعدادات المزودين']
   };
-  let lang='ku', pane=1, role='', query='', state=null, active='', pending=0, notice='';
+  let lang='ku', pane=1, role='', query='', state=null, active='', pending=0, notice='', view='hq', socialData=null, extras=null;
   const $=(tag,text,cls)=>{const element=document.createElement(tag);
     if(text!==undefined)element.textContent=text;
     if(cls)element.className=cls;
@@ -59,6 +59,24 @@
   const post=async(op,payload)=>{const r=await api(op,payload);notice=r.approval?
     'Approval created · '+r.approval+(r.estimated_max_micro_usd===undefined?'':' · '+money(r.estimated_max_micro_usd)):
     (r.state||r.status||'Saved');await refresh();return r;};
+  function loadExtras() {
+    if(extras)return extras;
+    const css=$('link');css.rel='stylesheet';css.href='/admin/corporate-assets/office.css';document.head.append(css);
+    extras=Promise.all(['headquarters.js','social_ui.js'].map(name=>new Promise((resolve,reject)=>{
+      const script=$('script');script.src='/admin/corporate-assets/'+name;script.onload=resolve;script.onerror=reject;
+      document.head.append(script);
+    })));
+    return extras;
+  }
+  const socialKit=()=>window.YallaSocial?.ui({$,btn,form,box,detail,grid,pre,post,money,select,request:api});
+  async function getOffice(etag) {
+    const auth=localStorage.getItem('kp_admin');
+    const r=await fetch('/api/admin/corporate/office',{headers:{Authorization:'Bearer '+auth,
+        ...(etag?{'If-None-Match':etag}:{})},cache:'no-store'});
+    if(r.status===304)return {etag};
+    if(!r.ok)throw Error('Office unavailable');
+    return {data:await r.json(),etag:r.headers.get('ETag')||''};
+  }
   async function refresh(){
     const key=++pending;
     try{
@@ -66,7 +84,12 @@
       if(role&&pane===2)p.set('role',role);
       if(query&&pane===8)p.set('q',query);
       const next=await api('',null,p.size?'?'+p:'');
-      if(key===pending)state=next;
+      if(key!==pending)return;
+      state=next;
+      await loadExtras();
+      if(active==='se'||pane===10){
+        try{const social=await api('social');if(key===pending)socialData=social}catch{socialData=null}
+      }
     }catch(e){if(key===pending){state=null;notice=e.message}}
     if(key===pending)render();
   }
@@ -134,6 +157,7 @@
   }
   function renderPane(){
     const queue=state.tasks, metrics=state.metrics, settings=state.settings;
+    if(pane===10)return socialKit()?.pane(socialData,state.approvals,lang)||[];
     if(pane===1)return [
       grid(...[['Monthly AI spend',money(state.budget.month_used)],['Remaining',money(state.budget.month_remaining)],
         ['Pending approvals',state.approvals.filter(a=>a.status==='pending').length],['Completed tasks',state.counts.completed||0]]
@@ -183,7 +207,7 @@
       ['cost','Estimated cost · micro USD','number',0]
     ],p=>post('proposal',p))),box('Exact owner approvals',...state.approvals.map(a=>{
       const buttons=a.status==='pending'?['approve','reject','revise'].map(verdict=>btn(verdict,()=>post('approve',{id:a.id,fingerprint:a.fingerprint,verdict}))) :
-        a.status==='approved'&&!['generate','proposal'].includes(a.action)?[btn('Apply approved settings',()=>post('apply-approval',{id:a.id}))]:[];
+        a.status==='approved'&&!['generate','proposal','social-policy','social-publish'].includes(a.action)?[btn('Apply approved settings',()=>post('apply-approval',{id:a.id}))]:[];
       return detail(a.action+' · '+a.status,a,...buttons);
     }))];
     if(pane===7){
@@ -209,19 +233,36 @@
     shell.append(header);
     if(notice)shell.append($('p',notice,'cc-muted'));
     if(!state){host.replaceChildren(shell);return}
-    if(active==='se')shell.append(providerUI());
+    if(active==='se')shell.append(providerUI(),socialKit()?.cards(socialData)||$('div'));
     else{
       const actions=$('div',undefined,'cc-actions');
       actions.append(btn(label(11),refresh),btn(settingsStopLabel(),()=>post('settings',{stop:!state.settings.stop}),'btn red'));
-      const menu=$('nav',undefined,'cc-toolbar');
-      for(let i=1;i<=9;i++){const b=btn(label(i),async()=>{pane=i;await refresh()});b.setAttribute('aria-pressed',String(pane===i));menu.append(b)}
-      shell.append(actions,menu,...renderPane());
+      const choices=$('div',undefined,'hq-view-switch');
+      const names={en:['Virtual Headquarters','Management View','Social Media Center'],
+        ku:['بارەگای مەجازی','بینینی بەڕێوەبردن','ناوەندی تۆڕە کۆمەڵایەتییەکان'],
+        ar:['المقر الافتراضي','عرض الإدارة','مركز التواصل الاجتماعي']}[lang];
+      for(const [i,name] of ['hq','management','social'].entries()){
+        const b=btn(names[i],async()=>{view=name;pane=name==='social'?10:1;role='';await refresh()});
+        b.dataset.view=name;b.setAttribute('aria-pressed',String(view===name));choices.append(b);
+      }
+      shell.append(actions,choices);
+      if(view==='hq'){
+        const office=$('section',undefined,'hq');
+        shell.append(office);
+        window.YallaOffice?.mount(office,{lang,load:getOffice,open:async dept=>{view='management';pane=2;role=dept;await refresh()}});
+      }else if(view==='social')shell.append(...renderPane());
+      else{
+        const menu=$('nav',undefined,'cc-toolbar');
+        for(let i=1;i<=9;i++){const b=btn(label(i),async()=>{pane=i;await refresh()});b.setAttribute('aria-pressed',String(pane===i));menu.append(b)}
+        shell.append(menu,...renderPane());
+      }
     }
     host.replaceChildren(shell);
   }
   function settingsStopLabel(){return state.settings.stop?'Release emergency stop':label(10)}
   document.addEventListener('corporate:section',event=>{
     active=event.detail;notice='';
+    if(active!=='corp')root.replaceChildren();
     if(active==='corp'||active==='se')refresh();
   });
 })();

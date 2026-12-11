@@ -14,7 +14,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import core, data, providers, router
+from . import core, data, headquarters, providers, router, social
 
 ASSETS = Path(__file__).parent
 
@@ -45,7 +45,7 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
 
     @routes.get("/admin/corporate-assets/{name}")
     def assets(name:str):
-        if name not in ("center.css","center.js"):
+        if name not in ("center.css","center.js","headquarters.js","social_ui.js","office.css"):
             raise HTTPException(404)
         return FileResponse(ASSETS/name,headers={"Cache-Control":"no-cache","X-Content-Type-Options":"nosniff"})
 
@@ -102,6 +102,30 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
         except (sqlite3.Error,OSError):
             raise HTTPException(503,"Corporate store temporarily unavailable") from None
 
+    @routes.get("/api/admin/corporate/office")
+    def office(request:Request,authorization:str=Header(None)):
+        owner(authorization)
+        try:
+            with store().open() as db:
+                result=headquarters.snapshot(db)
+                etag='"'+core.digest(result)+'"'
+                headers={"Cache-Control":"private, no-cache","ETag":etag}
+                if request.headers.get("if-none-match")==etag:
+                    from fastapi import Response
+                    return Response(status_code=304,headers=headers)
+                return JSONResponse(result,headers=headers)
+        except (sqlite3.Error,OSError,core.Issue):
+            raise HTTPException(503,"Corporate office temporarily unavailable") from None
+
+    @routes.get("/api/admin/corporate/social")
+    def social_overview(authorization:str=Header(None)):
+        owner(authorization)
+        try:
+            with store().open() as db:
+                return JSONResponse(social.status(db),headers={"Cache-Control":"no-store"})
+        except (sqlite3.Error,OSError,core.Issue):
+            raise HTTPException(503,"Social workflow temporarily unavailable") from None
+
     def settings_action(db,p,actor):
         current=core.config(db)
         updates={}
@@ -126,6 +150,22 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
         return {"saved":True}
 
     def mutate(operation,p,actor):
+        if operation.startswith("social-"):
+            action=operation.removeprefix("social-")
+            backend=store()
+            docs=ASSETS.parent/"docs"
+            if action=="connection":
+                return social.connection(backend,p,actor)
+            if action=="analytics":
+                return social.metrics_refresh(backend,p,actor)
+            if action=="comments":
+                return social.read_comments(backend,p,actor)
+            if action=="dispatch":
+                return social.dispatch(backend,core.short(p.get("id"),64),actor,health_root(),docs,origin())
+            if action=="reconcile":
+                return social.reconcile(backend,p,actor)
+            with backend.open() as db, core.atomic(db):
+                return social.transition(db,action,p,actor,health_root(),docs)
         if operation=="execute":
             return router.execute(store(),core.short(p.get("id"),64),metrics(),actor,approval=p.get("approval"))
         if operation=="test-provider":
@@ -334,10 +374,10 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
             raise HTTPException(503,"Corporate store temporarily unavailable") from None
 
     app.include_router(routes)
-    return lambda stop: worker(stop,store,metrics)
+    return lambda stop: worker(stop,store,metrics,health_root,origin)
 
 
-def worker(stop, store, metrics):
+def worker(stop, store, metrics, health_root, origin):
     if os.environ.get("CORPORATE_SCHEDULER")!="1":
         return
     lock = str(store().filename)+".scheduler.lock"
@@ -350,12 +390,12 @@ def worker(stop, store, metrics):
             fcntl.flock(descriptor,fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return
-        _run_worker(stop,store,metrics)
+        _run_worker(stop,store,metrics,health_root,origin)
     finally:
         os.close(descriptor)
 
 
-def _run_worker(stop,store,metrics):
+def _run_worker(stop,store,metrics,health_root,origin):
     while not stop.is_set():
         with suppress(core.Issue,sqlite3.Error,OSError):
             backend=store()
@@ -363,10 +403,11 @@ def _run_worker(stop,store,metrics):
                 now=core.clock()
                 core.recover(db,now)
                 core.cleanup(db,now)
+                social.recover(db,now)
                 core.schedule(db,now)
                 settings=core.config(db)
                 if settings["enabled"] and settings["schedule"] and not settings["stop"]:
-                    rows=[r[0] for r in db.execute("SELECT id FROM tasks WHERE state='queued' AND mode='deterministic' "
+                    rows=[r[0] for r in db.execute("SELECT id FROM tasks WHERE state='queued' AND mode='deterministic' AND NOT EXISTS (SELECT 1 FROM social_moves m WHERE m.task=tasks.id AND m.stage<>'social-report-queued') "
                                                "ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, created LIMIT 4")]
                 else:
                     rows=[]
@@ -377,4 +418,6 @@ def _run_worker(stop,store,metrics):
                         break
                     with suppress(core.Issue):
                         router.execute(backend,task,snapshot,"scheduler")
+            if not stop.is_set():
+                social.scheduler_tick(backend,health_root(),ASSETS.parent/"docs",origin())
         stop.wait(30)

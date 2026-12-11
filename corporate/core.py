@@ -13,6 +13,8 @@ import sqlite3
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .social_schema import SCHEMA as SOCIAL_SCHEMA
+
 PROVIDERS = ("openai", "gemini")
 ROLE = {
     "CEO": ("Executive Office", "strategy priorities weekly and monthly reviews coordination", "openai", "standard"),
@@ -164,8 +166,10 @@ class Store:
             if version == 0:
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone():
                     raise Issue("Corporate storage is not a dedicated database", 503)
-                db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
-            elif version != 1:
+                db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + SOCIAL_SCHEMA + "\nCOMMIT;")
+            elif version == 1:
+                db.executescript("BEGIN IMMEDIATE;\n" + SOCIAL_SCHEMA + "\nCOMMIT;")
+            elif version != 2:
                 raise Issue("Corporate schema requires a compatible release", 503)
             with db:
                 db.executemany("INSERT OR IGNORE INTO providers(name,monthly,daily) VALUES(?,?,?)",

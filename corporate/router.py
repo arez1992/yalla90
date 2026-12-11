@@ -180,6 +180,8 @@ def state(db,task_id):
     task=db.execute("SELECT * FROM tasks WHERE id=?",(task_id,)).fetchone()
     if not task:
         raise core.Issue("Task not found",404)
+    if db.execute("SELECT 1 FROM social_moves WHERE task=? AND stage<>'social-report-queued' LIMIT 1",(task_id,)).fetchone():
+        raise core.Issue("Use the audited social workflow for this task",409)
     if task["state"] in ("completed","running","cancelled"):
         raise core.Issue("Task already settled or running",409)
     if not db.execute("SELECT enabled FROM roles WHERE id=?",(task["role"],)).fetchone()[0]:

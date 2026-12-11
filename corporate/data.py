@@ -146,6 +146,11 @@ def workflow(db, role, metrics, now=None):
     elif role=="CDO":
         department={"league_counts":evidence["football"].get("verified_settled_by_league",{}),
                     "calibration":"insufficient","forecast_engine":"read only"}
+    if role in ("CEO","COO","CMO","CDO","CCO","CFO","QA","CRO","EDITOR"):
+        department["social"]={"publication_states":{r[0]:r[1] for r in db.execute(
+            "SELECT state,COUNT(*) FROM social_posts GROUP BY state")},
+            "confirmed_metric_observations":db.execute("SELECT COUNT(*) FROM social_metrics WHERE status='verified' AND measured>?",
+                                                       (stamp(now-timedelta(days=1)),)).fetchone()[0]}
     return {"objective":ROLE[role][1],"findings":{"evidence":evidence,"queue":queue,"department":department,
             "overdue":late,"memory_counts":memory},"evidence":list(evidence),"data_timestamp":stamp(now),
             "limitations":[k+": "+evidence[k]["status"] for k in evidence if evidence[k]["status"]!="available"],

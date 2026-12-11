@@ -1,5 +1,6 @@
 """Browser acceptance using an isolated admin account and no provider access."""
 import argparse
+from uuid import uuid4
 import asyncio
 import json
 from pathlib import Path
@@ -23,6 +24,7 @@ async def test(browser,name,options,origin,screens):
     await page.locator("#lpw").fill("test-browser-only-password")
     await page.locator("#loginF button[type=submit]").click()
     await page.locator('#tabs [data-v="corp"]').click()
+    await page.locator('[data-view="management"]').click()
     await page.locator(".cc-toolbar button").last.wait_for()
     language=page.locator('#v-corp select[aria-label="Corporate language"]')
     for code,direction in (("ku","rtl"),("ar","rtl"),("en","ltr")):
@@ -42,16 +44,20 @@ async def test(browser,name,options,origin,screens):
         await page.get_by_role("heading",name=title,exact=True).wait_for()
         assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     command=page.locator("#v-corp form").first
-    await command.locator('[name="title"]').fill(f"Browser verification {name}")
+    title=f"Browser verification {name} {uuid4().hex[:8]}"
+    await command.locator('[name="title"]').fill(title)
     await command.locator('[name="objective"]').fill("ڕاپۆرتی کۆمپانیا")
     await command.get_by_role("button",name="Create scoped command").click()
-    item=page.locator("#v-corp details").filter(has_text=f"Browser verification {name}").first
+    item=page.locator("#v-corp details").filter(has_text=title).first
     await item.locator("summary").click()
     await item.get_by_role("button",name="Run locally").click()
-    await page.locator("#v-corp details summary").filter(has_text=f"Browser verification {name} · completed").wait_for()
+    await page.locator("#v-corp details summary").filter(has_text=f"{title} · completed").wait_for()
     await page.locator('#tabs [data-v="se"]').click()
     await page.locator("#corporate-provider-settings").get_by_role("heading",name="Google Gemini",exact=True).wait_for()
-    assert await page.locator('#corporate-provider-settings input[type="password"]').count()==2
+    settings=page.locator("#corporate-provider-settings")
+    for provider in ("OpenAI", "Google Gemini"):
+        card=settings.get_by_role("heading",name=provider,exact=True).locator("..")
+        assert await card.locator('input[type="password"]').count()==1
     await page.screenshot(path=screens/f"{name}-providers.png",full_page=True)
     assert not errors,errors
     print(json.dumps({"profile":name,"views":9,"departments":12,"languages":3,"worked_task":True}),flush=True)

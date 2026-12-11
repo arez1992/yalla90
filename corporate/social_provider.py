@@ -1,0 +1,219 @@
+"""Fixed provider transports. Runtime opt-in is enforced by the workflow caller."""
+from datetime import timedelta
+import json
+import re
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import build_opener, Request
+
+from .core import clock, instant
+from .providers import NoRedirect
+
+GRAPH = "https://graph.facebook.com/v23.0"
+BUFFER = "https://api.buffer.com"
+
+
+class DeliveryError(RuntimeError):
+    """An error after dispatch is ambiguous unless a rejection is positively known."""
+    def __init__(self, message, *, retry=None):
+        super().__init__(message)
+        self.retry = retry
+
+
+def safe_id(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_:-]{1,120}",value):
+        raise DeliveryError("Invalid provider identifier")
+    return value
+
+
+def request(url, secret, body=None, *, form=False):
+    headers={"Authorization":"Bearer "+secret,"Accept":"application/json"}
+    data=None
+    if body is not None:
+        headers["Content-Type"]="application/x-www-form-urlencoded" if form else "application/json"
+        data=(urlencode(body) if form else json.dumps(body)).encode()
+    try:
+        with build_opener(NoRedirect()).open(Request(url,data=data,headers=headers),timeout=12) as response:
+            raw=response.read(262145)
+        if len(raw)>262144:
+            raise DeliveryError("Provider response exceeded limit")
+        value=json.loads(raw)
+        if not isinstance(value,dict) or value.get("errors") or value.get("error"):
+            raise DeliveryError("Provider reported an error")
+        return value
+    except HTTPError as error:
+        if error.code==429:
+            delay=error.headers.get("Retry-After","")
+            # Don't infer that a write was rejected from an unknown response format.
+            if delay.isascii() and delay.isdecimal() and 0<int(delay)<=3600:
+                raise DeliveryError("Provider rejected for rate limit",retry=max(30,int(delay))) from None
+        raise DeliveryError("Provider response could not be confirmed") from None
+    except (URLError,OSError,ValueError,TypeError):
+        raise DeliveryError("Provider response could not be confirmed") from None
+
+
+def graph(secret,path,params=None,body=None):
+    return request(GRAPH+path+("?" + urlencode(params) if params else ""),secret,body,form=True)
+
+
+def gql(secret, query):
+    response=request(BUFFER,secret,{"query":query})
+    if not isinstance(response.get("data"),dict):
+        raise DeliveryError("Buffer response unavailable")
+    return response["data"]
+
+
+def inspect(platform, account, organization, secret):
+    if platform=="buffer":
+        orgs=gql(secret,"query { account { organizations { id name } } }").get("account",{}).get("organizations",[])
+        organizations=[{"id":safe_id(x["id"]),"name":str(x.get("name",""))[:120]} for x in orgs]
+        if not organization and len(organizations)==1:
+            organization=organizations[0]["id"]
+        channels=[]
+        if organization:
+            if organization not in {x["id"] for x in organizations}:
+                raise DeliveryError("Organization is not accessible")
+            query="query { channels(input:{organizationId:"+json.dumps(safe_id(organization))+"}){id name service isQueuePaused} }"
+            channels=[{"id":safe_id(x["id"]),"name":str(x.get("name",""))[:120],"paused":bool(x.get("isQueuePaused"))}
+                      for x in (gql(secret,query).get("channels") or []) if str(x.get("service","")).lower()=="tiktok"]
+        if not account and len(channels)==1:
+            account=channels[0]["id"]
+        selected=next((x for x in channels if x["id"]==account),None)
+        return {"account":account,"organization":organization,"name":selected["name"] if selected else None,
+                "organizations":organizations[:20],"channels":channels[:40],
+                "identity":"verified" if selected and not selected["paused"] else "unverified",
+                "permissions":"unverified","expires":None,"publishing":"unverified",
+                "scheduling":"unverified","analytics":"unverified"}
+    if platform=="facebook":
+        # A Page token commonly resolves /me to its Page. Check explicit ID against that binding.
+        row=graph(secret,"/me",{"fields":"id,name,category"})
+        if not row.get("category") or not row.get("id") or account and str(row["id"])!=account:
+            raise DeliveryError("Credential does not identify the selected Page")
+        account=safe_id(str(row["id"]))
+        name=row.get("name")
+    else:
+        if not account:
+            raise DeliveryError("Enter the linked professional account ID")
+        row=graph(secret,"/"+safe_id(account),{"fields":"id,username,account_type"})
+        if str(row.get("id"))!=account or str(row.get("account_type","")).upper() not in (
+            "BUSINESS","MEDIA_CREATOR","CREATOR"):
+            raise DeliveryError("Professional account identity could not be verified")
+        name=row.get("username")
+    granted=set()
+    try:
+        granted={r.get("permission") for r in graph(secret,"/me/permissions").get("data",[])
+                 if r.get("status")=="granted"}
+    except DeliveryError:
+        pass
+    publish_scopes=({"pages_manage_posts","pages_read_engagement"} if platform=="facebook" else
+                    {"instagram_basic","instagram_content_publish","pages_read_engagement"})
+    metrics_scopes=({"read_insights","pages_read_engagement"} if platform=="facebook" else
+                    {"instagram_basic","instagram_manage_insights"})
+    return {"account":account,"organization":None,"name":str(name or "")[:120],"identity":"verified",
+            "permissions":sorted(x for x in granted if isinstance(x,str)),"expires":None,
+            "publishing":"verified" if publish_scopes<=granted else "unverified",
+            "analytics":"verified" if metrics_scopes<=granted else "unverified",
+            "scheduling":"local queue",
+            "comments":"verified" if ("instagram_manage_comments" if platform=="instagram" else "pages_read_user_content") in granted else "unverified"}
+
+
+def publish(platform, account, secret, post, origin):
+    account=safe_id(account)
+    caption=post["caption"]
+    media=post.get("media")
+    if platform=="facebook":
+        if media:
+            response=graph(secret,"/"+account+"/photos",body={"url":origin+"/"+media["path"],"caption":caption})
+            return {"id":safe_id(response.get("post_id") or response.get("id")),"stage":"submitted"}
+        response=graph(secret,"/"+account+"/feed",body={"message":caption})
+        return {"id":safe_id(response.get("id")),"stage":"submitted"}
+    if platform=="instagram":
+        response=graph(secret,"/"+account+"/media",body={"image_url":origin+"/"+media["path"],"caption":caption})
+        # Persist the container ID before attempting media_publish, so a restart can reconcile.
+        return {"id":safe_id(response.get("id")),"stage":"container"}
+    due=post["due"]
+    if instant(due)<=instant((clock()+timedelta(minutes=1)).isoformat()):
+        raise DeliveryError("Buffer scheduling window expired")
+    query=("mutation { createPost(input:{channelId:"+json.dumps(account)+",text:"+json.dumps(caption)+
+           ",schedulingType:automatic,mode:customScheduled,dueAt:"+json.dumps(due)+
+           ",assets:[{video:{id:"+json.dumps(safe_id(media["buffer_asset"]))+
+           "}}]}){... on PostActionSuccess{post{id}} ... on MutationError{__typename}} }")
+    response=gql(secret,query).get("createPost") or {}
+    return {"id":safe_id((response.get("post") or {}).get("id")),"stage":"submitted"}
+
+
+def advance_instagram(account,secret,container):
+    response=graph(secret,"/"+safe_id(container),{"fields":"status_code"})
+    phase=response.get("status_code")
+    if phase=="FINISHED":
+        result=graph(secret,"/"+safe_id(account)+"/media_publish",body={"creation_id":safe_id(container)})
+        return {"id":safe_id(result.get("id")),"stage":"submitted"}
+    if phase in ("ERROR","EXPIRED"):
+        return {"id":container,"stage":"rejected"}
+    if phase=="IN_PROGRESS":
+        return {"id":container,"stage":"container"}
+    raise DeliveryError("Container status could not be reconciled")
+
+
+def verify(platform, account, secret, reference, caption):
+    ident=safe_id(reference)
+    if platform=="buffer":
+        result=gql(secret,"query { post(input:{id:"+json.dumps(ident)+"}){id status channelId text} }").get("post") or {}
+        if result.get("id")!=ident or result.get("channelId")!=account or result.get("text")!=caption:
+            raise DeliveryError("Publication identity could not be confirmed")
+        status=str(result.get("status","")).lower()
+        if status in {"sent","published"}:
+            return "published"
+        if status in {"scheduled","pending","queued"}:
+            return "submitted"
+        if status in {"error","failed"}:
+            return "failed"
+        raise DeliveryError("Publication status could not be confirmed")
+    params={"fields":"id,is_published,from{id},message"} if platform=="facebook" else {"fields":"id,timestamp,owner,caption"}
+    body=graph(secret,"/"+ident,params)
+    owner=body.get("from" if platform=="facebook" else "owner") or {}
+    if str(body.get("id"))!=ident or str(owner.get("id"))!=account or body.get("message" if platform=="facebook" else "caption")!=caption:
+        raise DeliveryError("Publication identity could not be confirmed")
+    if platform=="facebook":
+        return "published" if body.get("is_published") is True else "submitted"
+    return "published" if body.get("timestamp") else "submitted"
+
+
+def analytics(platform, account, secret, post=None):
+    if platform=="buffer":
+        if not post:
+            return {}
+        response=gql(secret,"query { post(input:{id:"+json.dumps(safe_id(post))+
+                     "}){id channelId metrics{type value unit} metricsUpdatedAt} }").get("post") or {}
+        if response.get("id")!=post or response.get("channelId")!=account or not response.get("metricsUpdatedAt"):
+            return {}
+        known={"reactions":"reactions","impressions":"impressions","views":"views","comments":"comments","shares":"shares"}
+        result={"_provider_timestamp":instant(response["metricsUpdatedAt"])}
+        for metric in response.get("metrics") or []:
+            value=metric.get("value")
+            if (metric.get("unit")=="count" and metric.get("type") in known and type(value) in (int,float)
+                    and 0<value<=10**15 and int(value)==value):
+                result[known[metric["type"]]]=int(value)
+        return result
+    target=safe_id(post or account)
+    if post:
+        fields="like_count,comments_count" if platform=="instagram" else "reactions.limit(0).summary(true),comments.limit(0).summary(true),shares"
+    else:
+        fields="followers_count" if platform=="instagram" else "followers_count,fan_count"
+    row=graph(secret,"/"+target,{"fields":fields})
+    values={}
+    for name in ("like_count","comments_count","followers_count","fan_count","reactions","comments","shares"):
+        value=row.get(name)
+        if isinstance(value,dict):
+            value=value.get("count") if name=="shares" else (value.get("summary") or {}).get("total_count")
+        if type(value) is int and value>=0:
+            values[name]=value
+    return values
+
+
+
+def comments(platform, post, secret):
+    if platform not in ("facebook","instagram"):
+        raise DeliveryError("Comment reading is unavailable on this integration")
+    response=graph(secret,"/"+safe_id(post)+"/comments",{"fields":"id,message,text,created_time,timestamp","limit":10})
+    return response.get("data") or []
