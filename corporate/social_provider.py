@@ -1,4 +1,5 @@
 """Fixed provider transports. Runtime opt-in is enforced by the workflow caller."""
+from base64 import b64encode
 from datetime import timedelta
 import json
 import re
@@ -73,17 +74,21 @@ def inspect(platform, account, organization, secret):
         if organization:
             if organization not in {x["id"] for x in organizations}:
                 raise DeliveryError("Organization is not accessible")
-            query="query { channels(input:{organizationId:"+json.dumps(safe_id(organization))+"}){id name service isQueuePaused} }"
-            channels=[{"id":safe_id(x["id"]),"name":str(x.get("name",""))[:120],"paused":bool(x.get("isQueuePaused"))}
+            query="query { channels(input:{organizationId:"+json.dumps(safe_id(organization))+"}){id name service isQueuePaused isDisconnected isLocked allowedActions} }"
+            channels=[{"id":safe_id(x["id"]),"name":str(x.get("name",""))[:120],"paused":x.get("isQueuePaused") is True,
+                       "disconnected":x.get("isDisconnected") is True, "locked":x.get("isLocked") is True,
+                       "may_schedule":"scheduleUpdates" in (x.get("allowedActions") or [])}
                       for x in (gql(secret,query).get("channels") or []) if str(x.get("service","")).lower()=="tiktok"]
         if not account and len(channels)==1:
             account=channels[0]["id"]
         selected=next((x for x in channels if x["id"]==account),None)
         return {"account":account,"organization":organization,"name":selected["name"] if selected else None,
                 "organizations":organizations[:20],"channels":channels[:40],
-                "identity":"verified" if selected and not selected["paused"] else "unverified",
+                "identity":"verified" if selected and not selected["disconnected"] else "unverified",
                 "permissions":"unverified","expires":None,"publishing":"unverified",
-                "scheduling":"unverified","analytics":"unverified"}
+                "scheduling":("unavailable" if selected and any(selected[k] for k in ("paused","disconnected","locked"))
+                              else "permission reported; delivery unverified" if selected and selected["may_schedule"] else "unverified"),
+                "analytics":"unverified"}
     if platform=="facebook":
         # A Page token commonly resolves /me to its Page. Check explicit ID against that binding.
         row=graph(secret,"/me",{"fields":"id,name,category"})
@@ -114,7 +119,7 @@ def inspect(platform, account, organization, secret):
     expires=None
     try:
         debug=graph(secret,"/debug_token",{"input_token":secret}).get("data") or {}
-        if debug.get("is_valid") is True:
+        if isinstance(debug,dict) and debug.get("is_valid") is True:
             scopes={s for s in debug.get("scopes",[]) if isinstance(s,str)}
             for entry in debug.get("granular_scopes",[]):
                 scope=entry.get("scope")
@@ -143,6 +148,57 @@ def inspect(platform, account, organization, secret):
             "analytics":"verified" if metrics_scopes<=granted else "unverified",
             "scheduling":"local queue",
             "comments":"verified" if ("instagram_manage_comments" if platform=="instagram" else "pages_read_user_content") in granted else "unverified"}
+
+
+def upload_buffer_video(secret, organization, filename, video):
+    """Use Buffer's one-request tus creation endpoint for a validated MP4."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+\.mp4", filename) or not 1024 <= len(video) <= 64 * 1024**2:
+        raise DeliveryError("Invalid Buffer video")
+    metadata = ", ".join(f"{key} {b64encode(value.encode()).decode()}" for key, value in (
+        ("filename", filename), ("organizationId", safe_id(organization)),
+    ))
+    req = Request("https://uploads.buffer.com/uploads", data=video, headers={
+        "Authorization": "Bearer " + secret,
+        "Tus-Resumable": "1.0.0",
+        "Content-Type": "application/offset+octet-stream",
+        "Upload-Length": str(len(video)),
+        "Upload-Metadata": metadata,
+    })
+    try:
+        with build_opener(NoRedirect()).open(req, timeout=45) as response:
+            if response.status != 201:
+                raise DeliveryError("Buffer upload could not be confirmed")
+            raw = response.read(65537)
+        asset = json.loads(raw) if len(raw) <= 65536 else None
+        if not isinstance(asset, dict) or asset.get("status") != "ready" or asset.get("type") != "video":
+            raise DeliveryError("Buffer video is not ready")
+        return safe_id(asset.get("id"))
+    except (URLError, OSError, ValueError):
+        raise DeliveryError("Buffer upload could not be confirmed") from None
+
+
+def create_buffer_draft(secret, channel, caption, asset):
+    query = ("mutation { createPost(input:{channelId:" + json.dumps(safe_id(channel)) +
+             ",text:" + json.dumps(caption) +
+             ",schedulingType:automatic,mode:addToQueue,saveToDraft:true,assets:[{video:{id:" +
+             json.dumps(safe_id(asset)) + "}}]}){... on PostActionSuccess{post{id}} "
+             "... on MutationError{__typename}} }")
+    response = gql(secret, query).get("createPost") or {}
+    return safe_id((response.get("post") or {}).get("id"))
+
+
+def verify_buffer_draft(secret, channel, reference, caption):
+    row = buffer_post(secret, reference, "id status channelId text")
+    if (row.get("id"), row.get("channelId"), row.get("text"), row.get("status")) != (
+        reference, channel, caption, "draft"
+    ):
+        raise DeliveryError("Unpublished Buffer draft could not be confirmed")
+    return {"id": reference, "status": "draft"}
+
+
+def buffer_post(secret, reference, fields):
+    return gql(secret, "query { post(input:{id:" + json.dumps(safe_id(reference)) +
+               "}){" + fields + "} }").get("post") or {}
 
 
 def publish(platform, account, secret, post, origin):
@@ -186,13 +242,13 @@ def advance_instagram(account,secret,container):
 def verify(platform, account, secret, reference, caption):
     ident=safe_id(reference)
     if platform=="buffer":
-        result=gql(secret,"query { post(input:{id:"+json.dumps(ident)+"}){id status channelId text} }").get("post") or {}
+        result=buffer_post(secret,ident,"id status channelId text")
         if result.get("id")!=ident or result.get("channelId")!=account or result.get("text")!=caption:
             raise DeliveryError("Publication identity could not be confirmed")
         status=str(result.get("status","")).lower()
         if status in {"sent","published"}:
             return "published"
-        if status in {"scheduled","pending","queued"}:
+        if status in {"scheduled","sending"}:
             return "submitted"
         if status in {"error","failed"}:
             return "failed"

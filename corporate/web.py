@@ -197,14 +197,18 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
             except providers.ProviderError:
                 status,error="failed","Provider connection failed"
             with store().open() as db, core.atomic(db):
-                db.execute("UPDATE providers SET status=?,error=?,verified_at=COALESCE(?,verified_at) "
-                           "WHERE name=? AND ciphertext=?",(status,error,core.stamp() if not error else None,provider,cipher))
-                if model_key is not None:
-                    if error is None:
-                        db.execute("INSERT OR REPLACE INTO model_connection VALUES(?,?,?)",
-                                   (model_key,core.digest(cipher),core.stamp()))
-                    else:
-                        db.execute("DELETE FROM model_connection WHERE id=?",(model_key,))
+                current=db.execute("SELECT ciphertext FROM providers WHERE name=?",(provider,)).fetchone()
+                if not current or current["ciphertext"]!=cipher:
+                    raise core.Issue("Credential changed during verification",409)
+                if model_key is None:
+                    db.execute("UPDATE providers SET status=?,error=?,verified_at=COALESCE(?,verified_at) "
+                               "WHERE name=?",(status,error,core.stamp() if not error else None,provider))
+                elif error is None:
+                    db.execute("INSERT OR REPLACE INTO model_connection VALUES(?,?,?)",
+                               (model_key,core.digest(cipher),core.stamp()))
+                else:
+                    # A missing model does not invalidate the entire provider account.
+                    db.execute("DELETE FROM model_connection WHERE id=?",(model_key,))
                 core.audit(db,actor,"provider-test-finished",provider)
             return {"status":status}
         with store().open() as db, core.atomic(db):

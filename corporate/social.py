@@ -1,5 +1,6 @@
 """Social accounts, evidence-bound editorial workflow and fail-closed publishing."""
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 from hashlib import sha256
 from pathlib import Path
 import json
@@ -133,6 +134,25 @@ def jpeg_size(path):
     raise core.Issue("JPEG dimensions could not be verified")
 
 
+def probe_tiktok_video(item):
+    probe=shutil.which("ffprobe")
+    if not probe or item.suffix.lower()!=".mp4" or not 1024<=item.stat().st_size<=64*1024*1024:
+        raise core.Issue("TikTok requires a validated MP4")
+    try:
+        run=subprocess.run([probe,"-v","error","-protocol_whitelist","file","-show_entries",
+                            "format=duration:stream=codec_type,codec_name,width,height","-of","json",str(item)],
+                           timeout=4,capture_output=True,check=True)
+        spec=json.loads(run.stdout)
+        videos=[x for x in spec["streams"] if x.get("codec_type")=="video"]
+        v=videos[0]
+        if (len(videos)!=1 or v["codec_name"]!="h264" or min(v["width"],v["height"])<360 or
+            max(v["width"],v["height"])>1920 or not 3<=float(spec["format"]["duration"])<=180):
+            raise ValueError
+    except (OSError,ValueError,KeyError,IndexError,subprocess.SubprocessError):
+        raise core.Issue("MP4 compatibility could not be verified") from None
+    return v["width"],v["height"],float(spec["format"]["duration"])
+
+
 def media_check(platform, supplied, docs):
     if not supplied:
         if platform!="facebook":
@@ -162,21 +182,9 @@ def media_check(platform, supplied, docs):
         asset=None
     else:
         asset=identifier(supplied.get("buffer_asset"))
-        probe=shutil.which("ffprobe")
-        if not asset or not probe or suffix!=".mp4" or not 1024<=size<=64*1024*1024:
-            raise core.Issue("TikTok requires a validated MP4 and an authorized Buffer asset ID")
-        try:
-            run=subprocess.run([probe,"-v","error","-protocol_whitelist","file","-show_entries",
-                                "format=duration:stream=codec_type,codec_name,width,height","-of","json",str(item)],
-                               timeout=4,capture_output=True,check=True)
-            spec=json.loads(run.stdout)
-            videos=[x for x in spec["streams"] if x.get("codec_type")=="video"]
-            v=videos[0]
-            if (len(videos)!=1 or v["codec_name"]!="h264" or min(v["width"],v["height"])<360 or
-                max(v["width"],v["height"])>1920 or not 3<=float(spec["format"]["duration"])<=180):
-                raise ValueError
-        except (OSError,ValueError,KeyError,IndexError,subprocess.SubprocessError):
-            raise core.Issue("MP4 compatibility could not be verified") from None
+        if not asset:
+            raise core.Issue("TikTok requires an authorized Buffer asset ID")
+        probe_tiktok_video(item)
     hashed=sha256()
     with item.open("rb") as stream:
         while block:=stream.read(65536):
@@ -393,18 +401,21 @@ def _confirmed_adapter(runtime, operation, platform=None):
         raise core.Issue("Verify that Buffer API credits cannot be spent before any direct API use",409)
 
 
-def cap_egress(db, backend, platform, actor):
+def cap_egress(db, backend, platform, actor, *, operations=1):
     if backend is not social_provider:
         return
     now=core.clock()
-    start=core.stamp(now.replace(hour=0,minute=0,second=0,microsecond=0))
+    zone=ZoneInfo("Asia/Baghdad") if platform=="buffer" else now.tzinfo
+    date=now.astimezone(zone).date()
+    start=core.instant(datetime.combine(date,time.min,zone).isoformat())
     used=db.execute("SELECT COUNT(*) FROM audit WHERE action='social-egress' AND subject=? AND created>=?",
                     (platform,start)).fetchone()[0]
     recent=db.execute("SELECT 1 FROM audit WHERE action='social-egress' AND subject=? AND created>? LIMIT 1",
                       (platform,core.stamp(now-timedelta(seconds=5)))).fetchone()
-    if used>=30 or recent:
+    if used+operations>30 or recent:
         raise core.Issue("Local provider request throttle",429)
-    core.audit(db,actor,"social-egress",platform,now)
+    for _ in range(operations):
+        core.audit(db,actor,"social-egress",platform,now)
 
 
 def connection(store, p, actor, *, backend=social_provider):
@@ -417,7 +428,7 @@ def connection(store, p, actor, *, backend=social_provider):
                           (name,core.stamp(core.clock()-timedelta(seconds=60)))).fetchone()
         if recent:
             raise core.Issue("Wait before another provider connection check",429)
-        cap_egress(db,backend,name,actor)
+        cap_egress(db,backend,name,actor,operations=2 if name=="buffer" else 1)
         core.audit(db,actor,"social-connection-started",name)
     try:
         checks=backend.inspect(name,row["account"],row["organization"],token)
@@ -596,13 +607,13 @@ def dispatch(store,ident,actor,root,docs,origin,*,backend=social_provider):
             raise core.Issue("Dispatch attempt limit reached",409)
         if row["platform"]=="buffer":
             # Reserve a daily slot before dispatch, including ambiguous attempts.
-            # Baghdad is UTC+3; count distinct attempted posts by scheduled day.
-            from datetime import timezone
-            baghdad=timezone(timedelta(hours=3))
-            day=core.instant(row["due"]).astimezone(baghdad).date()
-            used=sum(1 for item in db.execute(
-                "SELECT due FROM social_posts WHERE platform='buffer' AND attempts>0 AND id<>?",
-                (ident,)) if core.instant(item["due"]).astimezone(baghdad).date()==day)
+            baghdad=ZoneInfo("Asia/Baghdad")
+            day=datetime.fromisoformat(core.instant(row["due"])).astimezone(baghdad).date()
+            start=datetime.combine(day,time.min,baghdad)
+            end=datetime.combine(day+timedelta(days=1),time.min,baghdad)
+            used=db.execute("SELECT COUNT(*) FROM social_posts WHERE platform='buffer' "
+                            "AND attempts>0 AND id<>? AND due>=? AND due<?",
+                            (ident,core.instant(start.isoformat()),core.instant(end.isoformat()))).fetchone()[0]
             if used>=6:
                 raise core.Issue("TikTok daily publication limit reached (6)",409)
         secret=providers.decrypt(configured["credential"])

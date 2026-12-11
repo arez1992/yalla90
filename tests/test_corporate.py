@@ -77,6 +77,24 @@ class CorporateTests(unittest.TestCase):
         with patch.dict(os.environ,{"CORPORATE_ENCRYPTION_KEY":""}):
             self.request("credentials",{"provider":"gemini","key":key,"confirm":True},503)
 
+    def test_model_failure_does_not_disconnect_other_verified_models(self):
+        key="synthetic-private-key-test-1234567890"
+        for provider,model_id in (("openai","test-mini"),("gemini","gemini-2.5-flash-lite")):
+            with self.subTest(provider=provider):
+                self.request("credentials",{"provider":provider,"key":key,"confirm":True})
+                model=self.request("model",{"provider":provider,"model_id":model_id,"tier":"economy"})["id"]
+                with self.store.open() as db,core.atomic(db):
+                    db.execute("UPDATE providers SET status='connected' WHERE name=?",(provider,))
+                    cipher=db.execute("SELECT ciphertext FROM providers WHERE name=?",(provider,)).fetchone()[0]
+                    db.execute("INSERT INTO model_connection VALUES(?,?,?)",(model,core.digest(cipher),core.stamp()))
+                with patch.dict(os.environ,{"CORPORATE_PROVIDER_CONNECTIVITY":"1"}), \
+                     patch.object(providers,"verify_model",side_effect=providers.ProviderError("model unavailable")):
+                    self.assertEqual(self.request("test-provider",{"provider":provider,"model":model})["status"],"failed")
+                snapshot=self.snapshot()
+                account=next(p for p in snapshot["providers"] if p["name"]==provider)
+                self.assertEqual(account["status"],"connected")
+                self.assertIsNone(next(m for m in snapshot["models"] if m["id"]==model)["account_verified_at"])
+
     def test_all_departments_deduplication_and_versioned_memory(self):
         for role in core.ROLE:
             payload={"role":role,"title":"Verified report","objective":"پێشکەشکردنی ڕاپۆرت"}

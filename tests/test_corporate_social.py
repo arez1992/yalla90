@@ -150,6 +150,32 @@ class SocialTests(unittest.TestCase):
             self.assertEqual(self.dispatch(ident)["state"],"submitted")
         self.assertIn(("publish","buffer"),self.backend.calls)
 
+    def test_tiktok_daily_limit_uses_baghdad_day_and_counts_ambiguous(self):
+        from datetime import datetime, timezone
+        now=datetime(2026,12,11,21,2,tzinfo=timezone.utc)
+        with patch.object(core,"clock",return_value=now):
+            self.connect("buffer")
+            spec={"streams":[{"codec_type":"video","codec_name":"h264","width":1080,"height":1920}],
+                  "format":{"duration":"10"}}
+            with patch.object(social.shutil,"which",return_value="ffprobe"), \
+                 patch.object(social.subprocess,"run",return_value=SimpleNamespace(stdout=json.dumps(spec))):
+                ident=self.prepare("buffer")
+                with self.store.open() as db,core.atomic(db):
+                    for index in range(7):
+                        key="existing-"+str(index)
+                        due=core.stamp(now if index<6 else now-timedelta(minutes=4))
+                        db.execute("INSERT INTO social_events VALUES(?,?,?,?)",
+                                   (key,"verified_result","{}",core.stamp()))
+                        db.execute("INSERT INTO social_posts "
+                                   "(id,event,platform,language,campaign,caption,hashtags,fingerprint,due,state,attempts,created,updated) "
+                                   "VALUES(?,?,'buffer','en','','other','[]',?,?,'ambiguous',1,?,?)",
+                                   (key,key,key,due,core.stamp(),core.stamp()))
+                with self.assertRaisesRegex(core.Issue,"daily publication limit"):
+                    self.dispatch(ident)
+                with self.store.open() as db,core.atomic(db):
+                    db.execute("UPDATE social_posts SET attempts=0 WHERE id='existing-0'")
+                self.assertEqual(self.dispatch(ident)["state"],"submitted")
+
     def test_ambiguous_refuses_retry_and_can_reconcile(self):
         self.connect("facebook")
         ident=self.prepare("facebook")

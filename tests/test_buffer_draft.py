@@ -1,0 +1,78 @@
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from corporate import buffer_draft_test as draft, core, social, social_provider
+
+
+class BufferDraftTests(unittest.TestCase):
+    def test_upload_uses_tus_and_requires_ready_video(self):
+        from unittest.mock import MagicMock
+        response=MagicMock(status=201)
+        response.__enter__.return_value=response
+        response.read.return_value=b'{"id":"asset-id","status":"ready","type":"video"}'
+        with patch.object(social_provider,"build_opener") as opener:
+            opener.return_value.open.return_value=response
+            self.assertEqual(social_provider.upload_buffer_video("mock",draft.ORG,"fixture.mp4",b"x"*1024),"asset-id")
+            request=opener.return_value.open.call_args.args[0]
+            self.assertEqual(request.full_url,"https://uploads.buffer.com/uploads")
+            self.assertEqual(request.get_header("Tus-resumable"),"1.0.0")
+            self.assertEqual(request.get_header("Upload-length"),"1024")
+            self.assertEqual(request.get_method(),"POST")
+            response.read.return_value=b'{"id":"asset-id","status":"processing","type":"video"}'
+            with self.assertRaises(social_provider.DeliveryError):
+                social_provider.upload_buffer_video("mock",draft.ORG,"fixture.mp4",b"x"*1024)
+
+    def test_transport_sends_draft_only_and_confirms_provider_state(self):
+        with patch.object(social_provider, "gql", side_effect=[
+            {"createPost": {"post": {"id": "draft-id"}}},
+            {"post": {"id": "draft-id", "channelId": draft.CHANNEL, "text": draft.CAPTION, "status": "draft"}},
+            {"post": {"id": "draft-id", "channelId": draft.CHANNEL, "text": draft.CAPTION, "status": "scheduled"}},
+        ]) as transport:
+            reference = social_provider.create_buffer_draft("mock", draft.CHANNEL, draft.CAPTION, "asset-id")
+            mutation = transport.call_args.args[1]
+            self.assertIn("saveToDraft:true", mutation)
+            self.assertIn("mode:addToQueue", mutation)
+            self.assertNotIn("dueAt", mutation)
+            self.assertNotIn("shareNow", mutation)
+            self.assertEqual(social_provider.verify_buffer_draft("mock", draft.CHANNEL, reference, draft.CAPTION),
+                             {"id": "draft-id", "status": "draft"})
+            with self.assertRaises(social_provider.DeliveryError):
+                social_provider.verify_buffer_draft("mock", draft.CHANNEL, reference, draft.CAPTION)
+
+    def test_interrupted_verification_cannot_repeat_draft_mutation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            video = Path(temp) / "test.mp4"
+            video.write_bytes(b"a" * 1024)
+            store = core.Store(Path(temp) / "corporate.sqlite")
+            with store.open() as db, core.atomic(db):
+                db.execute("UPDATE social_accounts SET account=?,organization=?,credential='mock' WHERE platform='buffer'",
+                           (draft.CHANNEL, draft.ORG))
+            backend = Mock()
+            backend.inspect.return_value = {"account": draft.CHANNEL, "organization": draft.ORG, "identity": "verified"}
+            backend.upload_buffer_video.return_value = "asset-id"
+            backend.create_buffer_draft.return_value = "draft-id"
+            backend.verify_buffer_draft.side_effect = social_provider.DeliveryError("timeout")
+            with patch.object(social, "probe_tiktok_video", return_value=(1080, 1920, 10.0)), \
+                 patch.object(draft.providers, "decrypt", return_value="mock-secret"):
+                with self.assertRaises(social_provider.DeliveryError):
+                    draft.run(store, video, backend=backend)
+                with self.assertRaisesRegex(core.Issue, "already reserved"):
+                    draft.run(store, video, backend=backend)
+            backend.create_buffer_draft.assert_called_once()
+            with store.open() as db:
+                self.assertEqual(db.execute("SELECT subject FROM audit WHERE action='buffer-draft-reference'").fetchone()[0],
+                                 "draft-id")
+
+    def test_atomic_buffer_quota_reservation_never_crosses_limit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store = core.Store(Path(temp) / "corporate.sqlite")
+            from datetime import timedelta
+            with store.open() as db, core.atomic(db):
+                for _ in range(26):
+                    core.audit(db, "owner", "social-egress", "buffer", core.clock() - timedelta(seconds=8))
+                with self.assertRaisesRegex(core.Issue, "throttle"):
+                    social.cap_egress(db, social_provider, "buffer", "owner", operations=5)
+                social.cap_egress(db, social_provider, "buffer", "owner", operations=4)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM audit WHERE action='social-egress'").fetchone()[0], 30)
