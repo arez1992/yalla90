@@ -13,6 +13,13 @@ from PIL import Image
 from corporate import core, headquarters, social, social_provider
 
 
+VERTICAL_VIDEO={"format":{"duration":"10","format_name":"mov,mp4,m4a,3gp,3g2,mj2",
+                          "tags":{"major_brand":"isom"}},
+                "streams":[{"codec_type":"video","codec_name":"h264","width":1080,"height":1920,
+                            "pix_fmt":"yuv420p","r_frame_rate":"30/1","avg_frame_rate":"30/1",
+                            "sample_aspect_ratio":"1:1","display_aspect_ratio":"9:16"}]}
+
+
 class MockProvider:
     def __init__(self):
         self.calls=[]
@@ -143,20 +150,44 @@ class SocialTests(unittest.TestCase):
 
     def test_buffer_mock_schedule_requires_confirmed_future_policy(self):
         self.connect("buffer","automatic")
-        probe={"format":{"duration":"12"},"streams":[{"codec_type":"video","codec_name":"h264","width":720,"height":1280}]}
+        probe=VERTICAL_VIDEO
         with patch.object(social.shutil,"which",return_value="/test/ffprobe"),patch.object(
                 social.subprocess,"run",return_value=SimpleNamespace(stdout=json.dumps(probe))):
             ident=self.prepare("buffer")
             self.assertEqual(self.dispatch(ident)["state"],"submitted")
         self.assertIn(("publish","buffer"),self.backend.calls)
 
+    def test_video_validation_rejects_wrong_encoding_geometry_and_rate(self):
+        import copy
+        file=self.root/"approved.mp4"
+        for field,value in (("width",720),("height",1280),("codec_name","hevc"),("pix_fmt","yuv444p"),
+                            ("r_frame_rate","60/1"),("avg_frame_rate","30000/1001"),
+                            ("sample_aspect_ratio","4:3"),("display_aspect_ratio","1:1"),
+                            ("side_data_list",[{"rotation":90}])):
+            with self.subTest(field=field):
+                spec=copy.deepcopy(VERTICAL_VIDEO)
+                spec["streams"][0][field]=value
+                with patch.object(social.shutil,"which",return_value="ffprobe"), \
+                     patch.object(social.subprocess,"run",return_value=SimpleNamespace(stdout=json.dumps(spec))):
+                    with self.assertRaises(core.Issue):
+                        social.probe_tiktok_video(file)
+        for codec in ("aac","mp3"):
+            spec=copy.deepcopy(VERTICAL_VIDEO)
+            spec["streams"].append({"codec_type":"audio","codec_name":codec})
+            with patch.object(social.shutil,"which",return_value="ffprobe"), \
+                 patch.object(social.subprocess,"run",return_value=SimpleNamespace(stdout=json.dumps(spec))):
+                if codec=="aac":
+                    self.assertEqual(social.probe_tiktok_video(file),(1080,1920,10))
+                else:
+                    with self.assertRaises(core.Issue):
+                        social.probe_tiktok_video(file)
+
     def test_tiktok_daily_limit_uses_baghdad_day_and_counts_ambiguous(self):
         from datetime import datetime, timezone
         now=datetime(2026,12,11,21,2,tzinfo=timezone.utc)
         with patch.object(core,"clock",return_value=now):
             self.connect("buffer")
-            spec={"streams":[{"codec_type":"video","codec_name":"h264","width":1080,"height":1920}],
-                  "format":{"duration":"10"}}
+            spec=VERTICAL_VIDEO
             with patch.object(social.shutil,"which",return_value="ffprobe"), \
                  patch.object(social.subprocess,"run",return_value=SimpleNamespace(stdout=json.dumps(spec))):
                 ident=self.prepare("buffer")

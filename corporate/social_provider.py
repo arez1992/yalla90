@@ -16,9 +16,10 @@ BUFFER = "https://api.buffer.com"
 
 class DeliveryError(RuntimeError):
     """An error after dispatch is ambiguous unless a rejection is positively known."""
-    def __init__(self, message, *, retry=None):
+    def __init__(self, message, *, retry=None, code=None):
         super().__init__(message)
         self.retry = retry
+        self.code = code
 
 
 def safe_id(value):
@@ -39,6 +40,15 @@ def request(url, secret, body=None, *, form=False):
         if len(raw)>262144:
             raise DeliveryError("Provider response exceeded limit")
         value=json.loads(raw)
+        if url==BUFFER and isinstance(value,dict) and isinstance(value.get("errors"),list) and value["errors"]:
+            codes={item.get("extensions",{}).get("code") for item in value["errors"]
+                   if isinstance(item,dict) and isinstance(item.get("extensions"),dict)
+                   and isinstance(item["extensions"].get("code"),str)}
+            category=next((code for provider_code,code in (
+                ("RATE_LIMIT_EXCEEDED","rate_limited"),("UNAUTHORIZED","authentication"),
+                ("FORBIDDEN","permission"),("GRAPHQL_VALIDATION_FAILED","graphql_validation"),
+            ) if provider_code in codes),"graphql_error")
+            raise DeliveryError("Buffer GraphQL request failed",code=category)
         if not isinstance(value,dict) or value.get("errors") or value.get("error"):
             raise DeliveryError("Provider reported an error")
         return value
@@ -47,10 +57,14 @@ def request(url, secret, body=None, *, form=False):
             delay=error.headers.get("Retry-After","")
             # Don't infer that a write was rejected from an unknown response format.
             if delay.isascii() and delay.isdecimal() and 0<int(delay)<=3600:
-                raise DeliveryError("Provider rejected for rate limit",retry=max(30,int(delay))) from None
-        raise DeliveryError("Provider response could not be confirmed") from None
-    except (URLError,OSError,ValueError,TypeError):
-        raise DeliveryError("Provider response could not be confirmed") from None
+                raise DeliveryError("Provider rejected for rate limit",retry=max(30,int(delay)),code="rate_limited") from None
+        code={401:"authentication",403:"permission",429:"rate_limited"}.get(error.code,"http_error")
+        raise DeliveryError("Provider response could not be confirmed",code=code) from None
+    except (URLError, OSError) as error:
+        timeout=isinstance(error,TimeoutError) or isinstance(getattr(error,"reason",None),TimeoutError)
+        raise DeliveryError("Provider response could not be confirmed",code="timeout" if timeout else "network") from None
+    except (ValueError,TypeError):
+        raise DeliveryError("Provider response could not be confirmed",code="invalid_response") from None
 
 
 def graph(secret,path,params=None,body=None):
@@ -154,11 +168,12 @@ def upload_buffer_video(secret, organization, filename, video):
     """Use Buffer's one-request tus creation endpoint for a validated MP4."""
     if not re.fullmatch(r"[A-Za-z0-9_-]+\.mp4", filename) or not 1024 <= len(video) <= 64 * 1024**2:
         raise DeliveryError("Invalid Buffer video")
-    metadata = ", ".join(f"{key} {b64encode(value.encode()).decode()}" for key, value in (
+    metadata = ",".join(f"{key} {b64encode(value.encode()).decode()}" for key, value in (
         ("filename", filename), ("organizationId", safe_id(organization)),
     ))
     req = Request("https://uploads.buffer.com/uploads", data=video, headers={
         "Authorization": "Bearer " + secret,
+        "Accept": "application/json",
         "Tus-Resumable": "1.0.0",
         "Content-Type": "application/offset+octet-stream",
         "Upload-Length": str(len(video)),
@@ -167,33 +182,70 @@ def upload_buffer_video(secret, organization, filename, video):
     try:
         with build_opener(NoRedirect()).open(req, timeout=45) as response:
             if response.status != 201:
-                raise DeliveryError("Buffer upload could not be confirmed")
+                raise DeliveryError("Buffer upload could not be confirmed",code="unexpected_status")
             raw = response.read(65537)
         asset = json.loads(raw) if len(raw) <= 65536 else None
         if not isinstance(asset, dict) or asset.get("status") != "ready" or asset.get("type") != "video":
-            raise DeliveryError("Buffer video is not ready")
+            raise DeliveryError("Buffer video is not ready",code="asset_not_ready")
         return safe_id(asset.get("id"))
-    except (URLError, OSError, ValueError):
-        raise DeliveryError("Buffer upload could not be confirmed") from None
+    except HTTPError as error:
+        code={400:"upload_headers_rejected",401:"authentication",403:"permission",413:"size_limit",
+              415:"unsupported_media",422:"unreadable_media",429:"rate_limited"}.get(error.code,"http_error")
+        raise DeliveryError("Buffer upload rejected",code=code) from None
+    except (URLError,OSError) as error:
+        timeout=isinstance(error,TimeoutError) or isinstance(getattr(error,"reason",None),TimeoutError)
+        raise DeliveryError("Buffer upload could not be confirmed",code="timeout" if timeout else "network") from None
+    except ValueError:
+        raise DeliveryError("Buffer upload response is invalid",code="invalid_response") from None
 
 
 def create_buffer_draft(secret, channel, caption, asset):
     query = ("mutation { createPost(input:{channelId:" + json.dumps(safe_id(channel)) +
              ",text:" + json.dumps(caption) +
              ",schedulingType:automatic,mode:addToQueue,saveToDraft:true,assets:[{video:{id:" +
-             json.dumps(safe_id(asset)) + "}}]}){... on PostActionSuccess{post{id}} "
-             "... on MutationError{__typename}} }")
+             json.dumps(safe_id(asset)) + "}}]}){__typename ... on PostActionSuccess{post{id}}} }")
     response = gql(secret, query).get("createPost") or {}
+    kind=response.get("__typename")
+    if kind!="PostActionSuccess":
+        code={"InvalidInputError":"invalid_draft","UnauthorizedError":"permission",
+              "NotFoundError":"target_not_found","LimitReachedError":"rate_limited",
+              "UnexpectedError":"provider_error","RestProxyError":"provider_error"}.get(
+                  kind if isinstance(kind,str) else None,"invalid_response")
+        raise DeliveryError("Buffer draft creation could not be confirmed",code=code)
     return safe_id((response.get("post") or {}).get("id"))
 
 
 def verify_buffer_draft(secret, channel, reference, caption):
     row = buffer_post(secret, reference, "id status channelId text dueAt sentAt externalLink")
+    return confirm_buffer_draft(row, channel, reference, caption)
+
+
+def confirm_buffer_draft(row, channel, reference, caption):
     if (row.get("id"), row.get("channelId"), row.get("text"), row.get("status")) != (
         reference, channel, caption, "draft"
     ) or any(field not in row or row[field] is not None for field in ("dueAt", "sentAt", "externalLink")):
-        raise DeliveryError("Unpublished Buffer draft could not be confirmed")
+        raise DeliveryError("Unpublished Buffer draft could not be confirmed",code="draft_state_mismatch")
     return {"id": reference, "status": "draft"}
+
+
+def find_buffer_draft(secret, organization, channel, since, caption):
+    query=("query { posts(first:50,input:{organizationId:"+json.dumps(safe_id(organization))+
+           ",filter:{channelIds:["+json.dumps(safe_id(channel))+"],startDate:"+json.dumps(instant(since))+
+           "}}){pageInfo{hasNextPage} edges{node{id status channelId text createdAt dueAt sentAt externalLink}}} }")
+    result=gql(secret,query).get("posts") or {}
+    if (result.get("pageInfo") or {}).get("hasNextPage") is not False or not isinstance(result.get("edges"),list):
+        raise DeliveryError("Buffer reconciliation requires a complete result",code="search_incomplete")
+    matches=[]
+    for edge in result["edges"]:
+        row=edge["node"]
+        if row["channelId"]==channel and row["text"]==caption and instant(row["createdAt"])>=instant(since):
+            matches.append(row)
+    if not matches:
+        return {"status":"unresolved"}
+    if len(matches)!=1:
+        raise DeliveryError("Matching Buffer posts are ambiguous",code="multiple_matches")
+    row=matches[0]
+    return confirm_buffer_draft(row,channel,safe_id(row["id"]),caption)
 
 
 def buffer_post(secret, reference, fields):

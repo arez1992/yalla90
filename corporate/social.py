@@ -136,21 +136,33 @@ def jpeg_size(path):
 
 def probe_tiktok_video(item):
     probe=shutil.which("ffprobe")
-    if not probe or item.suffix.lower()!=".mp4" or not 1024<=item.stat().st_size<=64*1024*1024:
-        raise core.Issue("TikTok requires a validated MP4")
     try:
-        run=subprocess.run([probe,"-v","error","-protocol_whitelist","file","-show_entries",
-                            "format=duration:stream=codec_type,codec_name,width,height","-of","json",str(item)],
-                           timeout=4,capture_output=True,check=True)
-        spec=json.loads(run.stdout)
-        videos=[x for x in spec["streams"] if x.get("codec_type")=="video"]
-        v=videos[0]
-        if (len(videos)!=1 or v["codec_name"]!="h264" or min(v["width"],v["height"])<360 or
-            max(v["width"],v["height"])>1920 or not 3<=float(spec["format"]["duration"])<=180):
+        if not probe or item.suffix.lower()!=".mp4" or not 1024<=item.stat().st_size<=64*1024*1024:
             raise ValueError
-    except (OSError,ValueError,KeyError,IndexError,subprocess.SubprocessError):
-        raise core.Issue("MP4 compatibility could not be verified") from None
-    return v["width"],v["height"],float(spec["format"]["duration"])
+        run=subprocess.run([probe,"-v","error","-protocol_whitelist","file","-show_entries",
+                            "format=duration,format_name:format_tags=major_brand:"
+                            "stream=codec_type,codec_name,width,height,pix_fmt,r_frame_rate,avg_frame_rate,"
+                            "sample_aspect_ratio,display_aspect_ratio:stream_tags=rotate:stream_side_data=rotation",
+                            "-of","json",str(item)],timeout=4,capture_output=True,check=True)
+        spec=json.loads(run.stdout)
+        media_format=spec["format"]
+        duration=float(media_format["duration"])
+        brand=media_format.get("tags",{}).get("major_brand","").strip()
+        videos=[stream for stream in spec["streams"] if stream.get("codec_type")=="video"]
+        audio=[stream for stream in spec["streams"] if stream.get("codec_type")=="audio"]
+        v,=videos
+        if ("mp4" not in media_format["format_name"].split(",") or not brand or brand=="qt" or brand.startswith("3g")
+                or (v["width"],v["height"])!=(1080,1920) or v["codec_name"]!="h264" or v["pix_fmt"]!="yuv420p"
+                or v["r_frame_rate"]!="30/1" or v["avg_frame_rate"]!="30/1"
+                or v["sample_aspect_ratio"]!="1:1" or v["display_aspect_ratio"]!="9:16"
+                or float(v.get("tags",{}).get("rotate",0))!=0
+                or any(float(side.get("rotation",0))!=0 for side in v.get("side_data_list",[]))
+                or any(stream.get("codec_name")!="aac" for stream in audio)
+                or not 3<=duration<=180):
+            raise ValueError
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError):
+        raise core.Issue("Video must be an MP4 with 1080 × 1920 square pixels, 30 FPS, H.264 yuv420p and AAC if audio is present") from None
+    return v["width"],v["height"],duration
 
 
 def media_check(platform, supplied, docs):
