@@ -18,7 +18,7 @@
             ['account','Discovered TikTok channel','select',a.account||'',
               [['','Discover channels on next check'],...(checks.channels||[]).map(x=>[x.id,x.name||x.id])]],
             ['confirm','Confirm account selection and reset publish mode','checkbox',false]
-          ],p=>post('social-select-account',p)));
+          ],p=>post('social-select-account',{...p,platform:a.platform})));
         }
         return box(platformNames[a.platform],
           $('p',(a.configured?'•••••• '+t('configured'):t('No credential configured'))+' · '+t(a.mode),'cc-muted'),
