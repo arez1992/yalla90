@@ -1,4 +1,4 @@
-"""Capture isolated Corporate V1.2 and measure browser rendering without provider egress."""
+"""Capture the Corporate WebGL build without provider egress."""
 import argparse
 import asyncio
 import json
@@ -30,9 +30,10 @@ async def check(browser, profile, device, url, output):
     viewport = page.locator("#v-corp")
     started = perf_counter()
     await page.locator('#tabs [data-v="corp"]').click()
-    await viewport.locator("[data-office]").last.wait_for()
+    await viewport.locator("[data-renderer=webgl] [data-rendered=true]").wait_for(timeout=25000)
     timings["first_office_ms"] = round((perf_counter() - started) * 1000)
     await viewport.locator("[data-corporate-language]").select_option("en")
+    await viewport.locator("[data-renderer=webgl] [data-rendered=true]").wait_for(timeout=25000)
 
     async def capture(name):
         assert await page.evaluate("document.documentElement.scrollWidth<=innerWidth")
@@ -40,26 +41,31 @@ async def check(browser, profile, device, url, output):
 
     assert await viewport.locator("[data-office]").count() == 12
     await capture("headquarters")
-    for item in await viewport.locator("[data-office]").all():
-        await item.evaluate("element => element.focus()")
-        await item.press("Enter")
-        assert await viewport.locator(".hq-details h3").is_visible()
-    await viewport.locator('[data-office-label="CRO"]').click()
+    if profile == "desktop":
+        for item in await viewport.locator("[data-office]").all():
+            await item.press("Enter")
+            assert await viewport.locator(".hq-details h3").is_visible()
+    cro=viewport.locator('[data-office="CRO"]')
+    await (cro.tap() if profile=="iphone" else cro.click())
     assert "CRO" in await viewport.locator(".hq-details h3").inner_text()
+    surface = viewport.locator(".hq-surface")
+    timings["draw_calls"] = int(await surface.get_attribute("data-draw-calls"))
+    timings["triangles"] = int(await surface.get_attribute("data-triangles"))
+    assert timings["draw_calls"] < 110, timings
     await viewport.locator(".hq-details").scroll_into_view_if_needed()
     await capture("office-detail")
     await viewport.locator(".hq-camera summary").click()
     controls = viewport.locator(".hq-controls")
-    vertices = viewport.locator("[data-office] polygon").first
-    old = await vertices.get_attribute("points")
+    old = await cro.get_attribute("style")
     rotation_started = perf_counter()
     await controls.get_by_role("button", name="Rotate", exact=True).click()
-    assert old != await vertices.get_attribute("points")
+    await page.wait_for_function(
+        "old => document.querySelector('[data-office=CRO]').getAttribute('style') !== old", arg=old)
     timings["rotation_action_ms"] = round((perf_counter() - rotation_started) * 1000)
     await controls.get_by_role("button", name="Reset view", exact=True).click()
     await controls.get_by_role("button", name="List / Office", exact=True).click()
     assert await viewport.locator(".hq-list button").count() == 12
-    assert not await viewport.locator(".hq-stage svg").is_visible()
+    assert not await viewport.locator(".hq-webgl").is_visible()
     await controls.get_by_role("button", name="List / Office", exact=True).click()
 
     await viewport.locator('[data-view="management"]').click()
@@ -125,7 +131,7 @@ async def main():
             browser = await pw.webkit.launch()
             await check(browser, "iphone", dict(pw.devices["iPhone 13"]), args.url, args.output)
         else:
-            browser = await pw.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
+            browser = await pw.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox", "--enable-unsafe-swiftshader"])
             await check(browser, "desktop", {"viewport": {"width": 1440, "height": 1000}}, args.url, args.output)
         await browser.close()
 

@@ -11,11 +11,6 @@ from playwright.async_api import async_playwright
 
 async def check(engine, name, options, origin, output, index):
     context=await engine.new_context(**options)
-    # Render on a browser that cannot provide WebGL, without damaging SVG functionality.
-    await context.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext=function(kind,...args){
-      return String(kind).startsWith('webgl')?null:original.call(this,kind,...args);
-    }""")
     page=await context.new_page()
     errors=[]
     page.on("pageerror",lambda err:errors.append(str(err)))
@@ -37,33 +32,33 @@ async def check(engine, name, options, origin, output, index):
     await page.locator("#loginF button[type=submit]").click()
     started=perf_counter()
     await page.locator('#tabs [data-v="corp"]').click()
-    await page.locator('[data-office]').last.wait_for()
+    await page.locator('.hq-surface[data-rendered=true]').wait_for()
     elapsed=(perf_counter()-started)*1000
     viewport=page.locator("#v-corp")
     assert await viewport.locator('[data-office]').count()==12
     assert await viewport.locator('[data-view="hq"]').get_attribute("aria-pressed")=="true"
     for lang,direction in (("ku","rtl"),("ar","rtl"),("en","ltr")):
         await viewport.locator('select[data-corporate-language]').select_option(lang)
-        await viewport.locator('[data-office]').last.wait_for()
+        await viewport.locator('.hq-surface[data-rendered=true]').wait_for()
         assert await viewport.locator(".cc-shell").get_attribute("dir")==direction
         assert await page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     for role in ("CEO","COO","CFO","CTO","CMO","CDO","CCO","CPO","CRO","EDITOR","QA","BD"):
         office=viewport.locator(f'[data-office="{role}"]')
-        target=office.locator(f'[data-executive="{role}"]')
+        target=office
         await (target.click() if name=="desktop" else target.tap())
         assert role in await viewport.locator(".hq-details h3").inner_text()
     await viewport.get_by_role("button",name="Open department",exact=True).click()
     await viewport.get_by_text("Department tasks and verified reports",exact=True).wait_for()
     await viewport.locator('[data-view="hq"]').click()
-    await viewport.locator('[data-office]').last.wait_for()
+    await viewport.locator('.hq-surface[data-rendered=true]').wait_for()
     await viewport.locator(".hq-camera summary").click()
     controls=viewport.locator(".hq-controls")
     for text in ("Rotate","Zoom in","→","Reset view","List / Office"):
         await controls.get_by_role("button",name=text,exact=True).click()
     assert await viewport.locator(".hq-list").is_visible()
-    assert await viewport.locator(".hq-stage svg").is_hidden()
+    assert await viewport.locator(".hq-webgl").is_hidden()
     await controls.get_by_role("button",name="List / Office",exact=True).click()
-    assert await viewport.locator(".hq-stage svg").is_visible()
+    assert await viewport.locator(".hq-webgl").is_visible()
     await page.screenshot(path=output/f"{name}-headquarters.png",full_page=True,animations="disabled")
     await viewport.locator('[data-view="social"]').click()
     await viewport.get_by_text("Verified-result content draft",exact=True).wait_for()
@@ -80,11 +75,11 @@ async def check(engine, name, options, origin, output, index):
     await viewport.locator("details summary").filter(has_text="Facebook · validated").first.wait_for()
     await page.screenshot(path=output/f"{name}-social.png",full_page=True,animations="disabled")
     await viewport.locator('[data-view="hq"]').click()
-    await viewport.locator('[data-office]').last.wait_for()
+    await viewport.locator('.hq-surface[data-rendered=true]').wait_for()
     await viewport.locator("[data-transfer]").first.wait_for(state="attached")
     await page.emulate_media(reduced_motion="reduce")
     await viewport.get_by_role("button",name="Refresh",exact=True).click()
-    await viewport.locator('[data-office]').last.wait_for()
+    await viewport.locator('.hq-surface[data-rendered=true]').wait_for()
     await viewport.locator("[data-transfer]").first.wait_for(state="detached")
     await page.locator('#tabs [data-v="se"]').click()
     settings=page.locator('#corporate-provider-settings')
@@ -113,7 +108,7 @@ async def main():
             browser=await pw.webkit.launch()
             await check(browser,"iphone",dict(pw.devices["iPhone 13"]),args.origin,args.output,args.fixture_offset+1)
         else:
-            browser=await pw.chromium.launch(executable_path="/usr/bin/chromium",args=["--no-sandbox"])
+            browser=await pw.chromium.launch(executable_path="/usr/bin/chromium",args=["--no-sandbox","--enable-unsafe-swiftshader"])
             await check(browser,"desktop",{"viewport":{"width":1440,"height":1000}},args.origin,args.output,args.fixture_offset)
         await browser.close()
 

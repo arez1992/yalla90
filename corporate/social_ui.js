@@ -101,13 +101,24 @@
       const platforms=grid(...data.accounts.map(account=>box(platformNames[account.platform],
         $('p',t(account.mode),'cc-status'))));
       platforms.classList.add('cc-platform-grid');
-      return [box(socialTitle[lang]||socialTitle.en,
-        $('p',data.live_runtime?'Runtime enabled. Active account policy and approvals still required.':'Live dispatch disabled. Reviews and drafts remain private.','cc-muted'),
-        platforms,...(Object.keys(data.counts).length?[pre(data.counts)]:[])),
-        box('Accounts and observed metrics',cards(data),
-          ...data.accounts.map(a=>btn(t('Check platform metrics')+' · '+platformNames[a.platform],()=>post('social-analytics',{platform:a.platform}))),
-          ...(data.metrics.length?data.metrics.map(m=>detail(platformNames[m.platform]+' · '+m.status,
-            {observed:m.measured,post:m.post,metrics:m.metrics})):[$('p','No verified social metrics collected.')]) ),
+      const banner=box(socialTitle[lang]||socialTitle.en,
+        $('p',data.live_runtime?'Runtime enabled. Active account policy and approvals still required.':
+          'Live dispatch disabled. Reviews and drafts remain private.','cc-social-status'),platforms);
+      banner.classList.add('cc-social-overview');
+      const history=box('Calendar and publication history',...empty(calendar.map(p=>{
+        const row=$('div',undefined,'cc-social-timeline');
+        const when=$('time',p.due);
+        when.dateTime=p.due;
+        row.append(when,$('strong',platformNames[p.platform]),$('span',t(p.state),'cc-role-code'));
+        return row;
+      }),'No scheduled posts'));
+      const accountSettings=box('Accounts and observed metrics',disclosure('Configuration',cards(data)),
+        ...data.accounts.map(a=>btn(t('Check platform metrics')+' · '+platformNames[a.platform],()=>post('social-analytics',{platform:a.platform}))),
+        ...(data.metrics.length?data.metrics.map(m=>detail(platformNames[m.platform]+' · '+t(m.status),
+          {observed:m.measured,post:m.post,metrics:m.metrics})):[$('p','No verified social metrics collected.','cc-empty')]));
+      const socialSummary=grid(history,accountSettings);
+      socialSummary.classList.add('cc-social-grid');
+      return [banner,socialSummary,
         box('Verified-result content draft',form('Create evidence-bound draft',[
           ['fixture','Published settled match ID','text',''],['platform','Platform','select','facebook',Object.entries(platformNames)],
           ['language','Content language','select',lang,languages],
@@ -118,7 +129,6 @@
         ],p=>post('social-draft',{fixture:p.fixture,platform:p.platform,language:p.language,campaign:p.campaign,due:p.due,
           hashtags:p.hashtags.split(',').map(x=>x.trim()).filter(Boolean),
           ...(p.media?{media:{path:p.media,buffer_asset:p.buffer_asset,authorized:p.media_authorized}}:{})}))),
-        box('Calendar and publication history',...empty(calendar.map(p=>$('p',p.due+' · '+platformNames[p.platform]+' · '+t(p.state))),'No scheduled posts')),
         box('Posts, failures and recovery',filter,table),
         box('Campaign performance',pre({workflow_counts:campaigns,
           result_metrics:'Only recorded provider metrics above. Conversions and unmatched campaign attribution unavailable.'})),

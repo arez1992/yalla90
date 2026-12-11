@@ -14,6 +14,30 @@
     return element;
   };
   const $=(tag,text,cls)=>plain(tag,t(text),cls);
+  const paths={
+    office:'M3 21h18M5 21V9l7-5 7 5v12M9 21v-5h6v5M9 11h.01M15 11h.01',
+    management:'M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z',
+    social:'M4 5h16v11H9l-5 4zM8 10h8',
+    settings:'M4 7h16M4 17h16M8 4v6M16 14v6',
+    wallet:'M3 6h16a2 2 0 0 1 2 2v11H5a2 2 0 0 1-2-2zM21 10h-6v5h6',
+    people:'M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M20 21v-2a4 4 0 0 0-2-3.5M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
+    approval:'M5 4h14v16H5zM8 12l3 3 5-6',
+    report:'M5 4h11l3 3v13H5zM8 15h8M8 11h8',
+    operations:'M3 12h4l3-7 4 14 3-7h4',
+    brain:'M7 18a4 4 0 0 1-4-4c0-1 .5-2 1-3 0-3 2-5 5-5 1-3 5-3 6 0 3 0 5 2 5 5 1 1 1 2 1 3a4 4 0 0 1-4 4M12 5v14M7 9l2 3M17 9l-2 3',
+    command:'M4 5h16v14H4zM7 9l3 3-3 3M12 15h4',
+    refresh:'M20 11a8 8 0 1 0-2 6M20 5v6h-6',
+    stop:'M9 3h6l6 6v6l-6 6H9l-6-6V9zM12 8v5M12 16h.01'
+  };
+  function mark(name){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('cc-icon');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',paths[name]||paths.report);svg.append(path);return svg;
+  }
+  const withIcon=(node,name)=>{node.prepend(mark(name));return node};
+  const styled=(node,name)=>{node.classList.add(name);return node};
+
   const label=(i)=>words[lang][i];
   const api=async(op,data,opt='')=>{
     const auth=localStorage.getItem('kp_admin');
@@ -82,7 +106,7 @@
   function loadExtras() {
     if(extras)return extras;
     const css=$('link');css.rel='stylesheet';css.href='/admin/corporate-assets/office.css';document.head.append(css);
-    extras=Promise.all(['headquarters.js','office_scene.js','social_ui.js','presentation.js','locale.js'].map(name=>new Promise((resolve,reject)=>{
+    extras=Promise.all(['headquarters.js','social_ui.js','presentation.js','locale.js'].map(name=>new Promise((resolve,reject)=>{
       const script=$('script');script.src='/admin/corporate-assets/'+name;script.onload=resolve;script.onerror=reject;
       document.head.append(script);
     })));
@@ -180,20 +204,32 @@
     const queue=state.tasks, metrics=state.metrics, settings=state.settings;
     if(pane===10)return socialKit()?.pane(socialData,state.approvals,lang)||[];
     if(pane===1)return [
-      grid(...[['Monthly AI spend',money(state.budget.month_used)],['Remaining',money(state.budget.month_remaining)],
-        ['Pending approvals',state.approvals.filter(a=>a.status==='pending').length],['Completed tasks',state.counts.completed||0]]
-        .map(([k,v])=>box(k,$('p',v,'cc-stat')))),
-      grid(box('Departments',...state.roles.map(dept=>{
-        const b=btn(dept.id+' · '+t(dept.department),async()=>{pane=2;role=dept.id;await refresh()},'cc-directory-row');
-        return b;
-      })),box('Task queue',...empty(taskUI(queue.filter(task=>task.state==='queued').slice(0,4)),'No queued tasks')),
-        box('Pending approvals',...empty(state.approvals.filter(approval=>approval.status==='pending').slice(0,4)
-          .map(approval=>detail(t(approval.action),approval)),'No approvals pending'))),
-      box('Executive status',pre({active:settings.enabled,emergency_stop:settings.stop,
+      styled(grid(...[['Monthly AI spend',money(state.budget.month_used),'wallet'],
+        ['Remaining',money(state.budget.month_remaining),'wallet'],
+        ['Pending approvals',state.approvals.filter(a=>a.status==='pending').length,'approval'],
+        ['Completed tasks',state.counts.completed||0,'operations']]
+        .map(([key,value,icon])=>{
+          const card=box(key,$('p',value,'cc-stat'));
+          card.querySelector('h2').prepend(mark(icon));return card;
+        })),'cc-kpi-grid'),
+      styled(grid(
+        styled(box('Departments',...state.roles.map(dept=>{
+          const row=btn('',async()=>{pane=2;role=dept.id;await refresh()},'cc-directory-row');
+          row.append($('bdi',dept.id,'cc-role-code'),$('span',dept.department),$('span','›','cc-chevron'));
+          return row;
+        })),'cc-department-card'),
+        styled(grid(
+          box('Task queue',...empty(taskUI(queue.filter(task=>task.state==='queued').slice(0,4)),'No queued tasks')),
+          box('Pending approvals',...empty(state.approvals.filter(approval=>approval.status==='pending').slice(0,4)
+            .map(approval=>detail(t(approval.action),approval)),'No approvals pending')),
+          box('Latest executive report',...empty(taskUI(queue.filter(task=>task.role==='CEO'&&task.result).slice(0,1)),'No reports yet'))
+        ),'cc-status-stack')
+      ),'cc-overview-grid'),
+      grid(box('Executive status',pre({active:settings.enabled,emergency_stop:settings.stop,
         configured_providers:state.providers.map(x=>[x.name,x.status]),enabled_roles:state.roles.filter(x=>x.enabled).length,
-        tasks:state.counts,budget_warning:state.budget.warning})),box('Verified KPIs',pre(metrics)),
+        tasks:state.counts,budget_warning:state.budget.warning})),box('Verified KPIs',pre(metrics))),
       box('Objectives, risks and directives',...state.memory.filter(m=>['objective','decision','strategy','risk','directive'].includes(m.kind)).slice(0,12)
-        .map(m=>detail(m.title,m.body))),box('Latest executive report',...empty(taskUI(queue.filter(t=>t.role==='CEO'&&t.result).slice(0,1)),'No reports yet'))];
+        .map(m=>detail(m.title,m.body)))];
     if(pane===2){
       const directory=grid(...state.roles.map(x=>box(x.id+' · '+t(x.department),$('p',x.responsibilities,'cc-muted'),
         $('p',x.enabled?'Enabled':'Disabled'),btn('View department',async()=>{role=x.id;await refresh()}))));
@@ -260,23 +296,31 @@
     const languages=select([['en','English'],['ku','کوردی'],['ar','العربية']]);
     languages.value=lang;languages.dataset.corporateLanguage='';languages.setAttribute('aria-label',t('Corporate language'));
     languages.addEventListener('change',()=>{lang=languages.value;render()});
-    header.append($('h1',active==='se'?'Settings & API':label(0)),languages);
+    const identity=$('div',undefined,'cc-identity');
+    const logo=plain('bdi','YALLA','cc-wordmark');
+    logo.append(plain('span','90'));identity.append(logo,$('h1',active==='se'?'Settings & API':label(0)));
+    header.append(identity,languages);
     shell.append(header);
     if(notice)shell.append($('p',notice,'cc-muted'));
     if(!state){host.replaceChildren(shell);return}
-    if(active==='se')shell.append(providerUI(),socialKit()?.cards(socialData)||$('div'));
+    if(active==='se'){
+      const providers=styled(grid(providerUI(),socialKit()?.cards(socialData)||$('div')),'cc-settings-stack');
+      shell.append(providers);
+    }
     else{
       const actions=$('div',undefined,'cc-actions');
-      actions.append(btn(label(11),refresh),btn(settingsStopLabel(),()=>post('settings',{stop:!state.settings.stop}),'btn red'));
+      actions.append(withIcon(btn(label(11),refresh),'refresh'),
+        withIcon(btn(settingsStopLabel(),()=>post('settings',{stop:!state.settings.stop}),'btn red'),'stop'));
       const choices=$('div',undefined,'hq-view-switch');
       const names={en:['Virtual Headquarters','Management View','Social Media Center'],
         ku:['بارەگای مەجازی','بینینی بەڕێوەبردن','ناوەندی تۆڕە کۆمەڵایەتییەکان'],
         ar:['المقر الافتراضي','عرض الإدارة','مركز التواصل الاجتماعي']}[lang];
       for(const [i,name] of ['hq','management','social'].entries()){
         const b=btn(names[i],async()=>{view=name;pane=name==='social'?10:1;role='';await refresh()});
+        withIcon(b,['office','management','social'][i]);
         b.dataset.view=name;b.setAttribute('aria-pressed',String(view===name));choices.append(b);
       }
-      shell.append(actions,choices);
+      const nav=$('div',undefined,'cc-primary-nav');nav.append(choices,actions);shell.append(nav);
       if(view==='hq'){
         const office=$('section',undefined,'hq');
         shell.append(office);
@@ -284,8 +328,14 @@
       }else if(view==='social')shell.append(...renderPane());
       else{
         const menu=$('nav',undefined,'cc-toolbar');
-        for(let i=1;i<=9;i++){const b=btn(label(i),async()=>{pane=i;await refresh()});b.setAttribute('aria-pressed',String(pane===i));menu.append(b)}
-        shell.append(menu,...renderPane());
+        const icons=['management','people','operations','wallet','settings','approval','report','brain','command'];
+        for(let i=1;i<=9;i++){
+          const b=withIcon(btn(label(i),async()=>{pane=i;await refresh()}),icons[i-1]);
+          b.setAttribute('aria-pressed',String(pane===i));menu.append(b);
+        }
+        const layout=$('div',undefined,'cc-workspace');
+        const content=$('div',undefined,'cc-page');
+        content.append(...renderPane());layout.append(menu,content);shell.append(layout);
       }
     }
     host.replaceChildren(shell);
