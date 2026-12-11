@@ -168,6 +168,16 @@
       sources:p.sources.split(',').map(x=>x.trim()).filter(Boolean)}));
   }
   const translateTaskState=(state)=>t(state);
+  async function downloadCreative(id,layout){
+    const response=await fetch('/api/admin/corporate/creative-preview/'+encodeURIComponent(id)+'?layout='+layout,{
+      headers:{Authorization:'Bearer '+localStorage.getItem('kp_admin')},cache:'no-store'
+    });
+    if(!response.ok)throw new Error((await response.json()).detail||'Creative preview unavailable');
+    const url=URL.createObjectURL(await response.blob());
+    const link=plain('a');
+    link.href=url;link.download='yalla90-internal-'+layout+(layout==='motion'?'.mp4':'.png');
+    link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   function taskUI(tasks){
     return tasks.map(t=>{
       const controls=[];
@@ -177,6 +187,11 @@
           ()=>post('execute',{id:t.id,...(allowed?{approval:allowed.id}:{})})));
         if(t.mode==='deterministic')controls.push(btn('Queue',()=>post('queue',{id:t.id})));
         controls.push(btn('Cancel',()=>post('cancel',{id:t.id})));
+      }
+      const preview=t.result?.creative;
+      if(t.role==='QA'&&preview?.source_status==='verified'&&preview.template!=='Daily Model Performance'){
+        controls.push(btn('Download internal graphic',()=>downloadCreative(preview.plan_id,'static')),
+          btn('Download internal vertical video',()=>downloadCreative(preview.plan_id,'motion')));
       }
       return detail(t.role+' · '+t.title+' · '+translateTaskState(t.state),{...t,estimated:money(t.estimate),spent:money(t.actual)},...controls);
     });
@@ -252,7 +267,12 @@
         ].map(x=>[x,x])],
         ['fixture','Public fixture ID (match-based briefs only)','text',''],
         ['competition','Competition ID (table or scorers)','text',''],['season','Season (table or scorers)','number','']
-      ],p=>post('creative-plan',p))),
+      ],p=>post('creative-plan',p)),
+      disclosure('Editorial source review',form('Request editorial source approval',[
+        ['template','Creative template','select','Breaking News',[['Breaking News','Breaking News'],['Transfer News','Transfer News']]],
+        ['source_url','Direct public editorial URL','url',''],['headline','Headline','text',''],
+        ['detail','Verified factual detail','text','']
+      ],p=>post('creative-editorial',p)))),
       box('Task queue',taskForm(),...taskUI(queue)),box('Audit and incidents',...state.audit.map(a=>detail(a.created+' · '+a.action,a)))];
     if(pane===4)return [grid(box('Verified payments',pre(metrics.payments)),box('Subscriptions',pre(metrics.customers)),
       box('Costs and limits',pre({ai_month:money(state.budget.month_used),ai_today:money(state.budget.daily_used),railway:metrics.railway_billing}))),

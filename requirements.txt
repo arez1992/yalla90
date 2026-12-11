@@ -3,3 +3,4 @@ starlette==1.10.0
 uvicorn==0.34.0
 maxminddb==2.6.2
 cryptography==50.0.0
+Pillow==13.0.0

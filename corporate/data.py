@@ -3,6 +3,7 @@ from contextlib import closing
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
+from urllib.parse import urlsplit
 import json
 import shutil
 import sqlite3
@@ -285,7 +286,20 @@ def cached_competition_source(template, competition, season, now):
         return unavailable
 
 
-def create_creative_plan(db, payload, actor, root):
+def editorial_evidence(payload):
+    from . import core
+    if payload.get("template") not in ("Breaking News","Transfer News"):
+        raise core.Issue("Choose an editorial creative template")
+    url=core.short(payload.get("source_url"),500)
+    parsed=urlsplit(url)
+    if (parsed.scheme!="https" or not parsed.hostname or parsed.username or parsed.password
+            or parsed.query or parsed.fragment or not parsed.path or parsed.path=="/"):
+        raise core.Issue("Provide a direct HTTPS editorial source link without private parameters")
+    return {"template":payload["template"],"source_url":url,
+            "lines":[core.short(payload.get("headline"),72),core.short(payload.get("detail"),100)]}
+
+
+def create_creative_plan(db, payload, actor, root, *, approved_editorial=None):
     from . import core
     template=payload.get("template")
     if template not in CREATIVE_TEMPLATES:
@@ -303,7 +317,12 @@ def create_creative_plan(db, payload, actor, root):
             raise core.Issue("A valid API-Football competition ID is required")
         competition=str(int(competition))
         season=core.integer(payload.get("season"),1900,now.year+1)
-    key=core.digest([template,fixture if fixture_based else now.date().isoformat(),competition,season])
+    if approved_editorial and approved_editorial["template"]!=template:
+        raise core.Issue("Editorial approval belongs to another creative template",409)
+    key_parts=[template,fixture if fixture_based else now.date().isoformat(),competition,season]
+    if approved_editorial:
+        key_parts.append(approved_editorial["source_url"])
+    key=core.digest(key_parts)
     prior=db.execute("SELECT subject FROM audit WHERE action='creative-plan' AND json_extract(subject,'$.id')=?",
                      (key,)).fetchone()
     if prior:
@@ -317,7 +336,9 @@ def create_creative_plan(db, payload, actor, root):
                    "Premium depth and frequency remain for owner decision. No implementation is authorized."},
             actor,now)
         core.audit(db,actor,"creative-roadmap-recorded",roadmap,now)
-    evidence=creative_source(root,template,fixture,now,competition,season)
+    evidence=({"status":"verified","source":"owner-verified editorial evidence",
+               "source_url":approved_editorial["source_url"],"data":{"lines":approved_editorial["lines"]}}
+              if approved_editorial else creative_source(root,template,fixture,now,competition,season))
     tasks={}
     for role,(parents,objective) in CREATIVE_ROUTES.items():
         tasks[role]=core.create_task(db,{"role":role,"title":template+" · "+role,
@@ -340,7 +361,7 @@ def creative_context(db, task, actor, now, report):
     role=task["role"]
     if plan.get("tasks",{}).get(role)!=task["id"] or task["mode"]!="deterministic":
         raise core.Issue("Creative handoffs must belong to an assigned plan",409)
-    brief={"template":plan["template"],"source_status":plan["source"]["status"],
+    brief={"plan_id":ident,"template":plan["template"],"source_status":plan["source"]["status"],
            "state":"internal review","handoffs":[]}
     for parent in CREATIVE_ROUTES[role][0]:
         upstream=db.execute("SELECT result FROM tasks WHERE id=?",(plan["tasks"][parent],)).fetchone()

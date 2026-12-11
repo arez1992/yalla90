@@ -11,10 +11,10 @@ import sqlite3
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from . import core, data, headquarters, providers, router, social
+from . import core, creative, data, headquarters, providers, router, social
 
 ASSETS = Path(__file__).parent
 
@@ -101,6 +101,23 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
             raise HTTPException(error.status,str(error)) from None
         except (sqlite3.Error,OSError):
             raise HTTPException(503,"Corporate store temporarily unavailable") from None
+
+    @routes.get("/api/admin/corporate/creative-preview/{plan_id}")
+    def creative_preview(plan_id:str, layout:str="static", authorization:str=Header(None)):
+        owner(authorization)
+        if layout not in ("static","vertical","motion"):
+            raise HTTPException(400,"Unknown creative preview layout")
+        try:
+            with store().open() as db:
+                png=creative.private_preview(db,core.short(plan_id,64),
+                                             "vertical" if layout=="motion" else layout)
+            body=creative.motion(png) if layout=="motion" else png
+        except core.Issue as error:
+            raise HTTPException(error.status,str(error)) from None
+        except (sqlite3.Error,OSError):
+            raise HTTPException(503,"Creative preview unavailable") from None
+        return Response(body,media_type="video/mp4" if layout=="motion" else "image/png",
+                        headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"})
 
     @routes.get("/api/admin/corporate/office")
     def office(request:Request,authorization:str=Header(None)):
@@ -269,6 +286,9 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                 now=core.clock()
                 params=router.gemini_migration(db,now)
                 return {"approval":core.request_approval(db,None,router.GEMINI_MIGRATION,params,actor,now)}
+            if operation=="creative-editorial":
+                params=data.editorial_evidence(p)
+                return {"approval":core.request_approval(db,None,"creative-editorial",params,actor)}
             if operation=="creative-plan":
                 return data.create_creative_plan(db,p,actor,health_root())
             if operation=="task":
@@ -326,6 +346,12 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                     key=f"{params['provider']}:{params['model_id']}"
                     db.execute("INSERT INTO models VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config",
                                (key,params["provider"],core.encode(params)))
+                elif action=="creative-editorial":
+                    if not core.consume(db,ident,action,params,core.clock()):
+                        raise core.Issue("Editorial approval expired or changed",409)
+                    plan=data.create_creative_plan(db,params,actor,health_root(),approved_editorial=params)
+                    core.audit(db,actor,"approval-applied",ident)
+                    return plan
                 elif action==router.GEMINI_MIGRATION:
                     router.apply_gemini_migration(db,ident,actor,core.clock())
                 elif action=="proposal":

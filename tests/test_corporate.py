@@ -413,9 +413,24 @@ class CorporateTests(unittest.TestCase):
             self.assertEqual(plan["tasks"],repeated["tasks"])
             self.assertEqual(set(plan["tasks"]),set(core.ROLE))
             self.assertEqual(self.request("execute",{"id":plan["tasks"]["CEO"]})["state"],"waiting for data")
+            preview_url=self.path+"/creative-preview/"+plan["plan"]
+            self.assertEqual(self.client.get(preview_url).status_code,401)
+            self.assertEqual(self.client.get(preview_url,headers=self.auth).status_code,409)
             for role in data.CREATIVE_ROUTES:
                 self.assertEqual(self.request("execute",{"id":plan["tasks"][role]})["state"],"completed")
             inference.assert_not_called()
+            from io import BytesIO
+            from PIL import Image
+            preview=self.client.get(preview_url,headers=self.auth)
+            self.assertEqual(preview.status_code,200)
+            self.assertIn("no-store",preview.headers["Cache-Control"])
+            self.assertEqual(Image.open(BytesIO(preview.content)).size,(1080,1350))
+            vertical=self.client.get(preview_url+"?layout=vertical",headers=self.auth)
+            self.assertEqual(Image.open(BytesIO(vertical.content)).size,(1080,1920))
+            with patch("corporate.creative.motion",return_value=b"isolated-mp4") as motion:
+                video=self.client.get(preview_url+"?layout=motion",headers=self.auth)
+                self.assertEqual((video.status_code,video.headers["content-type"]),(200,"video/mp4"))
+                self.assertEqual(Image.open(BytesIO(motion.call_args.args[0])).size,(1080,1920))
             egress.assert_not_called()
         state=self.snapshot()
         tasks={row["role"]:row["result"] for row in state["tasks"]}
@@ -434,6 +449,25 @@ class CorporateTests(unittest.TestCase):
         self.assertEqual(len([a for a in state["audit"] if a["action"]=="creative-handoff"]),
                          sum(len(deps) for deps,_ in data.CREATIVE_ROUTES.values()))
         self.assertEqual(self.client.post(self.path+"/creative-plan",json=request).status_code,401)
+
+    def test_editorial_creative_plan_requires_exact_owner_approval(self):
+        payload={"template":"Breaking News","source_url":"https://example.test/confirmed-club-update",
+                 "headline":"Test club announces training update","detail":"Fictional source for this isolated workflow"}
+        self.request("creative-editorial",{**payload,"source_url":payload["source_url"]+"?private=token"},400)
+        request=self.request("creative-editorial",payload)["approval"]
+        self.assertEqual(self.snapshot()["tasks"],[])
+        self.request("apply-approval",{"id":request},409)
+        self.approve(request)
+        with patch.object(providers,"call") as provider:
+            plan=self.request("apply-approval",{"id":request})
+            self.request("apply-approval",{"id":request},409)
+            for role in data.CREATIVE_ROUTES:
+                self.request("execute",{"id":plan["tasks"][role]})
+            provider.assert_not_called()
+        qa=next(task for task in self.snapshot()["tasks"] if task["role"]=="QA")["result"]["creative"]
+        self.assertEqual(qa["state"],"held")
+        self.assertEqual(qa["verified_input"]["source"],"owner-verified editorial evidence")
+        self.assertEqual(qa["verified_input"]["source_url"],payload["source_url"])
 
     def test_creative_match_preview_and_lineups_only_use_allowed_public_fields(self):
         import json

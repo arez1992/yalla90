@@ -98,6 +98,13 @@ Schedules and operational settings|خشتە و ڕێکخستنی کارگێڕی|�
 Corporate system enabled|سیستەمی کۆمپانیا چالاکە|نظام الشركة مفعّل
 Scheduler enabled|خشتەسازی چالاکە|الجدولة مفعلة
 Time zone|ناوچەی کاتی|المنطقة الزمنية
+Editorial source review|پێداچوونەوەی سەرچاوەی دەستەنووس|مراجعة المصدر التحريري
+Request editorial source approval|داوای پەسەندکردنی سەرچاوە|طلب الموافقة على المصدر التحريري
+Direct public editorial URL|بەستەری ڕاستەوخۆی سەرچاوەی گشتی|رابط المصدر التحريري العام
+Headline|سەردێڕ|العنوان
+Verified factual detail|وردەکاری پشتڕاستکراوە|تفصيل مؤكد
+Download internal graphic|داگرتنی وێنەی ناوخۆیی|تنزيل التصميم الداخلي
+Download internal vertical video|داگرتنی ڤیدیۆی ستوونی ناوخۆیی|تنزيل الفيديو العمودي الداخلي
 Creative production planning|پلاندانانی بەرهەمهێنانی ناوەڕۆک|تخطيط الإنتاج الإبداعي
 Create departmental plan|پلانی بەشەکان دروست بکە|إنشاء خطة الأقسام
 Creative template|قاڵبی ناوەڕۆک|القالب الإبداعي
