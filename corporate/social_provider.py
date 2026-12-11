@@ -188,10 +188,10 @@ def create_buffer_draft(secret, channel, caption, asset):
 
 
 def verify_buffer_draft(secret, channel, reference, caption):
-    row = buffer_post(secret, reference, "id status channelId text")
+    row = buffer_post(secret, reference, "id status channelId text dueAt sentAt externalLink")
     if (row.get("id"), row.get("channelId"), row.get("text"), row.get("status")) != (
         reference, channel, caption, "draft"
-    ):
+    ) or any(field not in row or row[field] is not None for field in ("dueAt", "sentAt", "externalLink")):
         raise DeliveryError("Unpublished Buffer draft could not be confirmed")
     return {"id": reference, "status": "draft"}
 

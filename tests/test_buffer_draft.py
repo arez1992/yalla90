@@ -27,7 +27,8 @@ class BufferDraftTests(unittest.TestCase):
     def test_transport_sends_draft_only_and_confirms_provider_state(self):
         with patch.object(social_provider, "gql", side_effect=[
             {"createPost": {"post": {"id": "draft-id"}}},
-            {"post": {"id": "draft-id", "channelId": draft.CHANNEL, "text": draft.CAPTION, "status": "draft"}},
+            {"post": {"id": "draft-id", "channelId": draft.CHANNEL, "text": draft.CAPTION, "status": "draft",
+                      "dueAt": None, "sentAt": None, "externalLink": None}},
             {"post": {"id": "draft-id", "channelId": draft.CHANNEL, "text": draft.CAPTION, "status": "scheduled"}},
         ]) as transport:
             reference = social_provider.create_buffer_draft("mock", draft.CHANNEL, draft.CAPTION, "asset-id")
