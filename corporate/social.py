@@ -107,7 +107,9 @@ def verified_event(root, fixture_id, now=None, *, include_ids=False):
             raise ValueError
         return {"fixture":fixture_id,"home":names[0],"away":names[1],
                 "score":score,"kickoff":row["kickoff"],"terminal_status":settlement["status"],
-                **({"home_id":str(row["hk"]),"away_id":str(row["ak"])} if include_ids else {})}
+                **({"home_id":str(row["hk"]),"away_id":str(row["ak"])} if include_ids else {}),
+                **({"competition":str(row["league"])} if include_ids and
+                   str(row.get("league")) in data.get("leagues",{}) else {})}
     except (OSError,ValueError,KeyError,TypeError):
         raise core.Issue("Only uniquely verified and settled public results can be drafted",409) from None
 

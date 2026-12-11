@@ -1,4 +1,4 @@
-"""Render actual public match facts where present and blank proofs otherwise."""
+"""Render locked proofs from public facts and labeled layout fixtures."""
 import argparse
 from datetime import datetime, timezone
 from io import BytesIO
@@ -12,14 +12,21 @@ from corporate import core, creative
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("snapshot",type=Path)
+parser.add_argument("--private-output",type=Path,help="Separate private directory for API-Football proofs")
+parser.add_argument("--provider-facts",type=Path,help="Verified historical facts for private lineup, table and scorer proofs")
 args=parser.parse_args()
+if args.provider_facts and not args.private_output:
+    parser.error("--provider-facts requires --private-output")
+if args.private_output and args.private_output.resolve().is_relative_to(Path(__file__).resolve().parents[2]):
+    parser.error("Unverified-rights proofs must be kept outside the repository")
 snapshot=json.loads(args.snapshot.read_text())
 current=datetime.now(timezone.utc)
 
 
 def match_facts(row):
     return {"home":snapshot["teams"][row["hk"]][0],"away":snapshot["teams"][row["ak"]][0],
-            "home_id":row["hk"],"away_id":row["ak"],"kickoff":core.instant(row["kickoff"])}
+            "home_id":row["hk"],"away_id":row["ak"],"kickoff":core.instant(row["kickoff"]),
+            **({"competition":row["league"]} if args.private_output and row["league"] in snapshot["leagues"] else {})}
 
 
 upcoming=next((row for row in snapshot["matches"] if core.instant(row["kickoff"])>core.stamp(current)),None)
@@ -44,20 +51,29 @@ fixtures={
                                "gd":38-5*i,"points":62-2*i} for i,name in enumerate(teams,1)]]},
     "Top Scorers":{"rows":[{"name":name,"team":teams[i],"goals":21-i} for i,name in enumerate(names[:5])]},
 }
-folder=Path(__file__).parent/"locked-proofs"
-folder.mkdir(exist_ok=True)
+if args.provider_facts:
+    observed=json.loads(args.provider_facts.read_text())
+    facts_by_category.update({name:observed[name] for name in ("Starting XI","League Table","Top Scorers")
+                              if name in observed})
+folder=args.private_output or Path(__file__).parent/"locked-proofs"
+folder.mkdir(parents=True,exist_ok=True)
+rights={}
+
 frames=[]
 for (category,layout),(filename,_,_) in creative.MASTERS.items():
     stem=Path(filename).stem.lower().replace("_","-")
     verified=facts_by_category.get(category)
     facts=verified or fixtures.get(category)
-    frame=creative.render(category,facts,layout,sample=True if verified else "fixture")
+    assets=creative.preview_assets(fetch=True) if args.private_output and verified else None
+    frame=creative.render(category,facts,layout,sample=True if verified else "fixture",assets=assets)
+    if assets is not None:
+        rights[stem]=assets.records
     target=folder/(stem+".jpg")
     frame.save(target,"JPEG",quality=90,optimize=True)
     with Image.open(target) as reopened:
         assert reopened.size==creative.FORMATS[layout]
         reopened.verify()
-    if category in ("Match Preview","Full Time") and facts:
+    if category in ("Match Preview","Full Time") and facts and not args.private_output:
         png=BytesIO()
         frame.save(png,"PNG")
         (folder/(stem+".mp4")).write_bytes(creative.motion(png.getvalue(),category))
@@ -68,3 +84,6 @@ sheet=Image.new("RGB",(960,850),"#171717")
 for i,frame in enumerate(frames):
     sheet.paste(frame,((i%4)*240+(240-frame.width)//2,(i//4)*425+7))
 sheet.save(folder/"contact-sheet.jpg",quality=90,optimize=True)
+
+if args.private_output:
+    (folder/"asset-review.json").write_text(json.dumps(rights,indent=2,sort_keys=True)+"\n")

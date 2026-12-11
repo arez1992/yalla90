@@ -224,6 +224,8 @@ def creative_source(root, template, fixture, now, competition=None, season=None)
                "home_id":str(row["hk"]),"away_id":str(row["ak"])}
     except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError):
         return {"status":"unavailable","reason":"fresh unique upcoming public fixture required"}
+    if str(row.get("league")) in snapshot.get("leagues",{}):
+        facts["competition"]=str(row["league"])
     if template=="Match Preview":
         return {"status":"verified","source":"public fixture snapshot","data":facts}
     import match_data
@@ -411,7 +413,7 @@ def creative_context(db, task, actor, now, report):
             "reels_tiktok_video":{"width":1080,"height":1920,"aspect_ratio":"9:16","fps":30,
                                 "container":"mp4","codec":"h264","pixel_format":"yuv420p","audio_if_present":"aac"},
             "rendering":"native vertical with platform-safe positioning",
-            "assets":"authorized high-resolution images and logos only",
+            "assets":"Provider artwork for private review. Public usage rights require separate verification.",
         }
     if role in ("QA","CEO"):
         brief.update(state="held",reasons=["approved references and rendered media require review",
@@ -420,13 +422,17 @@ def creative_context(db, task, actor, now, report):
             brief["reasons"].append("verified content evidence is unavailable")
     if role=="QA" and plan["source"]["status"]=="verified":
         from . import creative
-        brief["validated_previews"]=creative.validate_plan(plan)
+        assets=creative.preview_assets(fetch=True)
+        brief["validated_previews"]=creative.validate_plan(plan,assets)
+        brief["asset_review"]=assets.records
     if role=="CEO":
+        qa_review=(core.decode(db.execute("SELECT result FROM tasks WHERE id=?",
+            (plan["tasks"]["QA"],)).fetchone()[0]) or {}).get("creative",{})
         brief["owner_approval"]=core.request_approval(db,task["id"],"proposal",{
             "category":"maintenance","action":"Review internal creative plan","plan":ident,
             "permission":"Internal proof review only. Public release is blocked.","holds":brief["reasons"],
-            "qa_proofs":(core.decode(db.execute("SELECT result FROM tasks WHERE id=?",
-                (plan["tasks"]["QA"],)).fetchone()[0]) or {}).get("creative",{}).get("validated_previews",{}),
+            "qa_proofs":qa_review.get("validated_previews",{}),
+            "asset_review":qa_review.get("asset_review",{}),
         },actor,now)
     report["creative"]=brief
 

@@ -561,6 +561,36 @@ class CorporateTests(unittest.TestCase):
                 self.assertLessEqual(abs(box[0]+box[2]-left-right),6)
                 self.assertLessEqual(abs(box[1]+box[3]-top-bottom),6)
 
+    def test_provider_creative_assets_cache_and_pin_private_rights(self):
+        from io import BytesIO
+        from PIL import Image
+        from corporate import creative_media
+
+        png=BytesIO()
+        pixels=Image.new("RGBA",(100,50),(120,100,70,255))
+        pixels.putpixel((0,0),(0,0,0,0))
+        pixels.save(png,"PNG")
+        with patch.dict(os.environ,{"CORPORATE_CREATIVE_CACHE":str(self.root/"art")}), \
+                patch.object(creative_media,"download",return_value=png.getvalue()) as fetch, \
+                patch.object(creative_media.shutil,"disk_usage") as disk:
+            disk.return_value.free=1024**3
+            assets=creative_media.PreviewAssets(fetch=True)
+            image=assets.resolve("players",42,(40,40))
+            self.assertEqual((image.size,image.mode),((40,20),"RGBA"))
+            self.assertIsNone(assets.resolve("players","../42",(40,40)))
+            self.assertEqual(assets.records["players/42"]["rights"],"unverified")
+            self.assertEqual(fetch.call_args.args[0],"https://media.api-sports.io/football/players/42.png")
+            self.assertIsNotNone(creative_media.PreviewAssets(fetch=True).resolve("players",42,(40,40)))
+            reader=creative_media.PreviewAssets(reviewed=assets.records)
+            self.assertIsNotNone(reader.resolve("players",42,(40,40)))
+            self.assertIsNone(creative_media.PreviewAssets(reviewed={}).resolve("players",42,(40,40)))
+            (self.root/"art"/"players-42.png").write_bytes(b"not a PNG")
+            self.assertIsNone(creative_media.PreviewAssets(reviewed=assets.records).resolve("players",42,(40,40)))
+            fetch.assert_called_once()
+            fetch.return_value=b"invalid response"
+            self.assertIsNone(assets.resolve("leagues",39,(40,40)))
+            self.assertEqual(assets.records["leagues/39"]["status"],"unavailable")
+
     def test_creative_long_labels_wrap_or_abbreviate_inside_approved_bounds(self):
         from PIL import Image, ImageDraw
         from corporate import creative
