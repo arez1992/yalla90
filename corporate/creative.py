@@ -334,7 +334,8 @@ def render(template, facts, layout, *, sample=False, assets=None):
             crest=artwork("clubs",row.get("team_id"),(48,48),(683,y))
             if assets is not None:
                 crest=True  # Reserve the crest slot even when displaying the neutral fallback.
-            panel(row["team"],764 if crest else 740,y,152 if crest else 194,65,38,
+            panel(row["team"],793 if assets is not None else 764 if crest else 740,y,
+                  154 if assets is not None else 152 if crest else 194,65,38,
                   minimum=25,lines=2,abbreviate=True)
             panel(row["goals"],977,y,78,64,51,fill=DARK if i==0 else WHITE)
     if template in ("League Table","Top Scorers") and facts.get("competition_name"):
