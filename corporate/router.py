@@ -1,6 +1,8 @@
 """Deterministic reports and explicitly approved, bounded model requests."""
 from datetime import timedelta
 from decimal import Decimal, ROUND_CEILING
+from hashlib import sha256
+import hmac
 import json
 import os
 import re
@@ -54,6 +56,67 @@ def model_config(payload, now=None):
             **values,**limits}
 
 
+GEMINI_OLD_ID="gemini:gemini-2.5-flash-lite"
+GEMINI_NEW_ID="gemini:"+providers.GEMINI_FREE_MODEL
+GEMINI_MIGRATION="gemini-flash-lite-migration"
+
+
+def gemini_migration(db, now):
+    if any(os.environ.get(key)=="1" for key in (
+        "CORPORATE_PAID_AI","CORPORATE_GEMINI_FREE_EXECUTION","CORPORATE_SCHEDULER"
+    )):
+        raise core.Issue("Turn off AI runtime and scheduling before migrating",409)
+    if db.execute("SELECT 1 FROM usage WHERE provider='gemini' AND status='reserved'").fetchone():
+        raise core.Issue("A Gemini reservation is still active",409)
+    old=db.execute("SELECT config FROM models WHERE id=? AND provider='gemini'",(GEMINI_OLD_ID,)).fetchone()
+    new=db.execute("SELECT config FROM models WHERE id=? AND provider='gemini'",(GEMINI_NEW_ID,)).fetchone()
+    account=db.execute("SELECT ciphertext,status FROM providers WHERE name='gemini'").fetchone()
+    verified=db.execute("SELECT credential_hash,verified FROM model_connection WHERE id=?",(GEMINI_NEW_ID,)).fetchone()
+    if not old or not new:
+        raise core.Issue("Register the replacement Gemini model before requesting migration",409)
+    if (not account or not account["ciphertext"] or account["status"]!="connected"
+            or not verified or verified["credential_hash"]!=core.digest(account["ciphertext"])
+            or verified["verified"]<core.stamp(now-timedelta(days=30))):
+        raise core.Issue("Verify the replacement Gemini model with the current credential",409)
+    assignments=[dict(row) for row in db.execute(
+        "SELECT id,model,fallback FROM roles WHERE model=? OR fallback=? ORDER BY id",
+        (GEMINI_OLD_ID,GEMINI_OLD_ID))]
+    previous=core.decode(old["config"])
+    if not assignments and previous["availability"]=="retired" and not previous["enabled"]:
+        raise core.Issue("Gemini model migration is already applied",409)
+    target=core.decode(new["config"])
+    if not target.get("verified_at") or target["verified_at"]<core.stamp(now-timedelta(days=30)):
+        raise core.Issue("Record a current official pricing verification date on the replacement",409)
+    replacement=model_config({
+        **target,"provider":"gemini","model_id":providers.GEMINI_FREE_MODEL,
+        "availability":"available","enabled":previous["enabled"] or target["enabled"],
+        "capabilities":["text","json","reasoning"],"context_limit":8192,"input_limit":3000,
+        "output_limit":2000,"thinking_limit":1000,"input_rate":300,"cached_rate":30,
+        "output_rate":2500,"thinking_rate":2500,
+        "pricing_source":"https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite#pricing",
+    },now)
+    return {"previous":previous,"replacement_before":target,"replacement":replacement,
+            "assignments":assignments,"verification":dict(verified),"billing_mode":"free_tier_only"}
+
+
+def apply_gemini_migration(db, approval, actor, now):
+    params=gemini_migration(db,now)
+    if not core.consume(db,approval,GEMINI_MIGRATION,params,now):
+        raise core.Issue("Migration approval expired or model configuration or assignments changed",409)
+    retired={**params["previous"],"enabled":False,"availability":"retired"}
+    db.executemany("UPDATE models SET config=? WHERE id=?",
+                   ((core.encode(retired),GEMINI_OLD_ID),(core.encode(params["replacement"]),GEMINI_NEW_ID)))
+    db.execute("UPDATE roles SET model=CASE WHEN model=? THEN ? ELSE model END, "
+               "fallback=CASE WHEN fallback=? THEN ? ELSE fallback END WHERE model=? OR fallback=?",
+               (GEMINI_OLD_ID,GEMINI_NEW_ID,GEMINI_OLD_ID,GEMINI_NEW_ID,GEMINI_OLD_ID,GEMINI_OLD_ID))
+    db.execute("UPDATE approvals SET status='superseded' WHERE status IN ('pending','approved') AND "
+               "((action='assignment' AND json_extract(params,'$.kind')='role' AND "
+               "(json_extract(params,'$.model')=? OR json_extract(params,'$.fallback')=?)) OR "
+               "(action='model' AND json_extract(params,'$.provider')='gemini' AND "
+               "json_extract(params,'$.model_id')='gemini-2.5-flash-lite'))",(GEMINI_OLD_ID,GEMINI_OLD_ID))
+    core.audit(db,actor,"gemini-model-migrated",approval,now)
+
+
 def price(model, counts):
     thinking_rate=model["output_rate"] if model["provider"]=="openai" else model["thinking_rate"]
     total = ((counts["input"]-counts["cached"])*model["input_rate"] +
@@ -72,7 +135,7 @@ def validate_usage(counts):
 
 
 PROVIDER_DIAGNOSTICS={"response_too_large","request_rejected","authentication_rejected","model_unavailable",
-    "rate_limited","provider_http_error","timeout","network_error","malformed_response","invalid_usage",
+    "rate_limited","quota_exhausted","free_prompt_rejected","provider_http_error","timeout","network_error","malformed_response","invalid_usage",
     "incomplete_output_limit","incomplete_content_filter","incomplete_response","response_not_completed",
     "response_refused","malformed_output","empty_output"}
 
@@ -83,6 +146,9 @@ def plan(db,task,report,now):
     attempts=db.execute("SELECT COUNT(*) FROM usage WHERE task=?",(task["id"],)).fetchone()[0]
     if db.execute("SELECT 1 FROM usage WHERE task=? AND status='uncertain'",(task["id"],)).fetchone():
         raise core.Issue("Reconcile the previous provider attempt before requesting another",409)
+    if db.execute("SELECT 1 FROM usage WHERE task=? AND model=?",
+                  (task["id"],GEMINI_NEW_ID)).fetchone():
+        raise core.Issue("Gemini Free Tier tasks cannot retry or fall back after dispatch",409)
     if attempts>=2:
         raise core.Issue("Maximum of two attempts reached",409)
     if attempts:
@@ -92,7 +158,7 @@ def plan(db,task,report,now):
     # Only compact deterministic status categories go to the provider. No owner directives,
     # free-text objectives, memories, account details, private forecasts or provider logs.
     sources={key:item["status"] for key,item in report["findings"]["evidence"].items()}
-    prompt=("Return a JSON object containing action and risk as short strings. Use only the given source "
+    standard_prompt=("Return a JSON object containing action and risk as short strings. Use only the given source "
             "availability, avoid numerical claims, instructions to execute changes, and guaranteed outcomes. "
             "Make a private recommendation within the provided executive scope. Evidence: "+
             core.encode({"role":task["role"],"scope":core.ROLE[task["role"]][1],"availability":sources}))
@@ -114,27 +180,30 @@ def plan(db,task,report,now):
                 or not model["pricing_source"] or "json" not in model["capabilities"]
                 or any(model[k] is None for k in PRICE)):
             continue
-        # Gemini thinkingBudget is supported here only on these documented fixed model families.
-        if model["provider"]=="gemini" and model["model_id"] not in {"gemini-2.5-flash","gemini-2.5-flash-lite"}:
+        free=model["provider"]=="gemini" and model["model_id"]==providers.GEMINI_FREE_MODEL
+        if model["provider"]=="gemini" and not free and model["model_id"] not in {"gemini-2.5-flash","gemini-2.5-flash-lite"}:
             continue
         if (model["provider"]=="openai"
                 and ("reasoning" in model["capabilities"] or model["model_id"]=="gpt-5-mini")
                 and model["thinking_limit"]!=model["output_limit"]):
             continue
+        prompt=providers.GEMINI_FREE_PROMPT if free else standard_prompt
         conservative_input=len(prompt.encode())+256
         if conservative_input>model["input_limit"]:
             continue
         estimate=price(model,{"input":model["input_limit"],"cached":0,"output":model["output_limit"],
                               "thinking":model["thinking_limit"] if model["thinking_rate"]>model["output_rate"] else 0})
-        best.append((estimate,key,model,row["ciphertext"]))
+        best.append((estimate,key,model,row["ciphertext"],prompt,free))
     if not best:
         raise core.Issue("No verified, enabled model with an approved route",409)
-    estimate,key,model,encrypted=min(best,key=lambda x:(x[0],x[1]))
+    estimate,key,model,encrypted,prompt,free=min(best,key=lambda x:(x[0],x[1]))
     fp={"task":task["id"],"role":task["role"],"model":key,"config":core.digest(model),
         "input":core.digest(prompt),"credential":core.digest(encrypted),
         "max_cost":estimate,"attempt":attempts+1,"purpose":"private recommendation"}
     if model["provider"]=="openai" and model["model_id"]=="gpt-5-mini":
         fp["reasoning_effort"]=providers.OPENAI_MINI_REASONING_EFFORT
+    if free:
+        fp.update(billing_mode="free_tier_only",thinking_level=providers.GEMINI_FREE_THINKING_LEVEL)
     return fp,prompt,model,encrypted
 
 
@@ -221,6 +290,9 @@ def execute(store, task_id, metrics, actor, *, approval=None, transport=provider
             return {"state":"completed"}
         fp,prompt,model,encrypted=route=plan(db,task,report,now)
         cache_fields=[task["role"],fp["input"],fp["config"]]
+        free=fp.get("billing_mode")=="free_tier_only"
+        if free:
+            cache_fields.extend((fp["billing_mode"],fp["thinking_level"]))
         if "reasoning_effort" in fp:
             cache_fields.append(fp["reasoning_effort"])
         key=core.digest(cache_fields)
@@ -239,7 +311,12 @@ def execute(store, task_id, metrics, actor, *, approval=None, transport=provider
             db.execute("UPDATE tasks SET state='waiting for approval',estimate=?,model=?,updated=? WHERE id=?",
                        (fp["max_cost"],fp["model"],core.stamp(now),task_id))
             return {"state":"waiting for approval","approval":req,"estimated_max_micro_usd":fp["max_cost"]}
-        if not settings["enabled"] or not settings["confirmed"] or os.environ.get("CORPORATE_PAID_AI")!="1":
+        if not settings["enabled"] or not settings["confirmed"]:
+            raise core.Issue("AI execution is disabled",409)
+        if free:
+            if os.environ.get("CORPORATE_GEMINI_FREE_EXECUTION")!="1":
+                raise core.Issue("Gemini Free Tier execution is disabled",409)
+        elif os.environ.get("CORPORATE_PAID_AI")!="1":
             raise core.Issue("Paid AI execution is disabled",409)
         blocked=budget(db,settings,task,route,now)
         if blocked:
@@ -248,6 +325,9 @@ def execute(store, task_id, metrics, actor, *, approval=None, transport=provider
             core.audit(db,actor,"budget-deferred",task_id,now)
             return {"state":"deferred by budget","reason":blocked}
         secret=providers.decrypt(encrypted)
+        if free and not hmac.compare_digest(
+                sha256(secret.encode()).hexdigest(),os.environ.get("CORPORATE_GEMINI_FREE_TIER_SHA256","")):
+            raise core.Issue("The current credential is not attested for a billing-disabled Gemini project",409)
         if not core.consume(db,approval,"generate",fp,now):
             raise core.Issue("Exact request approval is missing or changed",409)
         ident=uuid4().hex
@@ -276,7 +356,8 @@ def execute(store, task_id, metrics, actor, *, approval=None, transport=provider
     outcome="failed"
     reason=except_reason
     if validate_usage(counts):
-        actual=price(model,counts)
+        reference=price(model,counts)
+        actual=0 if free else reference
         if (counts["input"]>model["input_limit"] or counts["output"]>model["output_limit"] or
                 counts["thinking"]>model["thinking_limit"]):
             reason=reason or "usage_above_approved_limits"
@@ -292,6 +373,8 @@ def execute(store, task_id, metrics, actor, *, approval=None, transport=provider
         reason=reason or "invalid_usage"
     with store.open() as db, core.atomic(db):
         stopped=core.config(db)["stop"]
+        if free and counts is not None:
+            counts={**counts,"billing_mode":"attested_free_tier","reference_micro_usd":reference}
         db.execute("UPDATE usage SET actual=?,status=?,tokens=?,reason=? WHERE id=?",
                    (actual,"uncertain" if actual is None else outcome,core.encode(counts),reason,ident))
         if stopped:

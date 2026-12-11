@@ -260,7 +260,11 @@
       box('Budget controls',form(label(13),[...caps(settings),['request','Maximum request (USD)','usd',settings.request],
        ['concurrency','Concurrent requests','number',settings.concurrency],['requests_day','Requests per UTC day','number',settings.requests_day],
        ['confirmed','Budget confirmed','checkbox',settings.confirmed],['confirm_budget','Confirm this budget','checkbox',false]],p=>post('settings',p))),
-      providerUI(),box('Model registry',modelUI(),...state.models.map(m=>detail(m.id,m,btn('Verify exact model access',()=>post('test-provider',{provider:m.provider,model:m.id}))))),
+      providerUI(),box('Model registry',modelUI(),
+        ...(state.models.some(m=>m.id==='gemini:gemini-2.5-flash-lite'&&m.availability!=='retired') &&
+            state.models.some(m=>m.id==='gemini:gemini-3.5-flash-lite'&&m.account_verified_at)?
+          [btn('Request Gemini model migration',()=>post('gemini-flash-lite-migration',{}))]:[]),
+        ...state.models.map(m=>detail(m.id,m,btn('Verify exact model access',()=>post('test-provider',{provider:m.provider,model:m.id}))))),
       box('Routing and usage',pre(state.routing_totals),...state.usage.map(u=>detail(u.provider+' · '+t(u.status),u,
         ...(u.status==='uncertain'?[form('Reconcile verified billing',[
           ['cost','Verified cost (USD)','usd',''],['reference','Evidence reference','text',''],

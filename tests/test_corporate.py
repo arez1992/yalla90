@@ -283,6 +283,104 @@ class CorporateTests(unittest.TestCase):
             call.assert_not_called()
         self.assertEqual(self.request("execute",{"id":task})["estimated_max_micro_usd"],4350)
 
+    def stage_gemini_migration(self):
+        old=self.route("gemini")
+        target=self.request("model",{"provider":"gemini","model_id":providers.GEMINI_FREE_MODEL,
+                                     "tier":"economy","verified_at":core.stamp()})["id"]
+        with patch.dict(os.environ,{"CORPORATE_PROVIDER_CONNECTIVITY":"1"}), \
+             patch.object(providers,"call",return_value={"name":"models/"+providers.GEMINI_FREE_MODEL,
+                          "supportedGenerationMethods":["generateContent"]}) as call:
+            self.assertEqual(self.request("test-provider",{"provider":"gemini","model":target})["status"],"connected")
+            call.assert_called_once_with("gemini","mock-provider-key-12345","/models/"+providers.GEMINI_FREE_MODEL)
+        return old
+
+    def test_gemini_migration_is_atomic_and_preserves_history_and_openai(self):
+        self.route()
+        old=self.stage_gemini_migration()
+        task=self.request("task",{"role":"CEO","title":"Historic report","objective":"Private history"})["id"]
+        with self.store.open() as db,core.atomic(db):
+            db.execute("UPDATE roles SET model=?,fallback=?", (router.GEMINI_OLD_ID,"openai:test-mini"))
+            db.execute("UPDATE roles SET fallback=? WHERE id='CEO'",(router.GEMINI_OLD_ID,))
+            db.execute("INSERT INTO usage VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       ("past",task,"gemini",router.GEMINI_OLD_ID,"CEO",core.stamp(),"2026-12","2026-12-11",100,75,
+                        "completed",None,None))
+            db.execute("UPDATE tasks SET state='completed',result=? WHERE id=?",(core.encode({"historic":True}),task))
+        before=self.snapshot()
+        pending=self.request("model",old)["approval"]
+        ident=self.request(router.GEMINI_MIGRATION,{})["approval"]
+        self.request("apply-approval",{"id":ident},409)
+        self.approve(ident)
+        with self.store.open() as db,core.atomic(db):
+            db.execute("UPDATE roles SET fallback=NULL WHERE id='CEO'")
+        self.request("apply-approval",{"id":ident},409)
+        self.assertTrue(all(r["model"]==router.GEMINI_OLD_ID for r in self.snapshot()["roles"]))
+        with self.store.open() as db,core.atomic(db):
+            db.execute("UPDATE roles SET fallback=? WHERE id='CEO'",(router.GEMINI_OLD_ID,))
+        self.request("apply-approval",{"id":ident})
+        self.request("apply-approval",{"id":ident},409)
+        self.request("model",old,409)
+        after=self.snapshot()
+        self.assertEqual(after["usage"],before["usage"])
+        self.assertEqual(after["tasks"],before["tasks"])
+        self.assertEqual(after["settings"],before["settings"])
+        self.assertEqual(after["providers"],before["providers"])
+        self.assertTrue(all(r["model"]==router.GEMINI_NEW_ID for r in after["roles"]))
+        self.assertEqual(next(r for r in after["roles"] if r["id"]=="CEO")["fallback"],router.GEMINI_NEW_ID)
+        self.assertTrue(all(r["fallback"]=="openai:test-mini" for r in after["roles"] if r["id"]!="CEO"))
+        self.assertEqual(next(a for a in after["approvals"] if a["id"]==pending)["status"],"superseded")
+        self.assertEqual(next(m for m in after["models"] if m["id"]==router.GEMINI_OLD_ID)["availability"],"retired")
+        self.assertEqual(next(m for m in after["models"] if m["provider"]=="openai"),
+                         next(m for m in before["models"] if m["provider"]=="openai"))
+        self.assertTrue(any(a["action"]=="gemini-model-migrated" for a in after["audit"]))
+
+    def test_gemini_free_gate_privacy_usage_and_quota_no_fallback(self):
+        from hashlib import sha256
+        from urllib.error import HTTPError
+        self.route()
+        self.stage_gemini_migration()
+        with self.store.open() as db,core.atomic(db):
+            db.execute("UPDATE roles SET fallback='openai:test-mini' WHERE id='CEO'")
+        ident=self.request(router.GEMINI_MIGRATION,{})["approval"]
+        self.approve(ident)
+        self.request("apply-approval",{"id":ident})
+        success=self.paid_job("Free tier request")
+        failure=self.paid_job("Quota exhaustion")
+        free_env={"CORPORATE_GEMINI_FREE_EXECUTION":"1",
+                  "CORPORATE_GEMINI_FREE_TIER_SHA256":sha256(b"mock-provider-key-12345").hexdigest()}
+        response={"usageMetadata":{"promptTokenCount":8,"candidatesTokenCount":4,"thoughtsTokenCount":3},
+                  "candidates":[{"finishReason":"STOP","content":{"parts":[
+                      {"thought":True,"text":"private reasoning"},
+                      {"text":'{"action":"Review a checklist","risk":"Check assumptions"}'}]}}]}
+        with patch.object(providers,"call",return_value=response) as call:
+            with patch.dict(os.environ,{"CORPORATE_PAID_AI":"1","CORPORATE_GEMINI_FREE_EXECUTION":"0"}):
+                self.request("execute",{"id":success[0],"approval":success[1]},409)
+            with patch.dict(os.environ,{"CORPORATE_GEMINI_FREE_EXECUTION":"1","CORPORATE_GEMINI_FREE_TIER_SHA256":"wrong"}):
+                self.request("execute",{"id":success[0],"approval":success[1]},409)
+            call.assert_not_called()
+            with patch.dict(os.environ,free_env):
+                result=self.request("execute",{"id":success[0],"approval":success[1]})
+            self.assertEqual(result["state"],"completed")
+            payload=call.call_args.args[3]
+            self.assertEqual(payload["contents"],[{"parts":[{"text":providers.GEMINI_FREE_PROMPT}]}])
+            self.assertEqual(payload["generationConfig"]["thinkingConfig"],{"thinkingLevel":"minimal"})
+            self.assertEqual(payload["generationConfig"]["maxOutputTokens"],1000)
+        row=next(r for r in self.snapshot()["usage"] if r["id"]==result["usage"])
+        self.assertEqual((row["reserved"],row["actual"]),(5900,0))
+        self.assertEqual((row["tokens"]["output"],row["tokens"]["thinking"],row["tokens"]["reference_micro_usd"]),(7,3,20))
+        # Avoid a cache hit in this isolated test so quota handling exercises the wire adapter.
+        with self.store.open() as db,core.atomic(db):
+            db.execute("DELETE FROM cache")
+        with patch.dict(os.environ,free_env),patch.object(providers,"build_opener") as opener:
+            opener.return_value.open.side_effect=HTTPError("https://example.test",429,"private diagnostic",{},None)
+            result=self.request("execute",{"id":failure[0],"approval":failure[1]})
+            opener.return_value.open.assert_called_once()
+        row=next(r for r in self.snapshot()["usage"] if r["id"]==result["usage"])
+        self.assertEqual((row["status"],row["reason"],row["actual"]),("uncertain","quota_exhausted",None))
+        self.request("reconcile-usage",{"id":row["id"],"cost":0,"reference":"Mock quota evidence","confirm":True})
+        with patch.dict(os.environ,{"CORPORATE_PAID_AI":"1"}),patch.object(providers,"call") as call:
+            self.request("execute",{"id":failure[0]},409)
+            call.assert_not_called()
+
     def test_scheduler_duplicate_recovery_and_injection(self):
         now=datetime(2026,12,10,5,0,tzinfo=timezone.utc)
         with self.store.open() as db,core.atomic(db):

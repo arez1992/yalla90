@@ -238,6 +238,10 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                     if any(x is not None and (not isinstance(x,str) or not db.execute(
                         "SELECT 1 FROM models WHERE id=?",(x,)).fetchone()) for x in (approved["model"],approved["fallback"])):
                         raise core.Issue("Unknown assigned model")
+                    if router.GEMINI_OLD_ID in (approved["model"],approved["fallback"]):
+                        old=db.execute("SELECT config FROM models WHERE id=?",(router.GEMINI_OLD_ID,)).fetchone()
+                        if old and core.decode(old["config"])["availability"]=="retired":
+                            raise core.Issue("The legacy Gemini model is retired",409)
                 if (any(limits[k]>row[k] for k in limits) or enabled and not row["enabled"] or
                     operation=="role" and any(approved[k]!=row[k] for k in ("model","fallback"))):
                     if not core.consume(db,p.get("approval"),"assignment",approved,core.clock()):
@@ -251,12 +255,20 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
             if operation=="model":
                 model=router.model_config(p)
                 ident=f"{model['provider']}:{model['model_id']}"
+                if ident==router.GEMINI_OLD_ID:
+                    old=db.execute("SELECT config FROM models WHERE id=?",(ident,)).fetchone()
+                    if old and core.decode(old["config"])["availability"]=="retired":
+                        raise core.Issue("The legacy Gemini model is retired",409)
                 if model["enabled"] and not core.consume(db,p.get("approval"),"model",model,core.clock()):
                     return {"approval":core.request_approval(db,None,"model",model,actor)}
                 db.execute("INSERT INTO models VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config",
                            (ident,model["provider"],core.encode(model)))
                 core.audit(db,actor,"model-saved",ident)
                 return {"id":ident}
+            if operation==router.GEMINI_MIGRATION:
+                now=core.clock()
+                params=router.gemini_migration(db,now)
+                return {"approval":core.request_approval(db,None,router.GEMINI_MIGRATION,params,actor,now)}
             if operation=="task":
                 return {"id":core.create_task(db,p,actor)}
             if operation=="command":
@@ -312,6 +324,8 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                     key=f"{params['provider']}:{params['model_id']}"
                     db.execute("INSERT INTO models VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config",
                                (key,params["provider"],core.encode(params)))
+                elif action==router.GEMINI_MIGRATION:
+                    router.apply_gemini_migration(db,ident,actor,core.clock())
                 elif action=="proposal":
                     raise core.Issue("Owner decisions are recorded. External execution is unavailable.")
                 else:

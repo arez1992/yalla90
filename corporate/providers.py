@@ -21,6 +21,13 @@ class ProviderError(RuntimeError):
 
 # Binding this request policy into approvals invalidates proposals for the old wire format.
 OPENAI_MINI_REASONING_EFFORT = "low"
+GEMINI_FREE_MODEL = "gemini-3.5-flash-lite"
+GEMINI_FREE_PROMPT = (
+    'Return a JSON object with short string fields "action" and "risk". '
+    "Give generic advice on reviewing a fictional operational checklist with no supplied data. "
+    "Avoid specific people, organizations, figures, or external actions."
+)
+GEMINI_FREE_THINKING_LEVEL = "minimal"
 
 
 
@@ -68,7 +75,7 @@ def call(provider,key,path,body=None):
             return json.loads(raw)
     except HTTPError as error:
         category={400:"request_rejected",401:"authentication_rejected",403:"authentication_rejected",
-                  404:"model_unavailable",429:"rate_limited"}.get(error.code,"provider_http_error")
+                  404:"model_unavailable",429:"quota_exhausted" if provider=="gemini" else "rate_limited"}.get(error.code,"provider_http_error")
         raise ProviderError("Provider HTTP request failed",category=category) from None
     except (TimeoutError, URLError) as error:
         timed_out=isinstance(error,TimeoutError) or isinstance(getattr(error,"reason",None),TimeoutError)
@@ -147,11 +154,15 @@ def generate(provider,key,model,prompt):
             body["reasoning"]={"effort":OPENAI_MINI_REASONING_EFFORT}
         return openai_result(call(provider,key,"/responses",body),
                              reasoning=name=="gpt-5-mini" or "reasoning" in model.get("capabilities",[]))
+    if name==GEMINI_FREE_MODEL and prompt!=GEMINI_FREE_PROMPT:
+        raise ProviderError("Only the generic Gemini Free Tier prompt is allowed",category="free_prompt_rejected")
+    thinking=({"thinkingLevel":GEMINI_FREE_THINKING_LEVEL} if name==GEMINI_FREE_MODEL
+              else {"thinkingBudget":model["thinking_limit"]})
     try:
         response=call(provider,key,f"/models/{name}:generateContent",
                       {"contents":[{"parts":[{"text":prompt}]}],
                        "generationConfig":{"maxOutputTokens":limit-model["thinking_limit"],"responseMimeType":"application/json",
-                                           "thinkingConfig":{"thinkingBudget":model["thinking_limit"]}}})
+                                           "thinkingConfig":thinking}})
         usage=response["usageMetadata"]
         thinking=usage.get("thoughtsTokenCount",0)
         counts={"input":usage["promptTokenCount"],"output":usage.get("candidatesTokenCount",0)+thinking,
@@ -159,7 +170,11 @@ def generate(provider,key,model,prompt):
     except (KeyError,IndexError,TypeError):
         raise ProviderError("Provider usage unavailable",category="invalid_usage") from None
     try:
-        chunks=[part["text"] for part in response["candidates"][0]["content"]["parts"] if not part.get("thought")]
+        candidate=response["candidates"][0]
+        if name==GEMINI_FREE_MODEL and candidate.get("finishReason")!="STOP":
+            category="incomplete_output_limit" if candidate.get("finishReason")=="MAX_TOKENS" else "response_not_completed"
+            raise ProviderError("Gemini response did not complete",category=category,usage=counts)
+        chunks=[part["text"] for part in candidate["content"]["parts"] if not part.get("thought")]
         return "".join(chunks),counts
     except (KeyError,IndexError,TypeError,AttributeError):
         raise ProviderError("Invalid provider output",category="malformed_output",usage=counts) from None

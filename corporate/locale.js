@@ -113,6 +113,7 @@ Estimate|خەمڵاندن|تقدير
 Source reference|ئاماژەی سەرچاوە|مرجع المصدر
 Finance reports|ڕاپۆرتە داراییەکان|التقارير المالية
 Model registry|تۆماری مۆدێلەکان|سجل النماذج
+Request Gemini model migration|داوای گواستنەوەی مۆدێلی جێمینی بکە|طلب ترحيل نموذج Gemini
 Verify exact model access|دەستگەیشتن بە مۆدێل پشتڕاست بکەرەوە|التحقق من الوصول إلى النموذج
 Budget controls|ڕێکخستنی بودجە|ضوابط الميزانية
 Concurrent requests|داواکاریی هاوکات|الطلبات المتزامنة
