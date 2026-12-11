@@ -230,9 +230,9 @@ def render(template, facts, layout, *, sample=False, assets=None):
     league_columns=(66,315,534,614,685,752,827,990)
     if template=="League Table":
         for x,value in zip(league_columns,("RANK","CLUB","P","W","D","L","GD","PTS")):
-            panel(value,x,772,78,36,28,minimum=20)
+            panel(value,x+15 if value=="RANK" and assets is not None else x,772,78,36,28,minimum=20)
     elif template=="Top Scorers":
-        for x,value in ((107,"#"),(420,"PLAYER"),(740,"CLUB"),(977,"GOALS")):
+        for x,value in ((107,"#"),(420,"PLAYER"),(793 if assets is not None else 740,"CLUB"),(977,"GOALS")):
             panel(value,x,838,126,52,30,minimum=21)
     if not facts:
         panel("DATA PENDING  /  MASTER PROOF",540,490 if height==1920 else 475,850,58,40)
@@ -340,9 +340,18 @@ def render(template, facts, layout, *, sample=False, assets=None):
     if template in ("League Table","Top Scorers") and facts.get("competition_name"):
         panel(facts["competition_name"],516,1540,300,47,37,minimum=27,abbreviate=True)
         panel(str(facts["season"]),839,1540,149,47,36)
+    proof_y=1797 if layout=="vertical" else 1280
+    if template=="Starting XI":
+        proof_y=520 if assets is not None else 398
+    elif facts.get("competition_name") and template in ("League Table","Top Scorers"):
+        proof_y=342
+    elif facts.get("transfer_date") or template in ("Match Preview","Full Time") and (facts.get("venue") or facts.get("goals")):
+        proof_y=1864
+    elif layout=="static" and assets is not None:
+        proof_y=1230
     panel("QA LAYOUT TEST · SAMPLE DATA" if sample=="fixture" else
           "INTERNAL PROOF  /  DO NOT PUBLISH" if sample else "VERIFIED DATA  /  INTERNAL REVIEW",
-          540,(520 if assets is not None else 398) if template=="Starting XI" else (1864 if facts.get("transfer_date") or template in ("Match Preview","Full Time") and (facts.get("venue") or facts.get("goals")) else 1797) if layout=="vertical" else 1230 if assets is not None else 1280,780,49,33)
+          540,proof_y,780,49,33)
     return canvas
 
 
