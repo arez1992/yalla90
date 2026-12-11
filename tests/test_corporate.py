@@ -538,6 +538,43 @@ class CorporateTests(unittest.TestCase):
             manifest.write_text(json.dumps({"players":{"88":{**entry,"sha256":"wrong"}}}))
             self.assertIsNone(creative.authorized_asset("players",88,(40,40)))
 
+    def test_creative_logo_zones_clear_original_decorations_and_banners_center_ink(self):
+        from PIL import Image, ImageDraw
+        from corporate import creative
+        self.assertEqual(len({zone[2] for zone in creative.LOGO_ZONES.values()}),8)
+        for (category,_),(name,_,_) in creative.MASTERS.items():
+            with self.subTest(template=name):
+                x,y,w=creative.LOGO_ZONES[name]
+                logo=creative.logo_layer(w)
+                self.assertLessEqual(abs(logo.height-w*234/800),0.5)
+                pad=20
+                area=(round(x-logo.width/2)-pad,round(y-logo.height/2)-pad,
+                      round(x-logo.width/2)+logo.width+pad,round(y-logo.height/2)+logo.height+pad)
+                pixels=creative.master(name).crop(area).get_flattened_data()
+                self.assertTrue(all(max(r,g,b)<=110 and not (g>55 and g>r+13 and g>b+24)
+                                    for r,g,b in pixels))
+                left,top,right,bottom,size=creative.BANNERS[name]
+                layer=Image.new("L",creative.master(name).size)
+                creative.fitted_text(ImageDraw.Draw(layer),category.upper(),(left,top,right,bottom),
+                                     size=size,minimum=40,fill=255)
+                box=layer.getbbox()
+                self.assertLessEqual(abs(box[0]+box[2]-left-right),6)
+                self.assertLessEqual(abs(box[1]+box[3]-top-bottom),6)
+
+    def test_creative_long_labels_wrap_or_abbreviate_inside_approved_bounds(self):
+        from PIL import Image, ImageDraw
+        from corporate import creative
+        box=(100,20,231,75)
+        for label in ("L. Cruz","Alexander Montgomery-Silva","NorthumberlandInternationalFootballClub"):
+            layer=Image.new("L",(350,100))
+            creative.fitted_text(ImageDraw.Draw(layer),label,box,size=48,minimum=26,
+                                 lines=2,abbreviate=True,fill=255)
+            left,top,right,bottom=layer.getbbox()
+            self.assertTrue(box[0]<=left<right<=box[2] and box[1]<=top<bottom<=box[3])
+        with self.assertRaises(core.Issue):
+            creative.fitted_text(ImageDraw.Draw(layer),"Text cannot be made this small",(0,0,3,3),
+                                 size=48,minimum=26,fill=255)
+
     def test_scheduler_duplicate_recovery_and_injection(self):
         now=datetime(2026,12,10,5,0,tzinfo=timezone.utc)
         with self.store.open() as db,core.atomic(db):

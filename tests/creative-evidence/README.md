@@ -4,7 +4,7 @@ The eight proofs use the owner-supplied blank PNGs, normalized with a centered a
 
 The archive contains one approved 4:5 layout (Breaking News), plus seven approved 9:16 layouts. The renderer refuses unsupported format requests rather than cropping/rearranging approved artwork. Daily Model Performance remains unavailable until its final master is approved.
 
-Proofs use the public YALLA90 snapshot where it supplies a fresh fixture or a verified settlement. Other proofs leave factual slots blank and display DATA PENDING. There are no invented football facts in these deliverables. To reproduce the proof set, download the public data.json and run `PYTHONPATH=. python tests/creative-evidence/generate.py /path/to/data.json` from the repository root while the fixture is still upcoming. MP4 animation fades in the data layer over the unchanged master without zoom or bars.
+Proofs use the public YALLA90 snapshot where it supplies a fresh fixture or a verified settlement. The other six proofs use clearly labeled QA layout fixtures to exercise filled rows and long names. These fixtures are test data and are separate from the live publishing workflow. To reproduce the proof set, download the public data.json and run `PYTHONPATH=. python tests/creative-evidence/generate.py /path/to/data.json` from the repository root while the fixture is still upcoming. MP4 animation fades in the data layer over the unchanged master without zoom or bars.
 
 ## Internal acceptance
 

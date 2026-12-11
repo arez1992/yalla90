@@ -52,15 +52,75 @@ def master(name):
         return source.convert("RGB")
 
 
-def text(draw, label, xy, *, size, fill=WHITE, maximum=820, anchor="mm"):
-    label=str(label)
-    face=font(size)
-    while size>16 and draw.textlength(label,font=face)>maximum:
-        size-=2
-        face=font(size)
-    if draw.textlength(label,font=face)>maximum:
-        raise core.Issue("Creative text is too long for the approved layout",409)
-    draw.text(xy,label,font=face,anchor=anchor,fill=fill,stroke_width=1,stroke_fill=fill)
+# Centers and widths measured independently against the untouched artwork.
+LOGO_ZONES = {
+    "01_Breaking_News_Static.png": (655,178,392),
+    "02_Breaking_News_Vertical.png": (435,150,402),
+    "03_Match_Preview.png": (540,254,418),
+    "04_Starting_XI.png": (540,226,370),
+    "05_Full_Time.png": (540,250,410),
+    "06_Transfer_News.png": (435,222,396),
+    "07_League_Table.png": (540,218,420),
+    "08_Top_Scorers.png": (540,214,384),
+}
+# Banner bounds exclude diagonal decorative stripes and italic overhangs.
+BANNERS = {
+    "01_Breaking_News_Static.png": (128,844,780,925,72),
+    "02_Breaking_News_Vertical.png": (162,1100,596,1211,59),
+    "03_Match_Preview.png": (156,945,843,1033,75),
+    "04_Starting_XI.png": (285,813,865,895,76),
+    "05_Full_Time.png": (203,877,857,977,84),
+    "06_Transfer_News.png": (171,921,869,1003,75),
+    "07_League_Table.png": (162,600,880,708,80),
+    "08_Top_Scorers.png": (158,659,891,776,80),
+}
+LEAGUE_ROWS=(824,890,956,1022,1091,1157,1224,1290,1356,1422)
+SCORER_ROWS=(926,1040,1154,1268,1382)
+
+
+def fitted_text(draw, value, bounds, *, size, minimum=26, lines=1, fill=WHITE, abbreviate=False):
+    """Center the visible glyph bounds and enforce a readable per-slot minimum."""
+    label=" ".join(str(value).split())
+    left,top,right,bottom=bounds
+    words=label.split()
+    options=[[label]]
+    if lines==2:
+        options.extend([" ".join(words[:i])," ".join(words[i:])] for i in range(1,len(words)))
+
+    def fit(rows, face):
+        boxes=[draw.textbbox((0,0),row,font=face,stroke_width=1) for row in rows]
+        height=sum(box[3]-box[1] for box in boxes)+5*(len(boxes)-1)
+        return (boxes,height) if height<=bottom-top and all(r-l<=right-left for l,_,r,_ in boxes) else None
+
+    def paint(rows, face, measurement):
+        boxes,height=measurement
+        y=top+(bottom-top-height)//2
+        for row,(l,t,r,b) in zip(rows,boxes):
+            x=left+(right-left-(r-l))//2-l
+            draw.text((x,y-t),row,font=face,fill=fill,stroke_width=1,stroke_fill=fill)
+            y+=b-t+5
+
+    for n in range(size,minimum-1,-1):
+        face=font(n)
+        for rows in options:
+            if (measurement:=fit(rows,face)) is not None:
+                paint(rows,face,measurement)
+                return
+    if abbreviate:
+        face=font(minimum)
+        for limit in range(len(label)-1,0,-1):
+            rows=[label[:limit].rstrip()+"…"]
+            if (measurement:=fit(rows,face)) is not None:
+                paint(rows,face,measurement)
+                return
+    raise core.Issue("Creative text exceeds its approved panel at readable size",409)
+
+
+@lru_cache(maxsize=8)
+def logo_layer(width):
+    with Image.open(LOGO) as source:
+        layer=source.convert("RGBA")
+    return layer.resize((width,round(width*layer.height/layer.width)),Image.Resampling.LANCZOS)
 
 
 def authorized_asset(kind, ident, size):
@@ -102,12 +162,12 @@ def formation_positions(players, formation):
         raise core.Issue("Official Starting XI formation unavailable",409) from None
     if len(players)!=11 or not 3<=len(shape)<=5 or sum(shape)!=10 or any(not 1<=n<=5 for n in shape):
         raise core.Issue("Invalid Starting XI formation",409)
-    positions=[(684,1700,players[0])]
+    positions=[(667,1739,players[0])]
     i=1
     for row,count in enumerate(shape):
-        y=1517-row*126
+        y=1534-round(row*414/(len(shape)-1))
         for column in range(count):
-            x=410+(column+.5)*555/count
+            x=350+(column+.5)*685/count
             positions.append((round(x),y,players[i]))
             i+=1
     return positions
@@ -117,72 +177,81 @@ def render(template, facts, layout, *, sample=False):
     spec=MASTERS.get((template,layout))
     if not spec:
         raise core.Issue("Approved master unavailable for this template and format",409)
-    name,title_y,title_x=spec
+    name,_,_=spec
     canvas=master(name).copy()
     width,height=FORMATS[layout]
     if canvas.size!=(width,height):
         raise core.Issue("Approved master dimensions invalid",503)
     draw=ImageDraw.Draw(canvas)
-    def label(value,x,y,size=46,max_width=800,fill=WHITE):
-        text(draw,value,(round(x*width),round(y*height)),size=size,maximum=max_width,fill=fill)
-    with Image.open(LOGO) as source:
-        logo=source.convert("RGBA")
-    logo.thumbnail((285,96),Image.Resampling.LANCZOS)
-    place(canvas,logo,(width*(.23 if template in ("Breaking News","Transfer News") else .5),height*.073))
-    label(template.upper(),title_x,title_y,46 if template=="Breaking News" else 56,
-          470 if template=="Breaking News" and layout=="vertical" else 720,DARK)
-    cols=(.071,.29,.507,.58,.648,.715,.786,.905)
+
+    def panel(value,x,y,w,h,size,*,minimum=26,lines=1,fill=WHITE,abbreviate=False):
+        fitted_text(draw,value,(x-w//2,y-h//2,x+(w+1)//2,y+(h+1)//2),size=size,
+                    minimum=minimum,lines=lines,fill=fill,abbreviate=abbreviate)
+
+    cx,cy,logo_width=LOGO_ZONES[name]
+    place(canvas,logo_layer(logo_width),(cx,cy))
+    left,top,right,bottom,title_size=BANNERS[name]
+    fitted_text(draw,template.upper(),(left,top,right,bottom),size=title_size,minimum=40,fill=DARK)
+    league_columns=(66,315,534,614,685,752,827,990)
     if template=="League Table":
-        for x,value in zip(cols,("RANK","CLUB","P","W","D","L","GD","PTS")):
-            label(value,x,.397,23,160)
+        for x,value in zip(league_columns,("RANK","CLUB","P","W","D","L","GD","PTS")):
+            panel(value,x,772,78,36,28,minimum=20)
     elif template=="Top Scorers":
-        for x,value in ((.105,"#"),(.46,"PLAYER"),(.72,"CLUB"),(.854,"GOALS")):
-            label(value,x,.435,24,135)
+        for x,value in ((107,"#"),(420,"PLAYER"),(740,"CLUB"),(977,"GOALS")):
+            panel(value,x,838,126,52,30,minimum=21)
     if not facts:
-        label("DATA PENDING  /  MASTER PROOF",.5,.28,38)
+        panel("DATA PENDING  /  MASTER PROOF",540,490 if height==1920 else 475,850,58,40)
         return canvas
     if template in ("Breaking News","Transfer News"):
-        for index,line in enumerate(facts["lines"][:3]):
-            label(line,.5,title_y+.105+.058*index,56,840,LIME if index==1 else WHITE)
+        y={"01_Breaking_News_Static.png":1023,"02_Breaking_News_Vertical.png":1310,
+           "06_Transfer_News.png":1120}[name]
+        panel(facts["lines"][0],540,y,830,142,91,minimum=38,lines=2)
+        if len(facts["lines"])>1:
+            panel(facts["lines"][1],540,y+119,790,77,60,minimum=30,lines=2,fill=LIME)
     elif template=="Match Preview":
-        for side,x in (("home",.23),("away",.75)):
-            place(canvas,authorized_asset("clubs",facts.get(side+"_id"),(165,165)),(width*x,height*.625))
-            label(facts[side],x,.728,41,345)
-        label(facts["kickoff"][:10],.247,.806,28,190)
-        label(facts["kickoff"][11:16]+" UTC",.55,.806,28,150)
+        for side,x in (("home",257),("away",798)):
+            place(canvas,authorized_asset("clubs",facts.get(side+"_id"),(186,186)),(x,1203))
+            panel(facts[side],x,1402,331,112,62,minimum=30,lines=2,abbreviate=True)
+        panel(facts["kickoff"][:10],268,1553,200,44,36,minimum=25)
+        panel(facts["kickoff"][11:16]+" UTC",585,1553,189,44,36,minimum=24)
     elif template=="Full Time":
-        for side,x in (("home",.21),("away",.79)):
-            place(canvas,authorized_asset("clubs",facts.get(side+"_id"),(82,82)),(width*x,height*.614))
-            label(facts[side],x,.659,36,285)
-        label(" - ".join(map(str,facts["score"])),.49,.629,74,220,DARK)
+        for side,x in (("home",204),("away",845)):
+            place(canvas,authorized_asset("clubs",facts.get(side+"_id"),(56,56)),(x,1121))
+            panel(facts[side],x,1280,275,110,57,minimum=28,lines=2,abbreviate=True)
+        panel("–".join(map(str,facts["score"])),534,1208,225,152,138,minimum=71,fill=DARK)
     elif template=="Starting XI":
         side=facts.get("side","home")
-        for key,x in (("home",.25),("away",.72)):
-            label(facts[key],x,.322,35,320)
+        for key,x in (("home",287),("away",787)):
+            panel(facts[key],x,625,322,76,53,minimum=27,lines=2,abbreviate=True)
         formation=facts["formations"][side]
-        label(f'{facts[side]} · {formation}',.55,.38,34,670)
+        panel(side.upper(),289,741,174,47,37,minimum=27)
+        panel(formation,552,741,142,47,37,minimum=27)
         for x,y,player in formation_positions(facts["lineups"][side],formation):
-            asset=authorized_asset("players",player.get("id"),(50,50))
-            place(canvas,asset,(x,y-28))
-            text(draw,player["name"],(x,y+8),size=24,maximum=112)
+            asset=authorized_asset("players",player.get("id"),(53,53))
+            place(canvas,asset,(x,y-27))
+            if player.get("number") is not None:
+                panel(player["number"],x,y-22 if not asset else y-55,78,37,37,minimum=26,fill=LIME)
+            panel(player["name"],x,y+27,125,52,34,minimum=25,lines=2,abbreviate=True)
     elif template=="League Table":
-        for i,row in enumerate(facts["rows"][0][:10]):
-            y=.427+i*.032
+        for i,(row,y) in enumerate(zip(facts["rows"][0],LEAGUE_ROWS)):
             values=(row["rank"],row["team"],row["p"],row["w"],row["d"],row["l"],row["gd"],row["points"])
-            place(canvas,authorized_asset("clubs",row.get("team_id"),(33,33)),(width*.132,height*y))
-            for j,(x,value) in enumerate(zip(cols,values)):
-                label(value,x,y,28,260 if j==1 else 65,DARK if j==7 or j==0 and i<4 else WHITE)
+            place(canvas,authorized_asset("clubs",row.get("team_id"),(37,37)),(145,y))
+            for j,(x,value) in enumerate(zip(league_columns,values)):
+                panel(value,x,y,300 if j==1 else 64,49,41 if j==1 else 39,minimum=27,
+                      fill=DARK if j==7 or j==0 and i<4 else WHITE,abbreviate=j==1)
     else:
-        for i,row in enumerate(facts["rows"][:5]):
-            y=.482+i*.062
-            place(canvas,authorized_asset("players",row.get("player_id"),(70,70)),(width*.21,height*y))
-            label(i+1,.105,y,36,66)
-            label(row["name"],.46,y-.008,30,330)
-            label(row["team"],.46,y+.014,24,330)
-            place(canvas,authorized_asset("clubs",row.get("team_id"),(54,54)),(width*.72,height*y))
-            label(row["goals"],.854,y,37,95)
-    label("VERIFIED DATA  /  INTERNAL REVIEW" if not sample else "INTERNAL PROOF  /  DO NOT PUBLISH",
-          .5,.925 if layout=="vertical" else .933,23,670)
+        for i,(row,y) in enumerate(zip(facts["rows"],SCORER_ROWS)):
+            place(canvas,authorized_asset("players",row.get("player_id"),(71,71)),(205,y))
+            panel(i+1,107,y,68,66,47,fill=DARK if i==0 else WHITE)
+            panel(row["name"],432,y,330,76,48,minimum=29,lines=2,abbreviate=True)
+            crest=authorized_asset("clubs",row.get("team_id"),(48,48))
+            place(canvas,crest,(683,y))
+            panel(row["team"],764 if crest else 740,y,152 if crest else 194,65,38,
+                  minimum=25,lines=2,abbreviate=True)
+            panel(row["goals"],977,y,78,64,51,fill=DARK if i==0 else WHITE)
+    panel("QA LAYOUT TEST · SAMPLE DATA" if sample=="fixture" else
+          "INTERNAL PROOF  /  DO NOT PUBLISH" if sample else "VERIFIED DATA  /  INTERNAL REVIEW",
+          540,398 if template=="Starting XI" else 1797 if layout=="vertical" else 1280,780,49,33)
     return canvas
 
 

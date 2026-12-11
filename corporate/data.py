@@ -249,7 +249,9 @@ def creative_source(root, template, fixture, now, competition=None, season=None)
                 grid=tuple(map(int,player["grid"].split(":")))
                 if len(grid)!=2 or grid in by_grid:
                     raise ValueError
-                by_grid[grid]={"id":player["id"],"name":core.short(player["name"],90)}
+                number=player.get("number")
+                by_grid[grid]={"id":player["id"],"name":core.short(player["name"],90),
+                               "number":number if type(number) is int and 0<=number<=999 else None}
             required=[(r,c) for r,count in enumerate(shape,1) for c in range(1,count+1)]
             # Missing tactical grid data must not be guessed from provider list order.
             if len(required)!=11 or set(by_grid)!=set(required):
