@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime, timezone
 from io import BytesIO
+from hashlib import sha256
 import json
 from pathlib import Path
 
@@ -14,9 +15,10 @@ parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("snapshot",type=Path)
 parser.add_argument("--private-output",type=Path,help="Separate private directory for API-Football proofs")
 parser.add_argument("--provider-facts",type=Path,help="Verified football and editorial facts for private proofs")
+parser.add_argument("--review-candidates",action="store_true",help="Export eligible unapproved PNGs for private reference review")
 parser.add_argument("--stills-only",action="store_true",help="Skip the two MP4 encodes")
 args=parser.parse_args()
-if args.provider_facts and not args.private_output:
+if (args.provider_facts or args.review_candidates) and not args.private_output:
     parser.error("--provider-facts requires --private-output")
 if args.private_output and args.private_output.resolve().is_relative_to(Path(__file__).resolve().parents[2]):
     parser.error("Unverified-rights proofs must be kept outside the repository")
@@ -58,6 +60,8 @@ if args.provider_facts:
                               if name in observed})
 folder=args.private_output or Path(__file__).parent/"locked-proofs"
 folder.mkdir(parents=True,exist_ok=True)
+if args.private_output and any(folder.iterdir()):
+    parser.error("Private proof output must be a new or empty directory")
 rights={}
 held={}
 
@@ -67,18 +71,23 @@ for (category,layout),(filename,_,_) in creative.MASTERS.items():
     verified=facts_by_category.get(category)
     facts=verified or fixtures.get(category)
     assets=creative.preview_assets(fetch=True) if args.private_output and verified else None
-    frame=creative.render(category,facts,layout,sample=True if verified else "fixture",assets=assets)
+    frame=creative.render(category,facts,layout,
+                          sample=False if args.private_output and verified else True if verified else "fixture",assets=assets)
     if assets is not None:
         rights[stem]=assets.records
-    photos=[item for item in rights.get(stem,{}).values() if item.get("kind")=="fresh-photo"]
-    if args.private_output and category in creative_photos.PHOTO_TEMPLATES and (
-        not photos or any(item["status"]!="available" for item in photos)
-    ):
-        held[stem]="Fresh, rights-reviewed player photography is unavailable"
-        (folder/(stem+".jpg")).unlink(missing_ok=True)
-        (folder/(stem+".mp4")).unlink(missing_ok=True)
-        print(stem,"held for photo review",flush=True)
-        continue
+    if args.private_output:
+        fingerprint=sha256(frame.tobytes()).hexdigest()
+        reference,reference_hash=creative.APPROVED_REFERENCES[(category,layout)]
+        eligible=bool(verified) and creative.photos_ready(assets)
+        comparison=creative.visual_comparison(category,layout,fingerprint) if eligible else None
+        if not comparison:
+            held[stem]={"status":"NOT APPROVED","reference":reference,"reference_sha256":reference_hash,
+                        "reason":"Reference comparison pending" if eligible else "Fresh, rights-reviewed action photography unavailable"}
+            if eligible and args.review_candidates:
+                frame.save(folder/(stem+"-candidate.png"))
+                held[stem]["render_sha256"]=fingerprint
+            print(stem,"NOT APPROVED",flush=True)
+            continue
     target=folder/(stem+".jpg")
     frame.save(target,"JPEG",quality=90,optimize=True)
     with Image.open(target) as reopened:
@@ -94,7 +103,8 @@ for (category,layout),(filename,_,_) in creative.MASTERS.items():
 sheet=Image.new("RGB",(960,850),"#171717")
 for i,frame in enumerate(frames):
     sheet.paste(frame,((i%4)*240+(240-frame.width)//2,(i//4)*425+7))
-sheet.save(folder/"contact-sheet.jpg",quality=90,optimize=True)
+if frames:
+    sheet.save(folder/"contact-sheet.jpg",quality=90,optimize=True)
 
 if args.private_output:
     (folder/"held.json").write_text(json.dumps(held,indent=2,sort_keys=True)+"\n")

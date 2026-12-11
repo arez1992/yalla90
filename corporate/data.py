@@ -193,7 +193,18 @@ def creative_source(root, template, fixture, now, competition=None, season=None)
     from . import core, social
 
     if template in ("League Table","Top Scorers"):
-        return cached_competition_source(template,competition,season,now)
+        result=cached_competition_source(template,competition,season,now)
+        if template=="League Table" and result["status"]=="verified":
+            scorers=cached_competition_source("Top Scorers",competition,season,now)
+            if scorers["status"]=="verified":
+                displayed={row["team_id"] for row in result["data"]["rows"][0][:10]}
+                heroes={}
+                for row in scorers["data"]["rows"]:
+                    if row.get("team_id") in displayed and row.get("player_id"):
+                        heroes.setdefault(row["team_id"],{"id":row["player_id"],"club_id":row["team_id"],"name":row["name"]})
+                if len(heroes)>=2:
+                    result["data"]["hero_players"]=list(heroes.values())[:2]
+        return result
     if template not in ("Match Preview","Full Time","Starting XI"):
         return {"status":"unavailable","reason":{
             "Breaking News":"verified editorial source required",
@@ -226,8 +237,6 @@ def creative_source(root, template, fixture, now, competition=None, season=None)
         return {"status":"unavailable","reason":"fresh unique upcoming public fixture required"}
     if str(row.get("league")) in snapshot.get("leagues",{}):
         facts["competition"]=str(row["league"])
-    if template=="Match Preview":
-        return {"status":"verified","source":"public fixture snapshot","data":facts}
     import match_data
     try:
         rows,receipt=match_data.read_observed("fixtures/lineups",{"fixture":fixture})
@@ -263,7 +272,15 @@ def creative_source(root, template, fixture, now, competition=None, season=None)
         facts["lineups"]={side:lineups[facts[side+"_id"]] for side in ("home","away")}
         facts["formations"]={side:formations[facts[side+"_id"]] for side in ("home","away")}
     except (ValueError,TypeError,KeyError,IndexError,AttributeError):
+        if template=="Match Preview":
+            return {"status":"verified","source":"public fixture snapshot","data":facts}
         return {"status":"unavailable","reason":"recent cached official lineups for both teams required"}
+    if template=="Match Preview":
+        lineups=facts.pop("lineups")
+        facts.pop("formations")
+        facts["hero_players"]=[{"id":lineups[side][-1]["id"],"club_id":facts[side+"_id"],
+                                "name":lineups[side][-1]["name"]} for side in ("home","away")]
+        return {"status":"verified","source":"public fixture snapshot and official lineup cache","data":facts}
     return {"status":"verified","source":"API-Football lineup cache","data":facts}
 
 
@@ -397,6 +414,19 @@ def create_creative_plan(db, payload, actor, root, *, approved_editorial=None):
         if len(matches)!=1:
             raise core.Issue("The player is not uniquely verified in the fixture player cache",409)
         facts.update(player_id=selected,photo_club_id=matches[0])
+        choices={}
+        for row in rows:
+            club=str(row.get("team",{}).get("id"))
+            if club not in (facts["home_id"],facts["away_id"]):
+                continue
+            players=[item["player"] for item in row.get("players",[]) if identity(item.get("player",{}).get("id"))]
+            if club==matches[0]:
+                players=[p for p in players if identity(p.get("id"))==selected]
+            if players:
+                player=players[0]
+                choices[club]={"id":player["id"],"club_id":club,"name":player.get("name")}
+        if len(choices)==2:
+            facts["hero_players"]=[choices[facts[side+"_id"]] for side in ("home","away")]
     tasks={}
     for role,(parents,objective) in CREATIVE_ROUTES.items():
         tasks[role]=core.create_task(db,{"role":role,"title":template+" · "+role,
@@ -443,20 +473,26 @@ def creative_context(db, task, actor, now, report):
             "assets":"Provider artwork for private review. Public usage rights require separate verification.",
         }
     if role in ("QA","CEO"):
-        brief.update(state="held",reasons=["approved references and rendered media require review",
+        brief.update(state="held",visual_status="NOT APPROVED",reasons=["approved references and rendered media require review",
                                           "asset usage rights and destination policy require review"])
         if plan["source"]["status"]!="verified":
             brief["reasons"].append("verified content evidence is unavailable")
     if role=="QA" and plan["source"]["status"]=="verified":
         from . import creative
         assets=creative.preview_assets(fetch=True)
-        brief["validated_previews"]=creative.validate_plan(plan,assets)
+        comparisons={}
+        brief["validated_previews"]=creative.validate_plan(plan,assets,comparisons=comparisons)
         brief["asset_review"]=assets.records
+        brief["visual_comparisons"]=comparisons
+        brief["visual_status"]="READY FOR OWNER REVIEW" if brief["validated_previews"] else "NOT APPROVED"
+        if not creative.photos_ready(assets):
+            brief["reasons"].append("Fresh, rights-reviewed action photography or approved isolation is unavailable")
         if not brief["validated_previews"]:
-            brief["reasons"].append("Fresh, rights-reviewed player photography is unavailable")
+            brief["reasons"].append("Exact final render has not passed comparison with the approved reference")
     if role=="CEO":
         qa_review=(core.decode(db.execute("SELECT result FROM tasks WHERE id=?",
             (plan["tasks"]["QA"],)).fetchone()[0]) or {}).get("creative",{})
+        brief["visual_status"]=qa_review.get("visual_status","NOT APPROVED")
         if qa_review.get("reasons") and not qa_review.get("validated_previews"):
             brief["reasons"]=list(dict.fromkeys(brief["reasons"]+qa_review["reasons"]))
         brief["owner_approval"]=core.request_approval(db,task["id"],"proposal",{
@@ -464,6 +500,8 @@ def creative_context(db, task, actor, now, report):
             "permission":"Internal proof review only. Public release is blocked.","holds":brief["reasons"],
             "qa_proofs":qa_review.get("validated_previews",{}),
             "asset_review":qa_review.get("asset_review",{}),
+            "visual_status":qa_review.get("visual_status","NOT APPROVED"),
+            "visual_comparisons":qa_review.get("visual_comparisons",{}),
         },actor,now)
     report["creative"]=brief
 

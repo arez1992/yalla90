@@ -405,7 +405,8 @@ class CorporateTests(unittest.TestCase):
         request={"template":"Full Time","fixture":"123456","player_id":"42"}
         before=self.snapshot()["settings"]
         with patch.dict(os.environ,{"PUBLIC_DIR":str(public)}), \
-             patch("match_data.read",return_value=[{"team":{"id":11},"players":[{"player":{"id":42}}]}]), \
+             patch("match_data.read",return_value=[{"team":{"id":11},"players":[{"player":{"id":42}}]},
+                                                  {"team":{"id":22},"players":[{"player":{"id":43}}]}]), \
              patch.object(providers,"call") as inference, \
              patch("corporate.social.social_provider.request") as egress:
             plan=self.request("creative-plan",request)
@@ -424,7 +425,10 @@ class CorporateTests(unittest.TestCase):
             from PIL import Image
             self.assertEqual(self.client.get(preview_url,headers=self.auth).status_code,409)
             staged=(Image.new("RGBA",(1300,800)),{"kind":"fresh-photo","status":"available","sha256":"fixture"})
-            with patch("corporate.creative_photos.staged_photo",return_value=staged):
+            def comparison(template,layout,fingerprint):
+                return {"render_sha256":fingerprint,"reviewer":"Test reviewer"}
+            with patch("corporate.creative_photos.staged_photo",return_value=staged), \
+                 patch("corporate.creative.visual_comparison",side_effect=comparison):
                 self.request("creative-photo-recheck",{"plan":plan["plan"]})
                 for role in ("QA","CEO"):
                     self.request("execute",{"id":plan["tasks"][role]})

@@ -8,13 +8,14 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
-from PIL import Image, ImageOps, ImageStat
+from PIL import Image, ImageChops, ImageEnhance, ImageOps, ImageStat
 
 from . import core
 
 MAX_BYTES = 12 * 1024 * 1024
 MAX_AGE = timedelta(days=7)
-PHOTO_TEMPLATES = {"Breaking News", "Transfer News", "Full Time", "Starting XI", "Top Scorers"}
+PHOTO_TEMPLATES = {"Breaking News", "Transfer News", "Full Time", "Starting XI", "Top Scorers",
+                   "Match Preview", "League Table"}
 
 
 def identity(value):
@@ -56,6 +57,10 @@ def staged_photo(player, club, fixture, now, fixture_start=None):
                 or entry.get("reviewed") is not True or entry.get("real_photo") is not True
                 or entry.get("identity_club_kit_verified") is not True
                 or entry.get("sharp_and_watermark_free") is not True
+                or entry.get("action_photo_verified") is not True
+                or entry.get("clean_mask_verified") is not True
+                or set(entry.get("permitted_edits",[]))!={
+                    "background-removal","crop","color-grade","composite"}
                 or entry.get("date_evidence") not in ("original_capture_metadata","explicit_photo_caption")
                 or any(not public_url(entry[field]) or public_url(entry[field]) not in hosts
                        for field in ("source_url","image_url","capture_evidence_url"))
@@ -91,6 +96,33 @@ def staged_photo(player, club, fixture, now, fixture_start=None):
                 if core.stamp(original.astimezone(timezone.utc))!=captured:
                     return None
             image=ImageOps.exif_transpose(photo).convert("RGBA")
+        original_size=image.size
+        mask_path=(root/entry["mask_file"]).resolve()
+        if not mask_path.is_relative_to(root):
+            return None
+        with mask_path.open("rb") as stream:
+            mask_bytes=stream.read(MAX_BYTES+1)
+        mask_hash=sha256(mask_bytes).hexdigest()
+        if len(mask_bytes)>MAX_BYTES or mask_hash!=entry["mask_sha256"]:
+            return None
+        with Image.open(BytesIO(mask_bytes)) as source:
+            if source.format!="PNG" or source.mode!="L" or source.size!=original_size or source.is_animated:
+                return None
+            mask=ImageChops.multiply(source,image.getchannel("A"))
+        histogram=mask.histogram()
+        box=mask.getbbox()
+        pixels=image.width*image.height
+        if (not box or histogram[0]<pixels*.12 or histogram[255]<pixels*.10
+                or sum(mask.getpixel((x,y))!=0 for x,y in ((0,0),(0,image.height-1),
+                                                         (image.width-1,0),(image.width-1,image.height-1)))>1):
+            return None
+        if box[2]-box[0]<480 or box[3]-box[1]<600:
+            return None
+        # Gentle global grading only. The original face, kit and geometry remain intact.
+        toned=ImageEnhance.Color(image.convert("RGB")).enhance(.98)
+        toned=ImageEnhance.Contrast(toned).enhance(1.04)
+        toned.putalpha(mask)
+        image=toned.crop(box)
         sample=image.convert("L")
         sample.thumbnail((96,96))
         if ImageStat.Stat(sample).stddev[0]<12:
@@ -99,7 +131,9 @@ def staged_photo(player, club, fixture, now, fixture_start=None):
                        "fixture_id":str(fixture) if fixture is not None else None, "capture_date":captured,
                        "capture_evidence_url":entry["capture_evidence_url"], "date_evidence":entry["date_evidence"],
                        "source":entry["source_url"], "image_url":entry["image_url"], "sha256":checksum,
-                       "dimensions":list(image.size), "rights":entry["rights"],
+                       "dimensions":list(original_size), "subject_dimensions":list(image.size),
+                       "mask_sha256":mask_hash, "permitted_edits":sorted(entry["permitted_edits"]),
+                       "rights":entry["rights"],
                        "rights_reference":entry["rights_reference"], "rights_until":rights_until}
     except (core.Issue, OSError, ValueError, TypeError, KeyError, AttributeError, SyntaxError, Image.DecompressionBombError):
         return None

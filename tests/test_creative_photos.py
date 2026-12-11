@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from cryptography.fernet import Fernet
 from PIL import Image, ImageDraw
 
-from corporate import core, creative_media, creative_photos, providers, router
+from corporate import core, creative, creative_media, creative_photos, providers, router
 
 
 class CreativePhotosTests(unittest.TestCase):
@@ -34,7 +34,14 @@ class CreativePhotosTests(unittest.TestCase):
         photo=Image.new("RGB",(1280,720),"white")
         ImageDraw.Draw(photo).rectangle((0,0,620,720),fill="black")
         photo.save(file)
+        mask=Image.new("L",photo.size)
+        ImageDraw.Draw(mask).ellipse((200,25,1080,700),fill=255)
+        mask_file=self.root/"mask.png"
+        mask.save(mask_file)
         entry={
+            "mask_file":mask_file.name,"mask_sha256":sha256(mask_file.read_bytes()).hexdigest(),
+            "permitted_edits":["background-removal","crop","color-grade","composite"],
+            "action_photo_verified":True,"clean_mask_verified":True,
             "file":file.name,"player_id":42,"club_id":11,"fixture_id":123,"reviewed":True,
             "real_photo":True,"identity_club_kit_verified":True,"sharp_and_watermark_free":True,
             "date_evidence":"explicit_photo_caption","captured_at":core.stamp(self.now-timedelta(hours=2)),
@@ -50,7 +57,9 @@ class CreativePhotosTests(unittest.TestCase):
         kickoff=core.stamp(self.now-timedelta(hours=3))
         self.stage()
         image,record=creative_photos.staged_photo(42,11,123,self.now,kickoff)
-        self.assertEqual(image.size,(1280,720))
+        self.assertEqual(record["dimensions"],[1280,720])
+        self.assertEqual(image.mode,"RGBA")
+        self.assertEqual(image.getpixel((0,0))[3],0)
         self.assertEqual(record["rights"],"private-review")
         self.assertIsNone(creative_photos.staged_photo(42,11,124,self.now,kickoff))
         self.assertIsNone(creative_photos.staged_photo(42,11,123,self.now,core.stamp(self.now)))
@@ -62,6 +71,10 @@ class CreativePhotosTests(unittest.TestCase):
             {"image_url":"https://untrusted.example/shot.jpg"},
             {"image_url":"https://club.example@other.example/shot.jpg"},
             {"sha256":"0"*64},
+            {"mask_sha256":"0"*64},
+            {"permitted_edits":["crop","composite"]},
+            {"action_photo_verified":False},
+            {"clean_mask_verified":False},
             {"sharp_and_watermark_free":False},
             {"identity_club_kit_verified":False},
             {"player_id":43},
@@ -162,3 +175,29 @@ class CreativePhotosTests(unittest.TestCase):
             self.assertEqual(urls,["https://club.example/gallery"])
             body=send.call_args.args[3]
             self.assertEqual((body["max_tool_calls"],body["max_output_tokens"],body["store"]),(1,256,False))
+
+    def test_exact_reference_and_render_require_matching_visual_decision(self):
+        references=self.root/"references"
+        decisions=self.root/"decisions"
+        references.mkdir()
+        decisions.mkdir()
+        key=("Breaking News","static")
+        # A fixture stands in for the reviewed reference file; production pins the original bytes.
+        reference=references/"reference.png"
+        reference.write_bytes(b"approved reference fixture")
+        digest=sha256(reference.read_bytes()).hexdigest()
+        fingerprint="a"*64
+        decision={"approved":True,"reference_sha256":digest,"render_sha256":fingerprint,
+                  "reviewer":"QA fixture","checks":dict.fromkeys(creative.VISUAL_CHECKS,True)}
+        path=decisions/(fingerprint+".json")
+        with patch.dict(os.environ,{"CORPORATE_CREATIVE_VISUAL_REVIEW":str(self.root)}), \
+             patch.dict(creative.APPROVED_REFERENCES,{key:(reference.name,digest)}):
+            self.assertIsNone(creative.visual_comparison(*key,fingerprint))
+            path.write_text(json.dumps(decision))
+            self.assertEqual(creative.visual_comparison(*key,fingerprint)["reviewer"],"QA fixture")
+            self.assertIsNone(creative.visual_comparison(*key,"b"*64))
+            path.write_text(json.dumps({**decision,"checks":{**decision["checks"],"subject_edges":False}}))
+            self.assertIsNone(creative.visual_comparison(*key,fingerprint))
+            path.write_text(json.dumps(decision))
+            reference.write_bytes(b"different reference")
+            self.assertIsNone(creative.visual_comparison(*key,fingerprint))

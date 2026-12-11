@@ -475,6 +475,8 @@ def discover_photos(store, payload, actor, *, transport=providers.search_photos,
         elif template=="Top Scorers":
             subjects=[(p.get("name"),p.get("team_id")) for p in facts["rows"]
                       if identity(p.get("player_id"))==player]
+        elif template in ("Match Preview","League Table","Full Time") and facts.get("hero_players"):
+            subjects=[(p.get("name"),p.get("club_id")) for p in facts["hero_players"] if identity(p.get("id"))==player]
         elif template in ("Full Time","Breaking News","Transfer News") and identity(facts.get("player_id"))==player:
             subjects=[(None,facts.get("photo_club_id") or facts.get("to_id") or facts.get("team_id"))]
         else:
