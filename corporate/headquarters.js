@@ -36,6 +36,12 @@
       node.type='button';node.addEventListener('click',action);return node;
     };
     const stats=dom('div',undefined,'hq-strip');
+    const floorBar=dom('nav',undefined,'hq-floor-bar');
+    floorBar.setAttribute('aria-label',localized('Floor selection','هەڵبژاردنی نهۆم','اختيار الطابق'));
+    const floorControls=dom('div',undefined,'hq-floor-controls');
+    const caption=dom('span',undefined,'hq-level-caption');
+    caption.setAttribute('aria-live','polite');
+    floorBar.append(floorControls,caption);
     const offline=dom('p',l[13],'hq-offline');
     offline.hidden=true;
     const stage=dom('div',undefined,'hq-stage');
@@ -56,10 +62,40 @@
     toolbar.append(controls);
     surface.append(overlay,brain);
     stage.append(surface,loading,toolbar,fallback,list);
-    host.append(stats,offline,stage,details);
+    host.append(floorBar,stats,offline,stage,details);
     let renderer=null,last=cached,healthy=false,listMode=false,failed=false,disposed=false,requesting=false,etag='';
-    let labelsByRole=new Map();
+    let labelsByRole=new Map(), floorView='both';
+    const floors=[
+      ['both',localized('Both floors','هەردوو نهۆم','الطابقان'),localized('Two-storey headquarters','بارەگای دوو نهۆمی','مقر من طابقين')],
+      ['1',localized('Level 1','نهۆمی ١','الطابق ١'),localized('Operations','کارگێڕی','العمليات')],
+      ['2',localized('Level 2','نهۆمی ٢','الطابق ٢'),localized('Executive governance','بەڕێوەبردنی باڵا','الحوكمة التنفيذية')]
+    ];
+    const actualFloors=new Map([
+      ...['CTO','CDO','CPO','EDITOR','CMO','BD'].map(role=>[role,'1']),
+      ...['CFO','CRO','COO','CCO','CEO','QA'].map(role=>[role,'2'])
+    ]);
+    function activateFloor(next){
+      floorView=next;
+      if(selectedRole&&next!=='both'&&actualFloors.get(selectedRole)!==next)selectedRole=null;
+      for(const child of floorControls.children)child.setAttribute('aria-pressed',String(child.dataset.levelChoice===next));
+      caption.textContent=floors.find(([id])=>id===next)[2];
+      roofBtn.disabled=next!=='both'||failed;
+      renderer?.setFloor(next);
+      roofBtn.setAttribute('aria-pressed',surface.dataset.roof==='true'?'true':'false');
+      refreshSelection();
+    }
+    for(const [key,title] of floors){
+      const control=button(title,()=>activateFloor(key));
+      control.dataset.levelChoice=key;floorControls.append(control);
+    }
+    const roofBtn=button(localized('Roof','سەقف','السقف'),()=>{
+      const shown=renderer?.toggleRoof();
+      roofBtn.setAttribute('aria-pressed',String(!!shown));
+    },'hq-roof');
+    floorBar.append(roofBtn);
     const status=office=>healthy?office.phase:'offline';
+    const visibleStatus=office=>status(office)==='idle'&&office.counts.queued?'queued':status(office);
+    const phaseText=office=>visibleStatus(office)==='queued'?l[2]:stateNames[visibleStatus(office)];
 
     function renderDetails(office){
       details.replaceChildren();
@@ -71,7 +107,7 @@
       const facts=dom('dl',undefined,'cc-facts');
       for(const [name,value] of [['Provider',office.provider],['Model',office.model],['Cost',opts.money(office.cost)]])
         facts.append(dom('dt',t(name)),dom('dd',value||t('Not configured')));
-      details.append(header,dom('p',stateNames[status(office)],'hq-phase'),facts);
+      details.append(header,dom('p',phaseText(office),'hq-phase'),facts);
       details.append(dom('h4',t('Tasks')));
       const tasks=dom('ul');
       office.tasks.forEach(task=>tasks.append(dom('li',task.title+' · '+t(task.state))));
@@ -88,7 +124,10 @@
     }
     function select(role){
       if(!last?.offices.some(office=>office.role===role))return;
+      const floor=actualFloors.get(role);
+      if(floorView!=='both'&&floorView!==floor)activateFloor(floor);
       selectedRole=role;refreshSelection();
+      if(!listMode&&!motion.matches)renderer?.focus(role);
     }
 
     function updateVisibility(){
@@ -113,10 +152,12 @@
           entry.dataset.department=office.role;
           labelsByRole.set(office.role,node);overlay.append(node);list.append(entry);
         }
-        const name=office.role+' · '+t(office.department)+' · '+stateNames[status(office)];
-        node.dataset.phase=status(office);node.setAttribute('aria-label',name);
+        const name=office.role+' · '+t(office.department)+' · '+phaseText(office);
+        node.dataset.phase=visibleStatus(office);node.setAttribute('aria-label',name);node.title=name;
+        node.hidden=floorView!=='both'&&floorView!==actualFloors.get(office.role);
         [...list.children].find(entry=>entry.dataset.department===office.role).textContent=name;
       }
+      brain.textContent=localized('Corporate Brain','مێشکی کۆمپانیا','عقل الشركة')+' · '+(healthy?last.memory:'—');
       refreshSelection();
       renderer?.setState(last.offices.map(office=>({role:office.role,phase:status(office)})),labelsByRole);
       if(!renderer||!healthy||motion.matches)return;
@@ -147,7 +188,7 @@
     function unavailable(){
       renderer?.dispose();renderer=null;failed=true;
       host.dataset.renderer='list';
-      for(const control of controls.children)control.disabled=true;
+      for(const control of [...controls.children,...floorControls.children,roofBtn])control.disabled=true;
       updateVisibility();
     }
     loadScene().then(webgl=>{
@@ -159,7 +200,7 @@
         surface.querySelector('canvas').addEventListener('webglcontextlost',event=>{
           event.preventDefault();if(!disposed)unavailable();
         },{once:true});
-        host.dataset.renderer='webgl';updateVisibility();state();
+        host.dataset.renderer='webgl';activateFloor(floorView);updateVisibility();state();
       }catch{unavailable()}
     }).catch(()=>{if(host.isConnected)unavailable()});
 
@@ -182,7 +223,7 @@
       disposed=true;clearInterval(timer);observer.disconnect();renderer?.dispose();
     });
     observer.observe(document.body,{childList:true,subtree:true});
-    state();queueMicrotask(refresh);
+    activateFloor(floorView);state();queueMicrotask(refresh);
   }
   window.YallaOffice={mount};
 })();

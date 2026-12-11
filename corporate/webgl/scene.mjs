@@ -1,23 +1,33 @@
 import {
   AmbientLight, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight,
-  Fog, Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  Fog, Group, HemisphereLight, LatheGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   OrthographicCamera, PCFShadowMap, PlaneGeometry, Raycaster, Scene, SphereGeometry, SRGBColorSpace, TorusGeometry,
   TubeGeometry, CatmullRomCurve3, Vector2, Vector3, WebGLRenderer, RepeatWrapping, ACESFilmicToneMapping
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const accents=['#59d2a0','#84a995','#cda779','#78adbd','#a3b681','#829db3',
-  '#ab967c','#8aa498','#c99879','#afd0be','#8bb8a2','#94a8be'];
-const positions=[
-  [-7.5,-7.05],[-2.5,-7.05],[2.5,-7.05],[7.5,-7.05],
-  [-7.5,-2.35],[7.5,-2.35],[-7.5,2.35],[7.5,2.35],
-  [-7.5,7.05],[-2.5,7.05],[2.5,7.05],[7.5,7.05]
+const LEVEL_HEIGHT=4.12;
+const roomsByFloor=[
+  [['CTO',-1,-1,'technical','#719bbb'],['CDO',1,-1,'data','#60a79f'],
+    ['CPO',-1,0,'planning','#9d8ab5'],['EDITOR',1,0,'editorial','#cba16a'],
+    ['CMO',-1,1,'creative','#78b78e'],['BD',1,1,'visitors','#bb9b68']],
+  [['CFO',-1,-1,'finance','#c7b277'],['CRO',1,-1,'monitoring','#ba8b7a'],
+    ['COO',-1,0,'operations','#79aeb2'],['CCO',1,0,'records','#9ba58a'],
+    ['CEO',-1,1,'executive','#65b391'],['QA',1,1,'review','#9baebe']]
 ];
+const plans=roomsByFloor.flatMap((level,floor)=>level.map(([role,side,row,style,accent])=>
+  ({role,floor,side,row,style,accent,x:side*10.05,z:row*7.02})));
 const vec=(x,y,z)=>new Vector3(x,y,z);
 const boxGeometry=new BoxGeometry(1,1,1);
 const sphereGeometry=new SphereGeometry(1,12,8);
 const tubeGeometry=new CylinderGeometry(1,1,1,12);
+const fittedJacket=new LatheGeometry([
+  [.08,-.28],[.55,-.25],[.59,-.12],[.64,.01],[.87,.19],[.80,.30],[.45,.39],[.08,.41]
+].map(([x,y])=>new Vector2(x,y)),12);
+const headShape=new LatheGeometry([
+  [.15,-.15],[.52,-.13],[.79,-.095],[.89,-.040],[1,.018],[.94,.079],[.70,.129],[.20,.155]
+].map(([x,y])=>new Vector2(x,y)),14);
 
 function canvasTexture(width,height,draw){
   const canvas=document.createElement('canvas');
@@ -52,10 +62,14 @@ function materials(){
   stone.wrapS=stone.wrapT=RepeatWrapping;stone.repeat.set(12,11);
   const display=canvasTexture(128,72,(p,w,h)=>{
     p.fillStyle='#0c2626';p.fillRect(0,0,w,h);
-    p.fillStyle='#376158';for(let j=13;j<h;j+=11)p.fillRect(8,j,w-16,1);
-    p.strokeStyle='#7edebb';p.lineWidth=2;p.beginPath();p.moveTo(9,46);
-    for(const [x,y] of [[25,39],[41,43],[55,30],[71,33],[90,22],[113,25]])p.lineTo(x,y);
-    p.stroke();p.fillStyle='#cee0d9';p.fillRect(8,6,32,3);
+    p.fillStyle='#376158';
+    for(let j=13;j<h;j+=12)for(let i=10;i<w;i+=16)p.fillRect(i,j,8+(i+j)%6,2);
+    p.fillStyle='#8caf9f';p.fillRect(9,7,34,3);
+  });
+  const wordmark=canvasTexture(256,72,(p,w,h)=>{
+    p.fillStyle='#253731';p.fillRect(0,0,w,h);
+    p.font='bold 41px system-ui';p.fillStyle='#f2f5f3';p.fillText('YALLA',22,51);
+    p.fillStyle='#60c69b';p.fillText('90',154,51);
   });
   const shadow=canvasTexture(64,64,(p,w,h)=>{
     const gradient=p.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);
@@ -65,12 +79,12 @@ function materials(){
   const lit=(color,options={})=>new MeshStandardMaterial({color,roughness:.73,...options});
   return {
     oak:lit('#dfb990',{map:wood}), walnut:lit('#8b6552',{map:wood}),
-    stone:lit('#adae9e',{map:stone,roughness:.48}), base:lit('#243b33'),
+    stone:lit('#d5d4cb',{map:stone,roughness:.48}), base:lit('#273437'),
     fabric:lit('#54736a'), couch:lit('#34584c'), cream:lit('#d1c6ad'),
     metal:lit('#344441',{metalness:.62,roughness:.35}), brass:lit('#bc945f',{metalness:.57,roughness:.33}),
     ivory:lit('#e8ded0'), woodTrim:lit('#4a3c34'), foliage:lit('#456d3d'), young:lit('#6c8545'),
     glass:lit('#9dcfc5',{transparent:true,opacity:.22,depthWrite:false,roughness:.21}),
-    screen:new MeshBasicMaterial({map:display}),
+    screen:new MeshBasicMaterial({map:display}),wordmark:new MeshBasicMaterial({map:wordmark}),
     gold:lit('#ffe3a9',{emissive:'#edae54',emissiveIntensity:1.05}),
     jade:lit('#429978',{metalness:.46,roughness:.24}),
     glow:lit('#6de7ba',{emissive:'#34c293',emissiveIntensity:1.45,roughness:.32}),
@@ -79,7 +93,7 @@ function materials(){
     shirts:['#293e53','#31504c','#79554b','#53616c'].map(c=>lit(c)),
     skin:['#d9a178','#aa7658','#ecc3a0','#98694f'].map(c=>lit(c)),
     hair:['#312722','#1e2021','#47352a'].map(c=>lit(c)),
-    accents:accents.map(c=>lit(c))
+    accents:plans.map(({accent})=>lit(accent))
   };
 }
 
@@ -157,12 +171,12 @@ function executive(parent,m,index){
     bead(g,cloth,side*.126,.26,-.206,.087,.206,.088);
     bead(g,m.metal,side*.126,.076,-.267,.091,.066,.139);
   }
-  bead(g,cloth,0,.76,.008,.226,.251,.129);
+  place(g,fittedJacket,cloth,0,.748,.008,.254,1,.156);
   bead(g,m.ivory,0,.897,-.098,.086,.116,.041);
   const tie=cube(g,m.accents[index],0,.865,-.137,.031,.135,.012);tie.rotation.z=.12;
   const head=new Group();head.position.set(0,1.12,-.035);g.add(head);
   post(head,skin,0,-.158,0,.058,.13);
-  bead(head,skin,0,0,0,.118,.145,.103);
+  place(head,headShape,skin,0,0,0,.118,1,.103);
   for(const side of [-1,1]){
     bead(head,skin,side*.114,-.004,.002,.026,.042,.024);
     bead(head,m.metal,side*.043,-.013,-.097,.012,.009,.010);
@@ -181,49 +195,146 @@ function executive(parent,m,index){
   return {head,hands,phase:'idle'};
 }
 
-function room(scene,m,position,index){
-  const [x,z]=position;
-  const root=new Group();root.position.set(x,0,z);scene.add(root);
-  const side=z>4?-1:1;
-  // Front offices look toward the atrium.
-  if(side<0)root.rotation.y=Math.PI;
-  shadow(root,m,0,0,5.2,4.6,.006);
-  cube(root,m.woodTrim,0,.005,0,4.56,.065,3.71);
-  for(let i=0;i<6;i++)cube(root,m.oak,-1.9+i*.76,.046,0,.754,.015,3.66);
-  cube(root,m.fabric,.05,.058,-.05,3.26,.013,2.35);
-  cube(root,m.accents[index],0,.071,1.80,4.46,.026,.036);
-  for(const flip of [-1,1]){
-    const px=flip*2.25;
-    cube(root,m.metal,px,.12,0,.08,.17,3.70);
-    cube(root,m.glass,px,.72,-.54,.027,1.14,2.56);
-    for(const zz of [-1.83,-.55,.75])cube(root,m.metal,px,.70,zz,.045,1.25,.052);
-    cube(root,m.metal,px,1.35,-.54,.054,.052,2.58);
+function screen(parent,m,x,y,z,w=.94,h=.57,angle=0){
+  const assembly=new Group();assembly.position.set(x,y,z);assembly.rotation.y=angle;parent.add(assembly);
+  cube(assembly,m.metal,0,0,0,w,h,.046);
+  const panel=new Mesh(new PlaneGeometry(w-.065,h-.058),m.screen);
+  panel.position.z=.027;assembly.add(panel);
+  post(assembly,m.metal,0,-h*.68,-.02,.031,.21);
+  post(assembly,m.metal,0,-h*.88,-.02,.115,.024);
+}
+
+function visitor(parent,m,x,z,direction=0){
+  const seat=new Group();seat.position.set(x,0,z);seat.rotation.y=direction;parent.add(seat);
+  for(const dx of [-.22,.22])for(const dz of [-.21,.21])cube(seat,m.metal,dx,.25,dz,.038,.48,.038);
+  cube(seat,m.couch,0,.49,0,.58,.11,.59);
+  cube(seat,m.couch,0,.72,.25,.58,.42,.10);
+  for(const side of [-1,1])cube(seat,m.brass,side*.30,.66,.015,.043,.06,.34);
+}
+
+function shelf(parent,m,x,z,material){
+  cube(parent,m.walnut,x,1.10,z,1.53,2.16,.42);
+  for(let row=0;row<4;row++){
+    cube(parent,m.oak,x,.33+row*.45,z+.22,1.52,.064,.19);
+    for(let book=0;book<6;book++){
+      const h=.18+.04*((row+book)%4);
+      cube(parent,book%2?material:m.ivory,x-.61+book*.204,.37+row*.45+h*.5,z+.26,.112,h,.083);
+    }
   }
-  cube(root,m.walnut,0,.66,-1.82,4.53,1.20,.09);
-  cube(root,m.brass,0,1.29,-1.81,4.57,.042,.14);
-  cube(root,m.gold,0,1.16,-1.74,3.95,.018,.029);
-  for(const x of [-1.63,1.64])cube(root,m.metal,x,.6,-1.74,.037,1.07,.028);
-  cube(root,m.walnut,-1.66,.34,-1.31,.80,.58,.49);
-  cube(root,m.oak,-1.66,.655,-1.31,.86,.047,.54);
-  for(let i=0;i<5;i++){
-    cube(root,i%2?m.accents[index]:m.cream,-1.95+i*.113,.78+(i%3)*.034,-1.35,.083,.24+(i%3)*.06,.194);
+}
+
+function planningBoard(parent,m,x,z,material,kind){
+  cube(parent,m.metal,x,2.15,z,2.28,1.29,.069);
+  cube(parent,m.ivory,x,2.15,z+.043,2.11,1.11,.022);
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+    const panelWidth=kind==='planning'?.41:.48+j*.06;
+    cube(parent,i%2?material:m.fabric,x-.66+j*.67,2.49-i*.34,z+.059,panelWidth,.075+(kind==='creative'?.10:0),.013);
   }
-  cube(root,m.metal,1.34,.89,-1.745,.69,.45,.025);
-  cube(root,m.accents[index],1.34,.91,-1.728,.58,.35,.016);
-  cube(root,m.brass,1.35,.94,-1.715,.34,.026,.011);
-  desk(root,m);
-  plant(root,m,1.75,-1.13,1.02);plant(root,m,-1.75,1.21,.68);
-  if(index%2===0){
-    cube(root,m.couch,1.65,.32,.89,.68,.43,.72);
-    cube(root,m.couch,1.65,.63,1.19,.69,.42,.13);
-    cube(root,m.cream,1.65,.562,.89,.59,.073,.53);
+}
+
+function room(level,m,plan,index){
+  const {x,z,side,row,style}=plan;
+  const root=new Group();root.position.set(x,0,z);level.add(root);
+  const accent=m.accents[index];
+  // Each room meets the corridor through a break in the interior glass partition.
+  cube(root,m.woodTrim,0,.025,0,9.26,.08,6.76);
+  for(let i=0;i<10;i++)cube(root,m.oak,-4.18+i*.928,.076,0,.921,.02,6.67);
+  cube(root,m.fabric,-.25,.093,-.12,5.54,.022,4.4);
+  const inside=-side*4.61,outside=side*4.61;
+  for(const [px,span,zz] of [[inside,2.43,-2.15],[inside,2.26,2.23],[outside,6.74,0]]){
+    cube(root,m.glass,px,1.57,zz,.04,2.98,span);
+    for(const y of [.15,3.11])cube(root,m.metal,px,y,zz,.09,.089,span);
+    for(const end of [-1,1])cube(root,m.metal,px,1.62,zz+end*span*.5,.09,3.0,.08);
+  }
+  cube(root,m.walnut,0,1.64,-3.33,9.23,3.18,row===-1?.17:.105);
+  cube(root,m.brass,0,3.28,-3.25,9.26,.047,.114);
+  cube(root,m.gold,0,2.87,-3.20,8.74,.037,.032);
+  cube(root,accent,inside,.15,.03,.099,.07,1.85);
+  const workstation=new Group();workstation.position.set(-.25,.105,-.75);
+  workstation.scale.setScalar(style==='executive'?1.74:1.48);
+  root.add(workstation);
+  desk(workstation,m);
+  const person=executive(workstation,m,index);
+  if(['technical','monitoring','data','review'].includes(style))
+    screen(workstation,m,.56,1.24,-.69,.72,.43,-.14);
+  if(['editorial','records','finance'].includes(style))shelf(root,m,-3.30,-3.04,accent);
+  if(style==='finance'){
+    cube(workstation,m.metal,.49,.955,-.255,.20,.024,.27);
+    for(let r=0;r<4;r++)for(let col=0;col<3;col++)
+      cube(workstation,m.ivory,.434+col*.050,.972,-.333+r*.050,.025,.007,.022);
+  }
+  if(['operations','planning','creative','review','data','monitoring'].includes(style))
+    planningBoard(root,m,2.57,-3.22,accent,style);
+  if(['executive','visitors'].includes(style)){
+    visitor(root,m,-1.21,1.90,Math.PI);visitor(root,m,.73,1.90,Math.PI);
   }else{
-    post(root,m.brass,1.68,.225,.89,.05,.45);
-    post(root,m.oak,1.68,.46,.89,.32,.052);
-    post(root,m.ivory,1.68,.56,.88,.069,.14);
+    visitor(root,m,-2.93,1.50,Math.PI*.5);
+    post(root,m.oak,-2.83,.50,.50,.40,.061);
+    post(root,m.brass,-2.83,.25,.50,.054,.5);
   }
-  const person=executive(root,m,index);
-  return {root,person,anchor:vec(x,.86,z+.92*side),floor:vec(x,.06,z)};
+  if(style==='executive'){
+    const logo=new Mesh(new PlaneGeometry(2.85,.80),m.wordmark);
+    logo.position.set(2.11,2.45,-3.23);root.add(logo);
+  }
+  plant(root,m,3.52,-2.51,1.33);
+  plant(root,m,3.5,2.6,.95);
+  const floorY=plan.floor*LEVEL_HEIGHT;
+  return {plan,root,person,anchor:vec(x+inside*.65,floorY+.45,z+.84),floor:vec(x,floorY+.06,z)};
+}
+
+function slab(group,m,x,z,w,d){
+  cube(group,m.base,x,-.24,z,w,.48,d);
+  const floor=new Mesh(new PlaneGeometry(w,d),m.stone);
+  floor.rotation.x=-Math.PI/2;
+  floor.position.set(x,.007,z);group.add(floor);
+}
+
+function architecture(scene,m,levels,roof){
+  for(const x of [-10,10])slab(levels[0],m,x,0,10,22);
+  slab(scene,m,0,0,10,22);
+  for(const x of [-10.0,10.0])slab(levels[1],m,x,0,10,22);
+  slab(levels[1],m,0,8.77,10,4.46);
+  for(const x of [-3.17,3.17])slab(levels[1],m,x,-8.77,3.66,4.46);
+  slab(levels[1],m,0,-10.68,2.68,.64);
+  for(const x of [-4.96,4.96])slab(levels[1],m,x*.93,0,.72,13.15);
+  for(const [x,z,w,d] of [[-4.25,0,.056,13.15],[4.25,0,.056,13.15],[0,6.59,8.5,.055]]){
+    cube(levels[1],m.glass,x,.59,z,w,1.16,d);
+    cube(levels[1],m.brass,x,1.19,z,w+.044,.079,d+.041);
+    const width=w>d;
+    for(let j=-2;j<=2;j++)cube(levels[1],m.metal,x+(width?j*1.68:0),.58,z+(width?0:j*2.55),.071,1.16,.071);
+  }
+  for(const layer of levels){
+    for(const x of [-14.85,-4.89,4.89,14.85])for(const z of [-10.76,10.76])
+      cube(layer,m.base,x,1.86,z,.26,3.92,.26);
+    for(const x of [-14.89,14.89]){
+      cube(layer,m.glass,x,1.76,0,.08,3.5,21.6);
+      cube(layer,m.metal,x,3.54,0,.15,.09,21.66);
+      for(const z of [-10.75,-7.02,-3.51,0,3.51,7.02,10.75])
+        cube(layer,m.metal,x,1.78,z,.13,3.54,.115);
+    }
+    cube(layer,m.base,0,3.69,-10.79,29.88,.22,.24);
+    cube(layer,m.glass,0,1.84,-10.83,29.80,3.48,.13);
+    for(const x of [-14,-9.5,-5,0,5,9.5,14])cube(layer,m.metal,x,1.86,-10.71,.13,3.61,.145);
+  }
+  // The stair belongs to the shared atrium so it remains visible from either floor.
+  const stairs=new Group();scene.add(stairs);
+  const rise=LEVEL_HEIGHT/20;
+  for(let i=0;i<20;i++){
+    const height=(i+1)*rise;
+    cube(stairs,m.base,0,height-.14,-4.52-i*.303,2.36,.27,.322);
+    cube(stairs,m.oak,0,height+.017,-4.52-i*.303,2.33,.037,.315);
+    if(i%3===0)for(const x of [-1.15,1.15])
+      cube(stairs,m.brass,x,height+.42,-4.52-i*.303,.038,.84,.038);
+  }
+  const pitch=Math.atan2(LEVEL_HEIGHT,5.76);
+  for(const x of [-1.15,1.15]){
+    const rail=cube(stairs,m.brass,x,LEVEL_HEIGHT*.53+.80,-7.40,.068,.068,Math.hypot(LEVEL_HEIGHT,5.76));
+    rail.rotation.x=pitch;
+  }
+  for(const x of [-3,3])for(const z of [-6,5.8])plant(levels[0],m,x,z,1.16);
+  for(const x of [-3.4,3.4])plant(levels[1],m,x,8.55,.92);
+  cube(roof,m.base,0,LEVEL_HEIGHT+3.91,0,30.35,.26,22.36);
+  for(const x of [-10,0,10])cube(roof,m.metal,x,LEVEL_HEIGHT+4.06,0,9.74,.055,21.8);
 }
 
 function brain(scene,m){
@@ -260,7 +371,8 @@ function brain(scene,m){
 
 function batchStatic(scene, preserve,shadowMaterial){
   const sources=new Map();
-  scene.updateMatrixWorld(true);
+  scene.updateWorldMatrix(true,true);
+  const inverse=new Matrix4().copy(scene.matrixWorld).invert();
   scene.traverse(node=>{
     if(!node.isMesh||(node.material.transparent&&node.material!==shadowMaterial)||preserve.has(node))return;
     const list=sources.get(node.material)||[];
@@ -268,23 +380,23 @@ function batchStatic(scene, preserve,shadowMaterial){
   });
   for(const [material,nodes] of sources){
     if(nodes.length<2)continue;
-    const geometries=nodes.map(node=>node.geometry.clone().applyMatrix4(node.matrixWorld));
+    const geometries=nodes.map(node=>node.geometry.clone().applyMatrix4(node.matrixWorld).applyMatrix4(inverse));
     const geometry=mergeGeometries(geometries);
     geometries.forEach(item=>item.dispose());
     if(!geometry)continue;
     for(const node of nodes){
       node.removeFromParent();
-      if(![boxGeometry,tubeGeometry,sphereGeometry].includes(node.geometry))node.geometry.dispose();
+      if(![boxGeometry,tubeGeometry,sphereGeometry,fittedJacket,headShape].includes(node.geometry))node.geometry.dispose();
     }
     scene.add(new Mesh(geometry,material));
   }
 }
 
-function instancePoses(scene, animated) {
+function instancePoses(scene, animated, animatedFloor) {
   const groups=new Map();
   for(const node of animated){
     if(!node.isMesh)continue;
-    const key=node.geometry.id+':'+node.material.id;
+    const key=node.geometry.id+':'+node.material.id+':'+animatedFloor.get(node);
     const group=groups.get(key)||[];
     group.push(node);groups.set(key,group);
     node.visible=false;
@@ -293,7 +405,7 @@ function instancePoses(scene, animated) {
     const instances=new InstancedMesh(nodes[0].geometry,nodes[0].material,nodes.length);
     instances.frustumCulled=false;
     scene.add(instances);
-    return {instances,nodes};
+    return {instances,nodes,floor:animatedFloor.get(nodes[0])};
   });
 }
 
@@ -304,30 +416,32 @@ export function mount(surface,{select,moveEnd}){
   const scene=new Scene(), camera=new OrthographicCamera(-12,12,8,-8,.1,110);
   const controls=new OrbitControls(camera,renderer.domElement);
   const canvas=renderer.domElement;
-  const m=materials(), rooms=positions.map((position,index)=>room(scene,m,position,index));
+  const m=materials(),levels=[new Group(),new Group()],shared=new Group(),roof=new Group();
+  levels[1].position.y=LEVEL_HEIGHT;roof.visible=false;
+  scene.add(...levels,shared,roof);
+  architecture(shared,m,levels,roof);
+  const rooms=plans.map((plan,index)=>room(levels[plan.floor],m,plan,index));
+  const roomsByRole=new Map(rooms.map(item=>[item.plan.role,item]));
   const transfers=[];
-  const animated=new Set();
-  for(const {person} of rooms)for(const joint of [person.head,...person.hands])joint.traverse(node=>animated.add(node));
+  const animated=new Set(),animatedFloor=new Map();
+  for(const {person,plan} of rooms)for(const joint of [person.head,...person.hands])joint.traverse(node=>{
+    animated.add(node);animatedFloor.set(node,plan.floor);
+  });
   let frame=0,width=0,height=0,disposed=false,paused=false,lastFrame=0,onScreen=true,gestures=false;
-  let pointer,roles=[];
+  let pointer,view='both',roofVisible=false;
   const labelNodes=new Map();
   const label=surface.querySelector('.hq-brain-caption');
 
-  scene.background=new Color('#101b19');
-  scene.fog=new Fog('#101b19',59,100);
+  scene.background=new Color('#10191b');
+  scene.fog=new Fog('#10191b',80,108);
   renderer.outputColorSpace=SRGBColorSpace;
   renderer.toneMapping=ACESFilmicToneMapping;renderer.toneMappingExposure=1.43;
   scene.add(new AmbientLight('#dfc7a0',.40),new HemisphereLight('#dcecf2','#37473a',2.00));
   const sun=new DirectionalLight('#ffe4b6',2.3);sun.position.set(-12,20,-9);scene.add(sun);
   const fill=new DirectionalLight('#9dc9d3',.67);fill.position.set(8,6,12);scene.add(fill);
-  cube(scene,m.base,0,-.34,0,20.25,.66,19.18);
-  const plaza=new Mesh(new PlaneGeometry(20,18.99),m.stone);plaza.rotation.x=-Math.PI/2;plaza.position.y=.001;scene.add(plaza);
-  for(const x of [-4.87,4.87])cube(scene,m.brass,x,.008,0,.025,.012,18.9);
-  for(const z of [-4.62,4.62])cube(scene,m.brass,0,.008,z,19.9,.012,.025);
-  for(const z of [-4.52,4.52])for(const x of [-3.8,3.8])plant(scene,m,x,z,1.15);
-  brain(scene,m);
-  batchStatic(scene,animated,m.shadow);
-  const poses=instancePoses(scene,animated);
+  brain(shared,m);
+  for(const layer of [...levels,shared,roof])batchStatic(layer,animated,m.shadow);
+  const poses=instancePoses(scene,animated,animatedFloor);
   if(!mobile.matches){
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=PCFShadowMap;
@@ -335,7 +449,7 @@ export function mount(surface,{select,moveEnd}){
     renderer.shadowMap.needsUpdate=true;
     sun.castShadow=true;
     sun.shadow.mapSize.set(1024,1024);
-    Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:.5,far:50});
+    Object.assign(sun.shadow.camera,{left:-21,right:21,top:20,bottom:-20,near:.5,far:50});
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias=.035;
     scene.traverse(node=>{
@@ -356,9 +470,29 @@ export function mount(surface,{select,moveEnd}){
   controls.addEventListener('start',()=>{gestures=true;requestRender()});
   controls.addEventListener('end',()=>{gestures=false;requestRender()});
 
+  const isVisible=floor=>view==='both'||view===String(floor+1);
   function reset(){
-    controls.target.set(0,.1,0);camera.position.set(7.8,27,33);
+    const y=view==='2'?LEVEL_HEIGHT:view==='1'?0:LEVEL_HEIGHT*.48;
+    controls.target.set(0,y,0);
+    if(view==='both')camera.position.set(15,23,43);
+    else camera.position.set(13,y+32,41);
     camera.zoom=1;camera.updateProjectionMatrix();controls.update();requestRender();
+  }
+  function setFloor(next){
+    if(!['both','1','2'].includes(next))return;
+    view=next;surface.dataset.level=view;
+    levels.forEach((layer,index)=>{layer.visible=isVisible(index)});
+    if(view!=='both')roofVisible=false;
+    roof.visible=view==='both'&&roofVisible;
+    surface.dataset.roof=String(roof.visible);
+    poses.forEach(({instances,floor})=>{instances.visible=isVisible(floor)});
+    renderer.shadowMap.needsUpdate=true;
+    // Filter overlays immediately, including when the scene is outside the viewport.
+    for(const item of rooms){
+      const node=labelNodes.get(item.plan.role);
+      if(node)node.hidden=!isVisible(item.plan.floor);
+    }
+    reset();
   }
   function resize(){
     const size=surface.getBoundingClientRect();
@@ -367,7 +501,7 @@ export function mount(surface,{select,moveEnd}){
     renderer.setPixelRatio(Math.min(devicePixelRatio,mobile.matches?1.35:1.65));
     renderer.setSize(width,height,false);
     const aspect=width/height;
-    const span=mobile.matches?Math.max(12,11.7/aspect):Math.max(9.65,12.65/aspect);
+    const span=Math.max(mobile.matches?12.4:12.8,(mobile.matches?18.2:17.6)/aspect);
     camera.left=-span*aspect;camera.right=span*aspect;camera.top=span;camera.bottom=-span;
     camera.updateProjectionMatrix();requestRender();
   }
@@ -386,20 +520,19 @@ export function mount(surface,{select,moveEnd}){
     if(mobile.matches&&!gestures&&now-lastFrame<30){requestRender();return}
     lastFrame=now;
     controls.update();
-    const busy=rooms.filter(({person})=>['working','reviewing'].includes(person.phase));
+    const busy=rooms.filter(({person,plan})=>isVisible(plan.floor)&&['working','reviewing'].includes(person.phase));
     const activePeople=new Set(busy.map(room=>room.person));
     for(const {person} of rooms){
       const active=!motion.matches&&activePeople.has(person);
-      person.head.rotation.x=active?Math.sin(now/760)*.10:0;
-      for(const [index,hand] of person.hands.entries())hand.rotation.x=active?Math.sin(now/150+index*2)*.11:0;
+      person.head.rotation.x=active?(person.phase==='reviewing'?.19+Math.sin(now/980)*.04:Math.sin(now/760)*.10):0;
+      for(const [index,hand] of person.hands.entries())hand.rotation.x=active&&person.phase==='working'?Math.sin(now/150+index*2)*.11:0;
     }
     for(let i=transfers.length-1;i>=0;i--){
       const entry=transfers[i], progress=(now-entry.start)/2200;
       if(progress>=1||motion.matches){
         scene.remove(entry.mesh);entry.mesh.material.dispose();transfers.splice(i,1);moveEnd(entry.id);
       }else{
-        const center=vec(0,2.2,0);
-        entry.mesh.position.copy(progress<.5?entry.startPoint.clone().lerp(center,progress*2):center.lerp(entry.endPoint,(progress-.5)*2));
+        entry.mesh.position.copy(entry.path.getPointAt(progress));
       }
     }
     scene.updateMatrixWorld(true);
@@ -411,8 +544,12 @@ export function mount(surface,{select,moveEnd}){
     surface.dataset.rendered='true';
     surface.dataset.drawCalls=renderer.info.render.calls;
     surface.dataset.triangles=renderer.info.render.triangles;
-    for(let i=0;i<roles.length;i++)project(labelNodes.get(roles[i]),rooms[i].anchor);
-    project(label,vec(0,1.04,2.64));
+    for(const item of rooms)if(isVisible(item.plan.floor))project(labelNodes.get(item.plan.role),item.anchor);
+    project(label,vec(0,1.95,2.64));
+    if(roof.visible){
+      labelNodes.forEach(node=>{node.style.visibility='hidden'});
+      if(label)label.style.visibility='hidden';
+    }
     if((!motion.matches&&busy.length)||transfers.length)requestRender();
   }
 
@@ -430,25 +567,68 @@ export function mount(surface,{select,moveEnd}){
     const p=new Vector2((event.clientX-r.left)/width*2-1,-(event.clientY-r.top)/height*2+1);
     const ray=new Raycaster();ray.setFromCamera(p,camera);
     if(Math.abs(ray.ray.direction.y)<.001)return;
-    const floor=ray.ray.at(-ray.ray.origin.y/ray.ray.direction.y,new Vector3());
-    const index=positions.findIndex(([x,z])=>Math.abs(x-floor.x)<2.27&&Math.abs(z-floor.z)<1.86);
-    if(index>=0&&roles[index])select(roles[index]);
+    const hits=[];
+    for(const item of rooms){
+      if(!isVisible(item.plan.floor))continue;
+      const distance=(item.floor.y-ray.ray.origin.y)/ray.ray.direction.y;
+      if(distance<0)continue;
+      const intersection=ray.ray.at(distance,new Vector3());
+      if(Math.abs(item.plan.x-intersection.x)<4.63&&Math.abs(item.plan.z-intersection.z)<3.38)
+        hits.push({role:item.plan.role,distance});
+    }
+    hits.sort((left,right)=>left.distance-right.distance);
+    if(hits.length&&!roof.visible)select(hits[0].role);
     pointer=null;
   });
-  reset();resize();
+  setFloor('both');resize();
   return {
     setState(entries,labels){
-      roles=entries.map(x=>x.role);labelNodes.clear();
+      labelNodes.clear();
       labels.forEach((node,role)=>labelNodes.set(role,node));
-      entries.forEach((entry,i)=>{rooms[i].person.phase=entry.phase});requestRender();
+      entries.forEach(entry=>{
+        const room=roomsByRole.get(entry.role);
+        if(!room)return;
+        room.person.phase=entry.phase;
+        const node=labelNodes.get(entry.role);
+        if(node){node.hidden=!isVisible(room.plan.floor);node.dataset.floor=String(room.plan.floor+1)}
+      });
+      requestRender();
+    },
+    setFloor,
+    toggleRoof(){
+      roofVisible=!roofVisible;
+      roof.visible=view==='both'&&roofVisible;
+      surface.dataset.roof=String(roof.visible);
+      renderer.shadowMap.needsUpdate=true;
+      requestRender();
+      return roof.visible;
+    },
+    focus(role){
+      const room=roomsByRole.get(role);
+      if(!room)return;
+      if(!isVisible(room.plan.floor))setFloor(String(room.plan.floor+1));
+      const target=room.floor.clone();target.y+=.35;
+      const delta=target.sub(controls.target);
+      controls.target.addScaledVector(delta,.28);camera.position.addScaledVector(delta,.28);
+      controls.update();requestRender();
     },
     transfer(id,from,to){
-      const a=roles.indexOf(from),b=roles.indexOf(to);
-      if(a<0||b<0||motion.matches||paused)return false;
-      const pulse=new Mesh(sphereGeometry,m.glow.clone());pulse.scale.setScalar(.12);scene.add(pulse);
-      const startPoint=rooms[a].floor.clone();startPoint.y=1.45;
-      const endPoint=rooms[b].floor.clone();endPoint.y=1.45;
-      transfers.push({id,start:performance.now(),mesh:pulse,startPoint,endPoint});
+      const source=roomsByRole.get(from),destination=roomsByRole.get(to);
+      if(!source||!destination||motion.matches||paused)return false;
+      if(!isVisible(source.plan.floor)&&!isVisible(destination.plan.floor))return false;
+      const pulse=new Mesh(sphereGeometry,m.glow.clone());pulse.scale.setScalar(.145);scene.add(pulse);
+      const start=source.floor.clone();start.y+=.34;
+      const finish=destination.floor.clone();finish.y+=.34;
+      const corridor=vec(0,start.y,start.z);
+      const exit=vec(0,finish.y,finish.z);
+      const route=[start,corridor];
+      if(source.plan.floor!==destination.plan.floor){
+        const bottom=vec(0,.42,-4.14),top=vec(0,LEVEL_HEIGHT+.43,-10.33);
+        route.push(...(source.plan.floor===0?[bottom,top]:[top,bottom]));
+      }
+      route.push(exit,finish);
+      const path=new CatmullRomCurve3(route,false,'catmullrom',.03);
+      transfers.push({id,start:performance.now(),mesh:pulse,path});
       requestRender();return true;
     },
     reset,
@@ -468,7 +648,7 @@ export function mount(surface,{select,moveEnd}){
         if(node.geometry)geometry.add(node.geometry);
         if(node.material){mat.add(node.material);if(node.material.map)texture.add(node.material.map)}
       });
-      geometry.delete(boxGeometry);geometry.delete(tubeGeometry);geometry.delete(sphereGeometry);
+      geometry.delete(boxGeometry);geometry.delete(tubeGeometry);geometry.delete(sphereGeometry);geometry.delete(fittedJacket);geometry.delete(headShape);
       geometry.forEach(x=>x.dispose());texture.forEach(x=>x.dispose());mat.forEach(x=>x.dispose());
       sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();
     }

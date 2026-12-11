@@ -157,3 +157,22 @@ body:has(#v-corp:not([hidden]) .cc-shell),body:has(#v-se:not([hidden]) .cc-shell
   border-bottom:1px solid var(--line);padding:8px 0}
 .cc-social-timeline time {direction:ltr;unicode-bidi:isolate;font-size:12px;color:var(--mute)}
 @media(max-width:720px){.cc-shell .cc-social-grid {grid-template-columns:minmax(0,1fr)}}
+
+/* Architectural preview floor controls sit above the scene on both screen sizes. */
+.hq-floor-bar {display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.hq-floor-controls {display:flex;gap:4px;flex-wrap:wrap}
+.hq-level-caption {color:#bed4cb;font-size:13px;margin-inline-end:auto}
+.hq-floor-bar button[aria-pressed=true] {background:#175a43;border-color:#54af87;color:#e7f9f1}
+.hq-stage .hq-room-label[data-floor="2"] {border-color:#c2b58b}
+.hq-room-label:is([data-phase=queued],[data-phase=waiting])::before {background:#e7cb8f}
+.hq-surface {height:clamp(480px,57vw,730px)}
+@media(min-width:1080px){
+  .hq-floor-bar {grid-column:1/-1}
+}
+@media(max-width:610px){
+  .hq-floor-bar {gap:5px}
+  .hq-floor-bar button {padding-inline:7px;font-size:12px;min-height:44px}
+  .hq-level-caption {font-size:12px}
+  .hq-surface {height:clamp(305px,89vw,395px)}
+  .hq-stage .hq-room-label {font-size:10px}
+}
