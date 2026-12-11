@@ -94,9 +94,13 @@ def inspect(platform, account, organization, secret):
     else:
         if not account:
             raise DeliveryError("Enter the linked professional account ID")
-        row=graph(secret,"/"+safe_id(account),{"fields":"id,username,account_type"})
-        if str(row.get("id"))!=account or str(row.get("account_type","")).upper() not in (
-            "BUSINESS","MEDIA_CREATOR","CREATOR"):
+        # Facebook Page tokens bind the professional Instagram account through the Page.
+        page=graph(secret,"/me",{"fields":"id,instagram_business_account"})
+        linked=page.get("instagram_business_account") or {}
+        if str(linked.get("id"))!=account:
+            raise DeliveryError("Instagram account is not linked to the credential Page")
+        row=graph(secret,"/"+safe_id(account),{"fields":"id,username"})
+        if str(row.get("id"))!=account or not row.get("username"):
             raise DeliveryError("Professional account identity could not be verified")
         name=row.get("username")
     granted=set()
