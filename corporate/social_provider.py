@@ -109,12 +109,36 @@ def inspect(platform, account, organization, secret):
                  if r.get("status")=="granted"}
     except DeliveryError:
         pass
+    # Page tokens can be inspected using the same valid token as the
+    # authorization credential. Never infer grants from identity alone.
+    expires=None
+    try:
+        debug=graph(secret,"/debug_token",{"input_token":secret}).get("data") or {}
+        if debug.get("is_valid") is True:
+            scopes={s for s in debug.get("scopes",[]) if isinstance(s,str)}
+            for entry in debug.get("granular_scopes",[]):
+                scope=entry.get("scope")
+                targets=entry.get("target_ids") or []
+                if targets and scope in {"pages_manage_posts","pages_read_engagement","read_insights","pages_read_user_content"}:
+                    target=account if platform=="facebook" else str(page.get("id"))
+                    if target not in {str(t) for t in targets}:
+                        scopes.discard(scope)
+                if targets and platform=="instagram" and scope in {"instagram_basic","instagram_content_publish","instagram_manage_insights","instagram_manage_comments"}:
+                    if account not in {str(t) for t in targets}:
+                        scopes.discard(scope)
+            granted=scopes
+            expiry=debug.get("expires_at")
+            if type(expiry) is int and expiry>0:
+                from datetime import datetime, timezone
+                expires=datetime.fromtimestamp(expiry,timezone.utc).isoformat()
+    except (DeliveryError,ValueError,OverflowError,TypeError):
+        pass
     publish_scopes=({"pages_manage_posts","pages_read_engagement"} if platform=="facebook" else
                     {"instagram_basic","instagram_content_publish","pages_read_engagement"})
     metrics_scopes=({"read_insights","pages_read_engagement"} if platform=="facebook" else
                     {"instagram_basic","instagram_manage_insights"})
     return {"account":account,"organization":None,"name":str(name or "")[:120],"identity":"verified",
-            "permissions":sorted(x for x in granted if isinstance(x,str)),"expires":None,
+            "permissions":sorted(x for x in granted if isinstance(x,str)),"expires":expires,
             "publishing":"verified" if publish_scopes<=granted else "unverified",
             "analytics":"verified" if metrics_scopes<=granted else "unverified",
             "scheduling":"local queue",
