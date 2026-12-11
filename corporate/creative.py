@@ -100,6 +100,16 @@ def rows_for(template, facts):
 def render(template, facts, layout, *, sample=False):
     if template not in TEMPLATES or layout not in FORMATS:
         raise core.Issue("Approved creative layout unavailable",409)
+    # A typography-only fallback is not an approved production design.
+    # Keep existing internal evidence reproducible, but fail closed for live briefs
+    # until authorized portrait and crest assets are integrated.
+    if not sample:
+        raise core.Issue("Approved visual assets and layout validation pending",409)
+    return render_internal_sample(template, facts, layout, sample=True)
+
+def render_internal_sample(template, facts, layout, *, sample=False):
+    if template not in TEMPLATES or layout not in FORMATS:
+        raise core.Issue("Approved creative layout unavailable",409)
     width,height=FORMATS[layout]
     canvas=background(height).copy()
     draw=ImageDraw.Draw(canvas)
