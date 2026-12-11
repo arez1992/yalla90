@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from threading import Lock
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from . import core, social
 from . import creative_media
@@ -197,7 +197,7 @@ def render(template, facts, layout, *, sample=False, assets=None):
         fitted_text(draw,value,(x-w//2,y-h//2,x+(w+1)//2,y+(h+1)//2),size=size,
                     minimum=minimum,lines=lines,fill=fill,abbreviate=abbreviate)
 
-    def artwork(kind, ident, size, point):
+    def artwork(kind, ident, size, point, *, portrait=False, light_badge=False):
         if assets is None:
             image = authorized_asset(kind, ident, size)
         else:
@@ -209,6 +209,17 @@ def render(template, facts, layout, *, sample=False, assets=None):
             radius = min(size) // 5
             draw.ellipse((x-radius, y-radius, x+radius, y+radius), outline="#758189", width=2)
             draw.line((x-radius//2, y, x+radius//2, y), fill="#758189", width=2)
+        if light_badge and image is not None:
+            x,y=point
+            radius=max(size)//2+8
+            draw.ellipse((x-radius,y-radius,x+radius,y+radius),fill=WHITE)
+        if portrait and image is not None:
+            # Scale without distortion and soften the circular portrait edge.
+            scale=min(2.6, size[0]/image.width, size[1]/image.height)
+            image=image.resize((round(image.width*scale),round(image.height*scale)),Image.Resampling.LANCZOS)
+            mask=Image.new("L",(image.width*2,image.height*2))
+            ImageDraw.Draw(mask).ellipse((0,0,mask.width-1,mask.height-1),fill=255)
+            image.putalpha(ImageChops.multiply(image.getchannel("A"),mask.resize(image.size,Image.Resampling.LANCZOS)))
         place(canvas, image, point)
         return image
 
@@ -230,10 +241,27 @@ def render(template, facts, layout, *, sample=False, assets=None):
         if template in ("League Table", "Top Scorers"):
             artwork("leagues", facts["competition"], (60, 60), (207, 1540))
         elif template in ("Match Preview", "Starting XI", "Full Time"):
-            artwork("leagues", facts["competition"], (104, 104), (540, 410))
+            artwork("leagues",facts["competition"],(104,104),(540,410),
+                    light_badge=bool(facts.get("venue") or facts.get("goals")))
     if template in ("Breaking News","Transfer News"):
         y={"01_Breaking_News_Static.png":1023,"02_Breaking_News_Vertical.png":1310,
            "06_Transfer_News.png":1120}[name]
+        if assets is not None and facts.get("player_id"):
+            center={"01_Breaking_News_Static.png":(540,535),"02_Breaking_News_Vertical.png":(540,705),
+                    "06_Transfer_News.png":(540,575)}[name]
+            artwork("players",facts["player_id"],(440,440),center,portrait=True)
+            if template=="Transfer News":
+                artwork("clubs",facts.get("from_id"),(137,137),(310,1450))
+                artwork("clubs",facts.get("to_id"),(137,137),(753,1450))
+                if facts.get("transfer_date"):
+                    for x,label,value in ((230,"FROM",facts["from_name"]),(540,"TO",facts["to_name"]),
+                                          (838,"DATE",facts["transfer_date"])):
+                        panel(label,x,1687,220,38,32,minimum=24,fill=LIME)
+                        panel(value,x,1757,244,52,37,minimum=25,lines=2,abbreviate=True)
+            else:
+                crest_y=center[1]+120 if layout=="static" else center[1]-85
+                artwork("clubs",facts.get("team_id"),(88,88),(810,crest_y),light_badge=True)
+                artwork("leagues",facts.get("competition"),(82,82),(270,crest_y),light_badge=True)
         panel(facts["lines"][0],540,y,830,142,91,minimum=38,lines=2)
         if len(facts["lines"])>1:
             panel(facts["lines"][1],540,y+119,790,77,60,minimum=30,lines=2,fill=LIME)
@@ -242,11 +270,17 @@ def render(template, facts, layout, *, sample=False, assets=None):
             artwork("clubs",facts.get(side+"_id"),(186,186),(x,1203))
             panel(facts[side],x,1402,331,112,62,minimum=30,lines=2,abbreviate=True)
         panel(facts["kickoff"][:10],268,1553,200,44,36,minimum=25)
-        panel(facts["kickoff"][11:16]+" UTC",585,1553,189,44,36,minimum=24)
+        panel(facts["kickoff"][11:16]+" UTC",590,1553,182,44,35,minimum=24)
+        if facts.get("venue"):
+            panel(facts["venue"],938,1553,162,54,32,minimum=24,lines=2,abbreviate=True)
     elif template=="Full Time":
         for side,x in (("home",204),("away",845)):
-            artwork("clubs",facts.get(side+"_id"),(56,56),(x,1121))
+            size,y=((114,114),1110) if facts.get("goals") else ((56,56),1121)
+            artwork("clubs",facts.get(side+"_id"),size,(x,y))
             panel(facts[side],x,1280,275,110,57,minimum=28,lines=2,abbreviate=True)
+            for i,goal in enumerate(facts.get("goals",{}).get(side,[])[:3]):
+                panel(goal,344 if side=="home" else 819,1445+i*59,330,46,34,
+                      minimum=25,abbreviate=True)
         panel("–".join(map(str,facts["score"])),534,1208,225,152,138,minimum=71,fill=DARK)
     elif template=="Starting XI":
         side=facts.get("side","home")
@@ -255,17 +289,36 @@ def render(template, facts, layout, *, sample=False, assets=None):
         formation=facts["formations"][side]
         panel(side.upper(),289,741,174,47,37,minimum=27)
         panel(formation,552,741,142,47,37,minimum=27)
-        for x,y,player in formation_positions(facts["lineups"][side],formation):
+        if facts.get("venue"):
+            panel(facts["venue"],874,741,160,49,33,minimum=24,abbreviate=True)
+        bench=facts.get("bench",[])
+        if bench:
+            panel(f"BENCH · 9 OF {len(bench)}" if len(bench)>9 else "BENCH",150,994,238,37,26,minimum=18,fill=DARK)
+            for i, name in enumerate(bench[:9]):
+                panel(name,150,1047+i*39,210,33,25,minimum=20,abbreviate=True)
+        if facts.get("coach"):
+            panel("HEAD COACH",137,1481,194,32,26,minimum=20,fill=DARK)
+            panel(facts["coach"],132,1562,185,76,32,minimum=23,lines=2,abbreviate=True)
+            if assets is not None:
+                artwork("clubs",facts.get(side+"_id"),(104,104),(132,1673))
+        positions=formation_positions(facts["lineups"][side],formation)
+        if assets is not None and formation=="4-3-3":
+            centers=(655,385,584,780,963,448,679,904,447,674,904)
+            positions=[(center,y,player) for center,(_,y,player) in zip(centers,positions)]
+        for x,y,player in positions:
             if assets is None:
                 asset=authorized_asset("players",player.get("id"),(53,53))
                 place(canvas,asset,(x,y-27))
             else:
-                artwork("players",player.get("id"),(42,42),(x-30,y-23))
+                artwork("players",player.get("id"),(38,38),(x-30,y-15),portrait=True)
             if player.get("number") is not None:
                 panel(player["number"],x+23 if assets is not None else x,
-                      y-22 if assets is not None or not asset else y-55,
+                      (y-15 if assets is not None else y-22 if not asset else y-55),
                       52 if assets is not None else 78,37,37,minimum=26,fill=LIME)
-            panel(player["name"],x,y+27,125,52,34,minimum=25,lines=2,abbreviate=True)
+            if assets is not None:
+                panel(player["name"],x,y+23,145,49,32,minimum=23,lines=2,abbreviate=True)
+            else:
+                panel(player["name"],x,y+27,125,52,34,minimum=25,lines=2,abbreviate=True)
     elif template=="League Table":
         for i,(row,y) in enumerate(zip(facts["rows"][0],LEAGUE_ROWS)):
             values=(row["rank"],row["team"],row["p"],row["w"],row["d"],row["l"],row["gd"],row["points"])
@@ -284,9 +337,12 @@ def render(template, facts, layout, *, sample=False, assets=None):
             panel(row["team"],764 if crest else 740,y,152 if crest else 194,65,38,
                   minimum=25,lines=2,abbreviate=True)
             panel(row["goals"],977,y,78,64,51,fill=DARK if i==0 else WHITE)
+    if template in ("League Table","Top Scorers") and facts.get("competition_name"):
+        panel(facts["competition_name"],516,1540,300,47,37,minimum=27,abbreviate=True)
+        panel(str(facts["season"]),839,1540,149,47,36)
     panel("QA LAYOUT TEST · SAMPLE DATA" if sample=="fixture" else
           "INTERNAL PROOF  /  DO NOT PUBLISH" if sample else "VERIFIED DATA  /  INTERNAL REVIEW",
-          540,(520 if assets is not None else 398) if template=="Starting XI" else 1797 if layout=="vertical" else 1280,780,49,33)
+          540,(520 if assets is not None else 398) if template=="Starting XI" else (1864 if facts.get("transfer_date") or template in ("Match Preview","Full Time") and (facts.get("venue") or facts.get("goals")) else 1797) if layout=="vertical" else 1230 if assets is not None else 1280,780,49,33)
     return canvas
 
 

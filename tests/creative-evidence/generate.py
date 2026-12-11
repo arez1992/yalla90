@@ -13,7 +13,8 @@ from corporate import core, creative
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("snapshot",type=Path)
 parser.add_argument("--private-output",type=Path,help="Separate private directory for API-Football proofs")
-parser.add_argument("--provider-facts",type=Path,help="Verified historical facts for private lineup, table and scorer proofs")
+parser.add_argument("--provider-facts",type=Path,help="Verified football and editorial facts for private proofs")
+parser.add_argument("--stills-only",action="store_true",help="Skip the two MP4 encodes")
 args=parser.parse_args()
 if args.provider_facts and not args.private_output:
     parser.error("--provider-facts requires --private-output")
@@ -53,7 +54,7 @@ fixtures={
 }
 if args.provider_facts:
     observed=json.loads(args.provider_facts.read_text())
-    facts_by_category.update({name:observed[name] for name in ("Starting XI","League Table","Top Scorers")
+    facts_by_category.update({name:observed[name] for name in creative.TEMPLATES
                               if name in observed})
 folder=args.private_output or Path(__file__).parent/"locked-proofs"
 folder.mkdir(parents=True,exist_ok=True)
@@ -73,7 +74,7 @@ for (category,layout),(filename,_,_) in creative.MASTERS.items():
     with Image.open(target) as reopened:
         assert reopened.size==creative.FORMATS[layout]
         reopened.verify()
-    if category in ("Match Preview","Full Time") and facts and not args.private_output:
+    if category in ("Match Preview","Full Time") and facts and not args.stills_only:
         png=BytesIO()
         frame.save(png,"PNG")
         (folder/(stem+".mp4")).write_bytes(creative.motion(png.getvalue(),category))
