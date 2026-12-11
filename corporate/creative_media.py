@@ -12,6 +12,8 @@ from urllib.request import HTTPRedirectHandler, build_opener
 
 from PIL import Image
 
+from . import core, creative_photos
+
 LIMIT = 512 * 1024
 CDN = "https://media.api-sports.io/football"
 KINDS = {"clubs": "teams", "players": "players", "leagues": "leagues"}
@@ -62,7 +64,24 @@ class PreviewAssets:
         self.images = {}
         self.deadline = monotonic() + 12
 
+    def photo(self, player, club, fixture, size, fixture_start=None):
+        key=f"photos/{player}/{club}/{fixture or '-'}"
+        if key not in self.images:
+            result=creative_photos.staged_photo(player,club,fixture,core.clock(),fixture_start)
+            image,record=result or (None,{"status":"unavailable","kind":"fresh-photo"})
+            if self.reviewed is not None and self.reviewed.get(key)!=record:
+                image,record=None,{"status":"unavailable","kind":"fresh-photo"}
+            self.records[key]=record
+            self.images[key]=image
+        image=self.images[key]
+        if image is not None:
+            image=image.copy()
+            image.thumbnail(size,Image.Resampling.LANCZOS)
+        return image
+
     def resolve(self, kind, ident, size):
+        if kind=="players":
+            return None
         if type(ident) not in (int, str) or not re.fullmatch(r"[1-9][0-9]{0,9}", str(ident)):
             return None
         namespace = KINDS[kind]

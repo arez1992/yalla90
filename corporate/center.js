@@ -6,7 +6,7 @@
     ku:['ناوەندی کۆمپانیا','نووسینگەی بەڕێوەبەر','بەشەکان','کارگێڕی','دارایی','مۆدێل و بەکارهێنان','پەسەندکردن','ڕاپۆرتەکان','بیرگە','ناوەندی فرمان','ڕاگرتنی فریاکەوتن','نوێکردنەوە','بەردەست','پاشەکەوت','ڕۆڵ','ڕێکخستنی دابینکەران'],
     ar:['مركز الشركة','المكتب التنفيذي','الأقسام','العمليات','المالية','النماذج والاستخدام','الموافقات','التقارير','الذاكرة','مركز الأوامر','إيقاف طارئ','تحديث','متاح','حفظ','الدور','إعدادات المزودين']
   };
-  let lang='ku', pane=1, role='', query='', state=null, active='', pending=0, notice='', view='hq', socialData=null, extras=null;
+  let lang='ku', pane=1, role='', query='', state=null, active='', pending=0, notice='', view='hq', socialData=null, extras=null, photoDiscovery=null;
   const t=(value)=>window.YallaLocale?.translate(value,lang)??value;
   const plain=(tag,text,cls)=>{const element=document.createElement(tag);
     if(text!==undefined)element.textContent=text;
@@ -100,7 +100,9 @@
     });
     return f;
   };
-  const post=async(op,payload)=>{const r=await api(op,payload);notice=r.approval?
+  const post=async(op,payload)=>{const r=await api(op,payload);
+    if(op==='photo-search')photoDiscovery=r;
+    notice=r.approval?
     t('Approval created')+' · '+r.approval+(r.estimated_max_micro_usd===undefined?'':' · '+money(r.estimated_max_micro_usd)):
     (r.state||r.status||'Saved');await refresh();return r;};
   function loadExtras() {
@@ -273,13 +275,26 @@
           'Top Scorers','Daily Model Performance'
         ].map(x=>[x,x])],
         ['fixture','Public fixture ID (match-based briefs only)','text',''],
+        ['player_id','Verified player ID (Full Time photo)','text',''],
         ['competition','Competition ID (table or scorers)','text',''],['season','Season (table or scorers)','number','']
       ],p=>post('creative-plan',p)),
       disclosure('Editorial source review',form('Request editorial source approval',[
         ['template','Creative template','select','Breaking News',[['Breaking News','Breaking News'],['Transfer News','Transfer News']]],
         ['source_url','Direct public editorial URL','url',''],['headline','Headline','text',''],
-        ['detail','Verified factual detail','text','']
-      ],p=>post('creative-editorial',p)))),
+        ['detail','Verified factual detail','text',''],['player_id','Verified player ID','text',''],
+        ['photo_club_id','Verified current club ID','text','']
+      ],p=>post('creative-editorial',p))),
+      disclosure('Private photo search',form('Search for player photographs',[
+        ['plan','Creative plan ID','text',''],['player_id','Verified player ID','text',''],
+        ['approval','Photo search approval ID (leave blank to request)','text','']
+      ],p=>post('photo-search',p)),
+      ...(photoDiscovery?.sources||[]).map(url=>{
+        const link=plain('a',url);
+        link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+        const line=$('p');line.append(link);return line;
+      }),form('Recheck staged photographs',[
+        ['plan','Creative plan ID','text','']
+      ],p=>post('creative-photo-recheck',p)))),
       box('Task queue',taskForm(),...taskUI(queue)),box('Audit and incidents',...state.audit.map(a=>detail(a.created+' · '+a.action,a)))];
     if(pane===4)return [grid(box('Verified payments',pre(metrics.payments)),box('Subscriptions',pre(metrics.customers)),
       box('Costs and limits',pre({ai_month:money(state.budget.month_used),ai_today:money(state.budget.daily_used),railway:metrics.railway_billing}))),

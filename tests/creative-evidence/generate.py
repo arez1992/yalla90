@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 import archive_policy
-from corporate import core, creative
+from corporate import core, creative, creative_photos
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("snapshot",type=Path)
@@ -59,6 +59,7 @@ if args.provider_facts:
 folder=args.private_output or Path(__file__).parent/"locked-proofs"
 folder.mkdir(parents=True,exist_ok=True)
 rights={}
+held={}
 
 frames=[]
 for (category,layout),(filename,_,_) in creative.MASTERS.items():
@@ -69,6 +70,15 @@ for (category,layout),(filename,_,_) in creative.MASTERS.items():
     frame=creative.render(category,facts,layout,sample=True if verified else "fixture",assets=assets)
     if assets is not None:
         rights[stem]=assets.records
+    photos=[item for item in rights.get(stem,{}).values() if item.get("kind")=="fresh-photo"]
+    if args.private_output and category in creative_photos.PHOTO_TEMPLATES and (
+        not photos or any(item["status"]!="available" for item in photos)
+    ):
+        held[stem]="Fresh, rights-reviewed player photography is unavailable"
+        (folder/(stem+".jpg")).unlink(missing_ok=True)
+        (folder/(stem+".mp4")).unlink(missing_ok=True)
+        print(stem,"held for photo review",flush=True)
+        continue
     target=folder/(stem+".jpg")
     frame.save(target,"JPEG",quality=90,optimize=True)
     with Image.open(target) as reopened:
@@ -87,4 +97,5 @@ for i,frame in enumerate(frames):
 sheet.save(folder/"contact-sheet.jpg",quality=90,optimize=True)
 
 if args.private_output:
+    (folder/"held.json").write_text(json.dumps(held,indent=2,sort_keys=True)+"\n")
     (folder/"asset-review.json").write_text(json.dumps(rights,indent=2,sort_keys=True)+"\n")

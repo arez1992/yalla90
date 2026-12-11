@@ -402,9 +402,10 @@ class CorporateTests(unittest.TestCase):
                        "'feedback',?,'published',?,?)",(core.stamp(),core.stamp(),core.stamp()))
             db.execute("INSERT INTO social_metrics(platform,post,measured,status,metrics) VALUES(?,?,?,?,?)",
                        ("facebook","feedback-post",core.stamp(),"verified",core.encode({"views":17,"email":"private"})))
-        request={"template":"Full Time","fixture":"123456"}
+        request={"template":"Full Time","fixture":"123456","player_id":"42"}
         before=self.snapshot()["settings"]
         with patch.dict(os.environ,{"PUBLIC_DIR":str(public)}), \
+             patch("match_data.read",return_value=[{"team":{"id":11},"players":[{"player":{"id":42}}]}]), \
              patch.object(providers,"call") as inference, \
              patch("corporate.social.social_provider.request") as egress:
             plan=self.request("creative-plan",request)
@@ -421,19 +422,26 @@ class CorporateTests(unittest.TestCase):
             inference.assert_not_called()
             from io import BytesIO
             from PIL import Image
-            preview=self.client.get(preview_url,headers=self.auth)
-            self.assertEqual(preview.status_code,200)
-            self.assertIn("no-store",preview.headers["Cache-Control"])
-            self.assertEqual(Image.open(BytesIO(preview.content)).size,(1080,1920))
-            self.assertEqual(self.client.get(preview_url+"?layout=static",headers=self.auth).status_code,409)
-            vertical=self.client.get(preview_url+"?layout=vertical",headers=self.auth)
-            self.assertEqual(Image.open(BytesIO(vertical.content)).size,(1080,1920))
-            with patch("corporate.creative._render_plan",return_value=Image.new("RGB",(1080,1920))):
-                self.assertEqual(self.client.get(preview_url,headers=self.auth).status_code,409)
-            with patch("corporate.creative.motion",return_value=b"isolated-mp4") as motion:
-                video=self.client.get(preview_url+"?layout=motion",headers=self.auth)
-                self.assertEqual((video.status_code,video.headers["content-type"]),(200,"video/mp4"))
-                self.assertEqual(Image.open(BytesIO(motion.call_args.args[0])).size,(1080,1920))
+            self.assertEqual(self.client.get(preview_url,headers=self.auth).status_code,409)
+            staged=(Image.new("RGBA",(1300,800)),{"kind":"fresh-photo","status":"available","sha256":"fixture"})
+            with patch("corporate.creative_photos.staged_photo",return_value=staged):
+                self.request("creative-photo-recheck",{"plan":plan["plan"]})
+                for role in ("QA","CEO"):
+                    self.request("execute",{"id":plan["tasks"][role]})
+                preview=self.client.get(preview_url,headers=self.auth)
+                self.assertEqual(preview.status_code,200)
+                self.assertIn("no-store",preview.headers["Cache-Control"])
+                self.assertEqual(Image.open(BytesIO(preview.content)).size,(1080,1920))
+                self.assertEqual(self.client.get(preview_url+"?layout=static",headers=self.auth).status_code,409)
+                vertical=self.client.get(preview_url+"?layout=vertical",headers=self.auth)
+                self.assertEqual(Image.open(BytesIO(vertical.content)).size,(1080,1920))
+                with patch("corporate.creative._render_plan",return_value=Image.new("RGB",(1080,1920))):
+                    self.assertEqual(self.client.get(preview_url,headers=self.auth).status_code,409)
+                with patch("corporate.creative.motion",return_value=b"isolated-mp4") as motion:
+                    video=self.client.get(preview_url+"?layout=motion",headers=self.auth)
+                    self.assertEqual((video.status_code,video.headers["content-type"]),(200,"video/mp4"))
+                    self.assertEqual(Image.open(BytesIO(motion.call_args.args[0])).size,(1080,1920))
+            self.assertEqual(self.client.get(preview_url,headers=self.auth).status_code,409)
             egress.assert_not_called()
         state=self.snapshot()
         tasks={row["role"]:row["result"] for row in state["tasks"]}
@@ -450,7 +458,8 @@ class CorporateTests(unittest.TestCase):
             self.assertNotIn(forbidden,str(tasks))
         self.assertEqual(len([m for m in state["memory"] if "deferred roadmap" in m["title"]]),1)
         self.assertEqual(len([a for a in state["audit"] if a["action"]=="creative-handoff"]),
-                         sum(len(deps) for deps,_ in data.CREATIVE_ROUTES.values()))
+                         sum(len(deps) for deps,_ in data.CREATIVE_ROUTES.values())
+                         +len(data.CREATIVE_ROUTES["QA"][0])+len(data.CREATIVE_ROUTES["CEO"][0]))
         self.assertEqual(self.client.post(self.path+"/creative-plan",json=request).status_code,401)
 
     def test_editorial_creative_plan_requires_exact_owner_approval(self):
@@ -575,17 +584,17 @@ class CorporateTests(unittest.TestCase):
                 patch.object(creative_media.shutil,"disk_usage") as disk:
             disk.return_value.free=1024**3
             assets=creative_media.PreviewAssets(fetch=True)
-            image=assets.resolve("players",42,(40,40))
+            image=assets.resolve("clubs",42,(40,40))
             self.assertEqual((image.size,image.mode),((40,20),"RGBA"))
-            self.assertIsNone(assets.resolve("players","../42",(40,40)))
-            self.assertEqual(assets.records["players/42"]["rights"],"unverified")
-            self.assertEqual(fetch.call_args.args[0],"https://media.api-sports.io/football/players/42.png")
-            self.assertIsNotNone(creative_media.PreviewAssets(fetch=True).resolve("players",42,(40,40)))
+            self.assertIsNone(assets.resolve("clubs","../42",(40,40)))
+            self.assertEqual(assets.records["teams/42"]["rights"],"unverified")
+            self.assertEqual(fetch.call_args.args[0],"https://media.api-sports.io/football/teams/42.png")
+            self.assertIsNotNone(creative_media.PreviewAssets(fetch=True).resolve("clubs",42,(40,40)))
             reader=creative_media.PreviewAssets(reviewed=assets.records)
-            self.assertIsNotNone(reader.resolve("players",42,(40,40)))
-            self.assertIsNone(creative_media.PreviewAssets(reviewed={}).resolve("players",42,(40,40)))
-            (self.root/"art"/"players-42.png").write_bytes(b"not a PNG")
-            self.assertIsNone(creative_media.PreviewAssets(reviewed=assets.records).resolve("players",42,(40,40)))
+            self.assertIsNotNone(reader.resolve("clubs",42,(40,40)))
+            self.assertIsNone(creative_media.PreviewAssets(reviewed={}).resolve("clubs",42,(40,40)))
+            (self.root/"art"/"teams-42.png").write_bytes(b"not a PNG")
+            self.assertIsNone(creative_media.PreviewAssets(reviewed=assets.records).resolve("clubs",42,(40,40)))
             fetch.assert_called_once()
             fetch.return_value=b"invalid response"
             self.assertIsNone(assets.resolve("leagues",39,(40,40)))

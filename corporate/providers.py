@@ -178,3 +178,39 @@ def generate(provider,key,model,prompt):
         return "".join(chunks),counts
     except (KeyError,IndexError,TypeError,AttributeError):
         raise ProviderError("Invalid provider output",category="malformed_output",usage=counts) from None
+
+
+def search_photos(provider, key, model, prompt):
+    """Return only provider-attributed discovery URLs and usage, never inferred photo metadata."""
+    if provider=="gemini":
+        result=call(provider,key,f"/models/{model}:generateContent",{
+            "contents":[{"parts":[{"text":prompt}]}],
+            "tools":[{"google_search":{}}],
+            "generationConfig":{"maxOutputTokens":256,"thinkingConfig":{"thinkingBudget":0}},
+        })
+        try:
+            candidate=result["candidates"][0]
+            grounding=candidate["groundingMetadata"]
+            usage=result["usageMetadata"]
+            output=usage["candidatesTokenCount"]
+            thinking=usage.get("thoughtsTokenCount",0)
+            counts={"input":usage["promptTokenCount"],"output":output+thinking,
+                    "cached":usage.get("cachedContentTokenCount",0),"thinking":thinking}
+            return [item["web"]["uri"] for item in grounding["groundingChunks"] if "web" in item],counts
+        except (IndexError, KeyError, TypeError):
+            raise ProviderError("Gemini search response could not be verified",category="malformed_output") from None
+    result=call(provider,key,"/responses",{
+        "model":model,"input":prompt,"tools":[{"type":"web_search","search_context_size":"low"}],
+        "tool_choice":"required","max_tool_calls":1,"max_output_tokens":256,"store":False,
+    })
+    _,counts=openai_result(result,reasoning=False)
+    try:
+        outputs=result["output"]
+        searches=[item for item in outputs if item["type"]=="web_search_call"]
+        if len(searches)!=1 or searches[0].get("status")!="completed":
+            raise ValueError
+        return [item["url"] for row in outputs if row["type"]=="message"
+                for part in row["content"] for item in part.get("annotations",[])
+                if item.get("type")=="url_citation"],counts
+    except (KeyError, TypeError, ValueError):
+        raise ProviderError("OpenAI search response could not be verified",category="malformed_output",usage=counts) from None

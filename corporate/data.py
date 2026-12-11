@@ -326,8 +326,16 @@ def editorial_evidence(payload):
     if (parsed.scheme!="https" or not parsed.hostname or parsed.username or parsed.password
             or parsed.query or parsed.fragment or not parsed.path or parsed.path=="/"):
         raise core.Issue("Provide a direct HTTPS editorial source link without private parameters")
-    return {"template":payload["template"],"source_url":url,
-            "lines":[core.short(payload.get("headline"),72),core.short(payload.get("detail"),100)]}
+    evidence={"template":payload["template"],"source_url":url,
+              "lines":[core.short(payload.get("headline"),72),core.short(payload.get("detail"),100)]}
+    if payload.get("player_id") or payload.get("photo_club_id"):
+        from .creative_photos import identity
+        player=identity(payload.get("player_id"))
+        club=identity(payload.get("photo_club_id"))
+        if not player or not club:
+            raise core.Issue("Provide both verified player and current club IDs")
+        evidence.update(player_id=player,photo_club_id=club)
+    return evidence
 
 
 def create_creative_plan(db, payload, actor, root, *, approved_editorial=None):
@@ -352,7 +360,9 @@ def create_creative_plan(db, payload, actor, root, *, approved_editorial=None):
         raise core.Issue("Editorial approval belongs to another creative template",409)
     key_parts=[template,fixture if fixture_based else now.date().isoformat(),competition,season]
     if approved_editorial:
-        key_parts.append(approved_editorial["source_url"])
+        key_parts.append(approved_editorial if "player_id" in approved_editorial else approved_editorial["source_url"])
+    if template=="Full Time" and payload.get("player_id"):
+        key_parts.append(payload["player_id"])
     key=core.digest(key_parts)
     prior=db.execute("SELECT subject FROM audit WHERE action='creative-plan' AND json_extract(subject,'$.id')=?",
                      (key,)).fetchone()
@@ -368,8 +378,25 @@ def create_creative_plan(db, payload, actor, root, *, approved_editorial=None):
             actor,now)
         core.audit(db,actor,"creative-roadmap-recorded",roadmap,now)
     evidence=({"status":"verified","source":"owner-verified editorial evidence",
-               "source_url":approved_editorial["source_url"],"data":{"lines":approved_editorial["lines"]}}
+               "source_url":approved_editorial["source_url"],"data":{
+                   "lines":approved_editorial["lines"],
+                   **({k:approved_editorial["photo_club_id"] for k in ("team_id","to_id")}
+                      | {"player_id":approved_editorial["player_id"]} if "player_id" in approved_editorial else {})}}
               if approved_editorial else creative_source(root,template,fixture,now,competition,season))
+    if template=="Full Time" and evidence["status"]=="verified" and payload.get("player_id"):
+        from .creative_photos import identity
+        import match_data
+        selected=identity(payload["player_id"])
+        if not selected:
+            raise core.Issue("Invalid player ID")
+        facts=evidence["data"]
+        rows=match_data.read("fixtures/players",{"fixture":fixture}) or []
+        matches=[str(row["team"]["id"]) for row in rows
+                 if str(row.get("team",{}).get("id")) in (facts["home_id"],facts["away_id"])
+                 for item in row.get("players",[]) if identity(item.get("player",{}).get("id"))==selected]
+        if len(matches)!=1:
+            raise core.Issue("The player is not uniquely verified in the fixture player cache",409)
+        facts.update(player_id=selected,photo_club_id=matches[0])
     tasks={}
     for role,(parents,objective) in CREATIVE_ROUTES.items():
         tasks[role]=core.create_task(db,{"role":role,"title":template+" · "+role,
@@ -425,9 +452,13 @@ def creative_context(db, task, actor, now, report):
         assets=creative.preview_assets(fetch=True)
         brief["validated_previews"]=creative.validate_plan(plan,assets)
         brief["asset_review"]=assets.records
+        if not brief["validated_previews"]:
+            brief["reasons"].append("Fresh, rights-reviewed player photography is unavailable")
     if role=="CEO":
         qa_review=(core.decode(db.execute("SELECT result FROM tasks WHERE id=?",
             (plan["tasks"]["QA"],)).fetchone()[0]) or {}).get("creative",{})
+        if qa_review.get("reasons") and not qa_review.get("validated_previews"):
+            brief["reasons"]=list(dict.fromkeys(brief["reasons"]+qa_review["reasons"]))
         brief["owner_approval"]=core.request_approval(db,task["id"],"proposal",{
             "category":"maintenance","action":"Review internal creative plan","plan":ident,
             "permission":"Internal proof review only. Public release is blocked.","holds":brief["reasons"],
@@ -435,6 +466,26 @@ def creative_context(db, task, actor, now, report):
             "asset_review":qa_review.get("asset_review",{}),
         },actor,now)
     report["creative"]=brief
+
+
+def recheck_creative_photos(db, ident, actor):
+    from . import core
+    from .creative_photos import PHOTO_TEMPLATES
+
+    row=db.execute("SELECT subject FROM audit WHERE action='creative-plan' AND json_extract(subject,'$.id')=?",
+                   (ident,)).fetchone()
+    plan=core.decode(row["subject"]) if row else None
+    if not plan or plan["template"] not in PHOTO_TEMPLATES or plan["source"]["status"]!="verified":
+        raise core.Issue("A verified creative photo plan is required",409)
+    qa,ceo=(plan["tasks"][role] for role in ("QA","CEO"))
+    statuses=dict(db.execute("SELECT id,state FROM tasks WHERE id IN (?,?)",(qa,ceo)).fetchall())
+    if statuses.get(qa)!="completed" or statuses.get(ceo) not in ("completed","pending","waiting for data"):
+        raise core.Issue("The previous QA review must finish before recheck",409)
+    when=core.stamp()
+    db.execute("UPDATE approvals SET status='superseded' WHERE task=? AND status IN ('pending','approved')",(ceo,))
+    db.execute("UPDATE tasks SET state='pending',updated=?,result=NULL WHERE id IN (?,?)",(when,qa,ceo))
+    core.audit(db,actor,"creative-photo-recheck",ident)
+    return {"state":"pending","qa":qa,"ceo":ceo}
 
 
 def cached_marketing_metrics(db, now):

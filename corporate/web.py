@@ -183,6 +183,8 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                 return social.reconcile(backend,p,actor)
             with backend.open() as db, core.atomic(db):
                 return social.transition(db,action,p,actor,health_root(),docs)
+        if operation=="photo-search":
+            return router.discover_photos(store(),p,actor)
         if operation=="execute":
             return router.execute(store(),core.short(p.get("id"),64),metrics(),actor,approval=p.get("approval"))
         if operation=="test-provider":
@@ -291,6 +293,8 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                 return {"approval":core.request_approval(db,None,"creative-editorial",params,actor)}
             if operation=="creative-plan":
                 return data.create_creative_plan(db,p,actor,health_root())
+            if operation=="creative-photo-recheck":
+                return data.recheck_creative_photos(db,core.short(p.get("plan"),64),actor)
             if operation=="task":
                 return {"id":core.create_task(db,p,actor)}
             if operation=="command":
@@ -366,7 +370,9 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                 ident=core.short(p.get("id"),64)
                 reference=core.short(p.get("reference"),240)
                 cents=core.integer(p.get("cost"))
-                row=db.execute("SELECT task FROM usage WHERE id=? AND status='uncertain'",(ident,)).fetchone()
+                row=db.execute("SELECT task FROM usage WHERE id=? AND (status='uncertain' OR "
+                               "(status='completed' AND actual IS NULL AND model LIKE 'photo-search:openai:%'))",
+                               (ident,)).fetchone()
                 if not row:
                     raise core.Issue("Usage already settled or not found",409)
                 db.execute("UPDATE usage SET actual=?,status='reconciled',reason=? WHERE id=?",

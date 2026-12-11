@@ -12,7 +12,7 @@ from threading import Lock
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from . import core, social
-from . import creative_media
+from . import creative_media, creative_photos
 
 LOGO = Path(__file__).parent / "creative_assets" / "yalla90-logo.png"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-BoldOblique.ttf"
@@ -197,8 +197,10 @@ def render(template, facts, layout, *, sample=False, assets=None):
         fitted_text(draw,value,(x-w//2,y-h//2,x+(w+1)//2,y+(h+1)//2),size=size,
                     minimum=minimum,lines=lines,fill=fill,abbreviate=abbreviate)
 
-    def artwork(kind, ident, size, point, *, portrait=False, light_badge=False):
-        if assets is None:
+    def artwork(kind, ident, size, point, *, portrait=False, light_badge=False, club=None, fixture=None, fixture_start=None):
+        if kind=="players":
+            image=assets.photo(ident,club,fixture,size,fixture_start) if assets is not None else None
+        elif assets is None:
             image = authorized_asset(kind, ident, size)
         else:
             # Provider assets are private, with owner-vetted artwork as a fallback.
@@ -246,10 +248,11 @@ def render(template, facts, layout, *, sample=False, assets=None):
     if template in ("Breaking News","Transfer News"):
         y={"01_Breaking_News_Static.png":1023,"02_Breaking_News_Vertical.png":1310,
            "06_Transfer_News.png":1120}[name]
-        if assets is not None and facts.get("player_id"):
+        if assets is not None:
             center={"01_Breaking_News_Static.png":(540,535),"02_Breaking_News_Vertical.png":(540,705),
                     "06_Transfer_News.png":(540,575)}[name]
-            artwork("players",facts["player_id"],(440,440),center,portrait=True)
+            artwork("players",facts.get("player_id"),(440,440),center,portrait=True,
+                    club=facts.get("to_id") if template=="Transfer News" else facts.get("team_id"))
             if template=="Transfer News":
                 artwork("clubs",facts.get("from_id"),(137,137),(310,1450))
                 artwork("clubs",facts.get("to_id"),(137,137),(753,1450))
@@ -274,6 +277,9 @@ def render(template, facts, layout, *, sample=False, assets=None):
         if facts.get("venue"):
             panel(facts["venue"],938,1553,162,54,32,minimum=24,lines=2,abbreviate=True)
     elif template=="Full Time":
+        if assets is not None:
+            artwork("players",facts.get("player_id"),(290,290),(540,650),portrait=True,
+                    club=facts.get("photo_club_id"),fixture=facts.get("fixture") or "missing",fixture_start=facts.get("kickoff"))
         for side,x in (("home",204),("away",845)):
             size,y=((114,114),1110) if facts.get("goals") else ((56,56),1121)
             artwork("clubs",facts.get(side+"_id"),size,(x,y))
@@ -307,10 +313,9 @@ def render(template, facts, layout, *, sample=False, assets=None):
             positions=[(center,y,player) for center,(_,y,player) in zip(centers,positions)]
         for x,y,player in positions:
             if assets is None:
-                asset=authorized_asset("players",player.get("id"),(53,53))
-                place(canvas,asset,(x,y-27))
+                asset=None
             else:
-                artwork("players",player.get("id"),(38,38),(x-30,y-15),portrait=True)
+                artwork("players",player.get("id"),(38,38),(x-30,y-15),portrait=True,club=facts.get(side+"_id"))
             if player.get("number") is not None:
                 panel(player["number"],x+23 if assets is not None else x,
                       (y-15 if assets is not None else y-22 if not asset else y-55),
@@ -328,7 +333,7 @@ def render(template, facts, layout, *, sample=False, assets=None):
                       fill=DARK if j==7 or j==0 and i<4 else WHITE,abbreviate=j==1)
     else:
         for i,(row,y) in enumerate(zip(facts["rows"],SCORER_ROWS)):
-            artwork("players",row.get("player_id"),(71,71),(205,y))
+            artwork("players",row.get("player_id"),(71,71),(205,y),club=row.get("team_id"))
             panel(i+1,107,y,68,66,47,fill=DARK if i==0 else WHITE)
             panel(row["name"],432,y,330,76,48,minimum=29,lines=2,abbreviate=True)
             crest=artwork("clubs",row.get("team_id"),(48,48),(683,y))
@@ -369,8 +374,14 @@ def _render_plan(plan, layout, side, assets=None):
 
 
 def validate_plan(plan, assets=None):
-    return {f"{layout}:{side}":sha256(_render_plan(plan,layout,side,assets).tobytes()).hexdigest()
-            for layout,side in preview_variants(plan["template"])}
+    previews={f"{layout}:{side}":sha256(_render_plan(plan,layout,side,assets).tobytes()).hexdigest()
+              for layout,side in preview_variants(plan["template"])}
+    if plan["template"] in creative_photos.PHOTO_TEMPLATES and (
+        assets is None or not any(item.get("kind")=="fresh-photo" for item in assets.records.values())
+        or any(item["status"]!="available" for item in assets.records.values() if item.get("kind")=="fresh-photo")
+    ):
+        return {}
+    return previews
 
 
 def private_preview(db, plan_id, layout, side="home"):
@@ -388,8 +399,15 @@ def private_preview(db, plan_id, layout, side="home"):
         raise core.Issue("Approved master unavailable for this template and format",409)
     review=(core.decode(qa["result"]) or {}).get("creative",{})
     assets=preview_assets(reviewed=review["asset_review"]) if "asset_review" in review else None
-    image=_render_plan(plan,layout,side,assets)
     reviewed=review.get("validated_previews",{})
+    if plan["template"] in creative_photos.PHOTO_TEMPLATES and (
+        not reviewed or not any(item.get("kind")=="fresh-photo" for item in review.get("asset_review",{}).values())
+    ):
+        raise core.Issue("Artwork held for QA review of current player photographs",409)
+    image=_render_plan(plan,layout,side,assets)
+    if assets and any(item["status"]!="available" for item in assets.records.values()
+                      if item.get("kind")=="fresh-photo"):
+        raise core.Issue("Artwork held because a reviewed photograph is no longer eligible",409)
     if reviewed.get(f"{layout}:{side}")!=sha256(image.tobytes()).hexdigest():
         raise core.Issue("Current artwork does not match the validated QA proof",409)
     output=BytesIO()
