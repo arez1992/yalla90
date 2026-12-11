@@ -594,6 +594,17 @@ def dispatch(store,ident,actor,root,docs,origin,*,backend=social_provider):
             raise core.Issue("Publication is not yet due",409)
         if row["attempts"]>=3:
             raise core.Issue("Dispatch attempt limit reached",409)
+        if row["platform"]=="buffer":
+            # Reserve a daily slot before dispatch, including ambiguous attempts.
+            # Baghdad is UTC+3; count distinct attempted posts by scheduled day.
+            from datetime import timezone
+            baghdad=timezone(timedelta(hours=3))
+            day=core.instant(row["due"]).astimezone(baghdad).date()
+            used=sum(1 for item in db.execute(
+                "SELECT due FROM social_posts WHERE platform='buffer' AND attempts>0 AND id<>?",
+                (ident,)) if core.instant(item["due"]).astimezone(baghdad).date()==day)
+            if used>=6:
+                raise core.Issue("TikTok daily publication limit reached (6)",409)
         secret=providers.decrypt(configured["credential"])
         cap_egress(db,backend,row["platform"],actor)
         db.execute("UPDATE social_posts SET state='publishing',attempts=attempts+1,updated=? WHERE id=?",
