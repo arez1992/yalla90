@@ -1,5 +1,5 @@
 import {
-  AmbientLight, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight,
+  AmbientLight, BoxGeometry, Float32BufferAttribute, CanvasTexture, Color, CylinderGeometry, DirectionalLight,
   Fog, Group, HemisphereLight, LatheGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   OrthographicCamera, PCFShadowMap, PlaneGeometry, Raycaster, Scene, SphereGeometry, SRGBColorSpace, TorusGeometry,
   TubeGeometry, CatmullRomCurve3, Vector2, Vector3, WebGLRenderer, RepeatWrapping, ACESFilmicToneMapping
@@ -369,18 +369,28 @@ function brain(scene,m){
   for(const x of [-3.35,3.35])for(const z of [-2.7,2.7])plant(g,m,x,z,1.35);
 }
 
-function batchStatic(scene, preserve,shadowMaterial){
+function batchStatic(scene,preserve,shadowMaterial,palette,vertexMaterial){
   const sources=new Map();
   scene.updateWorldMatrix(true,true);
   const inverse=new Matrix4().copy(scene.matrixWorld).invert();
   scene.traverse(node=>{
     if(!node.isMesh||(node.material.transparent&&node.material!==shadowMaterial)||preserve.has(node))return;
-    const list=sources.get(node.material)||[];
-    list.push(node);sources.set(node.material,list);
+    const material=palette.has(node.material)?vertexMaterial:node.material;
+    const list=sources.get(material)||[];
+    list.push(node);sources.set(material,list);
   });
   for(const [material,nodes] of sources){
     if(nodes.length<2)continue;
-    const geometries=nodes.map(node=>node.geometry.clone().applyMatrix4(node.matrixWorld).applyMatrix4(inverse));
+    const geometries=nodes.map(node=>{
+      const geometry=node.geometry.clone().applyMatrix4(node.matrixWorld).applyMatrix4(inverse);
+      if(material===vertexMaterial){
+        const colors=new Float32Array(geometry.attributes.position.count*3);
+        const {r,g,b}=node.material.color;
+        for(let i=0;i<colors.length;i+=3){colors[i]=r;colors[i+1]=g;colors[i+2]=b;}
+        geometry.setAttribute('color',new Float32BufferAttribute(colors,3));
+      }
+      return geometry;
+    });
     const geometry=mergeGeometries(geometries);
     geometries.forEach(item=>item.dispose());
     if(!geometry)continue;
@@ -392,17 +402,21 @@ function batchStatic(scene, preserve,shadowMaterial){
   }
 }
 
-function instancePoses(scene, animated, animatedFloor) {
+function instancePoses(scene,animated,animatedFloor,palette,instanceMaterial) {
   const groups=new Map();
   for(const node of animated){
     if(!node.isMesh)continue;
-    const key=node.geometry.id+':'+node.material.id+':'+animatedFloor.get(node);
+    const material=palette.has(node.material)?instanceMaterial:node.material;
+    const key=node.geometry.id+':'+material.id+':'+animatedFloor.get(node);
     const group=groups.get(key)||[];
     group.push(node);groups.set(key,group);
     node.visible=false;
   }
   return [...groups.values()].map(nodes=>{
-    const instances=new InstancedMesh(nodes[0].geometry,nodes[0].material,nodes.length);
+    const first=nodes[0];
+    const material=palette.has(first.material)?instanceMaterial:first.material;
+    const instances=new InstancedMesh(first.geometry,material,nodes.length);
+    if(material===instanceMaterial)nodes.forEach((node,index)=>instances.setColorAt(index,node.material.color));
     instances.frustumCulled=false;
     scene.add(instances);
     return {instances,nodes,floor:animatedFloor.get(nodes[0])};
@@ -440,8 +454,14 @@ export function mount(surface,{select,moveEnd}){
   const sun=new DirectionalLight('#ffe4b6',2.3);sun.position.set(-12,20,-9);scene.add(sun);
   const fill=new DirectionalLight('#9dc9d3',.67);fill.position.set(8,6,12);scene.add(fill);
   brain(shared,m);
-  for(const layer of [...levels,shared,roof])batchStatic(layer,animated,m.shadow);
-  const poses=instancePoses(scene,animated,animatedFloor);
+  // These opaque finishes differ only in color. Keep separate batches for textured,
+  // translucent and metallic finishes and retain an independent batch per floor.
+  const palette=new Set([m.fabric,m.couch,m.cream,m.ivory,m.woodTrim,m.foliage,m.young,
+    ...m.shirts,...m.skin,...m.hair,...m.accents]);
+  const vertexMaterial=new MeshStandardMaterial({roughness:.73,vertexColors:true});
+  const instanceMaterial=new MeshStandardMaterial({roughness:.73});
+  for(const layer of [...levels,shared,roof])batchStatic(layer,animated,m.shadow,palette,vertexMaterial);
+  const poses=instancePoses(scene,animated,animatedFloor,palette,instanceMaterial);
   if(!mobile.matches){
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=PCFShadowMap;
