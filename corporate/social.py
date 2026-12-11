@@ -83,7 +83,7 @@ def account(db, name):
     return db.execute("SELECT * FROM social_accounts WHERE platform=?",(platform_of(name),)).fetchone()
 
 
-def verified_event(root, fixture_id, now=None):
+def verified_event(root, fixture_id, now=None, *, include_ids=False):
     now=now or core.clock()
     if not seo.MATCH_ID.fullmatch(fixture_id):
         raise core.Issue("Invalid football fixture")
@@ -106,7 +106,8 @@ def verified_event(root, fixture_id, now=None):
         if type(score[0]) is not int or type(score[1]) is not int or min(score)<0:
             raise ValueError
         return {"fixture":fixture_id,"home":names[0],"away":names[1],
-                "score":score,"kickoff":row["kickoff"],"terminal_status":settlement["status"]}
+                "score":score,"kickoff":row["kickoff"],"terminal_status":settlement["status"],
+                **({"home_id":str(row["hk"]),"away_id":str(row["ak"])} if include_ids else {})}
     except (OSError,ValueError,KeyError,TypeError):
         raise core.Issue("Only uniquely verified and settled public results can be drafted",409) from None
 

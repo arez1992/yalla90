@@ -2,12 +2,14 @@
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
-from random import Random
+from hashlib import sha256
+import json
+import os
 import subprocess
 import tempfile
 from threading import Lock
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 from . import core, social
 
@@ -31,136 +33,177 @@ def font(size):
     return ImageFont.truetype(FONT, size)
 
 
-@lru_cache(maxsize=2)
-def background(height):
-    # Native artboards, original floodlights and stands. No licensed reference pixels.
-    width = 1080
-    base = Image.new("RGB", (width, height), DARK)
-    draw = ImageDraw.Draw(base)
-    for y in range(height):
-        glow = max(0, 1 - abs(y / height - .72) * 3)
-        draw.line((0, y, width, y), fill=(8 + int(12 * glow), 12 + int(10 * glow), 16 + int(20 * glow)))
-    lights = Image.new("RGB", base.size)
-    glow = ImageDraw.Draw(lights)
-    horizon = int(height * .73)
-    for i in range(6):
-        glow.ellipse((-420-i*15, horizon+i*32, 1500+i*15, horizon+330+i*32),
-                     outline=(9, 22+i*3, 60+i*6), width=13)
-    for x, y in ((100,horizon+240),(980,horizon+240),(140,210),(940,210)):
-        glow.ellipse((x-34,y-14,x+34,y+14),fill="#417be8")
-    base = Image.blend(base, lights.filter(ImageFilter.GaussianBlur(22)), .42)
-    draw = ImageDraw.Draw(base)
-    rng = Random(90)
-    for side in (-1,1):
-        anchor=540+side*345
-        for i in range(400):
-            x=anchor+rng.randint(-230,230)
-            y=horizon+rng.randint(75,265)+abs(x-540)//8
-            if y<height-20:
-                draw.point((x,y),fill=rng.choice(("#4673a0","#2f4d64","#1f333d","#7d8f8c")))
-    for poly,color in (
-        (((0,0),(190,0),(0,height//3)),"#273803"),
-        (((0,0),(85,0),(0,height//5)),LIME),
-        (((width,0),(width-120,0),(width,height//5)),"#73980b"),
-        (((0,height),(0,height-180),(220,height)),"#799e0b"),
-        (((width,height),(width,height-285),(width-225,height)),LIME),
-    ):
-        draw.polygon(poly,fill=color)
-    for offset in range(0,50,10):
-        draw.line((width-5,height-440+offset,width-210,height-115+offset), fill="#567500",width=2)
-    return base
+MASTER_DIR = LOGO.parent / "masters"
+MASTERS = {
+    ("Breaking News","static"):("01_Breaking_News_Static.png",.655,.51),
+    ("Breaking News","vertical"):("02_Breaking_News_Vertical.png",.603,.33),
+    ("Match Preview","vertical"):("03_Match_Preview.png",.515,.46),
+    ("Starting XI","vertical"):("04_Starting_XI.png",.446,.53),
+    ("Full Time","vertical"):("05_Full_Time.png",.483,.49),
+    ("Transfer News","vertical"):("06_Transfer_News.png",.501,.48),
+    ("League Table","vertical"):("07_League_Table.png",.336,.50),
+    ("Top Scorers","vertical"):("08_Top_Scorers.png",.371,.49),
+}
+
+
+@lru_cache(maxsize=8)
+def master(name):
+    with Image.open(MASTER_DIR/name) as source:
+        return source.convert("RGB")
 
 
 def text(draw, label, xy, *, size, fill=WHITE, maximum=820, anchor="mm"):
-    # Keep long club/player names in the safe area without truncating their identity.
+    label=str(label)
     face=font(size)
-    while size>18 and draw.textlength(label,font=face)>maximum:
+    while size>16 and draw.textlength(label,font=face)>maximum:
         size-=2
         face=font(size)
     if draw.textlength(label,font=face)>maximum:
         raise core.Issue("Creative text is too long for the approved layout",409)
-    draw.text(xy,label,font=face,anchor=anchor,fill=fill)
+    draw.text(xy,label,font=face,anchor=anchor,fill=fill,stroke_width=1,stroke_fill=fill)
 
 
-def rows_for(template, facts):
-    if template in ("Breaking News","Transfer News"):
-        return [(line,"") for line in facts["lines"]]
-    if template in ("Full Time","Match Preview"):
-        detail=("  –  ".join(str(n) for n in facts["score"]) if template=="Full Time"
-                else facts["kickoff"][:16].replace("T"," ")+" UTC")
-        return [(facts["home"],""),(detail,""),(facts["away"],"")]
-    if template=="Starting XI":
-        return list(zip(facts["lineups"]["home"],facts["lineups"]["away"],strict=True))
-    if template=="League Table":
-        return [(f'{row["rank"]:02d}   {row["team"]}',str(row["points"])) for row in facts["rows"][0][:8]]
-    return [(f'{i:02d}   {row["name"]} · {row["team"]}',str(row["goals"]))
-            for i,row in enumerate(facts["rows"][:8],1)]
+def authorized_asset(kind, ident, size):
+    """Read vetted, hash-pinned files only. Never fetch provider artwork."""
+    if ident is None:
+        return None
+    root=Path(os.environ.get("CORPORATE_CREATIVE_ASSETS","/app/private/creative-assets")).resolve()
+    try:
+        manifest=root/"manifest.json"
+        if manifest.stat().st_size>256*1024:
+            return None
+        entry=json.loads(manifest.read_bytes())[kind][str(ident)]
+        path=(root/entry["file"]).resolve()
+        if (not path.is_relative_to(root) or not 0<path.stat().st_size<=5*1024*1024
+                or entry.get("approved") is not True or not entry.get("rights_reference")):
+            return None
+        raw=path.read_bytes()
+        if sha256(raw).hexdigest()!=entry["sha256"]:
+            return None
+        with Image.open(BytesIO(raw)) as source:
+            if source.format not in ("PNG","JPEG","WEBP") or not 64<=min(source.size)<=max(source.size)<=4096:
+                return None
+            image=source.convert("RGBA")
+            image.thumbnail(size,Image.Resampling.LANCZOS)
+            return image
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,Image.DecompressionBombError):
+        return None
+
+
+def place(canvas, asset, point):
+    if asset:
+        canvas.paste(asset,(round(point[0]-asset.width/2),round(point[1]-asset.height/2)),asset)
+
+
+def formation_positions(players, formation):
+    try:
+        shape=tuple(map(int,formation.split("-")))
+    except (ValueError,AttributeError):
+        raise core.Issue("Official Starting XI formation unavailable",409) from None
+    if len(players)!=11 or not 3<=len(shape)<=5 or sum(shape)!=10 or any(not 1<=n<=5 for n in shape):
+        raise core.Issue("Invalid Starting XI formation",409)
+    positions=[(684,1700,players[0])]
+    i=1
+    for row,count in enumerate(shape):
+        y=1517-row*126
+        for column in range(count):
+            x=410+(column+.5)*555/count
+            positions.append((round(x),y,players[i]))
+            i+=1
+    return positions
 
 
 def render(template, facts, layout, *, sample=False):
-    if template not in TEMPLATES or layout not in FORMATS:
-        raise core.Issue("Approved creative layout unavailable",409)
-    # A typography-only fallback is not an approved production design.
-    # Keep existing internal evidence reproducible, but fail closed for live briefs
-    # until authorized portrait and crest assets are integrated.
-    if not sample:
-        raise core.Issue("Approved visual assets and layout validation pending",409)
-    return render_internal_sample(template, facts, layout, sample=True)
-
-def render_internal_sample(template, facts, layout, *, sample=False):
-    if template not in TEMPLATES or layout not in FORMATS:
-        raise core.Issue("Approved creative layout unavailable",409)
+    spec=MASTERS.get((template,layout))
+    if not spec:
+        raise core.Issue("Approved master unavailable for this template and format",409)
+    name,title_y,title_x=spec
+    canvas=master(name).copy()
     width,height=FORMATS[layout]
-    canvas=background(height).copy()
+    if canvas.size!=(width,height):
+        raise core.Issue("Approved master dimensions invalid",503)
     draw=ImageDraw.Draw(canvas)
-    center=width//2
-    with Image.open(LOGO) as image:
-        logo=image.convert("RGB")
-    logo.thumbnail((405,135),Image.Resampling.LANCZOS)
-    canvas.paste(logo, (center-logo.width//2, int(height*.09)))
-    text(draw,"FOOTBALL MEDIA", (center,int(height*.20)),size=27,fill="#bac7c4")
-    y=int(height*.35)
-    if template=="Starting XI":
-        text(draw,f'{facts["home"]}  /  {facts["away"]}',(center,int(height*.27)),size=48)
-    elif template in ("League Table","Top Scorers"):
-        subtitle=f'COMPETITION {facts["competition"]}  /  {facts["season"]}'
-        text(draw,subtitle,(center,int(height*.27)),size=38)
+    def label(value,x,y,size=46,max_width=800,fill=WHITE):
+        text(draw,value,(round(x*width),round(y*height)),size=size,maximum=max_width,fill=fill)
+    with Image.open(LOGO) as source:
+        logo=source.convert("RGBA")
+    logo.thumbnail((285,96),Image.Resampling.LANCZOS)
+    place(canvas,logo,(width*(.23 if template in ("Breaking News","Transfer News") else .5),height*.073))
+    label(template.upper(),title_x,title_y,46 if template=="Breaking News" else 56,
+          470 if template=="Breaking News" and layout=="vertical" else 720,DARK)
+    cols=(.071,.29,.507,.58,.648,.715,.786,.905)
+    if template=="League Table":
+        for x,value in zip(cols,("RANK","CLUB","P","W","D","L","GD","PTS")):
+            label(value,x,.397,23,160)
+    elif template=="Top Scorers":
+        for x,value in ((.105,"#"),(.46,"PLAYER"),(.72,"CLUB"),(.854,"GOALS")):
+            label(value,x,.435,24,135)
+    if not facts:
+        label("DATA PENDING  /  MASTER PROOF",.5,.28,38)
+        return canvas
+    if template in ("Breaking News","Transfer News"):
+        for index,line in enumerate(facts["lines"][:3]):
+            label(line,.5,title_y+.105+.058*index,56,840,LIME if index==1 else WHITE)
+    elif template=="Match Preview":
+        for side,x in (("home",.23),("away",.75)):
+            place(canvas,authorized_asset("clubs",facts.get(side+"_id"),(165,165)),(width*x,height*.625))
+            label(facts[side],x,.728,41,345)
+        label(facts["kickoff"][:10],.247,.806,28,190)
+        label(facts["kickoff"][11:16]+" UTC",.55,.806,28,150)
+    elif template=="Full Time":
+        for side,x in (("home",.21),("away",.79)):
+            place(canvas,authorized_asset("clubs",facts.get(side+"_id"),(82,82)),(width*x,height*.614))
+            label(facts[side],x,.659,36,285)
+        label(" - ".join(map(str,facts["score"])),.49,.629,74,220,DARK)
+    elif template=="Starting XI":
+        side=facts.get("side","home")
+        for key,x in (("home",.25),("away",.72)):
+            label(facts[key],x,.322,35,320)
+        formation=facts["formations"][side]
+        label(f'{facts[side]} · {formation}',.55,.38,34,670)
+        for x,y,player in formation_positions(facts["lineups"][side],formation):
+            asset=authorized_asset("players",player.get("id"),(50,50))
+            place(canvas,asset,(x,y-28))
+            text(draw,player["name"],(x,y+8),size=24,maximum=112)
+    elif template=="League Table":
+        for i,row in enumerate(facts["rows"][0][:10]):
+            y=.427+i*.032
+            values=(row["rank"],row["team"],row["p"],row["w"],row["d"],row["l"],row["gd"],row["points"])
+            place(canvas,authorized_asset("clubs",row.get("team_id"),(33,33)),(width*.132,height*y))
+            for j,(x,value) in enumerate(zip(cols,values)):
+                label(value,x,y,28,260 if j==1 else 65,DARK if j==7 or j==0 and i<4 else WHITE)
     else:
-        for x,word in ((276,"MATCHDAY"),(804,"YALLA90")):
-            text(draw,word,(x,int(height*.28)),size=55,fill="#515d5c",maximum=360)
-    draw.polygon([(111,y-38),(992,y-38),(944,y+38),(82,y+38)],fill=LIME)
-    draw.line((956,y+39,1005,y-38),fill=WHITE,width=7)
-    text(draw,template.upper(),(center,y),size=56,fill=DARK)
-    rows=rows_for(template,facts)
-    area_top=int(height*.415)
-    if template=="Starting XI":
-        step=(int(height*.78)-area_top)//len(rows)
-        for i,(left,right) in enumerate(rows):
-            yy=area_top+i*step
-            for x,label in ((120,left),(550,right)):
-                draw.rounded_rectangle((x,yy,x+410,yy+step-5),radius=8,fill="#11191c",outline="#334451")
-                text(draw,label,(x+20,yy+(step-5)//2),size=32,maximum=370,anchor="lm")
-    elif template in ("League Table","Top Scorers"):
-        step=(int(height*.78)-area_top)//8
-        for i,(label,value) in enumerate(rows):
-            yy=area_top+i*step
-            draw.rounded_rectangle((110,yy,970,yy+step-5),radius=8,fill="#101719",outline="#3a4e3d")
-            draw.rounded_rectangle((831,yy+4,964,yy+step-9),radius=7,fill=LIME)
-            text(draw,label,(132,yy+(step-5)//2),size=41,maximum=680,anchor="lm")
-            text(draw,value,(898,yy+(step-5)//2),size=38,fill=DARK,maximum=118)
-    else:
-        step=int(height*.108)
-        for i,(label,_) in enumerate(rows):
-            yy=area_top+i*step
-            draw.rounded_rectangle((94,yy,986,yy+step-16),radius=15,fill="#0a1011",outline="#3d5223",width=2)
-            text(draw,label.upper(),(center,yy+(step-16)//2),size=88 if i==1 else 73,
-                 fill=LIME if i==1 else WHITE)
-    tag="SAMPLE DATA  /  INTERNAL REVIEW" if sample else "INTERNAL REVIEW  /  DO NOT PUBLISH"
-    text(draw,tag,(center,int(height*.845)),size=25,fill=LIME)
+        for i,row in enumerate(facts["rows"][:5]):
+            y=.482+i*.062
+            place(canvas,authorized_asset("players",row.get("player_id"),(70,70)),(width*.21,height*y))
+            label(i+1,.105,y,36,66)
+            label(row["name"],.46,y-.008,30,330)
+            label(row["team"],.46,y+.014,24,330)
+            place(canvas,authorized_asset("clubs",row.get("team_id"),(54,54)),(width*.72,height*y))
+            label(row["goals"],.854,y,37,95)
+    label("VERIFIED DATA  /  INTERNAL REVIEW" if not sample else "INTERNAL PROOF  /  DO NOT PUBLISH",
+          .5,.925 if layout=="vertical" else .933,23,670)
     return canvas
 
 
-def private_preview(db, plan_id, layout):
+def preview_variants(template):
+    return [(layout,side) for category,layout in MASTERS if category==template
+            for side in (("home","away") if template=="Starting XI" else ("home",))]
+
+
+def _render_plan(plan, layout, side):
+    facts=plan["source"]["data"]
+    if plan["template"]=="Starting XI":
+        facts={**facts,"side":side}
+    return render(plan["template"],facts,layout)
+
+
+def validate_plan(plan):
+    return {f"{layout}:{side}":sha256(_render_plan(plan,layout,side).tobytes()).hexdigest()
+            for layout,side in preview_variants(plan["template"])}
+
+
+def private_preview(db, plan_id, layout, side="home"):
     record=db.execute("SELECT subject FROM audit WHERE action='creative-plan' AND json_extract(subject,'$.id')=?",
                       (plan_id,)).fetchone()
     if not record:
@@ -168,16 +211,21 @@ def private_preview(db, plan_id, layout):
     plan=core.decode(record["subject"])
     if plan["template"] not in TEMPLATES:
         raise core.Issue("Daily Model Performance visual reference is pending",409)
-    qa=db.execute("SELECT state FROM tasks WHERE id=?",(plan["tasks"]["QA"],)).fetchone()
+    qa=db.execute("SELECT state,result FROM tasks WHERE id=?",(plan["tasks"]["QA"],)).fetchone()
     if not qa or qa["state"]!="completed" or plan["source"]["status"]!="verified":
         raise core.Issue("Verified data and a completed QA handoff are required for an internal preview",409)
-    image=render(plan["template"],plan["source"]["data"],layout)
+    if (layout,side) not in preview_variants(plan["template"]):
+        raise core.Issue("Approved master unavailable for this template and format",409)
+    image=_render_plan(plan,layout,side)
+    reviewed=(core.decode(qa["result"]) or {}).get("creative",{}).get("validated_previews",{})
+    if reviewed.get(f"{layout}:{side}")!=sha256(image.tobytes()).hexdigest():
+        raise core.Issue("Current artwork does not match the validated QA proof",409)
     output=BytesIO()
     image.save(output,"PNG")
-    return output.getvalue()
+    return output.getvalue(),plan["template"]
 
 
-def motion(png):
+def motion(png, template):
     if not MOTION_LOCK.acquire(blocking=False):
         raise core.Issue("A creative motion preview is already rendering",429)
     try:
@@ -185,11 +233,16 @@ def motion(png):
             output=Path(folder)/"preview.mp4"
             frame=Path(folder)/"frame.png"
             frame.write_bytes(png)
-            accent=(f"drawtext=fontfile={FONT}:text='////':fontcolor=0xcaff19:fontsize=28:"
-                    "x=136+62*t:y=1540:alpha='0.35+0.55*sin(PI*t/10)'")
+            base=MASTER_DIR/MASTERS[(template,"vertical")][0]
+            # The approved background remains fixed as the composited content
+            # fades in and out. No stretching, crop zoom or added graphics.
+            layers=("[1:v]format=rgba,fade=t=in:st=0:d=0.65:alpha=1,"
+                    "fade=t=out:st=9.2:d=0.8:alpha=1[copy];[0:v][copy]overlay,setsar=1")
             try:
-                subprocess.run(["ffmpeg","-v","error","-loop","1","-framerate","30","-i",str(frame),"-vf",accent+",setsar=1","-t","10","-r","30","-an",
-                                "-c:v","libx264","-threads","2","-preset","fast","-crf","24",
+                subprocess.run(["ffmpeg","-v","error","-filter_complex_threads","1",
+                                "-loop","1","-framerate","30","-i",str(base),
+                                "-loop","1","-framerate","30","-i",str(frame),"-filter_complex",layers,
+                                "-t","10","-r","30","-an","-c:v","libx264","-threads","2","-preset","fast","-crf","24",
                                 "-pix_fmt","yuv420p","-movflags","+faststart",str(output)],
                                capture_output=True,timeout=40,check=True)
             except (OSError,subprocess.SubprocessError):

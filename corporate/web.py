@@ -103,15 +103,15 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
             raise HTTPException(503,"Corporate store temporarily unavailable") from None
 
     @routes.get("/api/admin/corporate/creative-preview/{plan_id}")
-    def creative_preview(plan_id:str, layout:str="static", authorization:str=Header(None)):
+    def creative_preview(plan_id:str, layout:str="vertical", side:str="home", authorization:str=Header(None)):
         owner(authorization)
-        if layout not in ("static","vertical","motion"):
+        if layout not in ("static","vertical","motion") or side not in ("home","away"):
             raise HTTPException(400,"Unknown creative preview layout")
         try:
             with store().open() as db:
-                png=creative.private_preview(db,core.short(plan_id,64),
-                                             "vertical" if layout=="motion" else layout)
-            body=creative.motion(png) if layout=="motion" else png
+                png,template=creative.private_preview(db,core.short(plan_id,64),
+                                             "vertical" if layout=="motion" else layout,side)
+            body=creative.motion(png,template) if layout=="motion" else png
         except core.Issue as error:
             raise HTTPException(error.status,str(error)) from None
         except (sqlite3.Error,OSError):

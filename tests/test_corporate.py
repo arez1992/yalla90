@@ -424,9 +424,12 @@ class CorporateTests(unittest.TestCase):
             preview=self.client.get(preview_url,headers=self.auth)
             self.assertEqual(preview.status_code,200)
             self.assertIn("no-store",preview.headers["Cache-Control"])
-            self.assertEqual(Image.open(BytesIO(preview.content)).size,(1080,1350))
+            self.assertEqual(Image.open(BytesIO(preview.content)).size,(1080,1920))
+            self.assertEqual(self.client.get(preview_url+"?layout=static",headers=self.auth).status_code,409)
             vertical=self.client.get(preview_url+"?layout=vertical",headers=self.auth)
             self.assertEqual(Image.open(BytesIO(vertical.content)).size,(1080,1920))
+            with patch("corporate.creative._render_plan",return_value=Image.new("RGB",(1080,1920))):
+                self.assertEqual(self.client.get(preview_url,headers=self.auth).status_code,409)
             with patch("corporate.creative.motion",return_value=b"isolated-mp4") as motion:
                 video=self.client.get(preview_url+"?layout=motion",headers=self.auth)
                 self.assertEqual((video.status_code,video.headers["content-type"]),(200,"video/mp4"))
@@ -477,30 +480,63 @@ class CorporateTests(unittest.TestCase):
         (public/"data.json").write_text(json.dumps({"teams":{"11":["Test Home"],"22":["Test Away"]},
             "matches":[{"id":"123456","hk":"11","ak":"22","kickoff":core.stamp(now+timedelta(hours=1)),
                         "tip":"private pick","odds":"excluded"}]}))
-        rows=[{"team":{"id":team},"startXI":[{"player":{"id":team*100+i,"name":f"Test player {i}",
-            "photo":"unauthorized image"}} for i in range(1,12)]} for team in (11,22)]
+        rows=[]
+        for team,shape in ((11,(4,3,3)),(22,(4,4,2))):
+            entries=[{"player":{"id":team*100+line*10+col,"name":f"Test player {line}-{col}",
+                        "grid":f"{line}:{col}","photo":"unauthorized image"}}
+                     for line,count in enumerate((1,*shape),1) for col in range(1,count+1)]
+            rows.append({"team":{"id":team},"formation":"-".join(map(str,shape)),"startXI":entries[::-1]})
         with patch.dict(os.environ,{"PUBLIC_DIR":str(public)}):
             preview=data.creative_source(self.root,"Match Preview","123456",now)
-            self.assertEqual(set(preview["data"]),{"fixture","home","away","kickoff"})
+            self.assertEqual(set(preview["data"]),{"fixture","home","away","kickoff","home_id","away_id"})
             with patch("match_data.read_observed",return_value=(rows,int(now.timestamp()))):
                 lineup=data.creative_source(self.root,"Starting XI","123456",now)
                 self.assertEqual(len(lineup["data"]["lineups"]["home"]),11)
+                from corporate import creative
+                self.assertEqual(lineup["data"]["formations"],{"home":"4-3-3","away":"4-4-2"})
+                for side in ("home","away"):
+                    positions=creative.formation_positions(lineup["data"]["lineups"][side],lineup["data"]["formations"][side])
+                    self.assertEqual(len({(x,y) for x,y,_ in positions}),11)
                 self.assertNotIn("unauthorized image",str(lineup))
             with patch("match_data.read_observed",return_value=(rows,int(now.timestamp())-1801)):
                 self.assertEqual(data.creative_source(self.root,"Starting XI","123456",now)["status"],"unavailable")
 
     def test_creative_cached_table_is_scoped_and_never_invents_unavailable_scorers(self):
         table=[{"league":{"id":39,"season":2026,"standings":[[
-            {"rank":1,"team":{"name":"Test United","logo":"unlicensed"},"points":32}
+            {"rank":1,"team":{"id":101,"name":"Test United","logo":"unlicensed"},"points":32,
+             "all":{"played":13,"win":10,"draw":2,"lose":1},"goalsDiff":17}
         ]]}}]
         now=core.clock()
         with patch("match_data.read_observed",return_value=(table,int(now.timestamp()))) as read:
             result=data.creative_source(self.root,"League Table","",now,"39",2026)
-            self.assertEqual(result["data"]["rows"],[[{"rank":1,"team":"Test United","points":32}]])
+            self.assertEqual(result["data"]["rows"],[[{"rank":1,"team":"Test United","team_id":101,"p":13,"w":10,"d":2,"l":1,"gd":17,"points":32}]])
             self.assertEqual(data.creative_source(self.root,"League Table","",now,"40",2026)["status"],"unavailable")
             read.assert_called_with("standings",{"league":"40","season":2026})
         with patch("match_data.read_observed",return_value=(None,None)):
             self.assertEqual(data.creative_source(self.root,"Top Scorers","",now,"39",2026)["status"],"unavailable")
+
+    def test_locked_masters_and_authorized_assets_are_fail_closed(self):
+        from corporate import creative
+        from PIL import Image
+        from hashlib import sha256
+        import json
+        self.assertEqual(len(creative.MASTERS),8)
+        for (category,layout),(filename,_,_) in creative.MASTERS.items():
+            self.assertEqual(creative.render(category,None,layout).size,creative.FORMATS[layout])
+        with self.assertRaises(core.Issue):
+            creative.render("Daily Model Performance",None,"vertical")
+        assets=self.root/"vetted-assets"
+        assets.mkdir()
+        photo=assets/"sample.png"
+        Image.new("RGBA",(100,100),(0,255,30,255)).save(photo)
+        entry={"file":photo.name,"approved":True,"rights_reference":"test agreement","sha256":sha256(photo.read_bytes()).hexdigest()}
+        manifest=assets/"manifest.json"
+        with patch.dict(os.environ,{"CORPORATE_CREATIVE_ASSETS":str(assets)}):
+            manifest.write_text(json.dumps({"players":{"88":entry}}))
+            self.assertIsNotNone(creative.authorized_asset("players",88,(40,40)))
+            self.assertIsNone(creative.authorized_asset("clubs",88,(40,40)))
+            manifest.write_text(json.dumps({"players":{"88":{**entry,"sha256":"wrong"}}}))
+            self.assertIsNone(creative.authorized_asset("players",88,(40,40)))
 
     def test_scheduler_duplicate_recovery_and_injection(self):
         now=datetime(2026,12,10,5,0,tzinfo=timezone.utc)

@@ -1,42 +1,53 @@
-"""Reproduce isolated, labeled previews with fictional test inputs."""
+"""Render actual public match facts where present and blank proofs otherwise."""
+import argparse
+from datetime import datetime, timezone
 from io import BytesIO
+import json
 from pathlib import Path
 
 from PIL import Image
 
-from corporate import creative
+import archive_policy
+from corporate import core, creative
 
-OUTPUT = Path(__file__).parent
-MATCH = {"home":"Northside Athletic","away":"Westport City","kickoff":"2026-12-14T19:00:00+00:00"}
-PLAYERS = {
-    "home":[f"Northside player {index}" for index in range(1,12)],
-    "away":[f"Westport player {index}" for index in range(1,12)],
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("snapshot",type=Path)
+args=parser.parse_args()
+snapshot=json.loads(args.snapshot.read_text())
+current=datetime.now(timezone.utc)
+
+
+def match_facts(row):
+    return {"home":snapshot["teams"][row["hk"]][0],"away":snapshot["teams"][row["ak"]][0],
+            "home_id":row["hk"],"away_id":row["ak"],"kickoff":core.instant(row["kickoff"])}
+
+
+upcoming=next((row for row in snapshot["matches"] if core.instant(row["kickoff"])>core.stamp(current)),None)
+settled=next((row for row in reversed(snapshot["past"]) if archive_policy.eligible(row,current)),None)
+facts_by_category={
+    "Match Preview":match_facts(upcoming) if upcoming else None,
+    "Full Time":{**match_facts(settled),"score":[settled["hg"],settled["ag"]]} if settled else None,
 }
-INPUTS = (
-    ("01-breaking-news-static","Breaking News",{"lines":["Club issues update","New training base","Fictional bulletin"]},"static"),
-    ("01-breaking-news-vertical","Breaking News",{"lines":["Club issues update","New training base","Fictional bulletin"]},"vertical"),
-    ("02-match-preview","Match Preview",MATCH,"vertical"),
-    ("03-starting-xi","Starting XI",{**MATCH,"lineups":PLAYERS},"vertical"),
-    ("04-full-time","Full Time",{**MATCH,"score":[2,1]},"vertical"),
-    ("05-transfer-news","Transfer News",{"lines":["Sample transfer","Midfielder joins","Northside Athletic"]},"vertical"),
-    ("06-league-table","League Table",{"competition":9001,"season":2026,"rows":[[
-        {"rank":i,"team":name,"points":35-3*i} for i,name in enumerate(
-            ("Northside Athletic","Westport City","Harbor FC","Eastgate Rovers","Union Town","Kings Park","Lake Athletic","Metro Club"),1)
-    ]]},"vertical"),
-    ("07-top-scorers","Top Scorers",{"competition":9001,"season":2026,"rows":[
-        {"name":f"Sample player {index}","team":"Northside" if index%2 else "Westport","goals":15-index}
-        for index in range(1,9)
-    ]},"vertical"),
-)
-
-for name, template, facts, layout in INPUTS:
-    frame = creative.render(template,facts,layout,sample=True)
-    frame.save(OUTPUT/(name+".jpg"),"JPEG",quality=89)
-    with Image.open(OUTPUT/(name+".jpg")) as check:
-        assert check.size==creative.FORMATS[layout] and check.format=="JPEG"
-        check.verify()
-    if name in ("01-breaking-news-vertical","04-full-time"):
+folder=Path(__file__).parent/"locked-proofs"
+folder.mkdir(exist_ok=True)
+frames=[]
+for (category,layout),(filename,_,_) in creative.MASTERS.items():
+    stem=Path(filename).stem.lower().replace("_","-")
+    facts=facts_by_category.get(category)
+    frame=creative.render(category,facts,layout,sample=True)
+    target=folder/(stem+".jpg")
+    frame.save(target,"JPEG",quality=90,optimize=True)
+    with Image.open(target) as reopened:
+        assert reopened.size==creative.FORMATS[layout]
+        reopened.verify()
+    if category in ("Match Preview","Full Time") and facts:
         png=BytesIO()
         frame.save(png,"PNG")
-        (OUTPUT/(name+".mp4")).write_bytes(creative.motion(png.getvalue()))
-    print(name,frame.size)
+        (folder/(stem+".mp4")).write_bytes(creative.motion(png.getvalue(),category))
+    frame.thumbnail((226,410),Image.Resampling.LANCZOS)
+    frames.append(frame)
+    print(stem,creative.FORMATS[layout],"verified public facts" if facts else "blank master proof",flush=True)
+sheet=Image.new("RGB",(960,850),"#171717")
+for i,frame in enumerate(frames):
+    sheet.paste(frame,((i%4)*240+(240-frame.width)//2,(i//4)*425+7))
+sheet.save(folder/"contact-sheet.jpg",quality=90,optimize=True)

@@ -168,8 +168,8 @@
       sources:p.sources.split(',').map(x=>x.trim()).filter(Boolean)}));
   }
   const translateTaskState=(state)=>t(state);
-  async function downloadCreative(id,layout){
-    const response=await fetch('/api/admin/corporate/creative-preview/'+encodeURIComponent(id)+'?layout='+layout,{
+  async function downloadCreative(id,layout,side="home"){
+    const response=await fetch('/api/admin/corporate/creative-preview/'+encodeURIComponent(id)+'?layout='+layout+'&side='+side,{
       headers:{Authorization:'Bearer '+localStorage.getItem('kp_admin')},cache:'no-store'
     });
     if(!response.ok)throw new Error((await response.json()).detail||'Creative preview unavailable');
@@ -190,8 +190,15 @@
       }
       const preview=t.result?.creative;
       if(t.role==='QA'&&preview?.source_status==='verified'&&preview.template!=='Daily Model Performance'){
-        controls.push(btn('Download internal graphic',()=>downloadCreative(preview.plan_id,'static')),
-          btn('Download internal vertical video',()=>downloadCreative(preview.plan_id,'motion')));
+        if(preview.validated_previews?.['static:home']){
+          controls.push(btn('Download internal graphic',()=>downloadCreative(preview.plan_id,'static')));
+        }
+        for(const side of ['home','away']){
+          if(!preview.validated_previews?.['vertical:'+side])continue;
+          const suffix=preview.template==='Starting XI'?' · '+side:'';
+          controls.push(btn('Download internal graphic'+suffix,()=>downloadCreative(preview.plan_id,'vertical',side)),
+            btn('Download internal vertical video'+suffix,()=>downloadCreative(preview.plan_id,'motion',side)));
+        }
       }
       return detail(t.role+' · '+t.title+' · '+translateTaskState(t.state),{...t,estimated:money(t.estimate),spent:money(t.actual)},...controls);
     });

@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
+import re
 import shutil
 import sqlite3
 
@@ -204,7 +205,7 @@ def creative_source(root, template, fixture, now, competition=None, season=None)
     if template=="Full Time":
         try:
             return {"status":"verified","source":"public settled result",
-                    "data":social.verified_event(root,fixture,now)}
+                    "data":social.verified_event(root,fixture,now,include_ids=True)}
         except core.Issue:
             return {"status":"unavailable","reason":"verified settlement required"}
     try:
@@ -219,7 +220,8 @@ def creative_source(root, template, fixture, now, competition=None, season=None)
         if len(teams)!=2:
             raise ValueError
         facts={"fixture":fixture,"home":teams[str(row["hk"])],
-               "away":teams[str(row["ak"])],"kickoff":core.instant(row["kickoff"])}
+               "away":teams[str(row["ak"])],"kickoff":core.instant(row["kickoff"]),
+               "home_id":str(row["hk"]),"away_id":str(row["ak"])}
     except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError):
         return {"status":"unavailable","reason":"fresh unique upcoming public fixture required"}
     if template=="Match Preview":
@@ -229,7 +231,7 @@ def creative_source(root, template, fixture, now, competition=None, season=None)
         rows,receipt=match_data.read_observed("fixtures/lineups",{"fixture":fixture})
         if type(receipt) is not int or not 0<=now.timestamp()-receipt<=1800 or len(rows)!=2:
             raise ValueError
-        lineups={}
+        lineups,formations={},{}
         for record in rows:
             team=str(record["team"]["id"])
             players=record["startXI"]
@@ -237,8 +239,25 @@ def creative_source(root, template, fixture, now, competition=None, season=None)
             if (team not in teams or team in lineups or len(players)!=11
                     or len(set(ids))!=11 or any(type(pid) is not int or pid<=0 for pid in ids)):
                 raise ValueError
-            lineups[team]=[core.short(entry["player"]["name"],90) for entry in players]
-        facts["lineups"]={"home":lineups[str(row["hk"])],"away":lineups[str(row["ak"])]}
+            formation=record["formation"]
+            if not re.fullmatch(r"[1-5](?:-[1-5]){2,4}",formation):
+                raise ValueError
+            shape=[1]+[int(n) for n in formation.split("-")]
+            by_grid={}
+            for entry in players:
+                player=entry["player"]
+                grid=tuple(map(int,player["grid"].split(":")))
+                if len(grid)!=2 or grid in by_grid:
+                    raise ValueError
+                by_grid[grid]={"id":player["id"],"name":core.short(player["name"],90)}
+            required=[(r,c) for r,count in enumerate(shape,1) for c in range(1,count+1)]
+            # Missing tactical grid data must not be guessed from provider list order.
+            if len(required)!=11 or set(by_grid)!=set(required):
+                raise ValueError
+            lineups[team]=[by_grid[grid] for grid in required]
+            formations[team]=formation
+        facts["lineups"]={side:lineups[facts[side+"_id"]] for side in ("home","away")}
+        facts["formations"]={side:formations[facts[side+"_id"]] for side in ("home","away")}
     except (ValueError,TypeError,KeyError,IndexError,AttributeError):
         return {"status":"unavailable","reason":"recent cached official lineups for both teams required"}
     return {"status":"verified","source":"API-Football lineup cache","data":facts}
@@ -267,10 +286,17 @@ def cached_competition_source(template, competition, season, now):
                     return unavailable
                 standings=[{"rank":core.integer(team["rank"],1,100),
                             "team":core.short(team["team"]["name"],90),
+                            "team_id":team["team"].get("id"),
+                            "p":core.integer(team["all"]["played"],0,120),
+                            "w":core.integer(team["all"]["win"],0,120),
+                            "d":core.integer(team["all"]["draw"],0,120),
+                            "l":core.integer(team["all"]["lose"],0,120),
+                            "gd":core.integer(team["goalsDiff"],-1000,1000),
                             "points":core.integer(team["points"],-1000,1000)} for team in group]
-                if len({team["rank"] for team in standings})!=len(standings):
+                if (len({team["rank"] for team in standings})!=len(standings)
+                        or any(r["p"]!=r["w"]+r["d"]+r["l"] for r in standings)):
                     return unavailable
-                values.append(standings)
+                values.append(sorted(standings,key=lambda row:row["rank"]))
         else:
             if not 1<=len(rows)<=100:
                 return unavailable
@@ -279,7 +305,8 @@ def cached_competition_source(template, competition, season, now):
                 stats,=(item for item in row["statistics"] if scoped(item["league"]))
                 values.append({"name":core.short(row["player"]["name"],90),
                                "team":core.short(stats["team"]["name"],90),
-                               "goals":core.integer(stats["goals"]["total"],0,200)})
+                               "goals":core.integer(stats["goals"]["total"],0,200),
+                               "player_id":row["player"].get("id"),"team_id":stats["team"].get("id")})
         return {"status":"verified","source":"API-Football "+endpoint+" cache",
                 "data":{"competition":competition,"season":season,"rows":values}}
     except (ValueError,TypeError,KeyError,IndexError,AttributeError):
@@ -389,10 +416,15 @@ def creative_context(db, task, actor, now, report):
                                           "asset usage rights and destination policy require review"])
         if plan["source"]["status"]!="verified":
             brief["reasons"].append("verified content evidence is unavailable")
+    if role=="QA" and plan["source"]["status"]=="verified":
+        from . import creative
+        brief["validated_previews"]=creative.validate_plan(plan)
     if role=="CEO":
         brief["owner_approval"]=core.request_approval(db,task["id"],"proposal",{
             "category":"maintenance","action":"Review internal creative plan","plan":ident,
-            "permission":"Planning decision only. Public release is blocked.","holds":brief["reasons"],
+            "permission":"Internal proof review only. Public release is blocked.","holds":brief["reasons"],
+            "qa_proofs":(core.decode(db.execute("SELECT result FROM tasks WHERE id=?",
+                (plan["tasks"]["QA"],)).fetchone()[0]) or {}).get("creative",{}).get("validated_previews",{}),
         },actor,now)
     report["creative"]=brief
 
