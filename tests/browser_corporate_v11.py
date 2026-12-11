@@ -43,7 +43,7 @@ async def check(engine, name, options, origin, output, index):
     assert await viewport.locator('[data-office]').count()==12
     assert await viewport.locator('[data-view="hq"]').get_attribute("aria-pressed")=="true"
     for lang,direction in (("ku","rtl"),("ar","rtl"),("en","ltr")):
-        await viewport.locator('select[aria-label="Corporate language"]').select_option(lang)
+        await viewport.locator('select[data-corporate-language]').select_option(lang)
         await viewport.locator('[data-office]').last.wait_for()
         assert await viewport.locator(".cc-shell").get_attribute("dir")==direction
         assert await page.evaluate("document.documentElement.scrollWidth<=innerWidth")
@@ -56,6 +56,7 @@ async def check(engine, name, options, origin, output, index):
     await viewport.get_by_text("Department tasks and verified reports",exact=True).wait_for()
     await viewport.locator('[data-view="hq"]').click()
     await viewport.locator('[data-office]').last.wait_for()
+    await viewport.locator(".hq-camera summary").click()
     controls=viewport.locator(".hq-controls")
     for text in ("Rotate","Zoom in","→","Reset view","List / Office"):
         await controls.get_by_role("button",name=text,exact=True).click()
@@ -76,7 +77,7 @@ async def check(engine, name, options, origin, output, index):
     await viewport.locator("details").filter(has_text="Facebook · draft").first.locator("summary").click()
     page.once("dialog",lambda dialog:dialog.accept())
     await viewport.get_by_role("button",name="Confirm QA review").click()
-    await viewport.get_by_text("validated",exact=True).last.wait_for()
+    await viewport.locator("details summary").filter(has_text="Facebook · validated").first.wait_for()
     await page.screenshot(path=output/f"{name}-social.png",full_page=True,animations="disabled")
     await viewport.locator('[data-view="hq"]').click()
     await viewport.locator('[data-office]').last.wait_for()

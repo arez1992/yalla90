@@ -26,7 +26,7 @@ async def test(browser,name,options,origin,screens):
     await page.locator('#tabs [data-v="corp"]').click()
     await page.locator('[data-view="management"]').click()
     await page.locator(".cc-toolbar button").last.wait_for()
-    language=page.locator('#v-corp select[aria-label="Corporate language"]')
+    language=page.locator('#v-corp select[data-corporate-language]')
     for code,direction in (("ku","rtl"),("ar","rtl"),("en","ltr")):
         await language.select_option(code)
         assert await page.locator("#v-corp .cc-shell").get_attribute("dir")==direction

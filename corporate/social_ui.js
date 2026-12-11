@@ -1,6 +1,6 @@
 (() => {
   function ui(kit){
-    const {$,btn,form,box,detail,grid,pre,post,money,select}=kit;
+    const {$,btn,form,box,detail,grid,pre,post,money,select,t,empty,disclosure}=kit;
     const platformNames={facebook:'Facebook',instagram:'Instagram',buffer:'Buffer / TikTok'};
     const labelModes=[['disabled','Disabled'],['draft','Draft only'],['manual','Manual approval'],['automatic','Approved policy automation']];
     const socialTitle={en:'Social Media Center',ku:'ناوەندی تۆڕە کۆمەڵایەتییەکان',ar:'مركز التواصل الاجتماعي'};
@@ -21,8 +21,8 @@
           ],p=>post('social-select-account',p)));
         }
         return box(platformNames[a.platform],
-          $('p',(a.configured?'•••••• configured':'No credential configured')+' · '+a.mode,'cc-muted'),
-          pre({account:a.account,organization:a.organization,name:a.name,checked:a.checked,
+          $('p',(a.configured?'•••••• '+t('configured'):t('No credential configured'))+' · '+t(a.mode),'cc-muted'),
+          disclosure('Configuration',pre({account:a.account,organization:a.organization,name:a.name,checked:a.checked,
             identity:checks.identity||'unverified',permissions:checks.permissions||'unverified',
             expires:checks.expires||'unavailable',publishing:checks.publishing||'unverified',
             scheduling:checks.scheduling||'unverified',analytics:checks.analytics||'unverified',error:checks.error}),
@@ -34,12 +34,12 @@
           ],p=>post('social-credentials',{...p,platform:a.platform})),
           ...choose,
           btn('Test connection · read only',()=>post('social-connection',{platform:a.platform})),
-          btn('Remove credential',()=>{if(confirm('Remove credential and disable publishing?'))
+          btn('Remove credential',()=>{if(confirm(t('Remove credential and disable publishing?')))
             return post('social-credentials',{platform:a.platform,remove:true,confirm:true})}),
           form('Save / request publication policy',[
             ['mode','Operating mode','select',a.mode,labelModes],
             ['confirm','Confirm verified-result category and account','checkbox',false]
-          ],p=>post('social-policy',{...p,platform:a.platform,categories:['verified_result']}))
+          ],p=>post('social-policy',{...p,platform:a.platform,categories:['verified_result']})))
         );
       }));
     }
@@ -53,12 +53,12 @@
       const known=approvals.filter(a=>a.action.startsWith('social-'));
       const table=$('div');
       const filter=select([['','All posts'],...Object.keys(data.counts).sort().map(x=>[x,x])]);
-      filter.setAttribute('aria-label','Social publication state');
-      const update=()=>table.replaceChildren(...data.posts.filter(p=>!filter.value||p.state===filter.value).map(p=>{
+      filter.setAttribute('aria-label',t('Social publication state'));
+      const update=()=>table.replaceChildren(...empty(data.posts.filter(p=>!filter.value||p.state===filter.value).map(p=>{
         const buttons=[];
         if(['draft','validated'].includes(p.state)){
           buttons.push(btn(p.state==='draft'?'Confirm QA review':'Confirm compliance review',()=>{
-            if(confirm('Confirm review of the evidence and content?'))return post('social-review',{id:p.id,confirm:true});
+            if(confirm(t('Confirm review of the evidence and content?')))return post('social-review',{id:p.id,confirm:true});
           }));
         }
         if(p.state==='reviewed'){
@@ -69,7 +69,7 @@
         if(['scheduled','retry','container'].includes(p.state)&&data.live_runtime)
           buttons.push(btn('Run authorized provider dispatch',()=>post('social-dispatch',{id:p.id})));
         if(['draft','validated','reviewed','scheduled','retry'].includes(p.state))
-          buttons.push(btn('Cancel local post',()=>{if(confirm('Cancel this local post?'))return post('social-cancel',{id:p.id})}));
+          buttons.push(btn('Cancel local post',()=>{if(confirm(t('Cancel this local post?')))return post('social-cancel',{id:p.id})}));
         if(['submitted','ambiguous'].includes(p.state))buttons.push(form('Reconcile with provider',[
           ['provider_id','Verified publication ID','text',p.provider_id||''],['confirm','Confirm publication identity','checkbox',false]
         ],x=>post('social-reconcile',{id:p.id,...x})));
@@ -86,11 +86,11 @@
             ],x=>post('memory',{kind:'proposal',role:'CCO',title:'Private reply draft · '+p.id.slice(0,12),body:x.body})));
           }
         }
-        return detail(p.due+' · '+platformNames[p.platform]+' · '+p.state,{
+        return detail(p.due+' · '+platformNames[p.platform]+' · '+t(p.state),{
           campaign:p.campaign,caption:p.caption,fixture_event:p.event,media:p.media,provider_id:p.provider_id,
           attempts:p.attempts,retry_at:p.retry_at,last_updated:p.updated,error:p.error
         },...buttons);
-      }));
+      }),'No posts in this view'));
       filter.addEventListener('change',update);update();
       const calendar=[...data.posts].sort((a,b)=>a.due.localeCompare(b.due));
       const campaigns=Object.create(null);
@@ -98,11 +98,14 @@
         const x=campaigns[p.campaign]??=(Object.create(null));
         x[p.state]=(x[p.state]||0)+1;
       }
+      const platforms=grid(...data.accounts.map(account=>box(platformNames[account.platform],
+        $('p',t(account.mode),'cc-status'))));
+      platforms.classList.add('cc-platform-grid');
       return [box(socialTitle[lang]||socialTitle.en,
         $('p',data.live_runtime?'Runtime enabled. Active account policy and approvals still required.':'Live dispatch disabled. Reviews and drafts remain private.','cc-muted'),
-        pre(data.counts)),
+        platforms,...(Object.keys(data.counts).length?[pre(data.counts)]:[])),
         box('Accounts and observed metrics',cards(data),
-          ...data.accounts.map(a=>btn('Check '+platformNames[a.platform]+' metrics',()=>post('social-analytics',{platform:a.platform}))),
+          ...data.accounts.map(a=>btn(t('Check platform metrics')+' · '+platformNames[a.platform],()=>post('social-analytics',{platform:a.platform}))),
           ...(data.metrics.length?data.metrics.map(m=>detail(platformNames[m.platform]+' · '+m.status,
             {observed:m.measured,post:m.post,metrics:m.metrics})):[$('p','No verified social metrics collected.')]) ),
         box('Verified-result content draft',form('Create evidence-bound draft',[
@@ -115,14 +118,14 @@
         ],p=>post('social-draft',{fixture:p.fixture,platform:p.platform,language:p.language,campaign:p.campaign,due:p.due,
           hashtags:p.hashtags.split(',').map(x=>x.trim()).filter(Boolean),
           ...(p.media?{media:{path:p.media,buffer_asset:p.buffer_asset,authorized:p.media_authorized}}:{})}))),
-        box('Calendar and publication history',...calendar.map(p=>$('p',p.due+' · '+platformNames[p.platform]+' · '+p.state))),
+        box('Calendar and publication history',...empty(calendar.map(p=>$('p',p.due+' · '+platformNames[p.platform]+' · '+t(p.state))),'No scheduled posts')),
         box('Posts, failures and recovery',filter,table),
         box('Campaign performance',pre({workflow_counts:campaigns,
           result_metrics:'Only recorded provider metrics above. Conversions and unmatched campaign attribution unavailable.'})),
-        box('Social approvals',...known.map(a=>detail(a.action+' · '+a.status,a,
+        box('Social approvals',...empty(known.map(a=>detail(t(a.action)+' · '+t(a.status),a,
           ...(a.status==='pending'?['approve','reject','revise'].map(verdict=>btn(verdict,()=>post('approve',{id:a.id,fingerprint:a.fingerprint,verdict}))):
-            policyApply(a)?[policyApply(a)]:[])))),
-        box('Audited workflow movements',...data.moves.map(x=>detail(x.stage,x)))];
+            policyApply(a)?[policyApply(a)]:[]))),'No approvals pending')),
+        box('Audited workflow movements',...empty(data.moves.map(x=>detail(t(x.stage),x))))];
     }
     return {cards,pane,policyApply};
   }

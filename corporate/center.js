@@ -7,11 +7,13 @@
     ar:['مركز الشركة','المكتب التنفيذي','الأقسام','العمليات','المالية','النماذج والاستخدام','الموافقات','التقارير','الذاكرة','مركز الأوامر','إيقاف طارئ','تحديث','متاح','حفظ','الدور','إعدادات المزودين']
   };
   let lang='ku', pane=1, role='', query='', state=null, active='', pending=0, notice='', view='hq', socialData=null, extras=null;
-  const $=(tag,text,cls)=>{const element=document.createElement(tag);
+  const t=(value)=>window.YallaLocale?.translate(value,lang)??value;
+  const plain=(tag,text,cls)=>{const element=document.createElement(tag);
     if(text!==undefined)element.textContent=text;
     if(cls)element.className=cls;
     return element;
   };
+  const $=(tag,text,cls)=>plain(tag,t(text),cls);
   const label=(i)=>words[lang][i];
   const api=async(op,data,opt='')=>{
     const auth=localStorage.getItem('kp_admin');
@@ -26,18 +28,24 @@
   const btn=(title,handler,cls='btn')=>{const b=$('button',title,cls);
     b.type='button';b.addEventListener('click',async()=>{b.disabled=true;try{await handler()}catch(e){notice=e.message;render()}finally{b.disabled=false}});return b;};
   const box=(title,...children)=>{const out=$('section',undefined,'card');out.append($('h2',title),...children);return out;};
-  const pre=(v)=>$('pre',typeof v==='string'?v:JSON.stringify(v,null,2));
+  const pre=(v)=>window.YallaPresentation.human(v,plain,t,money);
+  const empty=(records,message='No records yet')=>records.length?records:[$('p',message,'cc-empty')];
+  const disclosure=(title,...nodes)=>{const panel=$('details',undefined,'cc-disclosure');
+    panel.append($('summary',title),...nodes);return panel;};
   const detail=(title,v,...controls)=>{const out=$('details');out.append($('summary',title),pre(v));if(controls.length){const toolbar=$('div',undefined,'cc-actions');toolbar.append(...controls);out.append(toolbar)}return out;};
   const grid=(...nodes)=>{const g=$('div',undefined,'cc-grid');g.append(...nodes);return g;};
-  const money=(n)=>new Intl.NumberFormat('en',{style:'currency',currency:'USD',maximumFractionDigits:6}).format((n||0)/1e6);
+  const money=(n)=>n===null||n===undefined?'—':(n<0?'−$':'$')+window.YallaPresentation.decimal(Math.abs(n));
   const select=(pairs)=>{const s=$('select');pairs.forEach(([id,name])=>{const o=$('option',name);o.value=id;s.add(o)});return s;};
   const form=(title,fields,submit)=>{
     const f=$('form'),stack=$('div',undefined,'cc-fields'), fieldsByName={};
     for(const [name,description,type,value,choices] of fields){
       const l=$('label',description,'f');
       const input=type==='select'?select(choices):$(type==='textarea'?'textarea':'input');
-      if(type!=='select'&&type!=='textarea')input.type=type;
-      if(type==='checkbox')input.checked=!!value;else input.value=value??'';
+      const places=type==='usd'?6:type==='usd-cents'?2:0;
+      if(type!=='select'&&type!=='textarea')input.type=places?'text':type;
+      if(places){input.inputMode='decimal';input.dir='ltr';input.autocomplete='off';input.maxLength=24}
+      if(type==='checkbox')l.classList.add('cc-check');
+      if(type==='checkbox')input.checked=!!value;else input.value=places?window.YallaPresentation.decimal(value,places):value??'';
       input.name=name;
       if(type==='password'){input.autocomplete='new-password';input.spellcheck=false}
       if(type==='number')input.min='0';
@@ -48,27 +56,39 @@
     f.addEventListener('submit',async e=>{
       e.preventDefault();send.disabled=true;
       const out={};
-      for(const [key,[input,type]] of Object.entries(fieldsByName)){
-        out[key]=type==='checkbox'?input.checked:type==='number'&&input.value!==''?Number(input.value):input.value;
-        if(type==='password')input.value='';
-      }
-      try{await submit(out)}catch(err){notice=err.message;render()}finally{send.disabled=false}
+      try{
+        for(const [key,[input,type]] of Object.entries(fieldsByName)){
+          if(type==='usd'||type==='usd-cents'){
+            const places=type==='usd'?6:2;
+            const amount=window.YallaPresentation.units(input.value,places);
+            if(amount===null){
+              input.setCustomValidity(t(places===6?'Enter a non-negative USD amount with at most six decimal places.':
+                'Enter a non-negative USD amount with at most two decimal places.'));
+              input.addEventListener('input',()=>input.setCustomValidity(''),{once:true});
+              input.reportValidity();return;
+            }
+            out[key]=amount;
+          }else out[key]=type==='checkbox'?input.checked:type==='number'&&input.value!==''?Number(input.value):input.value;
+          if(type==='password')input.value='';
+        }
+        await submit(out);
+      }catch(err){notice=err.message;render()}finally{send.disabled=false}
     });
     return f;
   };
   const post=async(op,payload)=>{const r=await api(op,payload);notice=r.approval?
-    'Approval created · '+r.approval+(r.estimated_max_micro_usd===undefined?'':' · '+money(r.estimated_max_micro_usd)):
+    t('Approval created')+' · '+r.approval+(r.estimated_max_micro_usd===undefined?'':' · '+money(r.estimated_max_micro_usd)):
     (r.state||r.status||'Saved');await refresh();return r;};
   function loadExtras() {
     if(extras)return extras;
     const css=$('link');css.rel='stylesheet';css.href='/admin/corporate-assets/office.css';document.head.append(css);
-    extras=Promise.all(['headquarters.js','social_ui.js'].map(name=>new Promise((resolve,reject)=>{
+    extras=Promise.all(['headquarters.js','office_scene.js','social_ui.js','presentation.js','locale.js'].map(name=>new Promise((resolve,reject)=>{
       const script=$('script');script.src='/admin/corporate-assets/'+name;script.onload=resolve;script.onerror=reject;
       document.head.append(script);
     })));
     return extras;
   }
-  const socialKit=()=>window.YallaSocial?.ui({$,btn,form,box,detail,grid,pre,post,money,select,request:api});
+  const socialKit=()=>window.YallaSocial?.ui({$,btn,form,box,detail,grid,pre,post,money,select,t,empty,disclosure,request:api});
   async function getOffice(etag) {
     const auth=localStorage.getItem('kp_admin');
     const r=await fetch('/api/admin/corporate/office',{headers:{Authorization:'Bearer '+auth,
@@ -93,22 +113,22 @@
     }catch(e){if(key===pending){state=null;notice=e.message}}
     if(key===pending)render();
   }
-  const caps=(record)=>[['monthly','Monthly limit · micro USD','number',record.monthly],
-    ['daily','Daily limit · micro USD','number',record.daily]];
-  const roleOptions=()=>state.roles.map(x=>[x.id,x.id+' · '+x.department]);
+  const caps=(record)=>[['monthly','Monthly limit (USD)','usd',record.monthly],
+    ['daily','Daily limit (USD)','usd',record.daily]];
+  const roleOptions=()=>state.roles.map(x=>[x.id,x.id+' · '+t(x.department)]);
   const models=()=>[['','—'],...state.models.map(x=>[x.id,x.name])];
   function providerUI(){
-    return grid(...state.providers.map(r=>box(r.name==='openai'?'OpenAI':'Google Gemini',
-      $('p',(r.configured?'•••••• configured':'Not configured')+' · '+r.status,'cc-muted'),
-      pre({last_success:r.verified_at,error:r.error,monthly:money(r.monthly),daily:money(r.daily)}),
-      form('Save key',[['key','API key','password',''],['confirm','Confirm replacement','checkbox',false]],
+    const view=grid(...state.providers.map(r=>box(r.name==='openai'?'OpenAI':'Google Gemini',
+      $('p',(r.configured?'•••••• '+t('configured'):t('Not configured'))+' · '+t(r.status),'cc-muted'),
+      disclosure('Configuration',pre({last_success:r.verified_at,error:r.error,monthly:money(r.monthly),daily:money(r.daily)}),form('Save key',[['key','API key','password',''],['confirm','Confirm replacement','checkbox',false]],
         p=>post('credentials',{...p,provider:r.name})),
       form(label(13),[['enabled','Provider enabled','checkbox',r.enabled],...caps(r)],
         p=>post('provider',{...p,id:r.name})),
       $('p',r.name==='openai'?'Registry tiers: economy, standard, executive.':'Registry tiers: Flash-Lite, Flash, approved alternative.','cc-muted'),
       btn('Test connection (model list)',()=>post('test-provider',{provider:r.name})),
-      btn('Remove key',()=>{if(confirm('Remove the saved key?'))return post('credentials',{provider:r.name,remove:true,confirm:true})})
+      btn('Remove key',()=>{if(confirm(t('Remove the saved key?')))return post('credentials',{provider:r.name,remove:true,confirm:true})}))
     )));
+    view.classList.add('cc-provider-grid');return view;
   }
   function taskForm(command=false,selected='CEO'){
     return form(command?'Create scoped command':'Create task',[
@@ -123,6 +143,7 @@
       deadline:p.deadline||null,dependencies:p.dependencies.split(',').map(x=>x.trim()).filter(Boolean),
       sources:p.sources.split(',').map(x=>x.trim()).filter(Boolean)}));
   }
+  const translateTaskState=(state)=>t(state);
   function taskUI(tasks){
     return tasks.map(t=>{
       const controls=[];
@@ -133,7 +154,7 @@
         if(t.mode==='deterministic')controls.push(btn('Queue',()=>post('queue',{id:t.id})));
         controls.push(btn('Cancel',()=>post('cancel',{id:t.id})));
       }
-      return detail(t.role+' · '+t.title+' · '+t.state,{...t,estimated:money(t.estimate),spent:money(t.actual)},...controls);
+      return detail(t.role+' · '+t.title+' · '+translateTaskState(t.state),{...t,estimated:money(t.estimate),spent:money(t.actual)},...controls);
     });
   }
   function modelUI(){
@@ -162,23 +183,29 @@
       grid(...[['Monthly AI spend',money(state.budget.month_used)],['Remaining',money(state.budget.month_remaining)],
         ['Pending approvals',state.approvals.filter(a=>a.status==='pending').length],['Completed tasks',state.counts.completed||0]]
         .map(([k,v])=>box(k,$('p',v,'cc-stat')))),
+      grid(box('Departments',...state.roles.map(dept=>{
+        const b=btn(dept.id+' · '+t(dept.department),async()=>{pane=2;role=dept.id;await refresh()},'cc-directory-row');
+        return b;
+      })),box('Task queue',...empty(taskUI(queue.filter(task=>task.state==='queued').slice(0,4)),'No queued tasks')),
+        box('Pending approvals',...empty(state.approvals.filter(approval=>approval.status==='pending').slice(0,4)
+          .map(approval=>detail(t(approval.action),approval)),'No approvals pending'))),
       box('Executive status',pre({active:settings.enabled,emergency_stop:settings.stop,
         configured_providers:state.providers.map(x=>[x.name,x.status]),enabled_roles:state.roles.filter(x=>x.enabled).length,
         tasks:state.counts,budget_warning:state.budget.warning})),box('Verified KPIs',pre(metrics)),
       box('Objectives, risks and directives',...state.memory.filter(m=>['objective','decision','strategy','risk','directive'].includes(m.kind)).slice(0,12)
-        .map(m=>detail(m.title,m.body))),box('Latest executive report',...taskUI(queue.filter(t=>t.role==='CEO'&&t.result).slice(0,1)))];
+        .map(m=>detail(m.title,m.body))),box('Latest executive report',...empty(taskUI(queue.filter(t=>t.role==='CEO'&&t.result).slice(0,1)),'No reports yet'))];
     if(pane===2){
-      const directory=grid(...state.roles.map(x=>box(x.id+' · '+x.department,$('p',x.responsibilities,'cc-muted'),
+      const directory=grid(...state.roles.map(x=>box(x.id+' · '+t(x.department),$('p',x.responsibilities,'cc-muted'),
         $('p',x.enabled?'Enabled':'Disabled'),btn('View department',async()=>{role=x.id;await refresh()}))));
       const selected=state.roles.find(x=>x.id===role);
       if(!selected)return [directory];
-      return [directory,box(selected.department,pre(selected),
+      return [directory,box(selected.department,pre({...selected,department:t(selected.department),responsibilities:t(selected.responsibilities)}),
         form('Save role assignment',[['enabled','Enabled','checkbox',selected.enabled],
         ['model','Default model','select',selected.model||'',models()],['fallback','Approved escalation','select',selected.fallback||'',models()],...caps(selected)],
         p=>post('role',{...p,id:role,model:p.model||null,fallback:p.fallback||null}))),
         box('Department objectives, risks and policy',...state.memory.map(m=>detail(m.title,m.body))),
         box('Department tasks and verified reports',taskForm(false,role),...taskUI(queue)),
-        box('Department usage',...state.usage.map(u=>detail(u.provider+' · '+u.status,u)))];
+        box('Department usage',...state.usage.map(u=>detail(u.provider+' · '+t(u.status),u)))];
     }
     if(pane===3)return [box('Schedules and operational settings',pre(state.schedule),
       form(label(13),[['enabled','Corporate system enabled','checkbox',settings.enabled],['schedule','Scheduler enabled','checkbox',settings.schedule],['zone','Time zone','text',settings.zone]],p=>post('settings',p))),
@@ -186,33 +213,36 @@
     if(pane===4)return [grid(box('Verified payments',pre(metrics.payments)),box('Subscriptions',pre(metrics.customers)),
       box('Costs and limits',pre({ai_month:money(state.budget.month_used),ai_today:money(state.budget.daily_used),railway:metrics.railway_billing}))),
       box('Manual expenses',form('Record expense',[
-        ['title','Expense','text',''],['date','Date','date',''],['cents','Amount in USD cents','number',''],
+        ['title','Expense','text',''],['date','Date','date',''],['cents','Amount in USD','usd-cents',''],
         ['kind','Classification','select','actual',[['actual','Recorded actual'],['estimated','Estimate']]],
         ['reference','Source reference','text','']
       ],p=>post('expense',p)),...state.expenses.map(e=>detail(e.title+' · '+e.kind,e))),
       box('Finance reports',...taskUI(queue.filter(t=>t.role==='CFO'&&t.result)))];
-    if(pane===5)return [providerUI(),box('Model registry',modelUI(),...state.models.map(m=>detail(m.id,m,btn('Verify exact model access',()=>post('test-provider',{provider:m.provider,model:m.id}))))),
-      box('Budget controls',form(label(13),[...caps(settings),['request','Maximum request · micro USD','number',settings.request],
+    if(pane===5)return [grid(
+      box('Remaining',$('p',money(state.budget.month_remaining),'cc-stat')),
+      box('Monthly AI spend',$('p',money(state.budget.month_used),'cc-stat'))),
+      box('Budget controls',form(label(13),[...caps(settings),['request','Maximum request (USD)','usd',settings.request],
        ['concurrency','Concurrent requests','number',settings.concurrency],['requests_day','Requests per UTC day','number',settings.requests_day],
        ['confirmed','Budget confirmed','checkbox',settings.confirmed],['confirm_budget','Confirm this budget','checkbox',false]],p=>post('settings',p))),
-      box('Routing and usage',pre(state.routing_totals),...state.usage.map(u=>detail(u.provider+' · '+u.status,u,
+      providerUI(),box('Model registry',modelUI(),...state.models.map(m=>detail(m.id,m,btn('Verify exact model access',()=>post('test-provider',{provider:m.provider,model:m.id}))))),
+      box('Routing and usage',pre(state.routing_totals),...state.usage.map(u=>detail(u.provider+' · '+t(u.status),u,
         ...(u.status==='uncertain'?[form('Reconcile verified billing',[
-          ['cost','Verified cost · micro USD','number',''],['reference','Evidence reference','text',''],
+          ['cost','Verified cost (USD)','usd',''],['reference','Evidence reference','text',''],
           ['confirm','Confirm the billing evidence','checkbox',false]
         ],p=>post('reconcile-usage',{...p,id:u.id}))]:[]))))];
     if(pane===6)return [box('Human-only action proposal',form('Request a decision',[
       ['id','Source task','select','',[['','Select task'],...queue.map(t=>[t.id,t.title])]],
       ['category','Category','select','spending',['spending','pricing','refund','outreach','publishing','legal','deployment','credentials','commercial','maintenance'].map(x=>[x,x])],
       ...['action','justification','benefit','risk','evidence'].map(x=>[x,x,'text','']),
-      ['cost','Estimated cost · micro USD','number',0]
-    ],p=>post('proposal',p))),box('Exact owner approvals',...state.approvals.map(a=>{
+      ['cost','Estimated cost (USD)','usd',0]
+    ],p=>post('proposal',p))),box('Exact owner approvals',...empty(state.approvals.map(a=>{
       const buttons=a.status==='pending'?['approve','reject','revise'].map(verdict=>btn(verdict,()=>post('approve',{id:a.id,fingerprint:a.fingerprint,verdict}))) :
         a.status==='approved'&&!['generate','proposal','social-policy','social-publish'].includes(a.action)?[btn('Apply approved settings',()=>post('apply-approval',{id:a.id}))]:[];
-      return detail(a.action+' · '+a.status,a,...buttons);
-    }))];
+      return detail(t(a.action)+' · '+t(a.status),a,...buttons);
+    }),'No approvals pending'))];
     if(pane===7){
       const filter=select([['','All departments'],...roleOptions()]), out=$('div');
-      const update=()=>out.replaceChildren(...taskUI(queue.filter(t=>t.result&&(!filter.value||filter.value===t.role))));
+      const update=()=>out.replaceChildren(...empty(taskUI(queue.filter(t=>t.result&&(!filter.value||filter.value===t.role))),'No reports yet'));
       filter.addEventListener('change',update);update();
       return [box('Reports',filter,out)];
     }
@@ -225,11 +255,12 @@
     const host=active==='se'?setting:root;
     const shell=$('div',undefined,'cc-shell');
     shell.lang=lang==='ku'?'ckb':lang;shell.dir=lang==='en'?'ltr':'rtl';
+    shell.dataset.corporateView=active==='se'?'settings':view;
     const header=$('header',undefined,'cc-hero');
     const languages=select([['en','English'],['ku','کوردی'],['ar','العربية']]);
-    languages.value=lang;languages.setAttribute('aria-label','Corporate language');
+    languages.value=lang;languages.dataset.corporateLanguage='';languages.setAttribute('aria-label',t('Corporate language'));
     languages.addEventListener('change',()=>{lang=languages.value;render()});
-    header.append($('h1',label(active==='se'?15:0)),languages);
+    header.append($('h1',active==='se'?'Settings & API':label(0)),languages);
     shell.append(header);
     if(notice)shell.append($('p',notice,'cc-muted'));
     if(!state){host.replaceChildren(shell);return}
@@ -249,7 +280,7 @@
       if(view==='hq'){
         const office=$('section',undefined,'hq');
         shell.append(office);
-        window.YallaOffice?.mount(office,{lang,load:getOffice,open:async dept=>{view='management';pane=2;role=dept;await refresh()}});
+        window.YallaOffice?.mount(office,{lang,t,money,load:getOffice,open:async dept=>{view='management';pane=2;role=dept;await refresh()}});
       }else if(view==='social')shell.append(...renderPane());
       else{
         const menu=$('nav',undefined,'cc-toolbar');

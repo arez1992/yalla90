@@ -34,12 +34,20 @@
     const strip=dom('div',undefined,'hq-strip'), details=dom('aside',undefined,'hq-details');
     const stage=dom('div',undefined,'hq-stage');
     const list=dom('div',undefined,'hq-list');
+    const toolbar=dom('details',undefined,'hq-camera');
+    toolbar.append(dom('summary',{en:'Camera',ku:'کامێرا',ar:'الكاميرا'}[opts.lang]));
     const controls=dom('div',undefined,'hq-controls');
-    const scene=vector('svg',{viewBox:'-440 -230 880 460',role:'group','aria-label':l[0]});
+    toolbar.append(controls);stage.append(toolbar);
+    const compact=matchMedia('(max-width:600px)');
+    const scene=vector('svg',{viewBox:compact.matches?'-365 -220 730 440':'-440 -230 880 460',role:'group','aria-label':l[0]});
     const world=vector('g');
+    const updateViewport=()=>scene.setAttribute('viewBox',compact.matches?'-365 -220 730 440':'-440 -230 880 460');
+    compact.addEventListener?.('change',updateViewport);
+    let labelLayer=vector('g');
     scene.append(world);stage.append(scene,list);
-    let last=previous,healthy=false,drag=null,suppressClick=false,etag='',timer,fetching=false,signature=null;
-    const supportsSVG=typeof scene.createSVGPoint==='function';
+    const pointers=new Map();
+    let last=previous,healthy=false,drag=null,suppressClick=false,etag='',timer,fetching=false;
+    const supportsSVG=typeof scene.createSVGPoint==='function'&&!!window.YallaOfficeScene;
     const button=(name,click)=>{
       const b=dom('button',name);b.type='button';b.addEventListener('click',click);return b;
     };
@@ -53,50 +61,53 @@
         if(host.classList.contains('hq-expanded')){host.classList.remove('hq-expanded');return}
         try{if(!host.requestFullscreen)throw Error('unsupported');await host.requestFullscreen()}catch{host.classList.add('hq-expanded')}}),
       button(l[12],()=>{camera.list=!camera.list;draw()}));
-    host.append(offline,strip,controls,stage,details);
+    host.append(offline,strip,stage,details);
     function project(x,y,z=0){
       for(let i=0;i<camera.rotation;i++)[x,y]=[-y,x];
       return [(x-y)*99,(x+y)*49-z];
     }
-    const poly=(v,cls,attrs={})=>vector('polygon',{points:v.map(x=>project(...x).join(',')).join(' '),class:cls,...attrs});
-    function floor(target,x,y,cls){
-      target.append(poly([[x-.47,y-.43,0],[x+.47,y-.43,0],[x+.47,y+.43,0],[x-.47,y+.43,0]],cls));
+    function choose(office){
+      if(suppressClick)return;
+      chosen=office.role;
+      world.querySelectorAll('[data-office],[data-office-label]').forEach(node=>{
+        const selected=(node.dataset.office||node.dataset.officeLabel)===chosen;
+        if(node.dataset.office)node.setAttribute('aria-pressed',String(selected));
+        else node.classList.toggle('hq-selected',selected);
+      });
+      detailOffice(office);
     }
-    function choose(office){if(suppressClick)return;chosen=office.role;detailOffice(office)}
     function detailOffice(office){
       details.replaceChildren();
       if(!office)return;
+      const t=opts.t||((value)=>value);
+      const facts=dom('dl',undefined,'cc-facts');
+      for(const [label,value] of [['Provider',office.provider],['Model',office.model],
+                                  ['Cost',opts.money(office.cost)]]){
+        facts.append(dom('dt',t(label)),dom('dd',value||t('Not configured')));
+      }
       const phase=healthy?office.phase:'offline';
-      details.append(dom('h3',office.role+' · '+office.department),dom('p',stateNames[phase]),
-        dom('p',`${office.provider||'—'} · ${office.model||'—'} · USD ${(office.cost/1e6).toFixed(4)}`),
+      details.append(dom('h3',office.role+' · '+t(office.department)),dom('p',stateNames[phase]),
+        facts,
         dom('p',`${l[1]} ${office.counts.running||0} · ${l[2]} ${office.counts.queued||0} · ${l[3]} ${office.counts.completed||0} · ${l[4]} ${office.counts.failed||0}`));
-      if(office.recommendation)details.append(dom('p',office.recommendation));
+      if(office.recommendation)details.append(dom('h4',t('Recommendations')),dom('p',office.recommendation));
+      details.append(dom('h4',t('Tasks')));
       const ul=dom('ul');
-      office.tasks.forEach(task=>ul.append(dom('li',task.title+' · '+task.state)));
-      details.append(ul,button(l[14],()=>opts.open(office.role)));
+      office.tasks.forEach(task=>ul.append(dom('li',task.title+' · '+t(task.state))));
+      details.append(office.tasks.length?ul:dom('p',t('No active tasks'),'cc-empty'),button(l[14],()=>opts.open(office.role)));
     }
     function office(group,o,index,x,y){
       const [px,py]=project(x,y);
-      const focus=vector('g',{role:'button',tabindex:0,'aria-label':o.role+' '+o.department,'data-office':o.role,
-        class:'hq-office','data-phase':healthy?o.phase:'offline',style:'--team:'+palette[index]});
-      floor(focus,x,y,'hq-office-floor');
-      focus.append(poly([[x-.47,y-.43,0],[x-.47,y-.43,40],[x+.47,y-.43,40],[x+.47,y-.43,0]],'hq-wall'),
-        poly([[x+.47,y-.43,0],[x+.47,y-.43,40],[x+.47,y+.43,40],[x+.47,y+.43,0]],'hq-wall secondary'));
-      floor(focus,x,y,'hq-office-rim');
-      const desk=vector('g',{transform:`translate(${px} ${py-14})`});
-      desk.append(vector('polygon',{points:'-31,1 0,-14 31,1 0,16',class:'hq-desk'}),
-        vector('path',{d:'M-31 1v9L0 25l31-15V1L0 16Z',class:'hq-desk-front'}),
-        vector('rect',{x:-16,y:-28,width:29,height:18,rx:3,class:'hq-device'}),
-        vector('path',{d:'M-11-20H8M-11-16H1M-4-10v5',class:'hq-device-glow'}));
-      const person=vector('g',{class:'hq-character','data-executive':o.role,transform:`translate(${px+25} ${py+9})`});
-      person.append(vector('ellipse',{cx:0,cy:7,rx:9,ry:4,class:'hq-shadow'}),
-        vector('path',{d:'M-6 6v-10a6 6 0 0 1 12 0V6z',class:'hq-uniform'}),
-        vector('circle',{cx:0,cy:-11,r:6,class:'hq-head'}));
-      const label=vector('g',{class:'hq-label',transform:`translate(${px} ${py+31})`});
+      const focus=vector('g',{role:'button',tabindex:0,'aria-label':o.role+' '+(opts.t?.(o.department)||o.department),'data-office':o.role,
+        class:'hq-office','aria-pressed':String(chosen===o.role),'data-phase':healthy?o.phase:'offline',style:'--team:'+palette[index]});
+      const selected=healthy?o.phase:'offline';
+      window.YallaOfficeScene.scene(project,vector,focus,camera.rotation)
+        .room(x,y,index,palette[index],selected,o.role);
+      const label=vector('g',{'data-office-label':o.role,class:chosen===o.role?'hq-label hq-selected':'hq-label',transform:`translate(${px} ${py+31})`});
       label.append(vector('rect',{x:-39,y:-10,width:78,height:21,rx:7}),
-        vector('circle',{cx:-26,cy:1,r:3.4,fill:dotColors[healthy?o.phase:'offline']}),
+        vector('circle',{cx:-26,cy:1,r:3.4,class:'hq-activity-dot','data-phase':healthy?o.phase:'offline',fill:dotColors[healthy?o.phase:'offline']}),
         vector('text',{x:-15,y:5},o.role));
-      focus.append(desk,person,label);
+      label.addEventListener('click',()=>choose(o));
+      labelLayer.append(label);
       focus.addEventListener('click',()=>choose(o));
       focus.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(o)}});
       group.append(focus);
@@ -104,28 +115,26 @@
     function draw(){
       scene.toggleAttribute('hidden',!supportsSVG||camera.list);
       list.hidden=supportsSVG&&!camera.list;
-      world.replaceChildren();list.replaceChildren();
+      world.replaceChildren();list.replaceChildren();labelLayer=vector('g');
       if(!last)return;
       offline.hidden=healthy;
       strip.replaceChildren(...[['running',1],['queued',2],['completed',3],['failed',4]].map(([k,i])=>
         dom('span',`${l[i]} ${healthy?(last.counts[k]||0):'—'}`)),dom('span',`${l[5]} ${healthy?last.approvals:'—'}`),dom('span',`${l[6]} ${healthy?last.memory:'—'}`));
-      for(const o of last.offices) list.append(button(o.role+' · '+o.department+' · '+stateNames[healthy?o.phase:'offline'],()=>choose(o)));
-      world.append(poly([[-2.12,-2.2,-10],[2.12,-2.2,-10],[2.12,2.2,-10],[-2.12,2.2,-10]],'hq-foundation'),
-                   poly([[-2.12,-2.2,0],[2.12,-2.2,0],[2.12,2.2,0],[-2.12,2.2,0]],'hq-foundation-top'));
+      for(const o of last.offices) list.append(button(o.role+' · '+(opts.t?.(o.department)||o.department)+' · '+stateNames[healthy?o.phase:'offline'],()=>choose(o)));
+      if(!supportsSVG||camera.list){detailOffice(last.offices.find(o=>o.role===chosen));return}
+      window.YallaOfficeScene.scene(project,vector,world,camera.rotation).atrium();
       const points={};
       const rooms=last.offices.map((o,index)=>{
         const [x,y]=locations[index];const xy=project(x,y);
         points[o.role]=xy;
-        world.append(vector('path',{d:`M0 0 L${xy.join(' ')}`,class:'hq-path'}));
         return [o,index,x,y,xy[1]];
       });
       const brain=vector('g');
-      floor(brain,0,0,'hq-brain-plinth');
-      brain.append(poly([[0,-.3,50],[.31,0,35],[0,.29,18],[-.3,0,35]],'hq-brain'),
-                   poly([[-.3,0,35],[0,.29,18],[0,.29,6],[-.3,0,19]],'hq-brain-side'),
-                   vector('text',{x:0,y:17,class:'hq-brain-label'},l[6]));
+      window.YallaOfficeScene.scene(project,vector,brain,camera.rotation)
+        .brain({en:'Corporate Brain',ku:'مێشکی کۆمپانیا',ar:'عقل الشركة'}[opts.lang]);
       const entities=[...rooms,[null,0,0,0,0]].sort((a,b)=>a[4]-b[4]);
       for(const [o,index,x,y] of entities){if(o)office(world,o,index,x,y);else world.append(brain)}
+      world.append(labelLayer);
       if(healthy&&!motion.matches){
         for(const m of last.transfers||[]){
           const fresh=Date.now()-Date.parse(m.stamp)<22000;
@@ -144,16 +153,26 @@
       detailOffice(last.offices.find(o=>o.role===chosen));
     }
     stage.addEventListener('pointerdown',e=>{
-      if(scene.hidden||e.target.closest('[role=button]')||e.button!==0)return;
+      if(scene.hidden||e.target.closest('[role=button],[data-office-label],details,summary,button')||e.button!==0)return;
+      pointers.set(e.pointerId,[e.clientX,e.clientY]);
       drag={x:e.clientX,y:e.clientY};suppressClick=false;stage.setPointerCapture(e.pointerId);
     });
     stage.addEventListener('pointermove',e=>{
-      if(!drag)return;
-      const factor=880/Math.max(1,scene.getBoundingClientRect().width);
+      if(!drag||!pointers.has(e.pointerId))return;
+      const old=pointers.get(e.pointerId);
+      pointers.set(e.pointerId,[e.clientX,e.clientY]);
+      if(pointers.size===2){
+        const other=[...pointers.entries()].find(([id])=>id!==e.pointerId)[1];
+        const distance=Math.hypot(old[0]-other[0],old[1]-other[1]);
+        if(distance>3)changeZoom(Math.hypot(e.clientX-other[0],e.clientY-other[1])/distance);
+        suppressClick=true;
+        return;
+      }
+      const factor=(compact.matches?730:880)/Math.max(1,scene.getBoundingClientRect().width);
       pan((e.clientX-drag.x)*factor,(e.clientY-drag.y)*factor);
       drag={x:e.clientX,y:e.clientY};suppressClick=true;
     });
-    const end=()=>{drag=null;setTimeout(()=>{suppressClick=false},0)};
+    const end=(e)=>{pointers.delete(e.pointerId);drag=null;setTimeout(()=>{suppressClick=false},0)};
     stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
     stage.addEventListener('wheel',e=>{if(scene.hidden||!e.ctrlKey)return;e.preventDefault();changeZoom(e.deltaY<0?1.12:.89)},{passive:false});
     async function refresh(){
@@ -171,7 +190,7 @@
       }finally{fetching=false}
     }
     draw();queueMicrotask(refresh);
-    timer=setInterval(()=>{if(!host.isConnected)clearInterval(timer);else refresh()},12000);
+    timer=setInterval(()=>{if(!host.isConnected){clearInterval(timer);compact.removeEventListener?.('change',updateViewport)}else refresh()},12000);
   }
   window.YallaOffice={mount};
 })();

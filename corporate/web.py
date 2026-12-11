@@ -45,7 +45,7 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
 
     @routes.get("/admin/corporate-assets/{name}")
     def assets(name:str):
-        if name not in ("center.css","center.js","headquarters.js","social_ui.js","office.css"):
+        if name not in ("center.css","center.js","headquarters.js","social_ui.js","office.css","office_scene.js","presentation.js","locale.js"):
             raise HTTPException(404)
         return FileResponse(ASSETS/name,headers={"Cache-Control":"no-cache","X-Content-Type-Options":"nosniff"})
 
