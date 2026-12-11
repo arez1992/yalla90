@@ -222,6 +222,7 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                 return {"id":core.create_task(db,item,actor)}
             if operation in ("queue","cancel"):
                 ident=core.short(p.get("id"),64)
+                core.require_legacy_task(db,ident)
                 row=db.execute("SELECT * FROM tasks WHERE id=?",(ident,)).fetchone()
                 if not row or row["state"] in ("running","completed","cancelled") or operation=="queue" and row["mode"]!="deterministic":
                     raise core.Issue("Task can't transition",409)
@@ -231,6 +232,7 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                 return {"saved":True}
             if operation=="proposal":
                 ident=core.short(p.get("id"),64)
+                core.require_legacy_task(db,ident)
                 task=db.execute("SELECT role FROM tasks WHERE id=?",(ident,)).fetchone()
                 if not task:
                     raise core.Issue("Task not found",404)
@@ -366,7 +368,9 @@ def _run_worker(stop,store,metrics):
                 core.schedule(db,now)
                 settings=core.config(db)
                 if settings["enabled"] and settings["schedule"] and not settings["stop"]:
+                    exclude_social = "AND NOT EXISTS (SELECT 1 FROM social_moves WHERE task=tasks.id) " if core.has_social_schema(db) else ""
                     rows=[r[0] for r in db.execute("SELECT id FROM tasks WHERE state='queued' AND mode='deterministic' "
+                                               + exclude_social +
                                                "ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, created LIMIT 4")]
                 else:
                     rows=[]

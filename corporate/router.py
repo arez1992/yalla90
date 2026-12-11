@@ -177,6 +177,7 @@ def validate_recommendation(raw):
 
 
 def state(db,task_id):
+    core.require_legacy_task(db,task_id)
     task=db.execute("SELECT * FROM tasks WHERE id=?",(task_id,)).fetchone()
     if not task:
         raise core.Issue("Task not found",404)

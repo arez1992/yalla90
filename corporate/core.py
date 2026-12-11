@@ -165,6 +165,9 @@ class Store:
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone():
                     raise Issue("Corporate storage is not a dedicated database", 503)
                 db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
+            elif version == 2:
+                if not db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='social_moves'").fetchone():
+                    raise Issue("Incomplete Corporate V1.1 schema", 503)
             elif version != 1:
                 raise Issue("Corporate schema requires a compatible release", 503)
             with db:
@@ -295,13 +298,25 @@ def context(db, role):
         "ORDER BY created DESC LIMIT 8",(role,))]
 
 
+def has_social_schema(db):
+    return db.execute("PRAGMA user_version").fetchone()[0] == 2
+
+
+def require_legacy_task(db, task_id):
+    if has_social_schema(db) and db.execute(
+        "SELECT 1 FROM social_moves WHERE task=? LIMIT 1", (task_id,)
+    ).fetchone():
+        raise Issue("Social workflow is paused during rollback", 409)
+
+
 def recover(db, now=None):
     now = now or clock()
     expired = stamp(now-timedelta(minutes=5))
     # A process crash can leave a billed request unknown. Preserve its reservation.
     db.execute("UPDATE usage SET status='uncertain',reason='interrupted' WHERE status='reserved' AND created<?",(expired,))
+    filter_social = " AND NOT EXISTS (SELECT 1 FROM social_moves WHERE task=tasks.id)" if has_social_schema(db) else ""
     db.execute("UPDATE tasks SET state='failed',validation='interrupted',updated=? "
-               "WHERE state='running' AND updated<?",(stamp(now),expired))
+               "WHERE state='running' AND updated<?" + filter_social, (stamp(now), expired))
 
 
 def schedule(db, now=None):
