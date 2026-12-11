@@ -269,6 +269,8 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                 now=core.clock()
                 params=router.gemini_migration(db,now)
                 return {"approval":core.request_approval(db,None,router.GEMINI_MIGRATION,params,actor,now)}
+            if operation=="creative-plan":
+                return data.create_creative_plan(db,p,actor,health_root())
             if operation=="task":
                 return {"id":core.create_task(db,p,actor)}
             if operation=="command":

@@ -98,6 +98,20 @@ Schedules and operational settings|خشتە و ڕێکخستنی کارگێڕی|�
 Corporate system enabled|سیستەمی کۆمپانیا چالاکە|نظام الشركة مفعّل
 Scheduler enabled|خشتەسازی چالاکە|الجدولة مفعلة
 Time zone|ناوچەی کاتی|المنطقة الزمنية
+Creative production planning|پلاندانانی بەرهەمهێنانی ناوەڕۆک|تخطيط الإنتاج الإبداعي
+Create departmental plan|پلانی بەشەکان دروست بکە|إنشاء خطة الأقسام
+Creative template|قاڵبی ناوەڕۆک|القالب الإبداعي
+Public fixture ID (match-based briefs only)|ناسنامەی گشتی یاری (تەنها بۆ بابەتی یاری)|معرّف المباراة العام (للمحتوى المرتبط بالمباريات فقط)
+Competition ID (table or scorers)|ناسنامەی خول (خشتە یان گۆڵکاران)|معرّف المسابقة (الجدول أو الهدافون)
+Season (table or scorers)|وەرز (خشتە یان گۆڵکاران)|الموسم (الجدول أو الهدافون)
+Breaking News|هەواڵی بەپەلە|خبر عاجل
+Match Preview|پێشبینیاری یاری|معاينة المباراة
+Starting XI|یازدە یاریزانی سەرەکی|التشكيلة الأساسية
+Full Time|کۆتایی یاری|نهاية المباراة
+Transfer News|هەواڵی گواستنەوە|أخبار الانتقالات
+League Table|خشتەی خول|جدول الدوري
+Top Scorers|گۆڵکارە سەرەکییەکان|ترتيب الهدافين
+Daily Model Performance|ئەدای ڕۆژانەی مۆدێل|الأداء اليومي للنموذج
 Task queue|ڕیزی کارەکان|قائمة انتظار المهام
 Audit and incidents|پشکنین و ڕووداوەکان|التدقيق والحوادث
 Verified payments|پارەدانە پشتڕاستکراوەکان|المدفوعات المتحققة

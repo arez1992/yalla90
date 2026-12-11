@@ -284,6 +284,7 @@ def execute(store, task_id, metrics, actor, *, approval=None, transport=provider
                 core.audit(db,actor,"waiting-for-dependency",task_id,now)
                 return {"state":"waiting for data"}
         if task["mode"]=="deterministic":
+            data.creative_context(db,task,actor,now,report)
             db.execute("UPDATE tasks SET state='completed',result=?,actual=0,validation='deterministic',updated=? WHERE id=?",
                        (core.encode(report),core.stamp(now),task_id))
             core.audit(db,actor,"task-completed",task_id,now)

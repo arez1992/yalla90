@@ -245,6 +245,14 @@
     }
     if(pane===3)return [box('Schedules and operational settings',pre(state.schedule),
       form(label(13),[['enabled','Corporate system enabled','checkbox',settings.enabled],['schedule','Scheduler enabled','checkbox',settings.schedule],['zone','Time zone','text',settings.zone]],p=>post('settings',p))),
+      box('Creative production planning',form('Create departmental plan',[
+        ['template','Creative template','select','Full Time',[
+          'Breaking News','Match Preview','Starting XI','Full Time','Transfer News','League Table',
+          'Top Scorers','Daily Model Performance'
+        ].map(x=>[x,x])],
+        ['fixture','Public fixture ID (match-based briefs only)','text',''],
+        ['competition','Competition ID (table or scorers)','text',''],['season','Season (table or scorers)','number','']
+      ],p=>post('creative-plan',p))),
       box('Task queue',taskForm(),...taskUI(queue)),box('Audit and incidents',...state.audit.map(a=>detail(a.created+' · '+a.action,a)))];
     if(pane===4)return [grid(box('Verified payments',pre(metrics.payments)),box('Subscriptions',pre(metrics.customers)),
       box('Costs and limits',pre({ai_month:money(state.budget.month_used),ai_today:money(state.budget.daily_used),railway:metrics.railway_billing}))),

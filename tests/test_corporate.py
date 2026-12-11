@@ -381,6 +381,93 @@ class CorporateTests(unittest.TestCase):
             self.request("execute",{"id":failure[0]},409)
             call.assert_not_called()
 
+    def test_creative_departments_complete_a_held_internal_campaign(self):
+        import json
+        now=core.clock()
+        public=self.root/"public"
+        public.mkdir()
+        kickoff=core.stamp(now-timedelta(days=1))
+        snapshot={"matches":[],"teams":{"11":["Test Home"],"22":["Test Away"]},"past":[{
+            "id":"123456","hk":"11","ak":"22","hg":2,"ag":1,"kickoff":kickoff,
+            "settlement":{"kickoff":kickoff,"status":"FT","score":[2,1]},
+            "premium":True,"pH":0.9999,"tip":{"private":"do-not-copy-forecast"},
+        }]}
+        (public/"data.json").write_text(json.dumps(snapshot))
+        with self.store.open() as db,core.atomic(db):
+            db.execute("INSERT INTO social_events VALUES(?,?,?,?)",
+                       ("feedback-event","verified_result","{}",core.stamp()))
+            db.execute("INSERT INTO social_posts "
+                       "(id,event,platform,language,campaign,caption,hashtags,fingerprint,due,state,created,updated) "
+                       "VALUES('feedback-post','feedback-event','facebook','en','','private-post-text','[]',"
+                       "'feedback',?,'published',?,?)",(core.stamp(),core.stamp(),core.stamp()))
+            db.execute("INSERT INTO social_metrics(platform,post,measured,status,metrics) VALUES(?,?,?,?,?)",
+                       ("facebook","feedback-post",core.stamp(),"verified",core.encode({"views":17,"email":"private"})))
+        request={"template":"Full Time","fixture":"123456"}
+        before=self.snapshot()["settings"]
+        with patch.dict(os.environ,{"PUBLIC_DIR":str(public)}), \
+             patch.object(providers,"call") as inference, \
+             patch("corporate.social.social_provider.request") as egress:
+            plan=self.request("creative-plan",request)
+            repeated=self.request("creative-plan",request)
+            self.assertTrue(repeated["existing"])
+            self.assertEqual(plan["tasks"],repeated["tasks"])
+            self.assertEqual(set(plan["tasks"]),set(core.ROLE))
+            self.assertEqual(self.request("execute",{"id":plan["tasks"]["CEO"]})["state"],"waiting for data")
+            for role in data.CREATIVE_ROUTES:
+                self.assertEqual(self.request("execute",{"id":plan["tasks"][role]})["state"],"completed")
+            inference.assert_not_called()
+            egress.assert_not_called()
+        state=self.snapshot()
+        tasks={row["role"]:row["result"] for row in state["tasks"]}
+        self.assertEqual(tasks["CDO"]["creative"]["verified_input"]["data"]["score"],[2,1])
+        self.assertEqual(tasks["CMO"]["findings"]["evidence"]["social"]["verified_post_totals"],{"facebook":{"views":17}})
+        self.assertEqual(tasks["QA"]["creative"]["state"],"held")
+        self.assertEqual(tasks["CEO"]["creative"]["state"],"held")
+        approval=tasks["CEO"]["creative"]["owner_approval"]
+        self.approve(approval)
+        self.request("apply-approval",{"id":approval},400)
+        self.assertEqual(state["settings"],before)
+        self.assertEqual(state["usage"],[])
+        for forbidden in ("do-not-copy-forecast","private-post-text","0.9999"):
+            self.assertNotIn(forbidden,str(tasks))
+        self.assertEqual(len([m for m in state["memory"] if "deferred roadmap" in m["title"]]),1)
+        self.assertEqual(len([a for a in state["audit"] if a["action"]=="creative-handoff"]),
+                         sum(len(deps) for deps,_ in data.CREATIVE_ROUTES.values()))
+        self.assertEqual(self.client.post(self.path+"/creative-plan",json=request).status_code,401)
+
+    def test_creative_match_preview_and_lineups_only_use_allowed_public_fields(self):
+        import json
+        public=self.root/"public"
+        public.mkdir()
+        now=core.clock()
+        (public/"data.json").write_text(json.dumps({"teams":{"11":["Test Home"],"22":["Test Away"]},
+            "matches":[{"id":"123456","hk":"11","ak":"22","kickoff":core.stamp(now+timedelta(hours=1)),
+                        "tip":"private pick","odds":"excluded"}]}))
+        rows=[{"team":{"id":team},"startXI":[{"player":{"id":team*100+i,"name":f"Test player {i}",
+            "photo":"unauthorized image"}} for i in range(1,12)]} for team in (11,22)]
+        with patch.dict(os.environ,{"PUBLIC_DIR":str(public)}):
+            preview=data.creative_source(self.root,"Match Preview","123456",now)
+            self.assertEqual(set(preview["data"]),{"fixture","home","away","kickoff"})
+            with patch("match_data.read_observed",return_value=(rows,int(now.timestamp()))):
+                lineup=data.creative_source(self.root,"Starting XI","123456",now)
+                self.assertEqual(len(lineup["data"]["lineups"]["home"]),11)
+                self.assertNotIn("unauthorized image",str(lineup))
+            with patch("match_data.read_observed",return_value=(rows,int(now.timestamp())-1801)):
+                self.assertEqual(data.creative_source(self.root,"Starting XI","123456",now)["status"],"unavailable")
+
+    def test_creative_cached_table_is_scoped_and_never_invents_unavailable_scorers(self):
+        table=[{"league":{"id":39,"season":2026,"standings":[[
+            {"rank":1,"team":{"name":"Test United","logo":"unlicensed"},"points":32}
+        ]]}}]
+        now=core.clock()
+        with patch("match_data.read_observed",return_value=(table,int(now.timestamp()))) as read:
+            result=data.creative_source(self.root,"League Table","",now,"39",2026)
+            self.assertEqual(result["data"]["rows"],[[{"rank":1,"team":"Test United","points":32}]])
+            self.assertEqual(data.creative_source(self.root,"League Table","",now,"40",2026)["status"],"unavailable")
+            read.assert_called_with("standings",{"league":"40","season":2026})
+        with patch("match_data.read_observed",return_value=(None,None)):
+            self.assertEqual(data.creative_source(self.root,"Top Scorers","",now,"39",2026)["status"],"unavailable")
+
     def test_scheduler_duplicate_recovery_and_injection(self):
         now=datetime(2026,12,10,5,0,tzinfo=timezone.utc)
         with self.store.open() as db,core.atomic(db):

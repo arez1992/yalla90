@@ -22,7 +22,10 @@ def read(db_path, root, now=None):
                 """SELECT COUNT(*), COUNT(CASE WHEN premium_until>? THEN 1 END),
                       COUNT(CASE WHEN premium_until>? AND premium_until<=? THEN 1 END) FROM users""",
                 (stamp(now),stamp(now),stamp(now+timedelta(days=7)))).fetchone()
-            result["customers"]={"status":"available","users":users,"active_premium":active,"expires_7d":expires}
+            registrations=connection.execute("SELECT COUNT(*) FROM users WHERE created>=? AND created<=?",
+                                             (start,stamp(now))).fetchone()[0]
+            result["customers"]={"status":"available","users":users,"active_premium":active,"expires_7d":expires,
+                                 "registrations_30d":registrations,"membership_conversion":"unavailable"}
             bucket = connection.execute("SELECT credited,status,COUNT(*) FROM payments GROUP BY credited,status").fetchall()
             total = sum((Decimal(str(r[0])) for r in connection.execute(
                 "SELECT amount FROM payments WHERE credited=1 AND updated>=?",(start,))),Decimal(0))
@@ -110,6 +113,8 @@ ACTIONS={
 def workflow(db, role, metrics, now=None):
     now=now or clock()
     evidence={key:metrics[key] for key in INPUTS[role]}
+    if role=="CMO":
+        evidence["social"]=cached_marketing_metrics(db,now)
     memory=[]
     for row in db.execute("SELECT kind,COUNT(*) n FROM memory WHERE version=(SELECT MAX(version) FROM memory m WHERE m.id=memory.id) "
                           "AND (role IS NULL OR role=?) GROUP BY kind",(role,)):
@@ -156,3 +161,233 @@ def workflow(db, role, metrics, now=None):
             "limitations":[k+": "+evidence[k]["status"] for k in evidence if evidence[k]["status"]!="available"],
             "action":ACTIONS[role],"priority":"high" if late else "normal",
             "risk":"Review evidence and permissions before acting.","cost":0,"approval_required":True}
+
+
+CREATIVE_ROUTES = {
+    "COO": ((), "Coordinate the creative brief and evidence checks."),
+    "CDO": (("COO",), "Verify football facts, freshness and provenance."),
+    "CTO": (("COO",), "Review asset delivery, render feasibility and platform dimensions."),
+    "CFO": (("COO",), "Review recorded spend and budget across departments."),
+    "CPO": (("COO",), "Review website product priorities and permitted destinations."),
+    "BD": (("COO",), "Review partnership and business development opportunities privately."),
+    "CMO": (("CDO","CTO","CFO","CPO","BD"), "Select a content approach from verified data and aggregate feedback."),
+    "EDITOR": (("CMO","CDO"), "Check facts and document editorial gaps."),
+    "CCO": (("CMO","CTO"), "Review creative production and brand consistency."),
+    "CRO": (("CMO","CFO"), "Review membership growth signals, privacy and compliance."),
+    "QA": (("EDITOR","CCO","CRO","CDO","CTO"), "Hold releases without verified facts, approved art, rights and policy review."),
+    "CEO": (("QA","CMO","CFO","COO"), "Summarize departmental findings and escalate the internal planning decision."),
+}
+CREATIVE_TEMPLATES = (
+    "Breaking News","Match Preview","Starting XI","Full Time","Transfer News","League Table",
+    "Top Scorers","Daily Model Performance",
+)
+CREATIVE_PREFIX = "creative-plan:"
+
+
+def creative_source(root, template, fixture, now, competition=None, season=None):
+    """Project public facts into a private planning input, without archive predictions or media URLs."""
+    import os
+    import seo
+    from . import core, social
+
+    if template in ("League Table","Top Scorers"):
+        return cached_competition_source(template,competition,season,now)
+    if template not in ("Match Preview","Full Time","Starting XI"):
+        return {"status":"unavailable","reason":{
+            "Breaking News":"verified editorial source required",
+            "Transfer News":"verified editorial source required",
+            "Daily Model Performance":"authorized aggregate evaluation required",
+        }[template]}
+    if not isinstance(fixture,str) or not seo.MATCH_ID.fullmatch(fixture):
+        raise core.Issue("A valid public fixture ID is required")
+    if template=="Full Time":
+        try:
+            return {"status":"verified","source":"public settled result",
+                    "data":social.verified_event(root,fixture,now)}
+        except core.Issue:
+            return {"status":"unavailable","reason":"verified settlement required"}
+    try:
+        path=Path(os.environ.get("PUBLIC_DIR",str(Path(root)/"public")))/"data.json"
+        if path.stat().st_size>5*1024*1024 or now.timestamp()-path.stat().st_mtime>86400:
+            raise ValueError
+        snapshot=json.loads(path.read_bytes())
+        upcoming=[row for row in snapshot["matches"] if str(row.get("id"))==fixture
+                  and core.instant(row.get("kickoff"))>core.stamp(now)]
+        row,=upcoming
+        teams={str(row[k]):core.short(snapshot["teams"][row[k]][0],90) for k in ("hk","ak")}
+        if len(teams)!=2:
+            raise ValueError
+        facts={"fixture":fixture,"home":teams[str(row["hk"])],
+               "away":teams[str(row["ak"])],"kickoff":core.instant(row["kickoff"])}
+    except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError):
+        return {"status":"unavailable","reason":"fresh unique upcoming public fixture required"}
+    if template=="Match Preview":
+        return {"status":"verified","source":"public fixture snapshot","data":facts}
+    import match_data
+    try:
+        rows,receipt=match_data.read_observed("fixtures/lineups",{"fixture":fixture})
+        if type(receipt) is not int or not 0<=now.timestamp()-receipt<=1800 or len(rows)!=2:
+            raise ValueError
+        lineups={}
+        for record in rows:
+            team=str(record["team"]["id"])
+            players=record["startXI"]
+            ids=[player["player"]["id"] for player in players]
+            if (team not in teams or team in lineups or len(players)!=11
+                    or len(set(ids))!=11 or any(type(pid) is not int or pid<=0 for pid in ids)):
+                raise ValueError
+            lineups[team]=[core.short(entry["player"]["name"],90) for entry in players]
+        facts["lineups"]={"home":lineups[str(row["hk"])],"away":lineups[str(row["ak"])]}
+    except (ValueError,TypeError,KeyError,IndexError,AttributeError):
+        return {"status":"unavailable","reason":"recent cached official lineups for both teams required"}
+    return {"status":"verified","source":"API-Football lineup cache","data":facts}
+
+
+def cached_competition_source(template, competition, season, now):
+    import match_data
+    from . import core
+
+    endpoint="standings" if template=="League Table" else "players/topscorers"
+    unavailable={"status":"unavailable","reason":"fresh verified competition-season cache required"}
+    try:
+        rows,receipt=match_data.read_observed(endpoint,{"league":competition,"season":season})
+        if type(receipt) is not int or not 0<=now.timestamp()-receipt<=21600:
+            return unavailable
+        def scoped(league):
+            return str(league["id"])==competition and league["season"]==season
+        if endpoint=="standings":
+            league,=(row["league"] for row in rows if scoped(row["league"]))
+            groups=league["standings"]
+            if not groups or len(groups)>12:
+                return unavailable
+            values=[]
+            for group in groups:
+                if not 1<=len(group)<=40:
+                    return unavailable
+                standings=[{"rank":core.integer(team["rank"],1,100),
+                            "team":core.short(team["team"]["name"],90),
+                            "points":core.integer(team["points"],-1000,1000)} for team in group]
+                if len({team["rank"] for team in standings})!=len(standings):
+                    return unavailable
+                values.append(standings)
+        else:
+            if not 1<=len(rows)<=100:
+                return unavailable
+            values=[]
+            for row in rows:
+                stats,=(item for item in row["statistics"] if scoped(item["league"]))
+                values.append({"name":core.short(row["player"]["name"],90),
+                               "team":core.short(stats["team"]["name"],90),
+                               "goals":core.integer(stats["goals"]["total"],0,200)})
+        return {"status":"verified","source":"API-Football "+endpoint+" cache",
+                "data":{"competition":competition,"season":season,"rows":values}}
+    except (ValueError,TypeError,KeyError,IndexError,AttributeError):
+        return unavailable
+
+
+def create_creative_plan(db, payload, actor, root):
+    from . import core
+    template=payload.get("template")
+    if template not in CREATIVE_TEMPLATES:
+        raise core.Issue("Unknown creative template")
+    now=core.clock()
+    fixture=core.short(payload.get("fixture") or "",32,empty=True)
+    fixture_based=template in ("Match Preview","Starting XI","Full Time")
+    if fixture and not fixture_based:
+        raise core.Issue("This creative brief does not take a fixture")
+    competition=None
+    season=None
+    if template in ("League Table","Top Scorers"):
+        competition=core.short(payload.get("competition") or "",10,empty=True)
+        if not competition.isascii() or not competition.isdecimal() or int(competition)<1:
+            raise core.Issue("A valid API-Football competition ID is required")
+        competition=str(int(competition))
+        season=core.integer(payload.get("season"),1900,now.year+1)
+    key=core.digest([template,fixture if fixture_based else now.date().isoformat(),competition,season])
+    prior=db.execute("SELECT subject FROM audit WHERE action='creative-plan' AND json_extract(subject,'$.id')=?",
+                     (key,)).fetchone()
+    if prior:
+        plan=core.decode(prior["subject"])
+        return {"plan":key,"tasks":plan["tasks"],"existing":True}
+    if not db.execute("SELECT 1 FROM audit WHERE action='creative-roadmap-recorded'").fetchone():
+        roadmap=core.memory(db,{"kind":"strategy","title":"YALLA90 Football Analysis · deferred roadmap",
+            "body":"Deferred. Website-first publication with Free and Premium sections. Exactly two free "
+                   "detailed analyses daily. Produce professional, information-rich football analysis. "
+                   "Where permitted, use short social excerpts pointing to the full website analysis. "
+                   "Premium depth and frequency remain for owner decision. No implementation is authorized."},
+            actor,now)
+        core.audit(db,actor,"creative-roadmap-recorded",roadmap,now)
+    evidence=creative_source(root,template,fixture,now,competition,season)
+    tasks={}
+    for role,(parents,objective) in CREATIVE_ROUTES.items():
+        tasks[role]=core.create_task(db,{"role":role,"title":template+" · "+role,
+            "objective":objective,"request_id":key,"sources":[CREATIVE_PREFIX+key],
+            "dependencies":[tasks[parent] for parent in parents]},actor,now=now)
+    core.audit(db,actor,"creative-plan",core.encode({"id":key,"template":template,"tasks":tasks,"source":evidence}),now)
+    return {"plan":key,"tasks":tasks,"existing":False}
+
+
+def creative_context(db, task, actor, now, report):
+    from . import core
+    sources=core.decode(task["sources"])
+    marker=next((item for item in sources if item.startswith(CREATIVE_PREFIX)),None)
+    if not marker:
+        return
+    ident=marker.removeprefix(CREATIVE_PREFIX)
+    record=db.execute("SELECT subject FROM audit WHERE action='creative-plan' AND json_extract(subject,'$.id')=?",
+                      (ident,)).fetchone()
+    plan=core.decode(record["subject"]) if record else {}
+    role=task["role"]
+    if plan.get("tasks",{}).get(role)!=task["id"] or task["mode"]!="deterministic":
+        raise core.Issue("Creative handoffs must belong to an assigned plan",409)
+    brief={"template":plan["template"],"source_status":plan["source"]["status"],
+           "state":"internal review","handoffs":[]}
+    for parent in CREATIVE_ROUTES[role][0]:
+        upstream=db.execute("SELECT result FROM tasks WHERE id=?",(plan["tasks"][parent],)).fetchone()
+        prior=core.decode(upstream["result"]) or {}
+        status=prior.get("creative",{}).get("state")
+        if status not in ("internal review","held"):
+            raise core.Issue("Creative handoff report is unavailable",409)
+        handoff={"from":parent,"to":role,"task":plan["tasks"][parent],"status":status}
+        findings=prior.get("findings",{}).get("evidence",{})
+        brief["handoffs"].append({**handoff,"recommendation":ACTIONS[parent],
+                                  "evidence_status":{key:item["status"] for key,item in findings.items()}})
+        core.audit(db,actor,"creative-handoff",core.encode({**handoff,"plan":ident,"received_by":task["id"]}),now)
+    if role in ("CDO","CMO","EDITOR","CCO","QA"):
+        brief["verified_input"]=plan["source"]
+    if role in ("CTO","CCO","QA"):
+        brief["output_requirements"]={
+            "facebook_instagram_graphic":{"width":1080,"height":1350},
+            "reels_tiktok_video":{"width":1080,"height":1920,"aspect_ratio":"9:16","fps":30,
+                                "container":"mp4","codec":"h264","pixel_format":"yuv420p","audio_if_present":"aac"},
+            "rendering":"native vertical with platform-safe positioning",
+            "assets":"authorized high-resolution images and logos only",
+        }
+    if role in ("QA","CEO"):
+        brief.update(state="held",reasons=["approved references and rendered media require review",
+                                          "asset usage rights and destination policy require review"])
+        if plan["source"]["status"]!="verified":
+            brief["reasons"].append("verified content evidence is unavailable")
+    if role=="CEO":
+        brief["owner_approval"]=core.request_approval(db,task["id"],"proposal",{
+            "category":"maintenance","action":"Review internal creative plan","plan":ident,
+            "permission":"Planning decision only. Public release is blocked.","holds":brief["reasons"],
+        },actor,now)
+    report["creative"]=brief
+
+
+def cached_marketing_metrics(db, now):
+    """Latest fresh, verified observation per platform and published post; no post text or identifiers."""
+    from . import core
+    totals={}
+    for row in db.execute(
+            "SELECT m.platform,m.metrics,m.measured FROM social_metrics m JOIN social_posts p ON p.id=m.post "
+            "AND p.platform=m.platform WHERE p.state='published' AND m.status='verified' AND m.measured BETWEEN ? AND ? "
+            "AND m.id=(SELECT MAX(s.id) FROM social_metrics s WHERE s.platform=m.platform AND s.post=m.post)",
+            (stamp(now-timedelta(days=1)),stamp(now))):
+        platform=totals.setdefault(row["platform"],{})
+        for key,value in (core.decode(row["metrics"]) or {}).items():
+            if key in ("views","impressions","like_count","comments_count","reactions","comments","shares") and type(value) is int and value>=0:
+                platform[key]=platform.get(key,0)+value
+    return {"status":"available" if any(totals.values()) else "unavailable","verified_post_totals":totals,
+            "conversion_attribution":"unavailable","measurement":"Latest verified observations within 24 hours. No cross-platform deduplication."}
