@@ -400,12 +400,12 @@ PHOTO_SEARCH_BLOCK = 8_000
 PHOTO_OUTPUT = 256
 
 
-def photo_search_route(db, settings, target, now, *, fallback=False):
+def photo_search_route(db, settings, target, now, *, fallback=False, verify_provider=None):
     """Prefer verified billing-disabled Gemini. OpenAI needs a separate, bounded approval."""
     if not settings["enabled"] or not settings["confirmed"] or settings["stop"]:
         raise core.Issue("Corporate AI execution is disabled",409)
     for provider,name in PHOTO_MODELS:
-        if fallback and provider=="gemini":
+        if verify_provider and provider!=verify_provider or fallback and provider=="gemini":
             continue
         if os.environ.get("CORPORATE_PHOTO_SEARCH")!="1":
             break
@@ -429,6 +429,11 @@ def photo_search_route(db, settings, target, now, *, fallback=False):
             sha256(secret.encode()).hexdigest(),os.environ.get("CORPORATE_GEMINI_FREE_TIER_SHA256","")
         ):
             continue
+        receipt_key=PHOTO_SEARCH+":capability:"+core.digest([key,row["credential_hash"]])
+        if not verify_provider and not db.execute(
+            "SELECT 1 FROM cache WHERE key=? AND expires>?",(receipt_key,core.stamp(now))
+        ).fetchone():
+            continue
         prompt=("Find official club, competition or professional photo agency pages for real action photos "
                 "captured in the last 24–72 hours, at most 7 days, of this football subject. "
                 "If a fixture ID is supplied, search for photos from that fixture only. "
@@ -446,46 +451,56 @@ def photo_search_route(db, settings, target, now, *, fallback=False):
             max_cost=0
         ledger_key=f"{PHOTO_SEARCH}:{key}"
         fp={"target":target,"model":ledger_key,"max_cost":max_cost,
-            "credential":row["credential_hash"],"pricing":core.digest(model),"wire":1}
+            "credential":row["credential_hash"],"pricing":core.digest(model),"wire":2,"verification":bool(verify_provider)}
         return fp,prompt,model,secret
     raise core.Issue("No verified photo-search provider is enabled",409)
 
 
-def discover_photos(store, payload, actor, *, transport=providers.search_photos, now=None):
-    from .creative_photos import identity, public_url
+def photo_search_subject(db, payload):
+    from .creative_photos import identity
 
-    now=now or core.clock()
     plan_id=core.short(payload.get("plan"),64)
     player=identity(payload.get("player_id"))
     if not player or not re.fullmatch("[a-f0-9]{64}",plan_id):
         raise core.Issue("A creative plan and player ID are required")
+    row=db.execute("SELECT subject FROM audit WHERE action='creative-plan' AND json_extract(subject,'$.id')=?",
+                   (plan_id,)).fetchone()
+    if not row:
+        raise core.Issue("Creative plan unavailable",404)
+    plan=core.decode(row["subject"])
+    if plan["source"]["status"]!="verified":
+        raise core.Issue("Verified public football data is required",409)
+    facts=plan["source"]["data"]
+    template=plan["template"]
+    if template=="Starting XI":
+        subjects=[(p.get("name"),facts.get(side+"_id")) for side,lineup in facts["lineups"].items()
+                  for p in lineup if identity(p.get("id"))==player]
+    elif template=="Top Scorers":
+        subjects=[(p.get("name"),p.get("team_id")) for p in facts["rows"]
+                  if identity(p.get("player_id"))==player]
+    elif template in ("Match Preview","League Table","Full Time") and facts.get("hero_players"):
+        subjects=[(p.get("name"),p.get("club_id")) for p in facts["hero_players"] if identity(p.get("id"))==player]
+    elif template in ("Full Time","Breaking News","Transfer News") and identity(facts.get("player_id"))==player:
+        subjects=[(None,facts.get("photo_club_id") or facts.get("to_id") or facts.get("team_id"))]
+    else:
+        subjects=[]
+    if len(subjects)!=1 or not identity(subjects[0][1]):
+        raise core.Issue("Player and club must be verified in this brief",409)
+    name,club=subjects[0]
+    target={"player_id":player,"player":core.short(name,90) if name else None,"club_id":identity(club),
+            "fixture":facts.get("fixture") if template=="Full Time" else None}
+    return plan,target
+
+
+def discover_photos(store, payload, actor, *, transport=providers.search_photos, now=None):
+    from .creative_photos import public_url
+
+    now=now or core.clock()
+    verify_provider=payload.get("verify_provider") or None
+    if verify_provider is not None and verify_provider not in ("gemini","openai"):
+        raise core.Issue("Invalid photo search verification provider")
     with store.open() as db, core.atomic(db):
-        row=db.execute("SELECT subject FROM audit WHERE action='creative-plan' AND json_extract(subject,'$.id')=?",
-                       (plan_id,)).fetchone()
-        if not row:
-            raise core.Issue("Creative plan unavailable",404)
-        plan=core.decode(row["subject"])
-        if plan["source"]["status"]!="verified":
-            raise core.Issue("Verified public football data is required",409)
-        facts=plan["source"]["data"]
-        template=plan["template"]
-        if template=="Starting XI":
-            subjects=[(p.get("name"),facts.get(side+"_id")) for side,lineup in facts["lineups"].items()
-                      for p in lineup if identity(p.get("id"))==player]
-        elif template=="Top Scorers":
-            subjects=[(p.get("name"),p.get("team_id")) for p in facts["rows"]
-                      if identity(p.get("player_id"))==player]
-        elif template in ("Match Preview","League Table","Full Time") and facts.get("hero_players"):
-            subjects=[(p.get("name"),p.get("club_id")) for p in facts["hero_players"] if identity(p.get("id"))==player]
-        elif template in ("Full Time","Breaking News","Transfer News") and identity(facts.get("player_id"))==player:
-            subjects=[(None,facts.get("photo_club_id") or facts.get("to_id") or facts.get("team_id"))]
-        else:
-            subjects=[]
-        if len(subjects)!=1 or not identity(subjects[0][1]):
-            raise core.Issue("Player and club must be verified in this brief",409)
-        name,club=subjects[0]
-        target={"player_id":player,"player":core.short(name,90) if name else None,"club_id":identity(club),
-                "fixture":facts.get("fixture") if template=="Full Time" else None}
+        plan,target=photo_search_subject(db,payload)
         # Search once per subject and UTC day, across plans and workers.
         key=PHOTO_SEARCH+":"+core.digest([target["player_id"],target["club_id"],target["fixture"],now.date().isoformat()])
         previous=db.execute("SELECT value FROM cache WHERE key=? AND expires>?",(key,core.stamp(now))).fetchone()
@@ -493,7 +508,7 @@ def discover_photos(store, payload, actor, *, transport=providers.search_photos,
         if previous and not fallback:
             return core.decode(previous["value"])
         settings=core.config(db)
-        route=photo_search_route(db,settings,target,now,fallback=fallback)
+        route=photo_search_route(db,settings,target,now,fallback=fallback,verify_provider=verify_provider)
         fp,prompt,model,secret=route
         provider=model["provider"]
         task=db.execute("SELECT * FROM tasks WHERE id=?",(plan["tasks"]["QA"],)).fetchone()
@@ -502,7 +517,9 @@ def discover_photos(store, payload, actor, *, transport=providers.search_photos,
         if provider=="gemini":
             used=db.execute("SELECT COUNT(*) FROM usage WHERE day=? AND model LIKE 'photo-search:gemini:%'",
                             (now.date().isoformat(),)).fetchone()[0]
-            if used>=500 or blocked in ("unreconciled usage","provider circuit open"):
+            if verify_provider and used>=500:
+                raise core.Issue("Gemini photo search daily limit reached",409)
+            if not verify_provider and (used>=500 or blocked in ("unreconciled usage","provider circuit open")):
                 # Uncertain dispatches for the same subject already have a durable deduplication record.
                 route=photo_search_route(db,settings,target,now,fallback=True)
                 fp,prompt,model,secret=route
@@ -541,7 +558,15 @@ def discover_photos(store, payload, actor, *, transport=providers.search_photos,
     try:
         urls,counts=transport(provider,secret,model["model_id"],prompt)
         if validate_usage(counts) and isinstance(urls,list):
-            result={"state":"discovered","sources":list(dict.fromkeys(u for u in urls[:40] if public_url(u)))[:10]}
+            links=list(dict.fromkeys(u for u in urls[:40] if public_url(u)))
+            from .creative_photos import preferred_source
+            links.sort(key=lambda url:not preferred_source(url))
+            links=links[:10]
+            result={"state":"discovered" if links else "unavailable","sources":links,
+                    "candidates":[{"source":url,"source_kind":"provider citation" if
+                                   public_url(url)=="vertexaisearch.cloud.google.com" else "source page",
+                                   "capture_date_status":"unverified","internal_review_rights":"unverified",
+                                   "publication_rights":"unverified"} for url in links]}
             status="completed"
             if provider=="gemini":
                 actual=0
@@ -559,6 +584,13 @@ def discover_photos(store, payload, actor, *, transport=providers.search_photos,
         db.execute("UPDATE usage SET actual=?,status=?,tokens=?,reason=? WHERE id=?",
                    (actual,status,core.encode(counts) if validate_usage(counts) else None,
                     "private photo discovery",ident))
+        if verify_provider and result.get("sources"):
+            receipt=PHOTO_SEARCH+":capability:"+core.digest([f"{provider}:{model['model_id']}",fp["credential"]])
+            db.execute("INSERT OR REPLACE INTO cache VALUES(?,?,?)",
+                       (receipt,core.encode({"usage":ident,"verified":core.stamp(now)}),
+                        core.stamp(now+timedelta(days=7))))
+            result["provider_verified"]=provider
+            core.audit(db,actor,"photo-search-capability-verified",ident,now)
         db.execute("UPDATE cache SET value=? WHERE key=?",(core.encode(result),key))
         core.audit(db,actor,"photo-search-"+status,ident,now)
     return result

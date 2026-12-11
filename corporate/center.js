@@ -6,7 +6,7 @@
     ku:['ناوەندی کۆمپانیا','نووسینگەی بەڕێوەبەر','بەشەکان','کارگێڕی','دارایی','مۆدێل و بەکارهێنان','پەسەندکردن','ڕاپۆرتەکان','بیرگە','ناوەندی فرمان','ڕاگرتنی فریاکەوتن','نوێکردنەوە','بەردەست','پاشەکەوت','ڕۆڵ','ڕێکخستنی دابینکەران'],
     ar:['مركز الشركة','المكتب التنفيذي','الأقسام','العمليات','المالية','النماذج والاستخدام','الموافقات','التقارير','الذاكرة','مركز الأوامر','إيقاف طارئ','تحديث','متاح','حفظ','الدور','إعدادات المزودين']
   };
-  let lang='ku', pane=1, role='', query='', state=null, active='', pending=0, notice='', view='hq', socialData=null, extras=null, photoDiscovery=null;
+  let lang='ku', pane=1, role='', query='', state=null, active='', pending=0, notice='', view='hq', socialData=null, extras=null, photoDiscovery=null, photoCandidate=null;
   const t=(value)=>window.YallaLocale?.translate(value,lang)??value;
   const plain=(tag,text,cls)=>{const element=document.createElement(tag);
     if(text!==undefined)element.textContent=text;
@@ -102,6 +102,7 @@
   };
   const post=async(op,payload)=>{const r=await api(op,payload);
     if(op==='photo-search')photoDiscovery=r;
+    if(op==='photo-candidate')photoCandidate=r;
     notice=r.approval?
     t('Approval created')+' · '+r.approval+(r.estimated_max_micro_usd===undefined?'':' · '+money(r.estimated_max_micro_usd)):
     (r.state||r.status||'Saved');await refresh();return r;};
@@ -170,14 +171,16 @@
       sources:p.sources.split(',').map(x=>x.trim()).filter(Boolean)}));
   }
   const translateTaskState=(state)=>t(state);
-  async function downloadCreative(id,layout,side="home"){
-    const response=await fetch('/api/admin/corporate/creative-preview/'+encodeURIComponent(id)+'?layout='+layout+'&side='+side,{
+  async function downloadCreative(id,layout,side="home",candidate=false){
+    const response=await fetch('/api/admin/corporate/creative-preview/'+encodeURIComponent(id)+'?layout='+layout+'&side='+side+(candidate?'&candidate=true':''),{
       headers:{Authorization:'Bearer '+localStorage.getItem('kp_admin')},cache:'no-store'
     });
     if(!response.ok)throw new Error((await response.json()).detail||'Creative preview unavailable');
     const url=URL.createObjectURL(await response.blob());
     const link=plain('a');
-    link.href=url;link.download='yalla90-internal-'+layout+(layout==='motion'?'.mp4':'.png');
+    link.href=url;link.download=candidate?'yalla90-NOT-APPROVED-'+response.headers.get('X-Creative-Render-SHA256')+'.png':
+      'yalla90-internal-'+layout+(layout==='motion'?'.mp4':'.png');
+    if(candidate){notice='NOT APPROVED · '+response.headers.get('X-Creative-Reference')+' · '+response.headers.get('X-Creative-Reference-SHA256');render()}
     link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function taskUI(tasks){
@@ -192,6 +195,11 @@
       }
       const preview=t.result?.creative;
       if(t.role==='QA'&&preview?.source_status==='verified'&&preview.template!=='Daily Model Performance'){
+        if(!Object.keys(preview.validated_previews||{}).length){
+          if(preview.template==='Breaking News')controls.push(btn('Download unapproved static proof',()=>downloadCreative(preview.plan_id,'static','home',true)));
+          controls.push(btn('Download unapproved vertical proof',()=>downloadCreative(preview.plan_id,'vertical','home',true)));
+          if(preview.template==='Starting XI')controls.push(btn('Download unapproved away proof',()=>downloadCreative(preview.plan_id,'vertical','away',true)));
+        }
         if(preview.validated_previews?.['static:home']){
           controls.push(btn('Download internal graphic',()=>downloadCreative(preview.plan_id,'static')));
         }
@@ -286,13 +294,29 @@
       ],p=>post('creative-editorial',p))),
       disclosure('Private photo search',form('Search for player photographs',[
         ['plan','Creative plan ID','text',''],['player_id','Verified player ID','text',''],
+        ['verify_provider','Verify provider before routine search','select','',[
+          ['','Routine discovery'],['gemini','Gemini billing-disabled verification'],['openai','OpenAI verification · requires exact approval']
+        ]],
         ['approval','Photo search approval ID (leave blank to request)','text','']
       ],p=>post('photo-search',p)),
-      ...(photoDiscovery?.sources||[]).map(url=>{
-        const link=plain('a',url);
-        link.href=url;link.target='_blank';link.rel='noopener noreferrer';
-        const line=$('p');line.append(link);return line;
-      }),form('Recheck staged photographs',[
+      ...(photoDiscovery?.candidates||[]).map(item=>{
+        const link=plain('a',item.source);
+        link.href=item.source;link.target='_blank';link.rel='noopener noreferrer';
+        const line=$('p');line.append(link,plain('span',' · '+item.source_kind+' · '+t('Capture date and rights unverified')));return line;
+      }),form('Show staged photo candidate',[
+        ['plan','Creative plan ID','text',''],['player_id','Verified player ID','text','']
+      ],p=>post('photo-candidate',p)),
+      ...(photoCandidate?[(()=>{
+        const panel=$('figure'), img=plain('img');
+        img.src='data:image/png;base64,'+photoCandidate.image_data;
+        img.alt=t('Staged player photo for private review');img.width=220;img.loading='lazy';
+        const source=plain('a',photoCandidate.source);
+        source.href=photoCandidate.source;source.target='_blank';source.rel='noopener noreferrer';
+        panel.append(img,source,pre({capture_date:photoCandidate.capture_date,
+          internal_review_rights:photoCandidate.internal_review_rights,publication_rights:photoCandidate.publication_rights,
+          rights_reference:photoCandidate.rights_reference}));
+        return panel;
+      })()]:[]),form('Recheck staged photographs',[
         ['plan','Creative plan ID','text','']
       ],p=>post('creative-photo-recheck',p)))),
       box('Task queue',taskForm(),...taskUI(queue)),box('Audit and incidents',...state.audit.map(a=>detail(a.created+' · '+a.action,a)))];

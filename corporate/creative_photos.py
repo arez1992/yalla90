@@ -39,6 +39,11 @@ def public_url(value):
     return None
 
 
+def preferred_source(url):
+    hosts={part.strip() for part in os.getenv("CORPORATE_CREATIVE_PHOTO_HOSTS","").lower().split(",") if part.strip()}
+    return public_url(url) in hosts
+
+
 def staged_photo(player, club, fixture, now, fixture_start=None):
     """Staging is a private editorial attestation, never inferred from a search result."""
     player,club=identity(player),identity(club)

@@ -95,7 +95,7 @@ class CreativePhotosTests(unittest.TestCase):
         with patch.object(core,"clock",return_value=self.now+timedelta(days=8)):
             self.assertIsNone(creative_media.PreviewAssets(reviewed=qa.records).photo(42,11,123,(100,100),kickoff))
 
-    def search_fixture(self):
+    def search_fixture(self, *, verified=True):
         store=core.Store(self.root/"corporate.sqlite")
         plan_id="a"*64
         with store.open() as db, core.atomic(db):
@@ -120,6 +120,10 @@ class CreativePhotosTests(unittest.TestCase):
                 db.execute("INSERT INTO models VALUES(?,?,?)",(key,provider,core.encode(model)))
                 db.execute("INSERT INTO model_connection VALUES(?,?,?)",
                            (key,core.digest(ciphertext),core.stamp(self.now)))
+                if verified:
+                    receipt=router.PHOTO_SEARCH+":capability:"+core.digest([key,core.digest(ciphertext)])
+                    db.execute("INSERT INTO cache VALUES(?,?,?)",
+                               (receipt,"{}",core.stamp(self.now+timedelta(days=7))))
             db.execute("UPDATE roles SET monthly=15000000,daily=1000000 WHERE id='QA'")
         return store,{"plan":plan_id,"player_id":42}
 
@@ -130,6 +134,23 @@ class CreativePhotosTests(unittest.TestCase):
             fp=db.execute("SELECT fingerprint FROM approvals WHERE id=?",(key,)).fetchone()[0]
             core.decide(db,key,"approve","owner",fp,self.now)
         return router.discover_photos(store,{**payload,"approval":key},"owner",transport=transport,now=self.now)
+
+    def test_routine_discovery_requires_real_grounded_capability_receipt(self):
+        store,payload=self.search_fixture(verified=False)
+        mock=Mock(return_value=(["https://unverified.example/source","https://club.example/gallery"],
+                                {"input":200,"output":120,"cached":0,"thinking":0}))
+        with self.assertRaisesRegex(core.Issue,"No verified photo-search"):
+            router.discover_photos(store,payload,"owner",transport=mock,now=self.now)
+        mock.assert_not_called()
+        result=self.approved_search(store,{**payload,"verify_provider":"gemini"},mock)
+        self.assertEqual(result["provider_verified"],"gemini")
+        self.assertEqual(result["sources"][0],"https://club.example/gallery")
+        self.assertEqual(result["candidates"][0]["publication_rights"],"unverified")
+        self.assertEqual(result["candidates"][0]["capture_date_status"],"unverified")
+        mock.assert_called_once()
+        with store.open() as db:
+            route=router.photo_search_route(db,core.config(db),{"player_id":"43"},self.now)
+            self.assertEqual(route[2]["provider"],"gemini")
 
     def test_gemini_quota_rejection_allows_approved_openai_fallback_once(self):
         store,payload=self.search_fixture()
@@ -159,7 +180,7 @@ class CreativePhotosTests(unittest.TestCase):
 
 
     def test_search_wire_enables_only_documented_search_tools(self):
-        gemini={"candidates":[{"groundingMetadata":{"groundingChunks":[{"web":{"uri":"https://club.example/gallery"}}]}}],
+        gemini={"candidates":[{"groundingMetadata":{"webSearchQueries":["football photo"],"groundingChunks":[{"web":{"uri":"https://club.example/gallery"}}]}}],
                 "usageMetadata":{"promptTokenCount":120,"candidatesTokenCount":25}}
         with patch.object(providers,"call",return_value=gemini) as send:
             urls,counts=providers.search_photos("gemini","test","gemini-2.5-flash","Public football subject")

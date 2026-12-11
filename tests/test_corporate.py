@@ -424,11 +424,23 @@ class CorporateTests(unittest.TestCase):
             from io import BytesIO
             from PIL import Image
             self.assertEqual(self.client.get(preview_url,headers=self.auth).status_code,409)
-            staged=(Image.new("RGBA",(1300,800)),{"kind":"fresh-photo","status":"available","sha256":"fixture"})
+            staged=(Image.new("RGBA",(1300,800)),{"kind":"fresh-photo","status":"available","sha256":"fixture",
+                                                   "source":"https://club.example/gallery","image_url":"https://club.example/shot.png",
+                                                   "capture_date":core.stamp(),"rights":"private-review","rights_reference":"Fixture license"})
             def comparison(template,layout,fingerprint):
                 return {"render_sha256":fingerprint,"reviewer":"Test reviewer"}
             with patch("corporate.creative_photos.staged_photo",return_value=staged), \
                  patch("corporate.creative.visual_comparison",side_effect=comparison):
+                candidate=self.client.get(preview_url+"?candidate=true",headers=self.auth)
+                self.assertEqual(candidate.status_code,200)
+                self.assertEqual(candidate.headers["X-Creative-Status"],"NOT APPROVED")
+                self.assertEqual(len(candidate.headers["X-Creative-Render-SHA256"]),64)
+                self.assertEqual(self.client.get(preview_url+"?candidate=true&layout=motion",headers=self.auth).status_code,409)
+                self.assertEqual(self.client.get(preview_url,headers=self.auth).status_code,409)
+                photo=self.request("photo-candidate",{"plan":plan["plan"],"player_id":"42"})
+                self.assertEqual((photo["internal_review_rights"],photo["publication_rights"]),("permitted","unverified"))
+                self.assertEqual(photo["source"],"https://club.example/gallery")
+                self.assertTrue(photo["image_data"])
                 self.request("creative-photo-recheck",{"plan":plan["plan"]})
                 for role in ("QA","CEO"):
                     self.request("execute",{"id":plan["tasks"][role]})

@@ -1,9 +1,11 @@
 """Admin-only corporate API and opt-in deterministic scheduler."""
+from base64 import b64encode
 from contextlib import suppress
 from datetime import date, timedelta
 import fcntl
 import hashlib
 import hmac
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -14,7 +16,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from . import core, creative, data, headquarters, providers, router, social
+from . import core, creative, creative_photos, data, headquarters, providers, router, social
 
 ASSETS = Path(__file__).parent
 
@@ -103,21 +105,31 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
             raise HTTPException(503,"Corporate store temporarily unavailable") from None
 
     @routes.get("/api/admin/corporate/creative-preview/{plan_id}")
-    def creative_preview(plan_id:str, layout:str="vertical", side:str="home", authorization:str=Header(None)):
+    def creative_preview(plan_id:str, layout:str="vertical", side:str="home", candidate:bool=False,
+                         authorization:str=Header(None)):
         owner(authorization)
         if layout not in ("static","vertical","motion") or side not in ("home","away"):
             raise HTTPException(400,"Unknown creative preview layout")
+        if candidate and layout=="motion":
+            raise HTTPException(409,"A visual comparison is required before motion export")
+        headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}
         try:
             with store().open() as db:
-                png,template=creative.private_preview(db,core.short(plan_id,64),
-                                             "vertical" if layout=="motion" else layout,side)
+                preview=creative.private_preview(db,core.short(plan_id,64),
+                                                 "vertical" if layout=="motion" else layout,side,
+                                                 candidate=candidate)
+            png,template=preview[:2]
+            if candidate:
+                name,digest=creative.APPROVED_REFERENCES[(template,layout)]
+                headers.update({"X-Creative-Status":"NOT APPROVED","X-Creative-Render-SHA256":preview[2],
+                                "X-Creative-Reference":name,"X-Creative-Reference-SHA256":digest})
             body=creative.motion(png,template) if layout=="motion" else png
         except core.Issue as error:
             raise HTTPException(error.status,str(error)) from None
         except (sqlite3.Error,OSError):
             raise HTTPException(503,"Creative preview unavailable") from None
         return Response(body,media_type="video/mp4" if layout=="motion" else "image/png",
-                        headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"})
+                        headers=headers)
 
     @routes.get("/api/admin/corporate/office")
     def office(request:Request,authorization:str=Header(None)):
@@ -185,6 +197,22 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                 return social.transition(db,action,p,actor,health_root(),docs)
         if operation=="photo-search":
             return router.discover_photos(store(),p,actor)
+        if operation=="photo-candidate":
+            with store().open() as db:
+                plan,target=router.photo_search_subject(db,p)
+            staged=creative_photos.staged_photo(target["player_id"],target["club_id"],target["fixture"],
+                                               core.clock(),plan["source"]["data"].get("kickoff"))
+            if not staged:
+                raise core.Issue("No eligible, rights-reviewed photo is staged for this subject",409)
+            image,record=staged
+            image.thumbnail((360,360))
+            thumb=BytesIO()
+            image.save(thumb,"PNG")
+            return {"state":"private review","image_data":b64encode(thumb.getvalue()).decode("ascii"),
+                    "source":record["source"],"image_url":record["image_url"],
+                    "capture_date":record["capture_date"],"internal_review_rights":"permitted",
+                    "publication_rights":"cleared for this asset" if record["rights"]=="publication-cleared" else "unverified",
+                    "rights_reference":record["rights_reference"]}
         if operation=="execute":
             return router.execute(store(),core.short(p.get("id"),64),metrics(),actor,approval=p.get("approval"))
         if operation=="test-provider":

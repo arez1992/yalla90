@@ -191,6 +191,8 @@ def search_photos(provider, key, model, prompt):
         try:
             candidate=result["candidates"][0]
             grounding=candidate["groundingMetadata"]
+            if not isinstance(grounding.get("webSearchQueries"),list) or not any(grounding["webSearchQueries"]):
+                raise KeyError("Search evidence missing")
             usage=result["usageMetadata"]
             output=usage["candidatesTokenCount"]
             thinking=usage.get("thoughtsTokenCount",0)

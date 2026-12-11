@@ -450,7 +450,7 @@ def validate_plan(plan, assets=None, *, comparisons=None):
     return previews
 
 
-def private_preview(db, plan_id, layout, side="home"):
+def private_preview(db, plan_id, layout, side="home", *, candidate=False):
     record=db.execute("SELECT subject FROM audit WHERE action='creative-plan' AND json_extract(subject,'$.id')=?",
                       (plan_id,)).fetchone()
     if not record:
@@ -463,6 +463,16 @@ def private_preview(db, plan_id, layout, side="home"):
         raise core.Issue("Verified data and a completed QA handoff are required for an internal preview",409)
     if (layout,side) not in preview_variants(plan["template"]):
         raise core.Issue("Approved master unavailable for this template and format",409)
+    if candidate:
+        # Reviewers need the exact still before recording a visual decision.
+        # Fresh-photo and editing permissions still apply, with no public or motion path.
+        assets=preview_assets()
+        image=_render_plan(plan,layout,side,assets)
+        if not photos_ready(assets):
+            raise core.Issue("NOT APPROVED: eligible fresh action photographs are missing",409)
+        output=BytesIO()
+        image.save(output,"PNG")
+        return output.getvalue(),plan["template"],sha256(image.tobytes()).hexdigest()
     review=(core.decode(qa["result"]) or {}).get("creative",{})
     assets=preview_assets(reviewed=review["asset_review"]) if "asset_review" in review else None
     reviewed=review.get("validated_previews",{})
