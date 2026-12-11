@@ -13,7 +13,15 @@ BASE = {"openai":"https://api.openai.com/v1", "gemini":"https://generativelangua
 
 
 class ProviderError(RuntimeError):
-    pass
+    def __init__(self, message, *, category="provider_error", usage=None):
+        super().__init__(message)
+        self.category=category
+        self.usage=usage
+
+
+# Binding this request policy into approvals invalidates proposals for the old wire format.
+OPENAI_MINI_REASONING_EFFORT = "low"
+
 
 
 def cipher():
@@ -56,13 +64,19 @@ def call(provider,key,path,body=None):
         with build_opener(NoRedirect()).open(req,timeout=12) as res:
             raw=res.read(262145)
             if len(raw)>262144:
-                raise ProviderError("response exceeded size limit")
+                raise ProviderError("response exceeded size limit",category="response_too_large")
             return json.loads(raw)
     except HTTPError as error:
-        raise ProviderError("authentication rejected" if error.code in (401,403) else
-                            "provider rate limited" if error.code==429 else "provider request failed") from None
-    except (URLError,OSError,ValueError):
-        raise ProviderError("provider unavailable") from None
+        category={400:"request_rejected",401:"authentication_rejected",403:"authentication_rejected",
+                  404:"model_unavailable",429:"rate_limited"}.get(error.code,"provider_http_error")
+        raise ProviderError("Provider HTTP request failed",category=category) from None
+    except (TimeoutError, URLError) as error:
+        timed_out=isinstance(error,TimeoutError) or isinstance(getattr(error,"reason",None),TimeoutError)
+        raise ProviderError("Provider unavailable",category="timeout" if timed_out else "network_error") from None
+    except OSError:
+        raise ProviderError("Provider unavailable",category="network_error") from None
+    except ValueError:
+        raise ProviderError("Provider returned invalid JSON",category="malformed_response") from None
 
 
 def verify_model(provider,key,model_id):
@@ -84,30 +98,68 @@ def test(provider,key):
         raise ProviderError("unexpected connection response")
 
 
+def openai_result(response, *, reasoning):
+    counts=None
+    try:
+        if not isinstance(response,dict):
+            raise TypeError
+        usage=response.get("usage")
+        if isinstance(usage,dict):
+            output_details=usage.get("output_tokens_details") or {}
+            input_details=usage.get("input_tokens_details") or {}
+            counts={"input":usage.get("input_tokens"),"output":usage.get("output_tokens"),
+                    "cached":input_details.get("cached_tokens",0),
+                    "thinking":output_details.get("reasoning_tokens",None if reasoning else 0)}
+    except (AttributeError,TypeError):
+        raise ProviderError("Unexpected usage metadata",category="invalid_usage") from None
+
+    status=response.get("status")
+    if status=="incomplete":
+        details=response.get("incomplete_details")
+        reason=details.get("reason") if isinstance(details,dict) else None
+        category={"max_output_tokens":"incomplete_output_limit","content_filter":"incomplete_content_filter"}
+        raise ProviderError("OpenAI response incomplete",category=category.get(reason,"incomplete_response") if isinstance(reason,str) else "incomplete_response",
+                            usage=counts)
+    if status in ("failed","cancelled","queued","in_progress"):
+        raise ProviderError("OpenAI response did not complete",category="response_not_completed",usage=counts)
+    if status!="completed":
+        raise ProviderError("OpenAI response status missing or invalid",category="malformed_response",usage=counts)
+    try:
+        parts=[part for row in response["output"] if row.get("type")=="message" for part in row["content"]]
+        if any(part.get("type")=="refusal" for part in parts):
+            raise ProviderError("OpenAI refused the request",category="response_refused",usage=counts)
+        raw="".join(part["text"] for part in parts if part.get("type")=="output_text")
+    except (AttributeError,KeyError,TypeError):
+        raise ProviderError("Invalid OpenAI output",category="malformed_output",usage=counts) from None
+    if not raw.strip():
+        raise ProviderError("OpenAI did not return text",category="empty_output",usage=counts)
+    return raw,counts
+
+
 def generate(provider,key,model,prompt):
     name=model["model_id"]
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}",name):
         raise ProviderError("invalid model identifier")
     limit=model["output_limit"]
+    if provider=="openai":
+        body={"model":name,"input":prompt,"max_output_tokens":limit,"store":False}
+        if name=="gpt-5-mini":
+            body["reasoning"]={"effort":OPENAI_MINI_REASONING_EFFORT}
+        return openai_result(call(provider,key,"/responses",body),
+                             reasoning=name=="gpt-5-mini" or "reasoning" in model.get("capabilities",[]))
     try:
-        if provider=="openai":
-            response=call(provider,key,"/responses",{"model":name,"input":prompt,"max_output_tokens":limit,"store":False})
-            chunks=[part["text"] for row in response["output"] if row.get("type")=="message"
-                    for part in row.get("content",[]) if part.get("type")=="output_text"]
-            usage=response["usage"]
-            counts={"input":usage["input_tokens"],"output":usage["output_tokens"],
-                    "cached":usage.get("input_tokens_details",{}).get("cached_tokens",0),
-                    "thinking":usage.get("output_tokens_details",{}).get("reasoning_tokens",0)}
-        else:
-            response=call(provider,key,f"/models/{name}:generateContent",
-                          {"contents":[{"parts":[{"text":prompt}]}],
-                           "generationConfig":{"maxOutputTokens":limit-model["thinking_limit"],"responseMimeType":"application/json",
-                                              "thinkingConfig":{"thinkingBudget":model["thinking_limit"]}}})
-            chunks=[part["text"] for part in response["candidates"][0]["content"]["parts"] if not part.get("thought")]
-            usage=response["usageMetadata"]
-            thinking=usage.get("thoughtsTokenCount",0)
-            counts={"input":usage["promptTokenCount"],"output":usage.get("candidatesTokenCount",0)+thinking,
-                    "cached":usage.get("cachedContentTokenCount",0),"thinking":thinking}
-        return "".join(chunks), counts
+        response=call(provider,key,f"/models/{name}:generateContent",
+                      {"contents":[{"parts":[{"text":prompt}]}],
+                       "generationConfig":{"maxOutputTokens":limit-model["thinking_limit"],"responseMimeType":"application/json",
+                                           "thinkingConfig":{"thinkingBudget":model["thinking_limit"]}}})
+        usage=response["usageMetadata"]
+        thinking=usage.get("thoughtsTokenCount",0)
+        counts={"input":usage["promptTokenCount"],"output":usage.get("candidatesTokenCount",0)+thinking,
+                "cached":usage.get("cachedContentTokenCount",0),"thinking":thinking}
     except (KeyError,IndexError,TypeError):
-        raise ProviderError("response or token accounting unavailable") from None
+        raise ProviderError("Provider usage unavailable",category="invalid_usage") from None
+    try:
+        chunks=[part["text"] for part in response["candidates"][0]["content"]["parts"] if not part.get("thought")]
+        return "".join(chunks),counts
+    except (KeyError,IndexError,TypeError,AttributeError):
+        raise ProviderError("Invalid provider output",category="malformed_output",usage=counts) from None

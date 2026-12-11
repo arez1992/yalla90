@@ -123,13 +123,13 @@ class CorporateTests(unittest.TestCase):
         task=self.request("task",{"role":"COO","title":"Local","objective":"Owner review"})["id"]
         self.request("execute",{"id":task},409)
 
-    def route(self,provider="openai",limit=100000):
+    def route(self,provider="openai",limit=100000, **overrides):
         now=core.clock()
-        model_id="test-mini" if provider=="openai" else "gemini-2.5-flash-lite"
+        model_id=overrides.get("model_id", "test-mini" if provider=="openai" else "gemini-2.5-flash-lite")
         model=router.model_config({"provider":provider,"tier":"standard","model_id":model_id,
              "enabled":True,"availability":"available","verified_at":core.stamp(now),
              "pricing_source":"https://openai.com/api/pricing/" if provider=="openai" else "https://ai.google.dev/gemini-api/docs/pricing",
-             "input_rate":1000,"cached_rate":500,"output_rate":2000,"thinking_rate":2000})
+             "input_rate":1000,"cached_rate":500,"output_rate":2000,"thinking_rate":2000,**overrides})
         encrypted=providers.encrypt("mock-provider-key-12345")
         key=f"{provider}:{model_id}"
         with self.store.open() as db,core.atomic(db):
@@ -208,6 +208,80 @@ class CorporateTests(unittest.TestCase):
         with patch.object(providers,"call",return_value={"id":"test-mini"}) as request:
             providers.verify_model("openai","mock","test-mini")
             request.assert_called_once_with("openai","mock","/models/test-mini")
+
+    def mini_route(self):
+        return self.route(limit=1_000_000, model_id="gpt-5-mini", context_limit=8192,
+                          input_limit=3000, output_limit=2000, thinking_limit=2000,
+                          capabilities=["text","json","reasoning"], input_rate=250, cached_rate=25,
+                          output_rate=2000, thinking_rate=2000)
+
+    def test_openai_usage_survives_incomplete_and_invalid_output(self):
+        self.mini_route()
+        usage={"input_tokens":1000,"input_tokens_details":{"cached_tokens":200},"output_tokens":500,
+               "output_tokens_details":{"reasoning_tokens":450}}
+        examples=[
+            ({"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}, "incomplete_output_limit"),
+            ({"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"invalid"}]}]},
+             "output_validation_failed"),
+            ({"status":"completed","output":[{"type":"message","content":[{"type":"output_text"}]}]},
+             "malformed_output"),
+        ]
+        for index,(response,reason) in enumerate(examples):
+            task,approval=self.paid_job(f"OpenAI test {index}")
+            with patch.dict(os.environ,{"CORPORATE_PAID_AI":"1"}), \
+                 patch.object(providers,"call",return_value={**response,"usage":usage}) as call:
+                result=self.request("execute",{"id":task,"approval":approval})
+            self.assertEqual(result["state"],"failed")
+            payload=call.call_args.args[3]
+            self.assertEqual(payload["reasoning"],{"effort":"low"})
+            self.assertEqual(payload["max_output_tokens"],2000)
+            self.assertFalse(payload["store"])
+            row=next(r for r in self.snapshot()["usage"] if r["id"]==result["usage"])
+            self.assertEqual((row["reserved"],row["actual"],row["status"],row["reason"]),(4750,1205,"failed",reason))
+
+    def test_openai_output_and_reasoning_share_cost_and_limits(self):
+        self.mini_route()
+        task,approval=self.paid_job("Reasoning with valid recommendation")
+        response={"status":"completed","output":[{"type":"reasoning"},
+            {"type":"message","content":[{"type":"output_text","text":'{"action":"Review evidence","risk":"Verify sources"}'}]}],
+            "usage":{"input_tokens":3000,"output_tokens":2000,"output_tokens_details":{"reasoning_tokens":1500}}}
+        with patch.dict(os.environ,{"CORPORATE_PAID_AI":"1"}),patch.object(providers,"call",return_value=response):
+            result=self.request("execute",{"id":task,"approval":approval})
+        row=next(r for r in self.snapshot()["usage"] if r["id"]==result["usage"])
+        self.assertEqual((result["state"],row["actual"],row["reserved"]),("completed",4750,4750))
+
+    def test_openai_uncertain_attempt_blocks_fallback_and_keeps_reservation(self):
+        from urllib.error import HTTPError, URLError
+        self.mini_route()
+        cases=[(URLError(TimeoutError("private-secret")),"timeout"),
+               (HTTPError("https://example.test",429,"private-secret",{},None),"rate_limited")]
+        for index,(error,category) in enumerate(cases):
+            task,approval=self.paid_job(f"Transport failure {index}")
+            with patch.dict(os.environ,{"CORPORATE_PAID_AI":"1"}), \
+                 patch.object(providers,"build_opener") as opener:
+                opener.return_value.open.side_effect=error
+                result=self.request("execute",{"id":task,"approval":approval})
+                self.request("execute",{"id":task},409)
+                self.request("execute",{"id":task,"approval":approval},409)
+                opener.return_value.open.assert_called_once()
+            row=next(r for r in self.snapshot()["usage"] if r["id"]==result["usage"])
+            self.assertEqual((row["reserved"],row["actual"],row["status"],row["reason"]),(4750,None,"uncertain",category))
+            self.assertNotIn("private-secret",str(self.snapshot()))
+            self.request("reconcile-usage",{"id":row["id"],"confirm":True,"reference":"Isolated billing fixture","cost":0})
+
+    def test_openai_model_update_requires_fresh_exact_approval_and_preserves_roles(self):
+        model=self.mini_route()
+        task,old=self.paid_job("Approval before model update")
+        proposal=self.request("model",{**model,"output_limit":1800,"thinking_limit":1800})["approval"]
+        self.approve(proposal)
+        self.request("apply-approval",{"id":proposal})
+        self.request("apply-approval",{"id":proposal},409)
+        with self.store.open() as db:
+            self.assertEqual(db.execute("SELECT model FROM roles WHERE id='CEO'").fetchone()[0],"openai:gpt-5-mini")
+        with patch.dict(os.environ,{"CORPORATE_PAID_AI":"1"}),patch.object(providers,"call") as call:
+            self.request("execute",{"id":task,"approval":old},409)
+            call.assert_not_called()
+        self.assertEqual(self.request("execute",{"id":task})["estimated_max_micro_usd"],4350)
 
     def test_scheduler_duplicate_recovery_and_injection(self):
         now=datetime(2026,12,10,5,0,tzinfo=timezone.utc)

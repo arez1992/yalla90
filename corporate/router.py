@@ -55,27 +55,34 @@ def model_config(payload, now=None):
 
 
 def price(model, counts):
+    thinking_rate=model["output_rate"] if model["provider"]=="openai" else model["thinking_rate"]
     total = ((counts["input"]-counts["cached"])*model["input_rate"] +
              counts["cached"]*model["cached_rate"] +
              (counts["output"]-counts["thinking"])*model["output_rate"] +
-             counts["thinking"]*model["thinking_rate"])
+             counts["thinking"]*thinking_rate)
     return int((Decimal(total)/1000).to_integral_value(rounding=ROUND_CEILING))
 
 
-def validate_usage(model,counts):
+def validate_usage(counts):
     if not isinstance(counts,dict) or set(counts)!={"input","output","cached","thinking"}:
-        raise providers.ProviderError("missing usage")
-    if any(type(v) is not int or v<0 for v in counts.values()):
-        raise providers.ProviderError("invalid usage")
-    if (counts["cached"]>counts["input"] or counts["thinking"]>counts["output"] or
-            counts["input"]>model["input_limit"] or counts["output"]>model["output_limit"] or
-            counts["thinking"]>model["thinking_limit"]):
-        raise providers.ProviderError("usage exceeded approved token limits")
+        return False
+    if any(type(v) is not int or not 0<=v<=10**9 for v in counts.values()):
+        return False
+    return counts["cached"]<=counts["input"] and counts["thinking"]<=counts["output"]
+
+
+PROVIDER_DIAGNOSTICS={"response_too_large","request_rejected","authentication_rejected","model_unavailable",
+    "rate_limited","provider_http_error","timeout","network_error","malformed_response","invalid_usage",
+    "incomplete_output_limit","incomplete_content_filter","incomplete_response","response_not_completed",
+    "response_refused","malformed_output","empty_output"}
+
 
 
 def plan(db,task,report,now):
     role=db.execute("SELECT * FROM roles WHERE id=?",(task["role"],)).fetchone()
     attempts=db.execute("SELECT COUNT(*) FROM usage WHERE task=?",(task["id"],)).fetchone()[0]
+    if db.execute("SELECT 1 FROM usage WHERE task=? AND status='uncertain'",(task["id"],)).fetchone():
+        raise core.Issue("Reconcile the previous provider attempt before requesting another",409)
     if attempts>=2:
         raise core.Issue("Maximum of two attempts reached",409)
     if attempts:
@@ -110,7 +117,9 @@ def plan(db,task,report,now):
         # Gemini thinkingBudget is supported here only on these documented fixed model families.
         if model["provider"]=="gemini" and model["model_id"] not in {"gemini-2.5-flash","gemini-2.5-flash-lite"}:
             continue
-        if "reasoning" in model["capabilities"] and model["provider"]=="openai" and model["thinking_limit"]!=model["output_limit"]:
+        if (model["provider"]=="openai"
+                and ("reasoning" in model["capabilities"] or model["model_id"]=="gpt-5-mini")
+                and model["thinking_limit"]!=model["output_limit"]):
             continue
         conservative_input=len(prompt.encode())+256
         if conservative_input>model["input_limit"]:
@@ -124,6 +133,8 @@ def plan(db,task,report,now):
     fp={"task":task["id"],"role":task["role"],"model":key,"config":core.digest(model),
         "input":core.digest(prompt),"credential":core.digest(encrypted),
         "max_cost":estimate,"attempt":attempts+1,"purpose":"private recommendation"}
+    if model["provider"]=="openai" and model["model_id"]=="gpt-5-mini":
+        fp["reasoning_effort"]=providers.OPENAI_MINI_REASONING_EFFORT
     return fp,prompt,model,encrypted
 
 
@@ -209,7 +220,10 @@ def execute(store, task_id, metrics, actor, *, approval=None, transport=provider
             core.audit(db,actor,"task-completed",task_id,now)
             return {"state":"completed"}
         fp,prompt,model,encrypted=route=plan(db,task,report,now)
-        key=core.digest([task["role"],fp["input"],fp["config"]])
+        cache_fields=[task["role"],fp["input"],fp["config"]]
+        if "reasoning_effort" in fp:
+            cache_fields.append(fp["reasoning_effort"])
+        key=core.digest(cache_fields)
         cached=db.execute("SELECT value FROM cache WHERE key=? AND expires>?",(key,core.stamp(now))).fetchone()
         if cached:
             report["assistance"]=core.decode(cached[0])
@@ -250,17 +264,32 @@ def execute(store, task_id, metrics, actor, *, approval=None, transport=provider
             db.execute("UPDATE tasks SET state='cancelled',actual=0,updated=? WHERE id=?",(core.stamp(),task_id))
             core.audit(db,actor,"cancelled-before-dispatch",ident)
             return {"state":"cancelled","usage":ident}
+    except_reason=None
     try:
         raw,counts=transport(model["provider"],secret,model,prompt)
-        validate_usage(model,counts)
-        actual=price(model,counts)
-        assistance=validate_recommendation(raw)
-        report.update(assistance=assistance,cost=actual)
-        outcome,reason="completed",None
+    except providers.ProviderError as error:
+        counts=error.usage
+        except_reason=error.category if error.category in PROVIDER_DIAGNOSTICS else "provider_error"
     except Exception:
-        outcome,reason="failed","provider or output validation failed"
-        if actual is None:
-            counts=None
+        except_reason="execution_error"
+
+    outcome="failed"
+    reason=except_reason
+    if validate_usage(counts):
+        actual=price(model,counts)
+        if (counts["input"]>model["input_limit"] or counts["output"]>model["output_limit"] or
+                counts["thinking"]>model["thinking_limit"]):
+            reason=reason or "usage_above_approved_limits"
+        if not reason:
+            try:
+                assistance=validate_recommendation(raw)
+                report.update(assistance=assistance,cost=actual)
+                outcome="completed"
+            except providers.ProviderError:
+                reason="output_validation_failed"
+    else:
+        counts=None
+        reason=reason or "invalid_usage"
     with store.open() as db, core.atomic(db):
         stopped=core.config(db)["stop"]
         db.execute("UPDATE usage SET actual=?,status=?,tokens=?,reason=? WHERE id=?",
