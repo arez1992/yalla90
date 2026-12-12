@@ -228,6 +228,19 @@ def kickoff_text(iso):
         return iso or ""
 
 
+MEDIA = None   # fixture -> Instagram post URL (official embed), set by the server
+
+
+def instagram(ident):
+    url = MEDIA(ident) if MEDIA else None
+    if not url:
+        return ""
+    return (f'<div class="aa-card" style="display:flex;justify-content:center"><blockquote class="instagram-media" '
+            f'data-instgrm-permalink="{escape(url, quote=True)}" data-instgrm-version="14" style="width:100%;max-width:540px;margin:0">'
+            f'<a href="{escape(url, quote=True)}" target="_blank" rel="noopener">Instagram</a></blockquote></div>'
+            '<script async src="https://www.instagram.com/embed.js"></script>')
+
+
 DAILY = 5   # analyses per day, strongest clubs only (cost control)
 
 
@@ -451,7 +464,7 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
                     "<script>(async()=>{const b=document.getElementById('aa-premium');let tok=null;try{tok=localStorage.getItem('kp_tok')}catch(e){}"
                     "if(!tok)return;try{const r=await fetch(b.dataset.src,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});"
                     "if(r.ok){const j=await r.json();b.outerHTML=j.html;}}catch(e){}})()</script>")
-        return page(language, title, origin() + f"{base(language)}/match/{ident}", f"<style>{CSS}</style>{top}{body}")
+        return page(language, title, origin() + f"{base(language)}/match/{ident}", f"<style>{CSS}</style>{top}{instagram(ident)}{body}")
 
     @app.get("/analysis/review/{ident}")
     @app.get("/lang/{language}/analysis/review/{ident}")
@@ -466,7 +479,7 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         a, _, _ = team(data, m["ak"])
         title = t(language, 3, h=h, a=a, s=f'{m["hg"]}-{m["ag"]}')
         top = hero(data, m, language, f'<span style="display:flex;gap:8px;justify-content:center"><span>{m["hg"]}</span><span>–</span><span>{m["ag"]}</span></span><small>{escape(kickoff_text(m["kickoff"]))}</small>')
-        return page(language, title, origin() + f"{base(language)}/review/{ident}", f"<style>{CSS}</style>{top}{post_body(data, m, language)}")
+        return page(language, title, origin() + f"{base(language)}/review/{ident}", f"<style>{CSS}</style>{top}{instagram(ident)}{post_body(data, m, language)}")
 
     @app.get("/api/analysis/match/{ident}")
     def premium_part(ident: str, lang: str = "en", authorization: str = Header(None)):

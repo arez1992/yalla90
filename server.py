@@ -73,6 +73,7 @@ def init_db():
           invoice_id TEXT, payment_id TEXT, status TEXT NOT NULL, credited INTEGER NOT NULL DEFAULT 0,
           created TEXT NOT NULL, updated TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS analysis_media(fixture TEXT PRIMARY KEY, url TEXT NOT NULL, added_by INTEGER NOT NULL, added TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, h TEXT NOT NULL, lang TEXT, PRIMARY KEY(day, h));
         CREATE TABLE IF NOT EXISTS pageviews(day TEXT PRIMARY KEY, n INTEGER NOT NULL);
         """)
@@ -1284,7 +1285,7 @@ def admin_users_csv(authorization: str = Header(None)):
 def admin_page():
     if community.release_enabled():
         page=Path(HERE,"admin.html").read_text().replace('</body>',
-                                     '<script defer src="/assets/moderation.js"></script></body>',1)
+                                     '<script defer src="/assets/moderation.js"></script><script defer src="/assets/analysis-media.js"></script></body>',1)
         return Response(page,media_type="text/html",headers={"Cache-Control":"no-store"})
     return FileResponse(os.path.join(HERE, "admin.html"), media_type="text/html", headers={"Cache-Control": "no-cache"})
 
@@ -1603,6 +1604,18 @@ def _analysis_premium(authorization):
 
 
 import auto_analysis, site_nav as _site_nav
+
+
+def _analysis_media(fixture):
+    try:
+        with closing(db()) as c:
+            row = c.execute("SELECT url FROM analysis_media WHERE fixture=?", (str(fixture),)).fetchone()
+        return row[0] if row else None
+    except sqlite3.Error:
+        return None
+
+
+auto_analysis.MEDIA = _analysis_media
 analysis_release.AUTO_INDEX = auto_analysis.install(
     app, analysis_release.page, _site_nav.prefix, public_snapshot, auto_analysis.premium_loader(PREMIUM_FILE),
     _analysis_premium, lambda: PUBLIC_URL, analysis_release.enabled, now_utc)
@@ -1615,6 +1628,56 @@ def original_brand():
 @app.get("/og-image.png", include_in_schema=False)
 def public_og_image():
     return FileResponse(Path(DOCS)/"og-image.png",media_type="image/png")
+
+
+@app.get("/assets/analysis-media.js", include_in_schema=False)
+def analysis_media_asset():
+    return FileResponse(Path(HERE)/"analysis_media.js",media_type="text/javascript")
+
+
+INSTAGRAM_POST = re.compile(r"https://www\.instagram\.com/(?:[A-Za-z0-9_.]{1,30}/)?(p|reel)/([A-Za-z0-9_-]{5,40})/?")
+
+
+@app.get("/api/admin/analysis-media")
+def analysis_media_list(authorization: str = Header(None)):
+    """The coming days' analysed fixtures with their Instagram post (official embed)."""
+    admin_from(authorization)
+    import auto_analysis
+    data, _ = public_snapshot()
+    data = data or {}
+    rows = {str(m["id"]): m for m in data.get("matches", [])}
+    teams = data.get("teams") or {}
+    name = lambda k: ((teams.get(str(k)) or [str(k)])[0])
+    with closing(db()) as c:
+        media = dict(c.execute("SELECT fixture,url FROM analysis_media").fetchall())
+    free = auto_analysis.free_ids(data)
+    out = []
+    for day, ids in sorted(auto_analysis.daily_picks(data).items()):
+        for i in ids:
+            m = rows[i]
+            if m["kickoff"] < iso(now_utc() - dt.timedelta(hours=3)):
+                continue
+            out.append({"fixture": i, "match": f'{name(m["hk"])} – {name(m["ak"])}', "kickoff": m["kickoff"],
+                        "free": i in free, "url": media.get(i, "")})
+    return {"fixtures": out}
+
+
+@app.put("/api/admin/analysis-media/{fixture}")
+async def analysis_media_save(fixture: str, request: Request, authorization: str = Header(None)):
+    u = admin_from(authorization)
+    if not re.fullmatch(r"[0-9]{1,20}", fixture):
+        raise HTTPException(404)
+    url = str((await request.json()).get("url") or "").strip()
+    with closing(db()) as c, c:
+        if not url:
+            c.execute("DELETE FROM analysis_media WHERE fixture=?", (fixture,))
+            return {"saved": True, "url": ""}
+        m = INSTAGRAM_POST.fullmatch(url.split("?")[0])
+        if not m:
+            raise HTTPException(400, "Use the link of an Instagram post or reel, e.g. https://www.instagram.com/p/XXXX/")
+        clean = f"https://www.instagram.com/{m.group(1)}/{m.group(2)}/"
+        c.execute("INSERT OR REPLACE INTO analysis_media VALUES(?,?,?,?)", (fixture, clean, u["id"], iso(now_utc())))
+    return {"saved": True, "url": clean}
 
 
 @app.get("/assets/moderation.js", include_in_schema=False)

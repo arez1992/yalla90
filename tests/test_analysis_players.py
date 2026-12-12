@@ -63,3 +63,16 @@ class DailySelection(unittest.TestCase):
         free = auto_analysis.free_ids(data)
         self.assertEqual(len(free), 2)
         self.assertIn("106", free)                              # the public free pick is one of the free two
+
+
+class InstagramEmbed(unittest.TestCase):
+    def test_post_link_check_and_embed(self):
+        import server, auto_analysis
+        ok = server.INSTAGRAM_POST.fullmatch("https://www.instagram.com/p/DAbc123_x/")
+        self.assertTrue(ok)
+        self.assertTrue(server.INSTAGRAM_POST.fullmatch("https://www.instagram.com/realmadrid/reel/C9xyz12/"))
+        self.assertIsNone(server.INSTAGRAM_POST.fullmatch("https://evil.example/p/DAbc123/"))
+        self.assertIsNone(server.INSTAGRAM_POST.fullmatch("https://www.instagram.com/realmadrid/"))
+        with patch.object(auto_analysis, "MEDIA", lambda f: "https://www.instagram.com/p/DAbc123_x/" if f == "7" else None):
+            self.assertIn('data-instgrm-permalink="https://www.instagram.com/p/DAbc123_x/"', auto_analysis.instagram("7"))
+            self.assertEqual(auto_analysis.instagram("8"), "")
