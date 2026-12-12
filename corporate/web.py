@@ -557,6 +557,45 @@ def _autostart(store):
 CEO_DECISIONS = {"social-publish","proposal","generate"}
 
 
+def _ceo_prepare(backend,health_root,docs):
+    """CEO delegation for posts: keep account checks fresh and draft verified-result posts for elite clubs."""
+    now=core.clock()
+    actor="CEO (owner delegation)"
+    with backend.open() as db:
+        accounts=[dict(r) for r in db.execute("SELECT platform,credential,checked,mode,categories FROM social_accounts "
+                                              "WHERE platform IN ('facebook','instagram')")]
+    for row in accounts:
+        if row["credential"] and (not row["checked"] or row["checked"]<core.stamp(now-timedelta(hours=20))):
+            with suppress(core.Issue,sqlite3.Error,OSError):
+                social.connection(backend,{"platform":row["platform"]},actor)
+    # Facebook accepts text posts; Instagram needs an image, so result posts go to Facebook only.
+    ready=[r["platform"] for r in accounts if r["platform"]=="facebook" and r["mode"] in ("manual","automatic")
+           and social.CATEGORY in (core.decode(r["categories"]) or [])]
+    if not ready:
+        return
+    try:
+        import tiers
+        path=Path(os.environ.get("PUBLIC_DIR",str(Path(health_root())/"public")))/"data.json"
+        data=json.loads(path.read_bytes())
+    except (OSError,ValueError,ImportError):
+        return
+    since=core.stamp(now-timedelta(hours=24))
+    with backend.open() as db:
+        today=db.execute("SELECT COUNT(*) FROM social_posts WHERE created>=?",(core.stamp(now-timedelta(hours=24)),)).fetchone()[0]
+    for row in sorted(data.get("past",[]),key=lambda r:r.get("kickoff",""),reverse=True):
+        if today>=3:
+            break
+        if row.get("kickoff","")<since or tiers.match(data,row)!=1:
+            continue
+        for platform in ready:
+            with suppress(core.Issue,sqlite3.Error,OSError):
+                with backend.open() as db, core.atomic(db):
+                    social.transition(db,"draft",{"platform":platform,"language":"ku","fixture":str(row["id"]),
+                        "due":core.stamp(now+timedelta(minutes=10)),"hashtags":["#yalla90","#football","#matchresult"],
+                        "campaign":"Elite results"},actor,health_root(),docs)
+                today+=1
+
+
 def _ceo_tick(store,metrics,health_root):
     backend=store()
     docs=ASSETS.parent/"docs"
@@ -565,6 +604,7 @@ def _ceo_tick(store,metrics,health_root):
     if settings.get("stop"):
         return
     if settings.get("ceo_posts"):
+        _ceo_prepare(backend,health_root,docs)
         with backend.open() as db:
             posts=[(r["id"],r["state"]) for r in db.execute(
                 "SELECT id,state FROM social_posts WHERE state IN ('draft','validated','reviewed') ORDER BY due LIMIT 6")]
