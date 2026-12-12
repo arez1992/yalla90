@@ -104,8 +104,8 @@ INPUTS={
     "CEO":("customers","payments","football","technical","business"),
     "COO":("technical","traffic"),"CFO":("payments","customers","railway_billing"),
     "CTO":("technical","football"),"CMO":("traffic","search_console","social","customers"),
-    "CDO":("football","traffic"),"CCO":("customers","legal"),
-    "CPO":("customers","traffic","business"),"CRO":("legal","technical","payments"),
+    "CDO":("football","traffic"),"CCO":("legal","technical"),
+    "CPO":("customers","traffic","business","payments"),"CRO":("legal","technical","payments"),
     "EDITOR":("football","legal"),"QA":("football","legal","technical"),
     "BD":("traffic","customers","payments"),
 }
@@ -117,13 +117,32 @@ ACTIONS={
     "CTO":"Review storage and freshness. Keep deployment and maintenance as owner proposals.",
     "CMO":"Prepare private brand and campaign proposals from available audience evidence.",
     "CDO":"Review missing or stale evidence. Escalate verification gaps without changing forecasts.",
-    "CCO":"Review membership expirations and draft internal retention recommendations.",
-    "CPO":"Propose roadmap priorities and measure conversion only from verified cohorts.",
+    "CCO":"Check platform, advertising, media-rights and privacy compliance before anything is published.",
+    "CPO":"Review membership value, expirations and purchase experience; propose priorities from verified cohorts.",
     "CRO":"Review missing evidence and escalate privacy, legal and cost decisions to the owner.",
     "EDITOR":"Prepare a private editorial plan. Source-check facts before writing match narratives.",
     "QA":"Check source availability, report schema and unresolved validation before approval.",
     "BD":"Record private partnership and market proposals for owner review.",
 }
+
+
+def collaboration(db, role, now, hours=36):
+    """Latest completed work of each collaborator (last 36 hours), so departments build on each other."""
+    from . import charter
+    shared=[]
+    since=stamp(now-timedelta(hours=hours))
+    for partner in charter.CHARTER[role]["collaborators"]:
+        row=db.execute("SELECT id,title,updated,result FROM tasks WHERE role=? AND state='completed' AND updated>=? "
+                       "ORDER BY updated DESC LIMIT 1",(partner,since)).fetchone()
+        if not row:
+            shared.append({"role":partner,"status":"no report in the last 36 hours"})
+            continue
+        result=json.loads(row["result"] or "{}") if isinstance(row["result"],str) else (row["result"] or {})
+        findings=result.get("findings") or {}
+        shared.append({"role":partner,"status":"received","task":row["id"],"title":row["title"],"completed":row["updated"],
+                       "priority":result.get("priority"),"overdue":findings.get("overdue"),
+                       "limitations":(result.get("limitations") or [])[:5],"action":result.get("action")})
+    return shared
 
 
 def workflow(db, role, metrics, now=None):
@@ -157,9 +176,13 @@ def workflow(db, role, metrics, now=None):
     elif role in ("CMO","CPO","BD"):
         department={"proposal_count":sum(item["n"] for item in memory if item["kind"]=="proposal"),
                     "conversion_cohort":"insufficient","public_actions":"owner review only"}
+        if role=="CPO":
+            department["expiring_memberships"]=evidence["customers"].get("expires_7d")
     elif role=="CCO":
-        department={"expiring_memberships":evidence["customers"].get("expires_7d"),
-                    "support_satisfaction":"not connected","contact":"private drafts only"}
+        department={"policy_checks":["Facebook","Instagram","TikTok","Google AdSense","API terms",
+                                     "Privacy Policy","Terms of Service","sponsorship disclosure","media rights"],
+                    "site_policies":evidence["legal"].get("status"),
+                    "advertising":"disabled pending compliance review","publication":"owner approval required"}
     elif role=="EDITOR":
         department={"verified_results":evidence["football"].get("verified_settled_results"),
                     "draft_outline":["Competition context","Verified result or fixture","Sourced discussion","Owner review"],
@@ -181,7 +204,14 @@ def workflow(db, role, metrics, now=None):
             "media_kit":"verified website and revenue evidence only",
             "outreach":"disabled",
         }
-    return {"objective":ROLE[role][1],"findings":{"evidence":evidence,"queue":queue,"department":department,
+    from . import charter
+    plan=charter.CHARTER[role]
+    return {"objective":ROLE[role][1],
+            "charter":{"version":charter.VERSION,"company_goal":charter.GOAL,"title":plan["title"],
+                       "duties":plan["duties"],"kpi":plan["kpi"],"collaborators":plan["collaborators"],
+                       "daily_slots":charter.slots(role)},
+            "collaboration":collaboration(db,role,now),
+            "findings":{"evidence":evidence,"queue":queue,"department":department,
             "overdue":late,"memory_counts":memory},"evidence":list(evidence),"data_timestamp":stamp(now),
             "limitations":[k+": "+evidence[k]["status"] for k in evidence if evidence[k]["status"]!="available"],
             "action":ACTIONS[role],"priority":"high" if late else "normal",

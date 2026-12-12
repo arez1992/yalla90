@@ -23,7 +23,7 @@ ROLE = {
     "CTO": ("Technology", "availability storage incidents maintenance and security", "openai", "standard"),
     "CMO": ("Marketing", "campaign planning acquisition conversion SEO and brand", "gemini", "standard"),
     "CDO": ("Data", "data freshness coverage league performance calibration and quota", "openai", "standard"),
-    "CCO": ("Customer Experience", "membership retention support and sensitive escalations", "gemini", "economy"),
+    "CCO": ("Compliance", "platform policies ad network terms media rights privacy and sponsorship disclosure", "gemini", "economy"),
     "CPO": ("Product", "roadmap usability conversion and prioritization", "openai", "standard"),
     "CRO": ("Risk", "risk register privacy regulatory review and policy consistency", "openai", "standard"),
     "EDITOR": ("Editorial", "verified match previews reporting editorial calendar and quality", "gemini", "economy"),
@@ -39,8 +39,8 @@ MAX_BYTES = 48 * 1024 * 1024
 MIN_FREE = 256 * 1024 * 1024
 PROPOSALS = ("spending", "pricing", "refund", "outreach", "publishing", "legal",
              "deployment", "credentials", "commercial", "maintenance")
-SCHEDULE = {"08:00": ("CEO", "Daily briefing"), "12:00": ("COO", "Operational KPI checkpoint"),
-            "18:00": ("CMO", "Marketing review"), "23:00": ("CEO", "Daily owner report")}
+from .charter import DAILY as _DAILY
+SCHEDULE = {at: (role, title) for at, role, title in _DAILY}
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS providers (

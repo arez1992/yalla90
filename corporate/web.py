@@ -59,8 +59,10 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
         try:
             with store().open() as db:
                 settings=core.config(db)
+                from . import charter
                 roles=[dict(r,department=core.ROLE[r["id"]][0],responsibilities=core.ROLE[r["id"]][1],
-                            suggested_provider=core.ROLE[r["id"]][2],suggested_tier=core.ROLE[r["id"]][3])
+                            suggested_provider=core.ROLE[r["id"]][2],suggested_tier=core.ROLE[r["id"]][3],
+                            charter={**charter.CHARTER[r["id"]],"daily_slots":charter.slots(r["id"])})
                        for r in db.execute("SELECT * FROM roles")]
                 fold="WHERE role=?" if role else ""
                 args=(role,) if role else ()
@@ -94,7 +96,7 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                             "paid_runtime_allowed":os.environ.get("CORPORATE_PAID_AI")=="1",
                             "roles":roles,"tasks":tasks,"memory":mem,"providers":providers_state,"models":models,
                             "usage":usage,"expenses":report_rows(db,"expenses"),"approvals":approvals,"metrics":metrics(),"counts":counts,
-                            "schedule":core.SCHEDULE,"audit":report_rows(db,"audit"),"routing_totals":distribution,
+                            "schedule":core.SCHEDULE,"company_goal":charter.GOAL,"charter_version":charter.VERSION,"audit":report_rows(db,"audit"),"routing_totals":distribution,
                             "budget":{"month_used":monthly,"daily_used":daily,
                                       "month_remaining":max(0,settings["monthly"]-monthly),
                                       "warning": bool(settings["monthly"] and monthly*100>=70*settings["monthly"])}},

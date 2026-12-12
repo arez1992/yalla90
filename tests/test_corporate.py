@@ -630,6 +630,36 @@ class CorporateTests(unittest.TestCase):
             creative.fitted_text(ImageDraw.Draw(layer),"Text cannot be made this small",(0,0,3,3),
                                  size=48,minimum=26,fill=255)
 
+    def test_v2_charter_full_day_with_collaboration(self):
+        from corporate import charter
+        self.assertEqual(core.ROLE["CCO"][0],"Compliance")
+        overview=self.client.get(self.path,headers=self.auth).json()
+        self.assertEqual({r["id"] for r in overview["roles"] if r["charter"]["duties"]},set(charter.ALL))
+        self.assertEqual(overview["company_goal"],charter.GOAL)
+        day=datetime(2026,12,13,tzinfo=timezone.utc)
+        with self.store.open() as db,core.atomic(db):
+            db.execute("UPDATE settings SET value='true' WHERE name IN ('enabled','schedule')")
+        ran=[]
+        for at,role,_ in charter.DAILY:
+            hour,minute=map(int,at.split(":"))
+            moment=day.replace(hour=hour,minute=minute)-timedelta(hours=3)+timedelta(minutes=1)
+            with self.store.open() as db,core.atomic(db):
+                created=core.schedule(db,moment)
+            self.assertTrue(created,at)
+            for task in created:
+                self.assertEqual(router.execute(self.store,task,self.fixture,"scheduler",now=moment)["state"],"completed")
+                ran.append((role,task))
+        self.assertEqual({r for r,_ in ran},set(charter.ALL))
+        with self.store.open() as db:
+            reports={}
+            for role,task in ran:
+                reports.setdefault(role,[]).append(core.decode(db.execute("SELECT result FROM tasks WHERE id=?",(task,)).fetchone()[0]))
+        final=reports["CEO"][-1]
+        self.assertEqual(final["charter"]["kpi"],charter.CHARTER["CEO"]["kpi"])
+        self.assertEqual(sum(item["status"]=="received" for item in final["collaboration"]),11)
+        cfo=reports["CFO"][0]["collaboration"]
+        self.assertTrue(all(item["status"]=="received" for item in cfo if item["role"] in ("CEO","CTO","CDO")))
+
     def test_scheduler_duplicate_recovery_and_injection(self):
         now=datetime(2026,12,10,5,0,tzinfo=timezone.utc)
         with self.store.open() as db,core.atomic(db):

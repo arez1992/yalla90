@@ -58,6 +58,34 @@
     panel.append($('summary',title),...nodes);return panel;};
   const detail=(title,v,...controls)=>{const out=$('details');out.append($('summary',title),pre(v));if(controls.length){const toolbar=$('div',undefined,'cc-actions');toolbar.append(...controls);out.append(toolbar)}return out;};
   const grid=(...nodes)=>{const g=$('div',undefined,'cc-grid');g.append(...nodes);return g;};
+  // Corporate Responsibilities & Revenue Strategy V2.0: duties, collaborators, success measure and daily slot.
+  function charterCard(dept){
+    const c=dept.charter; if(!c)return $('div');
+    const card=styled(box(c.name),'cc-charter');
+    const head=plain('p',c.title+' · '+c.focus,'cc-charter-title');head.dir='auto';
+    card.append(head);
+    if(c.note){const n=plain('p',c.note,'cc-charter-note');n.dir='auto';card.append(n);}
+    const duties=plain('ol',undefined,'cc-charter-duties');duties.dir='rtl';
+    c.duties.forEach(d=>duties.append(plain('li',d)));
+    const collab=plain('div',undefined,'cc-charter-chips');
+    c.collaborators.forEach(code=>{const chip=plain('button',code,'cc-chip');chip.type='button';
+      chip.addEventListener('click',async()=>{role=code;await refresh()});collab.append(chip);});
+    const kpi=plain('p',c.kpi,'cc-charter-kpi');kpi.dir='rtl';
+    const slots=plain('p','🕒 '+(c.daily_slots||[]).join(' · ')+' (Asia/Baghdad)','cc-muted');
+    card.append(plain('h3','ئەرکەکان'),duties,plain('h3','هاوکاری'),collab,plain('h3','پێوەری سەرکەوتن'),kpi,
+      plain('h3','کاتی کارکردنی ڕۆژانە'),slots);
+    return card;
+  }
+  if(!document.getElementById('cc-charter-style')){const st=document.createElement('style');st.id='cc-charter-style';
+    st.textContent=`.cc-charter h3{margin:14px 0 6px;font-size:14px;color:var(--acc,#22c37b)}
+.cc-charter-title{font-weight:800;font-size:16px;margin:0}
+.cc-charter-note{background:rgba(242,193,78,.12);border-radius:10px;padding:8px 10px;margin:8px 0}
+.cc-charter-duties{margin:0;padding-inline-start:22px;line-height:1.75;text-align:start}
+.cc-charter-kpi{font-weight:700;margin:0}
+.cc-charter-chips{display:flex;flex-wrap:wrap;gap:6px}
+.cc-chip{min-height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(34,195,123,.12);color:inherit;font-weight:800;cursor:pointer}
+.cc-chip:hover{border-color:#22c37b}
+.cc-goal{font-weight:700;line-height:1.7}`;document.head.append(st);}
   const money=(n)=>n===null||n===undefined?'—':(n<0?'−$':'$')+window.YallaPresentation.decimal(Math.abs(n));
   const select=(pairs)=>{const s=$('select');pairs.forEach(([id,name])=>{const o=$('option',name);o.value=id;s.add(o)});return s;};
   const form=(title,fields,submit)=>{
@@ -247,7 +275,7 @@
       styled(grid(
         styled(box('Departments',...state.roles.map(dept=>{
           const row=btn('',async()=>{pane=2;role=dept.id;await refresh()},'cc-directory-row');
-          row.append($('bdi',dept.id,'cc-role-code'),$('span',dept.department),$('span','›','cc-chevron'));
+          row.append($('bdi',dept.id,'cc-role-code'),plain('span',dept.charter?dept.charter.title:t(dept.department)),$('span','›','cc-chevron'));
           return row;
         })),'cc-department-card'),
         styled(grid(
@@ -260,14 +288,16 @@
       grid(box('Executive status',pre({active:settings.enabled,emergency_stop:settings.stop,
         configured_providers:state.providers.map(x=>[x.name,x.status]),enabled_roles:state.roles.filter(x=>x.enabled).length,
         tasks:state.counts,budget_warning:state.budget.warning})),box('Verified KPIs',pre(metrics))),
+      (()=>{const g=plain('p',state.company_goal||'','cc-goal');g.dir='rtl';return box('ئامانجی سەرەکی کۆمپانیا · '+(state.charter_version||''),g)})(),
       box('Objectives, risks and directives',...state.memory.filter(m=>['objective','decision','strategy','risk','directive'].includes(m.kind)).slice(0,12)
         .map(m=>detail(m.title,m.body)))];
     if(pane===2){
-      const directory=grid(...state.roles.map(x=>box(x.id+' · '+t(x.department),$('p',x.responsibilities,'cc-muted'),
+      const directory=grid(...state.roles.map(x=>box(x.id+' · '+t(x.department),plain('p',x.charter?x.charter.title+' — '+x.charter.kpi:x.responsibilities,'cc-muted'),
         $('p',x.enabled?'Enabled':'Disabled'),btn('View department',async()=>{role=x.id;await refresh()}))));
       const selected=state.roles.find(x=>x.id===role);
       if(!selected)return [directory];
-      return [directory,box(selected.department,pre({...selected,department:t(selected.department),responsibilities:t(selected.responsibilities)}),
+      return [directory,charterCard(selected),box(selected.department,pre({id:selected.id,enabled:selected.enabled,department:t(selected.department),model:selected.model,fallback:selected.fallback,monthly:selected.monthly,daily:selected.daily})),
+        box('Role assignment',
         form('Save role assignment',[['enabled','Enabled','checkbox',selected.enabled],
         ['model','Default model','select',selected.model||'',models()],['fallback','Approved escalation','select',selected.fallback||'',models()],...caps(selected)],
         p=>post('role',{...p,id:role,model:p.model||null,fallback:p.fallback||null}))),
