@@ -525,7 +525,26 @@ def worker(stop, store, metrics, health_root, origin):
         os.close(descriptor)
 
 
+def _autostart(store):
+    """Owner request (12 Dec 2026): run the company. Once only: turn on the company and its daily schedule and give
+    every department a start-up review so the virtual headquarters shows work at once. AI spending stays off
+    (settings 'confirmed' is untouched) and the owner can switch everything off again; it is never re-enabled."""
+    with suppress(core.Issue,sqlite3.Error,OSError):
+        with store().open() as db, core.atomic(db):
+            if db.execute("SELECT 1 FROM settings WHERE name='autostart'").fetchone():
+                return
+            now=core.clock()
+            db.execute("UPDATE settings SET value='true' WHERE name IN ('enabled','schedule')")
+            db.execute("INSERT INTO settings VALUES('autostart',?)",(core.encode(core.stamp(now)),))
+            for role in core.ROLE:
+                key=core.create_task(db,{"role":role,"title":"Start-up department review",
+                                         "objective":"Start-up department review"},"scheduler",now=now)
+                db.execute("UPDATE tasks SET state='queued' WHERE id=? AND state='pending'",(key,))
+            core.audit(db,"scheduler","company-autostart",None,now)
+
+
 def _run_worker(stop,store,metrics,health_root,origin):
+    _autostart(store)
     while not stop.is_set():
         with suppress(core.Issue,sqlite3.Error,OSError):
             backend=store()
