@@ -144,18 +144,85 @@ def performance(snapshot, now, day):
             "excluded":excluded,"accuracy":round(correct*100/evaluated,1) if evaluated else None}
 
 
+PERF = {
+    "en": ("Daily Model Performance", "Evaluated", "Correct", "Incorrect", "Accuracy", "Excluded", "Unavailable",
+           "Exact-score forecasts that were published before kick-off, compared with verified final results for this UTC date. Backfilled days, duplicates and unverified results are excluded.", "Premium analysis", "Home"),
+    "ar": ("أداء النموذج اليومي", "تم تقييمها", "صحيحة", "خاطئة", "الدقة", "مستبعدة", "غير متاح",
+           "توقعات النتيجة الدقيقة المنشورة قبل انطلاق المباريات مقارنة بالنتائج النهائية المؤكدة لهذا اليوم (UTC). تُستبعد الأيام المكمّلة لاحقًا والمكررات والنتائج غير المؤكدة.", "تحليلات بريميوم", "الرئيسية"),
+    "ku": ("کارایی ڕۆژانەی مۆدێل", "هەڵسەنگێنراو", "ڕاست", "هەڵە", "وردی", "دەرهێنراو", "بەردەست نییە",
+           "پێشبینیی ئەنجامی وردی ئەو یاریانەی پێش دەستپێکردن بڵاو کراونەتەوە، بەراورد بە ئەنجامی کۆتایی پشتڕاستکراوەی ئەم ڕۆژە (UTC). ڕۆژە پاشکۆکراوەکان، دووبارەکان و ئەنجامە پشتڕاستنەکراوەکان دەرهێنراون.", "شیکردنەوەی پرێمیەم", "سەرەکی"),
+    "es": ("Rendimiento diario del modelo", "Evaluados", "Aciertos", "Fallos", "Precisión", "Excluidos", "No disponible",
+           "Pronósticos de marcador exacto publicados antes del inicio, comparados con resultados finales verificados de esta fecha UTC. Se excluyen días completados después, duplicados y resultados no verificados.", "Análisis Premium", "Inicio"),
+    "pt": ("Desempenho diário do modelo", "Avaliados", "Acertos", "Erros", "Precisão", "Excluídos", "Indisponível",
+           "Previsões de placar exato publicadas antes do início, comparadas com resultados finais verificados desta data UTC. Dias preenchidos depois, duplicados e resultados não verificados ficam de fora.", "Análises Premium", "Início"),
+    "fr": ("Performance quotidienne du modèle", "Évalués", "Corrects", "Incorrects", "Précision", "Exclus", "Indisponible",
+           "Pronostics de score exact publiés avant le coup d’envoi, comparés aux résultats finaux vérifiés de cette date UTC. Les jours complétés après coup, les doublons et les résultats non vérifiés sont exclus.", "Analyses Premium", "Accueil"),
+    "tr": ("Günlük model performansı", "Değerlendirilen", "Doğru", "Yanlış", "İsabet", "Hariç", "Mevcut değil",
+           "Maç başlamadan önce yayımlanan tam skor tahminleri, bu UTC tarihinin doğrulanmış sonuçlarıyla karşılaştırılır. Sonradan doldurulan günler, tekrarlar ve doğrulanmamış sonuçlar hariçtir.", "Premium analizler", "Ana sayfa"),
+    "fa": ("عملکرد روزانه مدل", "ارزیابی‌شده", "درست", "نادرست", "دقت", "کنارگذاشته", "در دسترس نیست",
+           "پیش‌بینی‌های نتیجه دقیق که پیش از شروع منتشر شده‌اند، با نتایج نهایی تأییدشده این تاریخ (UTC) مقایسه می‌شوند. روزهای تکمیل‌شده بعدی، موارد تکراری و نتایج تأییدنشده کنار گذاشته می‌شوند.", "تحلیل‌های پریمیوم", "خانه"),
+    "id": ("Performa harian model", "Dievaluasi", "Benar", "Salah", "Akurasi", "Dikecualikan", "Tidak tersedia",
+           "Prediksi skor tepat yang diterbitkan sebelum kick-off, dibandingkan dengan hasil akhir terverifikasi pada tanggal UTC ini. Hari yang diisi belakangan, duplikat, dan hasil yang belum terverifikasi dikecualikan.", "Analisis Premium", "Beranda"),
+    "hi": ("मॉडल का दैनिक प्रदर्शन", "मूल्यांकित", "सही", "गलत", "सटीकता", "बाहर रखे गए", "उपलब्ध नहीं",
+           "किक-ऑफ़ से पहले प्रकाशित सटीक स्कोर पूर्वानुमान, इस UTC तारीख के सत्यापित अंतिम परिणामों से मिलाए गए। बाद में भरे गए दिन, दोहराव और असत्यापित परिणाम बाहर रखे गए हैं।", "प्रीमियम विश्लेषण", "होम"),
+}
+
+SHELL_CSS = """
+main.an{max-width:820px;padding-block:16px 40px}
+header.top .brand img{background:#081310;border-radius:5px}
+.an-crumbs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.an-crumbs a,.an-chips a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;background:var(--sf);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:14px;text-decoration:none}
+.an-crumbs a[aria-current]{background:var(--accbg);color:var(--acc);border-color:transparent}
+.an h1{font-size:clamp(24px,5vw,32px);line-height:1.2;margin:4px 0 14px}
+.an-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.an-chips a{color:var(--acc)}
+.an-card,.an article{background:var(--sf);border:1px solid var(--line);border-radius:var(--r,16px);padding:clamp(16px,4vw,24px);overflow-wrap:anywhere}
+.an article p{white-space:pre-wrap;line-height:1.7;margin:0 0 1em}
+.an-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.an-list a{display:block;padding:16px;border-radius:var(--r,16px);background:var(--sf);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:800;font-size:16px}
+.an-list a:hover,.an-list a:focus-visible,.an-crumbs a:hover,.an-chips a:hover{border-color:var(--acc);outline:none}
+.an-list small{display:block;color:var(--mute);font-weight:500;font-size:13px;margin-top:4px}
+.an-empty{text-align:center;color:var(--mute);padding:36px 16px}
+.an-empty svg{width:40px;height:40px;color:var(--acc);margin-bottom:8px}
+.an-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px;padding:0}
+.an-stats div{background:var(--sf2);border-radius:12px;padding:12px}
+.an-stats dt{font-size:12px;color:var(--mute);font-weight:700}
+.an-stats dd{margin:2px 0 0;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.an-muted{color:var(--mute);font-size:14px}
+.an button{font:inherit}
+.an-member li button{width:100%;text-align:start;padding:14px 16px;border-radius:12px;background:var(--sf);border:1px solid var(--line);color:var(--ink);font-weight:800;cursor:pointer}
+footer.an-foot{color:var(--mute);font-size:13px;padding-block:20px}
+footer.an-foot a{color:inherit}
+"""
+
+
+def empty_state(text):
+    return ('<div class="an-card an-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+            'aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>'
+            f'<p>{escape(text)}</p></div>')
+
+
 def page(language, title, canonical, content, alternates=()):
+    """Render inside the website shell: same fonts, colours, light/dark theme, header logo and legal footer."""
     rtl=language in ("ar","ku","fa")
     meta="".join(f'<link rel="alternate" hreflang="{seo.language_tag(lang)}" href="{escape(url,quote=True)}">'
                  for lang,url in alternates)
     robots='<meta name="robots" content="noindex,nofollow">' if os.environ.get("SEO_NOINDEX")=="1" else ""
+    design=seo.TEMPLATE[seo.TEMPLATE.index('<link rel="preconnect"'):seo.TEMPLATE.index("</head>")]
+    home=seo.path(language,None)
+    label=LABELS.get(language,"Analysis")
+    current=' aria-current="page"' if title==label else ""
+    crumbs=(f'<nav class="an-crumbs" aria-label="{escape(label,quote=True)}"><a href="{home}">{escape(PERF[language][9])}</a>'
+            f'<a href="{path(language)}"{current}>{escape(label)}</a></nav>')
     return HTMLResponse(f'''<!doctype html><html lang="{seo.language_tag(language)}" dir="{'rtl' if rtl else 'ltr'}">
-        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>{escape(title)} · YALLA90</title><link rel="canonical" href="{escape(canonical,quote=True)}">{meta}{robots}
-        <style>body{{font:1rem/1.65 system-ui;color:#e8f4eb;background:#081310;margin:2rem auto;padding:0 1rem;max-width:50rem}}
-        a{{color:#aaff3e}}article{{overflow-wrap:anywhere}}article p{{white-space:pre-wrap}}</style></head>
-        <body><nav><a href="{seo.path(language,None)}">YALLA90</a> · <a href="{path(language)}">{LABELS[language]}</a></nav>
-        <main><h1>{escape(title)}</h1>{content}</main></body></html>''', headers={"Cache-Control":"no-store"})
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{escape(title)} · YALLA90</title><link rel="canonical" href="{escape(canonical,quote=True)}">{meta}{robots}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{design}
+<style>{SHELL_CSS}</style></head>
+<body><header class="top"><div class="w"><a class="brand" href="{home}"><img src="/brand/yalla90.png" alt="YALLA90" width="103" height="30"></a></div></header>
+<main class="w an">{crumbs}<h1>{escape(title)}</h1>{content}</main>
+<footer class="w an-foot"><nav class="legalLinks">{seo.legal_links(language)}</nav></footer></body></html>''', headers={"Cache-Control":"no-store"})
 
 
 def install(app, db, snapshot, clock, origin):
@@ -167,9 +234,13 @@ def install(app, db, snapshot, clock, origin):
         with closing(db()) as c:
             rows=[row for row in articles(c) if row["language"]==language]
         member_path=f"/member-analysis/{language}"
-        links="".join(f'<li><a href="{path(language,row["slug"])}">{escape(row["title"])}</a></li>' for row in rows)
+        words=PERF[language]
+        links="".join(f'<li><a href="{path(language,row["slug"])}">{escape(row["title"])}'
+                      f'<small>{escape(str(row["public_at"])[:10])}</small></a></li>' for row in rows)
         return page(language,LABELS[language],origin()+path(language),
-                    f'<p><a href="{path(language)}/daily-model-performance">Daily Model Performance</a> · <a href="{member_path}">Premium</a></p>{f"<ul>{links}</ul>" if links else f"<p>{escape(EMPTY[language])}</p>"}')
+                    f'<div class="an-chips"><a href="{path(language)}/daily-model-performance">{escape(words[0])}</a>'
+                    f'<a href="{member_path}">★ {escape(words[8])}</a></div>'
+                    + (f'<ul class="an-list">{links}</ul>' if links else empty_state(EMPTY[language])))
 
     @app.get("/analysis/{slug}")
     @app.get("/lang/{language}/analysis/{slug}")
@@ -180,14 +251,17 @@ def install(app, db, snapshot, clock, origin):
             now=clock()
             picked=(day or now.date()).isoformat()
             stats=performance(snapshot()[0],now,picked)
-            accuracy=f'{stats["accuracy"]}%' if stats["accuracy"] is not None else "Unavailable"
-            content=(f'<p>{picked}</p><dl><dt>Evaluated</dt><dd>{stats["evaluated"]}</dd>'
-                     f'<dt>Correct</dt><dd>{stats["correct"]}</dd><dt>Incorrect</dt><dd>{stats["incorrect"]}</dd>'
-                     f'<dt>Accuracy</dt><dd>{accuracy}</dd><dt>Excluded</dt><dd>{stats["excluded"]}</dd></dl>'
-                     '<p>Exact regulation scores from archived forecasts with verified final results, grouped by kickoff UTC date. '
-                     'Backfills, duplicate IDs, unavailable score forecasts and unverified results are excluded. Archive coverage is limited.</p>')
+            w=PERF[language]
+            accuracy=f'{stats["accuracy"]}%' if stats["accuracy"] is not None else w[6]
+            content=(f'<p class="an-muted">{picked} · UTC</p><dl class="an-stats">'
+                     f'<div><dt>{escape(w[1])}</dt><dd>{stats["evaluated"]}</dd></div>'
+                     f'<div><dt>{escape(w[2])}</dt><dd>{stats["correct"]}</dd></div>'
+                     f'<div><dt>{escape(w[3])}</dt><dd>{stats["incorrect"]}</dd></div>'
+                     f'<div><dt>{escape(w[4])}</dt><dd>{escape(accuracy)}</dd></div>'
+                     f'<div><dt>{escape(w[5])}</dt><dd>{stats["excluded"]}</dd></div></dl>'
+                     f'<div class="an-card an-muted">{escape(w[7])}</div>')
             canonical=origin()+path(language,slug)+(f"?day={picked}" if day else "")
-            return page(language,"Daily Model Performance",canonical,content)
+            return page(language,PERF[language][0],canonical,content)
         with closing(db()) as c:
             rows=articles(c)
             article=next((r for r in rows if r["language"]==language and r["slug"]==slug),None)

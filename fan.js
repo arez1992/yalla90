@@ -1,9 +1,22 @@
 const profileCopy={"en": {"labels": ["Profile settings", "Username", "Avatar color", "Share public profile", "Show notifications", "Share country on public profile", "Save profile", "Profile saved", "Prediction history", "Pending", "Points", "Favorites", "Club IDs", "Competition IDs", "Share aggregate profile", "Save preferences", "Preferences saved", "Download achievement card", "Personalized fixtures", "Notification Center", "Fixture", "Level", "Settled", "No badges yet", "Pitch green", "Lime", "Gold", "Blue"], "levels": ["Beginner", "Bronze Fan", "Silver Fan", "Gold Fan", "Platinum Fan", "Elite Analyst", "Football Legend"], "badges": ["First Prediction", "Exact Master", "Century Club", "Hat-Trick", "Football Expert", "Legend", "Veteran", "Weekly King", "Monthly King"]}, "ar": {"labels": ["إعدادات الملف", "اسم المستخدم", "لون الصورة الرمزية", "مشاركة الملف العام", "عرض الإشعارات", "عرض البلد في الملف العام", "حفظ الملف", "تم حفظ الملف", "سجل التوقعات", "قيد الانتظار", "نقاط", "المفضلة", "معرّفات الأندية", "معرّفات البطولات", "مشاركة الإحصاءات المجمّعة", "حفظ التفضيلات", "تم حفظ التفضيلات", "تنزيل بطاقة الإنجاز", "مباريات مخصصة", "مركز الإشعارات", "المباراة", "المستوى", "تمت تسويتها", "لا توجد شارات بعد", "أخضر الملعب", "ليموني", "ذهبي", "أزرق"], "levels": ["مبتدئ", "مشجع برونزي", "مشجع فضي", "مشجع ذهبي", "مشجع بلاتيني", "محلل نخبة", "أسطورة كرة القدم"], "badges": ["أول توقع", "خبير النتائج الدقيقة", "نادي المئة", "ثلاثية", "خبير كرة القدم", "أسطورة", "مخضرم", "بطل الأسبوع", "بطل الشهر"]}, "ku": {"labels": ["ڕێکخستنەکانی پرۆفایل", "ناوی بەکارهێنەر", "ڕەنگی وێنۆچکە", "هاوبەشکردنی پرۆفایلی گشتی", "پیشاندانی ئاگادارکردنەوەکان", "پیشاندانی وڵات لە پرۆفایلی گشتی", "پاشەکەوتکردنی پرۆفایل", "پرۆفایل پاشەکەوت کرا", "مێژووی پێشبینییەکان", "چاوەڕوان", "خاڵ", "دڵخوازەکان", "ناسێنەری یانەکان", "ناسێنەری پاڵەوانێتییەکان", "هاوبەشکردنی ئاماری گشتی", "پاشەکەوتکردنی هەڵبژاردەکان", "هەڵبژاردەکان پاشەکەوت کران", "داگرتنی کارتی دەستکەوت", "یارییە تایبەتەکان", "ناوەندی ئاگادارکردنەوە", "یاری", "ئاست", "یەکلایی کراوە", "هێشتا هیچ نیشانێک نییە", "سەوزی یاریگا", "سەوزی ڕوون", "زێڕی", "شین"], "levels": ["دەستپێکەر", "هاندەری برۆنزی", "هاندەری زیوی", "هاندەری زێڕی", "هاندەری پلاتینی", "شیکەرەوەی نایاب", "ئەفسانەی تۆپی پێ"], "badges": ["یەکەم پێشبینی", "مامۆستای ئەنجامی ورد", "یانەی سەد", "هاتریک", "شارەزای تۆپی پێ", "ئەفسانە", "کۆنەکار", "پاڵەوانی هەفتە", "پاڵەوانی مانگ"]}, "fa": {"labels": ["تنظیمات نمایه", "نام کاربری", "رنگ آواتار", "اشتراک نمایه عمومی", "نمایش اعلان‌ها", "نمایش کشور در نمایه عمومی", "ذخیره نمایه", "نمایه ذخیره شد", "تاریخچه پیش‌بینی", "در انتظار", "امتیاز", "علاقه‌مندی‌ها", "شناسه باشگاه‌ها", "شناسه رقابت‌ها", "اشتراک آمار کلی", "ذخیره ترجیحات", "ترجیحات ذخیره شد", "دانلود کارت دستاورد", "مسابقات شخصی‌سازی‌شده", "مرکز اعلان‌ها", "مسابقه", "سطح", "تسویه‌شده", "هنوز نشانی ندارید", "سبز زمین", "سبز لیمویی", "طلایی", "آبی"], "levels": ["تازه‌کار", "هوادار برنزی", "هوادار نقره‌ای", "هوادار طلایی", "هوادار پلاتینی", "تحلیلگر نخبه", "اسطوره فوتبال"], "badges": ["اولین پیش‌بینی", "استاد نتیجه دقیق", "باشگاه صدتایی", "هت‌تریک", "کارشناس فوتبال", "اسطوره", "باتجربه", "قهرمان هفته", "قهرمان ماه"]}, "tr": {"labels": ["Profil ayarları", "Kullanıcı adı", "Avatar rengi", "Herkese açık profili paylaş", "Bildirimleri göster", "Profilde ülkeyi göster", "Profili kaydet", "Profil kaydedildi", "Tahmin geçmişi", "Bekliyor", "puan", "Favoriler", "Kulüp kimlikleri", "Turnuva kimlikleri", "Özet profili paylaş", "Tercihleri kaydet", "Tercihler kaydedildi", "Başarı kartını indir", "Kişiselleştirilmiş maçlar", "Bildirim merkezi", "Maç", "Seviye", "sonuçlandı", "Henüz rozet yok", "Saha yeşili", "Limon yeşili", "Altın", "Mavi"], "levels": ["Başlangıç", "Bronz Taraftar", "Gümüş Taraftar", "Altın Taraftar", "Platin Taraftar", "Seçkin Analist", "Futbol Efsanesi"], "badges": ["İlk Tahmin", "Tam Skor Ustası", "Yüzler Kulübü", "Hat-trick", "Futbol Uzmanı", "Efsane", "Kıdemli", "Haftanın Şampiyonu", "Ayın Şampiyonu"]}, "fr": {"labels": ["Paramètres du profil", "Nom d’utilisateur", "Couleur de l’avatar", "Partager le profil public", "Afficher les notifications", "Afficher le pays sur le profil public", "Enregistrer le profil", "Profil enregistré", "Historique des pronostics", "En attente", "points", "Favoris", "Identifiants de clubs", "Identifiants de compétitions", "Partager les statistiques agrégées", "Enregistrer les préférences", "Préférences enregistrées", "Télécharger la carte de réussite", "Matchs personnalisés", "Centre de notifications", "Match", "Niveau", "réglés", "Aucun badge pour le moment", "Vert pelouse", "Vert citron", "Or", "Bleu"], "levels": ["Débutant", "Supporter bronze", "Supporter argent", "Supporter or", "Supporter platine", "Analyste d’élite", "Légende du football"], "badges": ["Premier pronostic", "Maître du score exact", "Club des cent", "Triplé", "Expert du football", "Légende", "Vétéran", "Champion de la semaine", "Champion du mois"]}, "es": {"labels": ["Ajustes del perfil", "Nombre de usuario", "Color del avatar", "Compartir perfil público", "Mostrar notificaciones", "Mostrar país en el perfil público", "Guardar perfil", "Perfil guardado", "Historial de pronósticos", "Pendiente", "puntos", "Favoritos", "Identificadores de clubes", "Identificadores de competiciones", "Compartir estadísticas agregadas", "Guardar preferencias", "Preferencias guardadas", "Descargar tarjeta de logro", "Partidos personalizados", "Centro de notificaciones", "Partido", "Nivel", "resueltos", "Aún no hay insignias", "Verde césped", "Verde lima", "Oro", "Azul"], "levels": ["Principiante", "Aficionado de bronce", "Aficionado de plata", "Aficionado de oro", "Aficionado de platino", "Analista de élite", "Leyenda del fútbol"], "badges": ["Primer pronóstico", "Maestro del marcador exacto", "Club de los cien", "Triplete", "Experto en fútbol", "Leyenda", "Veterano", "Campeón semanal", "Campeón mensual"]}, "pt": {"labels": ["Configurações do perfil", "Nome de usuário", "Cor do avatar", "Compartilhar perfil público", "Mostrar notificações", "Mostrar país no perfil público", "Salvar perfil", "Perfil salvo", "Histórico de palpites", "Pendente", "pontos", "Favoritos", "Identificadores dos clubes", "Identificadores das competições", "Compartilhar estatísticas agregadas", "Salvar preferências", "Preferências salvas", "Baixar cartão de conquista", "Jogos personalizados", "Central de notificações", "Partida", "Nível", "concluídos", "Ainda sem distintivos", "Verde gramado", "Verde-limão", "Dourado", "Azul"], "levels": ["Iniciante", "Torcedor bronze", "Torcedor prata", "Torcedor ouro", "Torcedor platina", "Analista de elite", "Lenda do futebol"], "badges": ["Primeiro palpite", "Mestre do placar exato", "Clube dos cem", "Três acertos seguidos", "Especialista em futebol", "Lenda", "Veterano", "Campeão da semana", "Campeão do mês"]}, "id": {"labels": ["Pengaturan profil", "Nama pengguna", "Warna avatar", "Bagikan profil publik", "Tampilkan notifikasi", "Tampilkan negara di profil publik", "Simpan profil", "Profil tersimpan", "Riwayat prediksi", "Menunggu", "poin", "Favorit", "ID klub", "ID kompetisi", "Bagikan statistik agregat", "Simpan preferensi", "Preferensi tersimpan", "Unduh kartu pencapaian", "Pertandingan pilihan", "Pusat notifikasi", "Pertandingan", "Level", "selesai", "Belum ada lencana", "Hijau lapangan", "Hijau limau", "Emas", "Biru"], "levels": ["Pemula", "Penggemar Perunggu", "Penggemar Perak", "Penggemar Emas", "Penggemar Platinum", "Analis Elit", "Legenda Sepak Bola"], "badges": ["Prediksi Pertama", "Ahli Skor Tepat", "Klub Seratus", "Trigol", "Pakar Sepak Bola", "Legenda", "Veteran", "Juara Mingguan", "Juara Bulanan"]}, "hi": {"labels": ["प्रोफ़ाइल सेटिंग", "उपयोगकर्ता नाम", "अवतार का रंग", "सार्वजनिक प्रोफ़ाइल साझा करें", "सूचनाएँ दिखाएँ", "सार्वजनिक प्रोफ़ाइल में देश दिखाएँ", "प्रोफ़ाइल सहेजें", "प्रोफ़ाइल सहेजी गई", "पूर्वानुमान इतिहास", "लंबित", "अंक", "पसंदीदा", "क्लब आईडी", "प्रतियोगिता आईडी", "समेकित आँकड़े साझा करें", "प्राथमिकताएँ सहेजें", "प्राथमिकताएँ सहेजी गईं", "उपलब्धि कार्ड डाउनलोड करें", "चुने हुए मैच", "सूचना केंद्र", "मैच", "स्तर", "निपटाए गए", "अभी कोई बैज नहीं", "मैदान जैसा हरा", "नींबू जैसा हरा", "सुनहरा", "नीला"], "levels": ["शुरुआती", "कांस्य प्रशंसक", "रजत प्रशंसक", "स्वर्ण प्रशंसक", "प्लैटिनम प्रशंसक", "विशिष्ट विश्लेषक", "फ़ुटबॉल दिग्गज"], "badges": ["पहला पूर्वानुमान", "सटीक स्कोर विशेषज्ञ", "शतक क्लब", "हैट्रिक", "फ़ुटबॉल विशेषज्ञ", "दिग्गज", "अनुभवी", "साप्ताहिक विजेता", "मासिक विजेता"]}};
 
+const fanExtra={
+en:["Your prediction","Prediction saved. It cannot be changed.","Predictions are closed for this match.","Predictions open when the official match time is confirmed.","{n} predictions","Discussion opens 1 hour before kick-off.","Discussion is closed for this match.","Discussion is unavailable until the official match time is confirmed.","Sent. Your message will appear after review.","No messages yet.","Rank","Points","You","No rankings yet. Points are added after matches finish.","Profile","Favorites","History","Notifications","Clubs","Competitions","Search","No predictions yet.","No notifications yet.","No championships yet.","Appeal a championship decision","Decision","Reason","You have no championship decisions to appeal.","Appeal sent for independent review.","Appeal under review","Accuracy","Country","Badges","Loading…","Something went wrong. Please try again.","Public profile","Fan","{n} selected","3–24 characters: a–z, 0–9 and _","Participation opens once the site terms are published.","You already made a prediction for this match."],
+ar:["توقعك","تم حفظ التوقع ولا يمكن تغييره.","التوقعات مغلقة لهذه المباراة.","تُفتح التوقعات عند تأكيد موعد المباراة الرسمي.","{n} توقع","يُفتح النقاش قبل ساعة من انطلاق المباراة.","النقاش مغلق لهذه المباراة.","النقاش غير متاح حتى يتأكد موعد المباراة الرسمي.","تم الإرسال. ستظهر رسالتك بعد المراجعة.","لا توجد رسائل بعد.","الترتيب","النقاط","أنت","لا يوجد ترتيب بعد. تُضاف النقاط بعد انتهاء المباريات.","الملف","المفضلة","السجل","الإشعارات","الأندية","البطولات","بحث","لا توجد توقعات بعد.","لا توجد إشعارات بعد.","لا توجد بطولات بعد.","الاعتراض على قرار بطولة","القرار","السبب","لا توجد قرارات بطولة يمكنك الاعتراض عليها.","أُرسل الاعتراض للمراجعة المستقلة.","الاعتراض قيد المراجعة","الدقة","البلد","الشارات","جارٍ التحميل…","حدث خطأ. حاول مرة أخرى.","الملف العام","مشجع","تم اختيار {n}","من 3 إلى 24 حرفًا: a–z و0–9 و_","تُفتح المشاركة بعد نشر شروط الموقع.","لقد قدّمت توقعًا لهذه المباراة بالفعل."],
+ku:["پێشبینییەکەت","پێشبینی پاشەکەوت کرا و ناگۆڕدرێت.","پێشبینی بۆ ئەم یارییە داخراوە.","پێشبینی دەکرێتەوە کاتێک کاتی فەرمیی یارییەکە پشتڕاست دەکرێتەوە.","{n} پێشبینی","گفتوگۆ یەک کاتژمێر پێش دەستپێکردنی یاری دەکرێتەوە.","گفتوگۆ بۆ ئەم یارییە داخراوە.","گفتوگۆ بەردەست نییە تا کاتی فەرمیی یارییەکە پشتڕاست دەکرێتەوە.","نێردرا. پەیامەکەت دوای پشکنین دەردەکەوێت.","هێشتا هیچ پەیامێک نییە.","پلە","خاڵ","تۆ","هێشتا پلەبەندی نییە. خاڵەکان دوای تەواوبوونی یارییەکان زیاد دەکرێن.","پرۆفایل","دڵخوازەکان","مێژوو","ئاگادارکردنەوەکان","یانەکان","پاڵەوانێتییەکان","گەڕان","هێشتا هیچ پێشبینییەک نییە.","هێشتا هیچ ئاگادارکردنەوەیەک نییە.","هێشتا هیچ پاڵەوانێتییەک نییە.","سکاڵا لە بڕیاری پاڵەوانێتی","بڕیار","هۆکار","هیچ بڕیارێکی پاڵەوانێتیت نییە بۆ سکاڵا.","سکاڵاکە نێردرا بۆ پشکنینی سەربەخۆ.","سکاڵا لە ژێر پشکنیندایە","وردی","وڵات","نیشانەکان","بارکردن…","هەڵەیەک ڕوویدا. دووبارە هەوڵ بدەرەوە.","پرۆفایلی گشتی","هاندەر","{n} هەڵبژێردرا","٣ تا ٢٤ پیت: a–z و 0–9 و _","بەشداری دوای بڵاوکردنەوەی مەرجەکانی سایت دەکرێتەوە.","پێشتر پێشبینیت بۆ ئەم یارییە کردووە."],
+es:["Tu pronóstico","Pronóstico guardado. No se puede cambiar.","Los pronósticos están cerrados para este partido.","Los pronósticos se abren cuando se confirma la hora oficial.","{n} pronósticos","El debate se abre 1 hora antes del inicio.","El debate está cerrado para este partido.","El debate no está disponible hasta confirmar la hora oficial.","Enviado. Tu mensaje aparecerá tras la revisión.","Aún no hay mensajes.","Puesto","Puntos","Tú","Aún no hay clasificación. Los puntos se suman al terminar los partidos.","Perfil","Favoritos","Historial","Notificaciones","Clubes","Competiciones","Buscar","Aún no hay pronósticos.","Aún no hay notificaciones.","Aún no hay campeonatos.","Apelar una decisión de campeonato","Decisión","Motivo","No tienes decisiones de campeonato que apelar.","Apelación enviada a revisión independiente.","Apelación en revisión","Precisión","País","Insignias","Cargando…","Algo salió mal. Inténtalo de nuevo.","Perfil público","Aficionado","{n} seleccionados","3–24 caracteres: a–z, 0–9 y _","La participación se abre cuando se publiquen los términos.","Ya hiciste un pronóstico para este partido."],
+pt:["Seu palpite","Palpite salvo. Não pode ser alterado.","Os palpites estão fechados para esta partida.","Os palpites abrem quando o horário oficial for confirmado.","{n} palpites","A discussão abre 1 hora antes do início.","A discussão está encerrada para esta partida.","A discussão fica indisponível até confirmar o horário oficial.","Enviado. Sua mensagem aparecerá após a revisão.","Ainda não há mensagens.","Posição","Pontos","Você","Ainda não há classificação. Os pontos entram após o fim das partidas.","Perfil","Favoritos","Histórico","Notificações","Clubes","Competições","Buscar","Ainda não há palpites.","Ainda não há notificações.","Ainda não há campeonatos.","Recorrer de uma decisão de campeonato","Decisão","Motivo","Você não tem decisões de campeonato para recorrer.","Recurso enviado para revisão independente.","Recurso em análise","Precisão","País","Distintivos","Carregando…","Algo deu errado. Tente novamente.","Perfil público","Torcedor","{n} selecionados","3–24 caracteres: a–z, 0–9 e _","A participação abre quando os termos forem publicados.","Você já fez um palpite para esta partida."],
+fr:["Votre pronostic","Pronostic enregistré. Il ne peut pas être modifié.","Les pronostics sont fermés pour ce match.","Les pronostics ouvrent quand l’horaire officiel est confirmé.","{n} pronostics","La discussion ouvre 1 heure avant le coup d’envoi.","La discussion est fermée pour ce match.","La discussion est indisponible tant que l’horaire officiel n’est pas confirmé.","Envoyé. Votre message apparaîtra après vérification.","Aucun message pour l’instant.","Rang","Points","Vous","Pas encore de classement. Les points sont ajoutés après les matchs.","Profil","Favoris","Historique","Notifications","Clubs","Compétitions","Rechercher","Aucun pronostic pour l’instant.","Aucune notification pour l’instant.","Aucun championnat pour l’instant.","Contester une décision de championnat","Décision","Motif","Vous n’avez aucune décision de championnat à contester.","Recours envoyé pour un examen indépendant.","Recours en cours d’examen","Précision","Pays","Badges","Chargement…","Une erreur s’est produite. Réessayez.","Profil public","Supporter","{n} sélectionnés","3 à 24 caractères : a–z, 0–9 et _","La participation ouvre dès la publication des conditions.","Vous avez déjà fait un pronostic pour ce match."],
+tr:["Tahminin","Tahmin kaydedildi. Değiştirilemez.","Bu maç için tahminler kapandı.","Resmî maç saati doğrulandığında tahminler açılır.","{n} tahmin","Tartışma maçtan 1 saat önce açılır.","Bu maçın tartışması kapandı.","Resmî maç saati doğrulanana kadar tartışma kullanılamaz.","Gönderildi. Mesajın incelemeden sonra görünecek.","Henüz mesaj yok.","Sıra","Puan","Sen","Henüz sıralama yok. Puanlar maçlar bitince eklenir.","Profil","Favoriler","Geçmiş","Bildirimler","Kulüpler","Turnuvalar","Ara","Henüz tahmin yok.","Henüz bildirim yok.","Henüz şampiyonluk yok.","Şampiyonluk kararına itiraz et","Karar","Gerekçe","İtiraz edebileceğin bir şampiyonluk kararı yok.","İtiraz bağımsız incelemeye gönderildi.","İtiraz inceleniyor","İsabet","Ülke","Rozetler","Yükleniyor…","Bir sorun oluştu. Tekrar dene.","Herkese açık profil","Taraftar","{n} seçildi","3–24 karakter: a–z, 0–9 ve _","Katılım, site şartları yayımlandığında açılır.","Bu maç için zaten tahmin yaptın."],
+fa:["پیش‌بینی شما","پیش‌بینی ذخیره شد و قابل تغییر نیست.","پیش‌بینی برای این مسابقه بسته است.","پیش‌بینی پس از تأیید زمان رسمی مسابقه باز می‌شود.","{n} پیش‌بینی","گفت‌وگو یک ساعت پیش از شروع مسابقه باز می‌شود.","گفت‌وگوی این مسابقه بسته است.","تا تأیید زمان رسمی مسابقه، گفت‌وگو در دسترس نیست.","ارسال شد. پیام شما پس از بررسی نمایش داده می‌شود.","هنوز پیامی نیست.","رتبه","امتیاز","شما","هنوز رتبه‌بندی نیست. امتیازها پس از پایان مسابقه‌ها افزوده می‌شوند.","نمایه","علاقه‌مندی‌ها","تاریخچه","اعلان‌ها","باشگاه‌ها","رقابت‌ها","جست‌وجو","هنوز پیش‌بینی‌ای نیست.","هنوز اعلانی نیست.","هنوز قهرمانی‌ای نیست.","اعتراض به تصمیم قهرمانی","تصمیم","دلیل","تصمیم قهرمانی‌ای برای اعتراض ندارید.","اعتراض برای بررسی مستقل ارسال شد.","اعتراض در حال بررسی","دقت","کشور","نشان‌ها","در حال بارگذاری…","مشکلی پیش آمد. دوباره تلاش کنید.","نمایه عمومی","هوادار","{n} انتخاب شد","۳ تا ۲۴ نویسه: a–z، 0–9 و _","مشارکت پس از انتشار شرایط سایت باز می‌شود.","شما قبلاً برای این مسابقه پیش‌بینی کرده‌اید."],
+id:["Prediksimu","Prediksi tersimpan. Tidak dapat diubah.","Prediksi untuk pertandingan ini sudah ditutup.","Prediksi dibuka setelah jadwal resmi dikonfirmasi.","{n} prediksi","Diskusi dibuka 1 jam sebelum kick-off.","Diskusi untuk pertandingan ini sudah ditutup.","Diskusi belum tersedia sampai jadwal resmi dikonfirmasi.","Terkirim. Pesanmu akan tampil setelah ditinjau.","Belum ada pesan.","Peringkat","Poin","Kamu","Belum ada peringkat. Poin ditambahkan setelah pertandingan selesai.","Profil","Favorit","Riwayat","Notifikasi","Klub","Kompetisi","Cari","Belum ada prediksi.","Belum ada notifikasi.","Belum ada kejuaraan.","Ajukan banding keputusan kejuaraan","Keputusan","Alasan","Tidak ada keputusan kejuaraan untuk dibanding.","Banding dikirim untuk peninjauan independen.","Banding sedang ditinjau","Akurasi","Negara","Lencana","Memuat…","Terjadi kesalahan. Coba lagi.","Profil publik","Penggemar","{n} dipilih","3–24 karakter: a–z, 0–9 dan _","Partisipasi dibuka setelah ketentuan situs diterbitkan.","Kamu sudah membuat prediksi untuk pertandingan ini."],
+hi:["आपका पूर्वानुमान","पूर्वानुमान सहेजा गया। इसे बदला नहीं जा सकता।","इस मैच के पूर्वानुमान बंद हैं।","आधिकारिक मैच समय की पुष्टि होने पर पूर्वानुमान खुलेंगे।","{n} पूर्वानुमान","चर्चा किक-ऑफ़ से 1 घंटा पहले खुलती है।","इस मैच की चर्चा बंद है।","आधिकारिक मैच समय की पुष्टि तक चर्चा उपलब्ध नहीं है।","भेजा गया। समीक्षा के बाद आपका संदेश दिखेगा।","अभी कोई संदेश नहीं।","रैंक","अंक","आप","अभी कोई रैंकिंग नहीं। मैच खत्म होने के बाद अंक जुड़ते हैं।","प्रोफ़ाइल","पसंदीदा","इतिहास","सूचनाएँ","क्लब","प्रतियोगिताएँ","खोजें","अभी कोई पूर्वानुमान नहीं।","अभी कोई सूचना नहीं।","अभी कोई चैंपियनशिप नहीं।","चैंपियनशिप निर्णय पर अपील करें","निर्णय","कारण","अपील के लिए कोई चैंपियनशिप निर्णय नहीं है।","अपील स्वतंत्र समीक्षा के लिए भेजी गई।","अपील की समीक्षा जारी है","सटीकता","देश","बैज","लोड हो रहा है…","कुछ गलत हुआ। फिर से कोशिश करें।","सार्वजनिक प्रोफ़ाइल","प्रशंसक","{n} चुने गए","3–24 अक्षर: a–z, 0–9 और _","साइट की शर्तें प्रकाशित होने पर भागीदारी खुलेगी।","आप इस मैच के लिए पहले ही पूर्वानुमान कर चुके हैं।"]
+};
+
 (() => {
   const publicProfile=document.querySelector('#fan-public');
   if (!document.body.dataset.fanEnabled && !publicProfile) return;
-  const lang = document.documentElement.lang === 'ckb' ? 'ku' : document.documentElement.lang;
+  const lang = document.documentElement.lang === 'ckb' ? 'ku' : (document.documentElement.lang||'en').slice(0,2)==='ku'?'ku':document.documentElement.lang;
   const copy = profileCopy[lang] || profileCopy.en;
   const t = copy.labels;
   const matchLabels = {
@@ -19,228 +32,479 @@ const profileCopy={"en": {"labels": ["Profile settings", "Username", "Avatar col
     hi:['प्रशंसक पूर्वानुमान','समुदाय के पूर्वानुमान','मैच चर्चा','घरेलू टीम के गोल','मेहमान टीम के गोल','स्कोर की पुष्टि करें (बदल नहीं सकते)','पूर्वानुमान भेजें','रीफ़्रेश करें','भाग लेने के लिए लॉग इन करें','संदेश','भेजें','जवाब दें','पसंद करें','पसंद हटाएँ','रिपोर्ट करें','म्यूट करें','साझा करें','रैंकिंग','चैंपियनशिप','दैनिक','साप्ताहिक','मासिक','सर्वकालिक'],
   };
   const m = matchLabels[lang] || matchLabels.en;
-  const token = () => localStorage.getItem('kp_tok');
-  const node = (tag, text) => {
-    const result = document.createElement(tag);
-    if (text !== undefined) result.textContent = text;
-    return result;
+  const x = fanExtra[lang] || fanExtra.en;
+  const appealWord={en:'Appeal',ar:'استئناف',ku:'سکاڵا',es:'Apelación',pt:'Recurso',fr:'Recours',tr:'İtiraz',fa:'اعتراض',id:'Banding',hi:'अपील'}[lang]||'Appeal';
+  const num = n => { try { return new Intl.NumberFormat(lang==='ku'?'ckb':lang).format(n); } catch(e) { return String(n); } };
+  const token = () => { try { return localStorage.getItem('kp_tok'); } catch(e) { return null; } };
+
+  // ---------- small DOM helpers
+  const h = (tag, attrs={}, ...kids) => {
+    const el=document.createElement(tag);
+    for (const [k,v] of Object.entries(attrs||{})) {
+      if (v===undefined||v===null||v===false) continue;
+      if (k==='class') el.className=v; else if (k==='text') el.textContent=v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2),v); else el.setAttribute(k,v===true?'':v);
+    }
+    for (const kid of kids.flat()) if (kid!==null&&kid!==undefined&&kid!==false) el.append(kid instanceof Node?kid:document.createTextNode(String(kid)));
+    return el;
   };
-  if(publicProfile){
-    const level=Number(publicProfile.dataset.level);
-    const badges=JSON.parse(publicProfile.dataset.badges);
-    publicProfile.append(node('p',copy.levels[level-1]),
-      node('p',badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean).join(' · ')));
-    return;
+
+  // ---------- styles (site tokens only)
+  if (!document.getElementById('fan-style')) {
+    const css=`
+.fan-card [hidden],.fan-nav[hidden]{display:none!important}
+.fan-nav{display:flex;gap:8px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
+.fan-nav::-webkit-scrollbar{display:none}
+.fan-nav a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--sf);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:14px;text-decoration:none}
+.fan-nav a:hover,.fan-nav a:focus-visible{border-color:var(--acc);color:var(--acc);outline:none}
+.fan-nav a svg{width:16px;height:16px;color:var(--acc)}
+.fan-card{background:var(--sf);border:1px solid var(--line);border-radius:var(--r,16px);padding:16px;margin-block:12px;min-width:0}
+.fan-card>h2{margin:0 0 12px;font-size:18px;line-height:1.25;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fan-card h3{margin:16px 0 8px;font-size:15px}
+.fan-note{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--sf2);color:var(--mute);font-size:14px;line-height:1.45}
+.fan-note.ok{background:var(--accbg);color:var(--acc);font-weight:600}
+.fan-note.bad{background:color-mix(in srgb,var(--bad,#d93838) 12%,transparent);color:var(--bad,#d93838);font-weight:600}
+.fan-note:empty{display:none}
+.fan-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 18px;border-radius:12px;background:var(--acc);color:#fff;font:inherit;font-weight:800;font-size:15px;border:0;cursor:pointer;width:100%}
+.fan-btn.ghost{background:var(--sf2);color:var(--ink)}
+.fan-btn:disabled{opacity:.45;cursor:not-allowed}
+.fan-btn:focus-visible,.fan-icon:focus-visible,.fan-seg button:focus-visible,.fan-tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fan-teams{display:grid;gap:10px}
+.fan-team{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;background:var(--sf2);border-radius:12px}
+.fan-team b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fan-step{display:inline-flex;align-items:center;gap:6px}
+.fan-step button{width:40px;height:40px;border-radius:10px;background:var(--sf);border:1px solid var(--line);color:var(--ink);font-size:20px;font-weight:700;cursor:pointer}
+.fan-step input{width:52px;height:44px;text-align:center;font:inherit;font-size:20px;font-weight:800;border:1px solid var(--line);border-radius:10px;background:var(--sf);color:var(--ink);-moz-appearance:textfield}
+.fan-step input::-webkit-outer-spin-button,.fan-step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.fan-check{display:flex;align-items:flex-start;gap:10px;margin:12px 0;font-size:14px;line-height:1.4;cursor:pointer}
+.fan-check input{width:20px;height:20px;flex:none;accent-color:var(--acc);margin:0}
+.fan-mine{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:12px;background:var(--accbg);color:var(--acc);font-weight:700}
+.fan-mine strong{font-size:22px;font-variant-numeric:tabular-nums}
+.fan-split{margin-top:14px}
+.fan-split .bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--sf2)}
+.fan-split .bar i{display:block;height:100%}
+.fan-split .leg{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.fan-split .leg b{color:var(--ink)}
+.fan-msgs{display:grid;gap:8px;max-height:380px;overflow-y:auto;margin-bottom:12px}
+.fan-msg{padding:10px 12px;background:var(--sf2);border-radius:12px;font-size:15px;overflow-wrap:anywhere}
+.fan-msg header{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);margin-bottom:4px}
+.fan-msg header a{color:var(--acc);font-weight:700;text-decoration:none}
+.fan-msg p{margin:0;white-space:pre-wrap}
+.fan-acts{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.fan-icon{min-height:32px;padding:0 10px;border-radius:8px;background:transparent;border:1px solid var(--line);color:var(--mute);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.fan-icon:hover{color:var(--acc);border-color:var(--acc)}
+.fan-compose{display:grid;gap:8px}
+.fan-compose textarea,.fan-field input,.fan-field select,.fan-field textarea,.fan-search{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:var(--sf2);color:var(--ink);padding:10px 12px;font:inherit;font-size:16px}
+.fan-compose textarea{min-height:64px;resize:vertical}
+.fan-compose textarea:disabled{opacity:.55}
+.fan-field{display:grid;gap:6px;margin-bottom:12px;font-size:13px;font-weight:700;color:var(--mute)}
+.fan-field small{font-weight:500}
+.fan-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;background:var(--sf2);border-radius:12px;margin-bottom:12px}
+.fan-seg button{min-height:36px;border-radius:9px;border:0;background:transparent;color:var(--mute);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.fan-seg button[aria-pressed="true"]{background:var(--sf);color:var(--acc);box-shadow:0 1px 3px #0002}
+.fan-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+.fan-table th{font-size:12px;color:var(--mute);font-weight:700;text-align:start;padding:6px 8px;border-bottom:1px solid var(--line)}
+.fan-table td{padding:10px 8px;border-bottom:1px solid var(--line)}
+.fan-table tr.me td{background:var(--accbg);font-weight:800;color:var(--acc)}
+.fan-table td:last-child,.fan-table th:last-child{text-align:end}
+.fan-tabs{display:flex;gap:6px;overflow-x:auto;margin:4px 0 12px;padding-bottom:2px;scrollbar-width:none}
+.fan-tabs::-webkit-scrollbar{display:none}
+.fan-tabs button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.fan-tabs button[aria-selected="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
+.fan-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.fan-stat{padding:12px;border-radius:12px;background:var(--sf2);min-width:0}
+.fan-stat span{display:block;font-size:12px;color:var(--mute);font-weight:700}
+.fan-stat b{display:block;font-size:18px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fan-badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.fan-badges span{padding:6px 10px;border-radius:999px;background:var(--goldbg,var(--sf2));color:var(--gold,var(--ink));font-size:12px;font-weight:800}
+.fan-swatches{display:flex;gap:10px}
+.fan-swatches label{cursor:pointer}
+.fan-swatches input{position:absolute;opacity:0;pointer-events:none}
+.fan-swatches i{display:block;width:34px;height:34px;border-radius:50%;border:3px solid transparent;box-shadow:inset 0 0 0 2px #0002}
+.fan-swatches input:checked+i{border-color:var(--ink)}
+.fan-swatches input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
+.fan-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
+.fan-toggle input{width:20px;height:20px;accent-color:var(--acc);flex:none}
+.fan-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fan-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--sf2);font-size:14px;min-width:0}
+.fan-list li a{color:var(--ink);text-decoration:none;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fan-list li small{color:var(--mute);display:block;font-weight:500}
+.fan-list li .pts{flex:none;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums}
+.fan-pick{display:grid;gap:6px;max-height:240px;overflow-y:auto;margin:8px 0 12px}
+.fan-pick label{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--sf2);font-size:14px;cursor:pointer}
+.fan-pick label:has(input:checked){background:var(--accbg);color:var(--acc);font-weight:700}
+.fan-pick input{width:18px;height:18px;accent-color:var(--acc);flex:none}
+.fan-pick img{width:22px;height:22px;object-fit:contain;flex:none}
+.fan-empty{color:var(--mute);font-size:14px;text-align:center;padding:16px 8px}
+#fan-account .fan-card{margin:0 0 12px;padding:14px}
+`;
+    document.head.append(h('style',{id:'fan-style',text:css}));
   }
+
+  // ---------- data helpers (public snapshot already on the page)
+  let snapshot=typeof D!=='undefined'&&D?D:null;
+  async function data(){
+    if(snapshot) return snapshot;
+    try{ snapshot=await (await fetch('/data.json',{cache:'no-store'})).json(); }catch(e){ snapshot={teams:{},leagues:{},matches:[],past:[]}; }
+    return snapshot;
+  }
+  const teamName=(d,k)=>((d.teams||{})[k]||[String(k)])[0];
+  const leagueName=(d,k)=>((d.leagues||{})[k]||{}).name||String(k);
+  const fixtureMap=d=>Object.fromEntries([...(d.past||[]),...(d.matches||[])].map(r=>[String(r.id),r]));
+  const fmtDate=s=>{ try { return new Date(s).toLocaleString(lang==='ku'?'ckb':lang,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); } catch(e) { return s; } };
+  const fmtDay=s=>{ try { return new Date(s).toLocaleDateString(lang==='ku'?'ckb':lang,{day:'numeric',month:'short',year:'numeric'}); } catch(e) { return s; } };
+  const matchHref=id=>(lang==='en'?'':'/lang/'+lang)+'/match/'+id;
+
+  const errorText=(detail)=>{
+    const known={
+      'policies_unpublished':x[39],'legal_renewal_required':(typeof policies!=='undefined'&&policies?.renew_notice)||x[39],
+      'An immutable prediction already exists':x[40],'Predictions are closed':x[2],
+      'Fresh official fixture timing is required':x[3],'Verified kickoff is required':x[3],
+      'discussion_opens_later':x[5],'discussion_closed':x[6],'discussion_unverified':x[7],
+    };
+    return known[detail]||(typeof detail==='string'?detail:x[34]);
+  };
   async function api(path, method='GET', body) {
     const auth = token();
-    const result = await fetch('/api/community'+path, {
+    const res = await fetch('/api/community'+path, {
       method, cache:'no-store',
       headers:{...(auth?{Authorization:'Bearer '+auth}:{}), ...(body===undefined?{}:{'Content-Type':'application/json'})},
       body:body===undefined?undefined:JSON.stringify(body),
     });
-    const data=await result.json();
-    if (!result.ok) {
-      const legalCopy=typeof policies==='undefined'?null:policies;
-      if(data.detail==='policies_unpublished')throw Error(legalCopy?.draft||'Registration and participation require published terms.');
-      if(data.detail==='legal_renewal_required')throw Error(legalCopy?.renew_notice||'Review and accept the current terms from your account.');
-      throw Error(typeof data.detail==='string'?data.detail:'Request could not be completed.');
-    }
-    return data;
+    let payload=null; try { payload=await res.json(); } catch(e) {}
+    if (!res.ok) { const err=new Error(errorText(payload?.detail)); err.code=payload?.detail; err.status=res.status; throw err; }
+    return payload;
   }
-  function panel(parent, title) {
-    const container=node('section');
-    container.className='intel-card';
-    container.append(node('h2',title));
-    const status=node('p');status.setAttribute('role','status');
-    function action(label, work) {
-      const button=node('button',label);button.type='button';button.className='sw';
-      button.addEventListener('click',async()=>{
-        button.disabled=true; status.textContent='';
-        try { await work(); } catch(error) { status.textContent=error.message; }
-        finally { button.disabled=false; }
-      });
-      return button;
-    }
-    const field=(label,input)=>{
-      const wrapper=node('label');wrapper.append(node('span',label+' '),input);return wrapper;
-    };
-    parent.append(container);container.append(status);
-    return {container,status,action,field};
-  }
-  const list=(rows, format)=>{
-    const result=node('ul');
-    rows.forEach(row=>result.append(node('li',format(row))));
-    return result;
-  };
+  const login=()=>document.querySelector('#accBtn')?.click();
+  const note=()=>h('p',{class:'fan-note',role:'status','aria-live':'polite'});
+  const say=(el,text,kind='')=>{ el.className='fan-note'+(kind?' '+kind:''); el.textContent=text||''; };
+  const busy=async(button,work)=>{ button.disabled=true; try { await work(); } finally { button.disabled=false; } };
 
-  const navigation=node('nav');
-  navigation.className='w legalLinks';
-  navigation.setAttribute('aria-label',m[17]);
-  const links=[[(lang==='en'?'':'/lang/'+lang)+'/analysis',
-                 document.querySelector('footer a[href$="/analysis"]')?.textContent||'Analysis']];
-  if(document.querySelector('#fan-rankings')) links.push(['#fan-rankings',m[17]]);
-  if(document.querySelector('#fan-match'))links.push(['#fan-matches-picks',m[0]],['#fan-matches-discussion',m[2]]);
-  for(const [href,label] of links){
-    const link=node('a',label);link.href=href;
-    if(navigation.childElementCount)navigation.append(document.createTextNode(' · '));
-    navigation.append(link);
+  // ---------- public profile page
+  if(publicProfile){
+    const level=Number(publicProfile.dataset.level);
+    const badges=JSON.parse(publicProfile.dataset.badges);
+    publicProfile.append(h('p',{text:copy.levels[level-1]||''}),
+      h('div',{class:'fan-badges'},badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean).map(b=>h('span',{text:b}))));
+    return;
   }
-  document.querySelector('header.top')?.after(navigation);
-  function rankings(host){
-    const ranks=panel(host,m[17]),table=node('div');
-    ['day','week','month','all'].forEach((period,index)=>ranks.container.append(ranks.action(m[19+index],async()=>{
-      const result=await api('/fan-rank/'+period);
-      table.replaceChildren(result.rankings.length
-        ?list(result.rankings,row=>row.position+' · '+row.points+' '+t[10]+(row.is_me?' ★':''))
-        :node('p','— · 0'));
-    })));
-    ranks.container.append(table);
+
+  // ---------- section navigation (site chip style instead of plain links)
+  const icon=p=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2');s.setAttribute('aria-hidden','true');s.innerHTML=p;return s;};
+  const ICON={analysis:'<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',rank:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/>',pick:'<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>',chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'};
+  const nav=h('nav',{class:'w fan-nav','aria-label':m[17]});
+  const analysisLink=document.querySelector('footer a[href$="/analysis"]');
+  const navItems=[];
+  if(analysisLink){ navItems.push([analysisLink.getAttribute('href'),analysisLink.textContent,'analysis']); analysisLink.remove(); }
+  if(document.querySelector('#fan-rankings')) navItems.push(['#fan-rankings',m[17],'rank']);
+  if(document.querySelector('#fan-match')) navItems.push(['#fan-matches-picks',m[0],'pick'],['#fan-matches-discussion',m[2],'chat']);
+  for(const [href,label,ic] of navItems) nav.append(h('a',{href},icon(ICON[ic]),label));
+  if(navItems.length) document.querySelector('header.top')?.after(nav);
+  document.querySelectorAll('footer .legalLinks').forEach(n=>{ n.innerHTML=n.innerHTML.replace(/^\s*(·\s*)+/,''); });
+
+  // ---------- leaderboard
+  function leaderboard(host, compact=false){
+    const card=h('section',{class:'fan-card',id:compact?null:'fan-rankings-card'});
+    const seg=h('div',{class:'fan-seg',role:'group','aria-label':m[17]});
+    const body=h('div',{},h('p',{class:'fan-empty',text:x[33]}));
+    const periods=['day','week','month','all'];
+    const buttons=periods.map((period,i)=>h('button',{type:'button','aria-pressed':i===1?'true':'false',text:m[19+i],onclick:()=>load(period)}));
+    seg.append(...buttons);
+    card.append(h('h2',{},m[17]),seg,body);
+    host.append(card);
+    async function load(period){
+      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',periods[i]===period?'true':'false'));
+      body.replaceChildren(h('p',{class:'fan-empty',text:x[33]}));
+      try{
+        const result=await api('/fan-rank/'+period);
+        if(!result.rankings.length){ body.replaceChildren(h('p',{class:'fan-empty',text:x[13]})); return; }
+        const rows=result.rankings.map(r=>h('tr',{class:r.is_me?'me':null},h('td',{},'#'+num(r.position)),h('td',{},r.is_me?x[12]+' ★':x[36]),h('td',{},num(r.points))));
+        body.replaceChildren(h('table',{class:'fan-table'},h('thead',{},h('tr',{},h('th',{text:x[10]}),h('th',{text:x[36]}),h('th',{text:x[11]}))),h('tbody',{},rows)));
+      }catch(e){ body.replaceChildren(h('p',{class:'fan-note bad',text:e.message})); }
+    }
+    load('week');
   }
   const publicRankings=document.querySelector('#fan-rankings');
-  if(publicRankings) rankings(publicRankings);
+  if(publicRankings) leaderboard(publicRankings);
 
+  // ---------- match centre: prediction + discussion
   const match=document.querySelector('#fan-match');
   if(match){
-    document.querySelector('.intel.mc')?.append(match);
-    const id=match.dataset.fixture;
-    const picks=panel(match,m[0]), chat=panel(match,m[2]);
-    picks.container.id='fan-matches-picks';chat.container.id='fan-matches-discussion';
-    const summary=node('p');
-    async function stats(){
-      const result=await api('/fan/'+id+'/community');
-      summary.textContent=m[1]+' · '+result.total+' · '+['home','draw','away']
-        .map((key,index)=>['1','X','2'][index]+': '+(result.percent[key]===null?'—':result.percent[key]+'%')).join(' · ');
+    const mc=document.querySelector('.intel.mc');
+    if(mc) mc.append(match);
+    match.classList.remove('w');
+    const id=match.dataset.fixture, home=match.dataset.home||'1', away=match.dataset.away||'2';
+
+    // prediction card
+    const pickCard=h('section',{class:'fan-card',id:'fan-matches-picks'});
+    const pickBody=h('div'), pickNote=note();
+    const split=h('div',{class:'fan-split'});
+    pickCard.append(h('h2',{},m[0]),pickBody,pickNote,split);
+    match.append(pickCard);
+    const stepper=(label)=>{
+      const input=h('input',{type:'number',inputmode:'numeric',min:'0',max:'30',step:'1',value:'0','aria-label':label});
+      const clamp=v=>Math.max(0,Math.min(30,Number.isFinite(v)?v:0));
+      const minus=h('button',{type:'button','aria-label':'−','text':'−',onclick:()=>{input.value=clamp(input.valueAsNumber-1);}});
+      const plus=h('button',{type:'button','aria-label':'+','text':'+',onclick:()=>{input.value=clamp(input.valueAsNumber+1);}});
+      input.addEventListener('change',()=>{input.value=clamp(Math.round(input.valueAsNumber));});
+      return {el:h('span',{class:'fan-step'},minus,input,plus),input};
+    };
+    function renderSplit(result){
+      const p=result.percent, total=result.total||0;
+      const parts=[['home','1',`var(--acc)`],['draw','X','var(--mute)'],['away','2','var(--gold,#c58b00)']];
+      split.replaceChildren(h('h3',{},m[1]),
+        h('div',{class:'bar',role:'img','aria-label':parts.map(([k,l])=>l+' '+(p[k]??0)+'%').join(', ')},
+          parts.map(([k,,c])=>h('i',{style:`width:${total?p[k]:0}%;background:${c}`}))),
+        h('div',{class:'leg'},parts.map(([k,l])=>h('span',{},l+' ',h('b',{text:total?Math.round(p[k])+'%':'—'})))),
+        h('p',{class:'fan-empty',style:'padding:8px 0 0;text-align:start',text:x[4].replace('{n}',num(total))}));
     }
-    if(token()){
-      const home=node('input'),away=node('input'),confirmed=node('input');
-      for(const input of [home,away]){input.type='number';input.min=0;input.max=30;input.step=1;input.required=true;input.style.width='5em';}
-      confirmed.type='checkbox';
-      picks.container.append(picks.field(m[3],home),picks.field(m[4],away),picks.field(m[5],confirmed),
-        picks.action(m[6],async()=>{
-          if(!home.reportValidity()||!away.reportValidity())return;
-          await api('/fan/'+id,'POST',{home:home.valueAsNumber,away:away.valueAsNumber,confirmed:confirmed.checked});
-          confirmed.checked=false;
-          await stats();
-        }));
-    } else picks.container.append(picks.action(m[8],()=>document.querySelector('#accBtn').click()));
-    picks.container.append(summary,picks.action(m[7],stats));
-    stats().catch(error=>{picks.status.textContent=error.message;});
+    async function loadPick(){
+      let result;
+      try{ result=await api('/fan/'+id+'/community'); }
+      catch(e){ pickBody.replaceChildren(); say(pickNote,e.message,'bad'); return; }
+      renderSplit(result);
+      if(result.mine){
+        pickBody.replaceChildren(h('div',{class:'fan-mine'},h('span',{},x[0]),h('strong',{dir:'ltr',text:`${result.mine.home} – ${result.mine.away}`})));
+        say(pickNote,x[1]); return;
+      }
+      if(result.window!=='open'){
+        pickBody.replaceChildren(); say(pickNote,result.window==='closed'?x[2]:x[3]); return;
+      }
+      if(!token()){
+        pickBody.replaceChildren(h('button',{class:'fan-btn',type:'button',onclick:login},m[8])); say(pickNote,''); return;
+      }
+      const a=stepper(m[3]+' · '+home), b=stepper(m[4]+' · '+away);
+      const confirm=h('input',{type:'checkbox'});
+      const submit=h('button',{class:'fan-btn',type:'button',disabled:true},m[6]);
+      confirm.addEventListener('change',()=>{submit.disabled=!confirm.checked;});
+      submit.addEventListener('click',()=>busy(submit,async()=>{
+        say(pickNote,'');
+        try{
+          await api('/fan/'+id,'POST',{home:a.input.valueAsNumber||0,away:b.input.valueAsNumber||0,confirmed:confirm.checked});
+          await loadPick(); say(pickNote,x[1],'ok');
+        }catch(e){ say(pickNote,e.message,'bad'); if(e.code==='An immutable prediction already exists') loadPick(); }
+      }));
+      pickBody.replaceChildren(
+        h('div',{class:'fan-teams'},h('div',{class:'fan-team'},h('b',{title:home,text:home}),a.el),h('div',{class:'fan-team'},h('b',{title:away,text:away}),b.el)),
+        h('label',{class:'fan-check'},confirm,h('span',{},m[5])),submit);
+      say(pickNote,'');
+    }
+    loadPick();
+
+    // discussion card
+    const chatCard=h('section',{class:'fan-card',id:'fan-matches-discussion'});
+    const refreshBtn=h('button',{class:'fan-icon',type:'button',text:m[7]});
+    const presence=h('span',{class:'fan-empty',style:'padding:0;font-size:12px'});
+    const chatNote=note(), list=h('div',{class:'fan-msgs','aria-live':'polite'});
+    const text=h('textarea',{maxlength:'300',placeholder:m[9],'aria-label':m[9],rows:'2'});
+    const send=h('button',{class:'fan-btn',type:'button'},m[10]);
+    const replyNote=h('p',{class:'fan-note'});
+    const compose=h('div',{class:'fan-compose'},replyNote,text,send);
+    chatCard.append(h('h2',{},h('span',{},m[2]),h('span',{style:'display:flex;gap:8px;align-items:center'},presence,refreshBtn)),chatNote,list,compose);
+    match.append(chatCard);
     const room='/discussion/'+id+'/'+lang;
-    const messages=node('div'),text=node('textarea'),presence=node('p');text.maxLength=300;
-    const appealLabels={en:'Appeal',ar:'استئناف',ku:'سکاڵا',es:'Apelación',pt:'Recurso',fr:'Recours',tr:'İtiraz',fa:'اعتراض',id:'Banding',hi:'अपील'};
-    let reply=null;
+    let reply=null, available=false;
+    const setComposer=(on)=>{ available=on; text.disabled=send.disabled=!on||!token(); compose.hidden=!on; };
+    function messageEl(row){
+      const acts=token()?h('div',{class:'fan-acts'},
+        h('button',{class:'fan-icon',type:'button',text:m[11],onclick:()=>{reply=row.id;say(replyNote,'↪ '+m[11]+' #'+row.id);text.focus();}}),
+        h('button',{class:'fan-icon',type:'button',text:'♥ '+num(row.likes),onclick:async()=>{try{await api(room+'/'+row.id+'/like','PUT');}catch(e){try{await api(room+'/'+row.id+'/like','DELETE');}catch(_){}}refresh();}}),
+        h('button',{class:'fan-icon',type:'button',text:m[14],onclick:async e=>{try{await api(room+'/'+row.id+'/report','POST',{category:'other'});e.target.disabled=true;e.target.textContent='✓ '+m[14];}catch(err){say(chatNote,err.message,'bad');}}}),
+        h('button',{class:'fan-icon',type:'button',text:m[15],onclick:async()=>{try{await api(room+'/'+row.id+'/mute','PUT');refresh();}catch(err){say(chatNote,err.message,'bad');}}})):null;
+      const who=row.username?h('a',{href:'/fan-profile/'+encodeURIComponent(row.username)+'?lang='+lang,text:row.username}):h('span',{text:x[36]});
+      return h('article',{class:'fan-msg'},h('header',{},who,h('span',{},(row.reply?'↪ #'+row.reply+' · ':'')+fmtDate(row.sent))),h('p',{text:row.body}),acts);
+    }
     async function refresh(){
-      const rows=await api(room);
-      messages.replaceChildren();
-      for(const row of rows){
-        const article=node('article');
-        if(row.reply) article.append(node('small','↪ #'+row.reply));
-        if(row.username){
-          const link=node('a',row.username);
-          link.href='/fan-profile/'+encodeURIComponent(row.username)+'?lang='+lang;
-          article.append(link);
-        }
-        article.append(node('p',row.body),node('small','#'+row.id+' · '+row.likes));
-        if(token()) article.append(
-          chat.action(m[11],()=>{reply=row.id;text.focus();chat.status.textContent='↪ #'+row.id;}),
-          chat.action(m[12],async()=>{await api(room+'/'+row.id+'/like','PUT');await refresh();}),
-          chat.action(m[13],async()=>{await api(room+'/'+row.id+'/like','DELETE');await refresh();}),
-          chat.action(m[14],()=>api(room+'/'+row.id+'/report','POST',{category:'other'})),
-          chat.action(m[15],async()=>{await api(room+'/'+row.id+'/mute','PUT');await refresh();}));
-        messages.append(article);
-      }
-      if(token()){
-        const data=await api(room+'/presence','POST');
-        presence.textContent='● '+data.active_accounts;
+      try{
+        const rows=await api(room);
+        setComposer(true);
+        say(chatNote,token()?'':m[8]);
+        list.replaceChildren(...(rows.length?rows.map(messageEl):[h('p',{class:'fan-empty',text:x[9]})]));
+        if(token()){ api(room+'/presence','POST').then(d=>{presence.textContent='● '+num(d.active_accounts);}).catch(()=>{}); }
+      }catch(e){
+        setComposer(false); list.replaceChildren(); say(chatNote,e.message);
       }
     }
-    chat.container.append(chat.action(m[7],refresh),chat.action(m[16],()=>navigator.clipboard.writeText(location.href)),presence,messages);
-    if(token()){
-      const send=chat.action(m[10],async()=>{
-        await api(room,'POST',{body:text.value,reply});text.value='';reply=null;await refresh();
-      });
-      chat.container.append(chat.field(m[9],text),send);
+    refreshBtn.addEventListener('click',refresh);
+    send.addEventListener('click',()=>busy(send,async()=>{
+      if(!text.value.trim()) return;
+      try{
+        const r=await api(room,'POST',{body:text.value,reply});
+        text.value=''; reply=null; say(replyNote,'');
+        say(chatNote,r.status==='visible'?'':x[8],'ok'); refresh();
+      }catch(e){ say(chatNote,e.message,'bad'); }
+    }));
+    if(!token()){
+      compose.append(h('button',{class:'fan-btn ghost',type:'button',onclick:login},m[8]));
+      text.hidden=send.hidden=true;
+    }else{
       api('/discussion-restriction').then(state=>{
-        if(!state.active)return;
+        if(!state.active) return;
         text.disabled=send.disabled=true;
-        const statement=node('textarea');statement.maxLength=500;
-        chat.container.append(chat.field(appealLabels[lang],statement),chat.action(appealLabels[lang],async()=>{
-          await api('/moderation/restrictions/'+state.restriction+'/appeal','POST',{statement:statement.value});
-          statement.value='';chat.status.textContent=t[16];
+        const statement=h('textarea',{maxlength:'500','aria-label':appealWord});
+        const go=h('button',{class:'fan-btn ghost',type:'button',text:appealWord});
+        go.addEventListener('click',()=>busy(go,async()=>{
+          try{ await api('/moderation/restrictions/'+state.restriction+'/appeal','POST',{statement:statement.value}); statement.value=''; say(chatNote,x[28],'ok'); }
+          catch(e){ say(chatNote,e.message,'bad'); }
         }));
-      }).catch(error=>{chat.status.textContent=error.message;});
+        compose.append(h('label',{class:'fan-field'},appealWord,statement),go);
+      }).catch(()=>{});
     }
-    else chat.container.append(chat.action(m[8],()=>document.querySelector('#accBtn').click()));
-    refresh().catch(error=>{chat.status.textContent=error.message;});
+    refresh();
   }
 
+  // ---------- account area inside the existing account modal
   async function account(host){
-    const profile=panel(host,t[0]);
-    const [stats,dash,history,countries,champions]=await Promise.all([
-      api('/fan-profile'),api('/dashboard'),api('/prediction-history'),
-      fetch('/api/account/countries').then(r=>r.json()),api('/championships'),
-    ]);
-    const formatCountry=code=>code
-      ? String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)))+' '+(countries.names?.[lang]?.[code]||code)
-      : '';
-    profile.container.append(node('p',t[21]+' '+stats.level+' · '+copy.levels[stats.level-1]+' · '+stats.xp+' '+t[10]),
-      node('p',formatCountry(stats.country)),
-      node('p',stats.settled+' '+t[22]+' · '+(stats.accuracy===null?'—':stats.accuracy+'%')),
-      node('p',stats.badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean).join(' · ')||t[23]));
-    const username=node('input'),colors=node('select'),isPublic=node('input'),shareCountry=node('input'),notify=node('input');
-    username.value=stats.identity?.username||'';
-    ['pitch','lime','gold','blue'].forEach((key,index)=>{const option=node('option',t[24+index]);option.value=key;colors.append(option);});
-    colors.value=stats.identity?.avatar||'pitch';
-    for(const input of [isPublic,shareCountry,notify]) input.type='checkbox';
-    isPublic.checked=Boolean(stats.identity?.public);shareCountry.checked=Boolean(stats.identity?.share_country);notify.checked=stats.identity?.notify!==0;
-    profile.container.append(profile.field(t[1],username),profile.field(t[2],colors),profile.field(t[3],isPublic),
-      profile.field(t[5],shareCountry),profile.field(t[4],notify),profile.action(t[6],async()=>{
-        await api('/profile-identity','PUT',{username:username.value,avatar:colors.value,public:isPublic.checked,
-          share_country:shareCountry.checked,notify:notify.checked});profile.status.textContent=t[7];
-      }));
-    if(stats.identity?.public){
-      const share=node('a',m[16]);share.href='/fan-profile/'+encodeURIComponent(stats.identity.username)+'?lang='+lang;
-      profile.container.append(share);
+    host.replaceChildren(h('p',{class:'fan-empty',text:x[33]}));
+    let stats,dash,history,countries,champions,decisions,d;
+    try{
+      [stats,dash,history,countries,champions,decisions,d]=await Promise.all([
+        api('/fan-profile'),api('/dashboard'),api('/prediction-history'),
+        fetch('/api/account/countries').then(r=>r.json()).catch(()=>({})),api('/championships'),
+        api('/championship-decisions').catch(()=>({decisions:[]})),data()]);
+    }catch(e){ host.replaceChildren(h('p',{class:'fan-note bad',text:e.message})); return; }
+    const fixtures=fixtureMap(d);
+    const tabs=[['profile',x[14]],['favorites',x[15]],['history',x[16]],['alerts',x[17]],['champs',m[18]],['rank',m[17]]];
+    const bar=h('div',{class:'fan-tabs',role:'tablist'}), panel=h('div',{role:'tabpanel'});
+    const buttons=tabs.map(([key,label])=>h('button',{type:'button',role:'tab','aria-selected':'false',text:label,onclick:()=>show(key)}));
+    bar.append(...buttons);
+    host.replaceChildren(bar,panel);
+    const fixtureLabel=fid=>{ const r=fixtures[String(fid)]; return r?teamName(d,r.hk)+' – '+teamName(d,r.ak):'#'+fid; };
+    const flag=code=>code?String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)))+' '+(countries.names?.[lang]?.[code]||code):'—';
+
+    const views={
+      profile(){
+        const card=h('section',{class:'fan-card'});
+        card.append(h('div',{class:'fan-stats'},
+          h('div',{class:'fan-stat'},h('span',{text:t[21]}),h('b',{text:num(stats.level)+' · '+(copy.levels[stats.level-1]||'')})),
+          h('div',{class:'fan-stat'},h('span',{text:x[11]}),h('b',{text:num(stats.xp)})),
+          h('div',{class:'fan-stat'},h('span',{text:t[22]}),h('b',{text:num(stats.settled)})),
+          h('div',{class:'fan-stat'},h('span',{text:x[30]}),h('b',{text:stats.accuracy===null?'—':num(stats.accuracy)+'%'})),
+          h('div',{class:'fan-stat',style:'grid-column:1/-1'},h('span',{text:x[31]}),h('b',{text:flag(stats.country)}))));
+        const badges=stats.badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean);
+        card.append(h('h3',{text:x[32]}),badges.length?h('div',{class:'fan-badges'},badges.map(b=>h('span',{text:b}))):h('p',{class:'fan-empty',style:'text-align:start;padding:0 0 8px',text:t[23]}));
+        const form=h('section',{class:'fan-card'});
+        const username=h('input',{value:stats.identity?.username||'',autocomplete:'nickname',maxlength:'24',pattern:'[a-z0-9_]{3,24}',dir:'ltr'});
+        const swatches=h('div',{class:'fan-swatches',role:'radiogroup','aria-label':t[2]});
+        const colorMap={pitch:'#00875a',lime:'#aaff3e',gold:'#f2c14e',blue:'#317ee7'};
+        Object.keys(colorMap).forEach((key,i)=>swatches.append(h('label',{title:t[24+i]},h('input',{type:'radio',name:'fan-avatar',value:key,checked:(stats.identity?.avatar||'pitch')===key,'aria-label':t[24+i]}),h('i',{style:'background:'+colorMap[key]}))));
+        const toggle=(label,checked)=>{const input=h('input',{type:'checkbox',checked});return {el:h('label',{class:'fan-toggle'},h('span',{text:label}),input),input};};
+        const pub=toggle(t[3],Boolean(stats.identity?.public)), shareC=toggle(t[5],Boolean(stats.identity?.share_country)), notify=toggle(t[4],stats.identity?stats.identity.notify!==0:true);
+        const sync=()=>{shareC.input.disabled=!pub.input.checked; if(!pub.input.checked) shareC.input.checked=false;};
+        pub.input.addEventListener('change',sync); sync();
+        const status=note(), save=h('button',{class:'fan-btn',type:'button',text:t[6]});
+        save.addEventListener('click',()=>busy(save,async()=>{
+          if(!/^[a-z0-9_]{3,24}$/.test(username.value)){ say(status,x[38],'bad'); username.focus(); return; }
+          try{
+            await api('/profile-identity','PUT',{username:username.value,avatar:swatches.querySelector('input:checked')?.value||'pitch',
+              public:pub.input.checked,share_country:shareC.input.checked,notify:notify.input.checked});
+            stats=await api('/fan-profile'); say(status,t[7],'ok');
+            link.hidden=!stats.identity?.public; if(stats.identity?.public) link.href='/fan-profile/'+encodeURIComponent(stats.identity.username)+'?lang='+lang;
+          }catch(e){ say(status,e.message,'bad'); }
+        }));
+        const link=h('a',{class:'fan-btn ghost',style:'margin-top:8px;text-decoration:none',hidden:!stats.identity?.public,
+          href:stats.identity?.public?'/fan-profile/'+encodeURIComponent(stats.identity.username)+'?lang='+lang:'#',text:x[35]});
+        form.append(h('h2',{text:t[0]}),
+          h('label',{class:'fan-field'},t[1],username,h('small',{text:x[38]})),
+          h('div',{class:'fan-field'},t[2],swatches),
+          pub.el,shareC.el,notify.el,h('div',{style:'height:12px'}),save,status,link);
+        return [card,form];
+      },
+      favorites(){
+        const card=h('section',{class:'fan-card'});
+        const clubs=new Set(dash.clubs.map(String)), comps=new Set(dash.competitions.map(String));
+        const rows=Object.values(fixtures);
+        const clubIds=[...new Set(rows.flatMap(r=>[String(r.hk),String(r.ak)]))].sort((a,b)=>teamName(d,a).localeCompare(teamName(d,b)));
+        const compIds=[...new Set(rows.map(r=>String(r.league)))].sort((a,b)=>leagueName(d,a).localeCompare(leagueName(d,b)));
+        const status=note();
+        const picker=(ids,set,label,logo)=>{
+          const search=h('input',{class:'fan-search',type:'search',placeholder:x[20],'aria-label':x[20]+' · '+label});
+          const count=h('small',{});
+          const box=h('div',{class:'fan-pick'});
+          const draw=()=>{
+            const q=search.value.trim().toLowerCase();
+            count.textContent=' · '+x[37].replace('{n}',num(set.size));
+            const nameOf=k=>label===x[18]?teamName(d,k):leagueName(d,k);
+            box.replaceChildren(...ids.filter(k=>!q||nameOf(k).toLowerCase().includes(q)).slice(0,200).map(k=>{
+              const input=h('input',{type:'checkbox',checked:set.has(k)});
+              input.addEventListener('change',()=>{ if(input.checked){ if(set.size>=12){input.checked=false;return;} set.add(k);} else set.delete(k); count.textContent=' · '+x[37].replace('{n}',num(set.size)); });
+              const src=logo(k);
+              return h('label',{},input,src?h('img',{src,alt:'',loading:'lazy',referrerpolicy:'no-referrer'}):null,h('span',{text:label===x[18]?teamName(d,k):leagueName(d,k)}));
+            }));
+          };
+          search.addEventListener('input',draw); draw();
+          return [h('h3',{},label,count),search,box];
+        };
+        const share=h('input',{type:'checkbox',checked:Boolean(dash.share_id)});
+        const save=h('button',{class:'fan-btn',type:'button',text:t[15]});
+        save.addEventListener('click',()=>busy(save,async()=>{
+          try{ await api('/preferences','PUT',{clubs:[...clubs],competitions:[...comps],share:share.checked}); dash=await api('/dashboard'); say(status,t[16],'ok'); }
+          catch(e){ say(status,e.message,'bad'); }
+        }));
+        card.append(h('h2',{text:x[15]}),
+          ...picker(clubIds,clubs,x[18],k=>((d.teams||{})[k]||[])[4]),
+          ...picker(compIds,comps,x[19],k=>((d.leagues||{})[k]||{}).logo),
+          h('label',{class:'fan-toggle'},h('span',{text:t[14]}),share),h('div',{style:'height:12px'}),save,status);
+        const out=[card];
+        if(dash.fixtures.length){
+          out.push(h('section',{class:'fan-card'},h('h2',{text:t[18]}),h('ul',{class:'fan-list'},dash.fixtures.map(r=>
+            h('li',{},h('div',{style:'min-width:0'},h('a',{href:matchHref(r.id),text:teamName(d,r.hk)+' – '+teamName(d,r.ak)}),h('small',{text:leagueName(d,r.league)+' · '+fmtDate(r.kickoff)})))))));
+        }
+        if(dash.share_id){
+          out.push(h('section',{class:'fan-card'},h('a',{class:'fan-btn ghost',style:'text-decoration:none',href:'/fan-achievements/'+dash.share_id+'?lang='+lang,text:m[16]}),
+            h('a',{class:'fan-btn ghost',style:'text-decoration:none;margin-top:8px',href:'/api/community/shared-profile/'+dash.share_id+'?card=true',download:'yalla90-achievement.png',text:t[17]})));
+        }
+        return out;
+      },
+      history(){
+        const rows=history.history;
+        return [h('section',{class:'fan-card'},h('h2',{text:t[8]}),rows.length?h('ul',{class:'fan-list'},rows.map(r=>h('li',{},
+          h('div',{style:'min-width:0'},h('a',{href:matchHref(r.fixture),text:fixtureLabel(r.fixture)}),h('small',{text:x[0]+': '+r.home+' – '+r.away+' · '+fmtDate(r.submitted)})),
+          h('span',{class:'pts',text:r.points===null||r.points===undefined?t[9]:'+'+num(r.points)})))):h('p',{class:'fan-empty',text:x[21]}))];
+      },
+      alerts(){
+        const rows=stats.notifications||[];
+        return [h('section',{class:'fan-card'},h('h2',{text:t[19]}),rows.length?h('ul',{class:'fan-list'},rows.map(r=>h('li',{},
+          h('div',{style:'min-width:0'},h('a',{href:matchHref(r.fixture),text:fixtureLabel(r.fixture)}),h('small',{text:fmtDate(r.created)})),
+          h('span',{class:'pts',text:'+'+num(r.points)})))):h('p',{class:'fan-empty',text:x[22]}))];
+      },
+      champs(){
+        const per={day:m[19],week:m[20],month:m[21]};
+        const rows=champions.history;
+        const hist=h('section',{class:'fan-card'},h('h2',{text:m[18]}),rows.length?h('ul',{class:'fan-list'},rows.map(r=>h('li',{},
+          h('div',{},h('b',{text:'★ '+(per[r.period]||r.period)}),h('small',{text:fmtDay(r.starts)+' – '+fmtDay(r.ends)}))))):h('p',{class:'fan-empty',text:x[23]}));
+        const appeal=h('section',{class:'fan-card'},h('h2',{text:x[24]}));
+        const open=decisions.decisions.filter(r=>!r.appealed);
+        const pending=decisions.decisions.filter(r=>r.appealed&&!r.resolved);
+        if(pending.length) appeal.append(h('ul',{class:'fan-list'},pending.map(r=>h('li',{},h('span',{text:(per[r.period]||r.period)+' · '+fmtDay(r.starts)}),h('small',{text:x[29]})))));
+        if(!open.length){ appeal.append(h('p',{class:'fan-empty',text:x[27]})); return [hist,appeal]; }
+        const choice=h('select',{'aria-label':x[25]},open.map((r,i)=>h('option',{value:String(i),text:(per[r.period]||r.period)+' · '+fmtDay(r.starts)})));
+        const reason=h('textarea',{maxlength:'500',rows:'3'});
+        const status=note(), go=h('button',{class:'fan-btn',type:'button',text:m[10]});
+        go.addEventListener('click',()=>busy(go,async()=>{
+          const r=open[Number(choice.value)];
+          if(reason.value.trim().length<5){ reason.focus(); return; }
+          const ref='user-appeal/'+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
+          try{ await api('/championship-appeal','POST',{period:r.period,starts:r.starts,evidence_ref:ref,statement:reason.value.trim()});
+               decisions=await api('/championship-decisions'); say(status,x[28],'ok'); show('champs'); }
+          catch(e){ say(status,e.message,'bad'); }
+        }));
+        appeal.append(h('label',{class:'fan-field'},x[25],choice),h('label',{class:'fan-field'},x[26],reason),go,status);
+        return [hist,appeal];
+      },
+      rank(){ const wrap=h('div'); leaderboard(wrap,true); return [wrap]; },
+    };
+    function show(key){
+      buttons.forEach((b,i)=>b.setAttribute('aria-selected',tabs[i][0]===key?'true':'false'));
+      try{ panel.replaceChildren(...views[key]()); }catch(e){ panel.replaceChildren(h('p',{class:'fan-note bad',text:x[34]})); }
     }
-    const favorites=panel(host,t[11]), clubs=node('input'),leagues=node('input'),shared=node('input');
-    clubs.value=dash.clubs.join(', ');leagues.value=dash.competitions.join(', ');shared.type='checkbox';shared.checked=Boolean(dash.share_id);
-    const values=input=>input.value.split(',').map(v=>v.trim()).filter(Boolean);
-    favorites.container.append(favorites.field(t[12],clubs),favorites.field(t[13],leagues),favorites.field(t[14],shared),
-      favorites.action(t[15],async()=>{
-        await api('/preferences','PUT',{clubs:values(clubs),competitions:values(leagues),share:shared.checked});
-        host.replaceChildren();await account(host);
-      }),list(dash.fixtures,row=>row.hk+' – '+row.ak+' · '+row.kickoff));
-    if(dash.share_id){
-      const share=node('a',m[16]);share.href='/fan-achievements/'+dash.share_id+'?lang='+lang;
-      const card=node('a',t[17]);card.href='/api/community/shared-profile/'+dash.share_id+'?card=true';card.download='yalla90-achievement.png';
-      favorites.container.append(share,document.createTextNode(' · '),card);
-    }
-    panel(host,t[8]).container.append(list(history.history,row=>row.fixture+' · '+row.home+'–'+row.away+' · '+(row.points??t[9])));
-    panel(host,t[19]).container.append(list(stats.notifications,row=>row.fixture+' · '+row.points));
-    const championships=panel(host,m[18]);
-    championships.container.append(list(champions.history,row=>row.starts+' · '+row.ends));
-    const period=node('select'),start=node('input'),reference=node('input');
-    for(const [i,key] of ['day','week','month'].entries()){
-      const item=node('option',m[19+i]);item.value=key;period.append(item);
-    }
-    start.placeholder='YYYY-MM-DDTHH:MM:SSZ';
-    const appeal=panel(host,m[18]+' · '+({en:'Appeal',ar:'استئناف',ku:'سکاڵا',es:'Apelación',pt:'Recurso',fr:'Recours',tr:'İtiraz',fa:'اعتراض',id:'Banding',hi:'अपील'})[lang]);
-    appeal.container.append(period,start,reference,appeal.action(m[10],async()=>{
-      if(!start.value)return;
-      await api('/championship-appeal','POST',{period:period.value,starts:start.value,
-        evidence_ref:reference.value});
-      appeal.status.textContent=t[16];
-    }));
-    rankings(host);
+    show('profile');
   }
   const modal=document.querySelector('#mdB');
   if(modal)new MutationObserver(()=>{
     const host=modal.querySelector('#fan-account');
     if(!host||host.dataset.loaded)return;
     host.dataset.loaded='1';
-    const open=node('button',t[0]);open.className='sw';open.type='button';
-    open.onclick=()=>{host.replaceChildren();account(host).catch(error=>host.append(node('p',error.message)));};
-    host.append(open);
+    account(host);
   }).observe(modal,{childList:true});
 })();

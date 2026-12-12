@@ -234,8 +234,9 @@ def check_message(body):
 
 
 def room_status(match, now):
-    row,seen=match_state.observed_fixture(match)
-    if not row or not seen or seen>now or now-seen>timedelta(minutes=8):
+    """open | upcoming | closed | expired | unknown, from the best real fixture observation."""
+    row,seen=match_state.participation_fixture(match,now)
+    if not match_state.usable(row,seen,now,timedelta(minutes=8)):
         return "unknown"
     fixture=row["fixture"]
     kickoff=archive_policy.instant(fixture.get("date"))
@@ -244,13 +245,18 @@ def room_status(match, now):
         return "closed"
     if not kickoff:
         return "unknown"
-    if status=="NS":
-        return "open" if kickoff-timedelta(hours=1)<=now<kickoff else "closed"
+    if status in ("NS","TBD"):
+        if now<kickoff-timedelta(hours=1):
+            return "upcoming"
+        return "open" if now<kickoff else "unknown"
     if status in match_state.LIVE:
         return "open" if kickoff<=now else "unknown"
     if status in match_state.FINAL:
         end=archive_policy.instant(fixture.get("ended_at"))
-        if not end or not kickoff<end<=seen:
+        if not end:
+            # The provider does not publish an end time: regulation plus half-time, or extra time.
+            end=kickoff+timedelta(minutes=150 if status in ("AET","PEN") else 110)
+        if not kickoff<end:
             return "unknown"
         return "open" if now<end+timedelta(hours=1) else "expired"
     return "unknown"

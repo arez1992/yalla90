@@ -1340,6 +1340,12 @@ def public_snapshot():
     return filtered, seo.script_json(filtered).encode()
 
 
+@app.head("/", include_in_schema=False)
+@app.head("/healthz", include_in_schema=False)
+def head_ok():
+    return Response(status_code=200)
+
+
 @app.get("/healthz", include_in_schema=False)
 def health():
     try:
@@ -1421,8 +1427,11 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
         page=page.replace('</body>', '<script defer src="/assets/fan.js"></script></body>',1)
         if not match_id:
             page=page.replace('<footer>','<div class="w" id="fan-rankings"></div><footer>',1)
-        if match_id and match_id.isascii() and match_id.isdecimal() and len(match_id)<=20:
-            page=page.replace('<footer>',f'<div class="w" id="fan-match" data-fixture="{match_id}"></div><footer>',1)
+        if match_id and match_id.isascii() and match_id.isdecimal() and len(match_id)<=20 and seo.fixtures(data).get(match_id):
+            from html import escape as _esc
+            home,away,_=seo.match_names(data,seo.fixtures(data)[match_id],language)
+            page=page.replace('<footer>',f'<div class="w" id="fan-match" data-fixture="{match_id}" '
+                              f'data-home="{_esc(str(home),quote=True)}" data-away="{_esc(str(away),quote=True)}"></div><footer>',1)
     if analysis_release.enabled():
         link=f'<a href="{analysis_release.path(language)}">{analysis_release.LABELS[language]}</a>'
         page=page.replace('<nav class="legalLinks">','<nav class="legalLinks">'+link,1)

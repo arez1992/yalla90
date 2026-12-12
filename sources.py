@@ -32,8 +32,8 @@ class ApiFootball:
         self.calls, self.remaining = 0, None
         os.makedirs(CACHE, exist_ok=True)
 
-    def get(self, path, ttl, **params):
-        """GET with disk cache. ttl in seconds (None = keep forever)."""
+    def get(self, path, ttl, keep=True, **params):
+        """GET with disk cache. ttl in seconds (None = keep forever). keep=False: do not store the raw response."""
         q = urllib.parse.urlencode(sorted(params.items()))
         name = hashlib.sha1(f"{path}?{q}".encode()).hexdigest()[:20] + ".json"
         fp = os.path.join(CACHE, name)
@@ -52,8 +52,9 @@ class ApiFootball:
         errs = data.get("errors")
         if errs and (isinstance(errs, dict) and errs or isinstance(errs, list) and errs):
             raise RuntimeError(f"API-Football error for {path} {params}: {errs}")
-        with open(fp, "w", encoding="utf-8") as f:
-            json.dump(data, f)
+        if keep:
+            with open(fp, "w", encoding="utf-8") as f:
+                json.dump(data, f)
         time.sleep(0.25)  # stay far below the per-minute limit
         return data
 
@@ -210,9 +211,36 @@ def _stat(stats, name):
     return None
 
 
+def prune_raw_statistics(folder=None):
+    """Delete raw fixtures?ids responses left by earlier builds. Their xG is already in private/xg.json."""
+    folder = folder or CACHE
+    freed = 0
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return 0
+    for name in names:
+        fp = os.path.join(folder, name)
+        try:
+            if not name.endswith(".json") or os.path.getsize(fp) < 50_000:
+                continue
+            with open(fp, "rb") as f:
+                head = f.read(160)
+            if b'"get": "fixtures"' in head and b'"parameters": {"ids"' in head:
+                size = os.path.getsize(fp)
+                os.remove(fp)
+                freed += size
+        except OSError:
+            continue
+    if freed:
+        print(f"  cache: removed {freed / 1e6:.0f} MB of raw statistics responses")
+    return freed
+
+
 def fetch_xg(api, matches, now):
     """Real xG for finished matches, 20 matches per request (fixtures?ids=...).
     Stored for good in private/xg.json; newest matches first, older seasons filled in a little each build."""
+    prune_raw_statistics()
     try:
         with open(XG_FILE, encoding="utf-8") as f:
             store = json.load(f)
@@ -226,7 +254,8 @@ def fetch_xg(api, matches, now):
             break
         chunk = todo[i:i + 20]
         try:
-            res = api.get("fixtures", 30 * 86400, ids="-".join(str(m["id"]) for m in chunk)).get("response", [])
+            # Only the extracted numbers are kept (private/xg.json); the raw response (~1 MB) is not stored.
+            res = api.get("fixtures", 30 * 86400, keep=False, ids="-".join(str(m["id"]) for m in chunk)).get("response", [])
         except QuotaLow:
             break
         except Exception as e:

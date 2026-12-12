@@ -32,6 +32,7 @@ FIELDS = {
 }
 REQUIRED = {"operator_type", "operator_name", "controller_name", "address",
             "country", "support_email", "effective_date"}
+INDIVIDUAL_REQUIRED = {"operator_type", "operator_name", "country", "support_email", "effective_date"}
 DRAFT_KEY = "legal_settings_draft"
 
 
@@ -60,11 +61,18 @@ def settings(body, publish=False):
         except ValueError:
             raise ValueError("Use YYYY-MM-DD for the effective date.") from None
     if publish:
-        required = REQUIRED | ({"registration"} if fields["operator_type"] == "company" else set())
+        # An individual operator is identified by name, country and a support email; the data
+        # controller is the same person unless a different name was supplied. A postal address is
+        # published only when supplied. A registered company must give its address and registration.
+        if fields["operator_type"] == "individual" and not fields["controller_name"]:
+            fields["controller_name"] = fields["operator_name"]
+        required = INDIVIDUAL_REQUIRED if fields["operator_type"] == "individual" else REQUIRED | {"registration"}
         missing = [key.replace("_", " ") for key in FIELDS if key in required and not fields[key]]
         if missing:
             raise ValueError("Complete: " + ", ".join(missing) + ".")
-        if effective > date.today():
+        # Allow the owner's local calendar day (up to UTC+14) for immediate publication.
+        from datetime import datetime, timedelta, timezone
+        if effective > (datetime.now(timezone.utc) + timedelta(hours=14)).date():
             raise ValueError("The effective date cannot be in the future for immediate publication.")
     return fields
 

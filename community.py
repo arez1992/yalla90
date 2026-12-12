@@ -85,6 +85,11 @@ CREATE TABLE IF NOT EXISTS fan_country_privacy (
  user_id INT NOT NULL, account_created TEXT NOT NULL, visible INT NOT NULL,
  PRIMARY KEY(user_id,account_created));
 """
+SCHEMA += """
+CREATE TABLE IF NOT EXISTS fan_competition_appeal_statements (
+ period TEXT NOT NULL, starts TEXT NOT NULL, user_id INTEGER NOT NULL, account_created TEXT NOT NULL,
+ statement TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY(period,starts,user_id,account_created));
+"""
 SCHEMA += discussion.SCHEMA + analysis_release.SCHEMA + championships.SCHEMA + championships.V31_SCHEMA
 
 NO_STORE = {"Cache-Control":"private, no-store", "X-Robots-Tag":"noindex"}
@@ -149,6 +154,7 @@ class Disqualification(BaseModel):
     user_id: StrictInt|None = None
     evidence_ref: str = Field(min_length=8,max_length=120,pattern=r"^[a-zA-Z0-9/_-]+$")
     confirmed: StrictBool = False
+    statement: str|None = Field(default=None,max_length=500)
 
 
 class AnalysisRelease(BaseModel):
@@ -176,14 +182,25 @@ def points(home, away, actual_home, actual_away):
 
 
 def observed(match, now):
-    row, seen = match_state.observed_fixture(match)
-    if not row or not seen or not now-MAX_OBSERVATION_AGE <= seen <= now:
+    row, seen = match_state.participation_fixture(match, now)
+    if not match_state.usable(row, seen, now, MAX_OBSERVATION_AGE):
         raise HTTPException(409,"Fresh official fixture timing is required")
     fixture = row["fixture"]
     kickoff = archive_policy.instant(fixture.get("date"))
     if kickoff is None:
         raise HTTPException(409,"Verified kickoff is required")
     return row, seen, kickoff
+
+
+def pick_window(match, now):
+    """open | closed | unverified, using the same rules as submission."""
+    row, seen = match_state.participation_fixture(match, now)
+    if not match_state.usable(row, seen, now, MAX_OBSERVATION_AGE):
+        return "unverified"
+    kickoff = archive_policy.instant(row["fixture"].get("date"))
+    if not kickoff:
+        return "unverified"
+    return "open" if row["fixture"]["status"]["short"]=="NS" and now<kickoff-timedelta(minutes=5) else "closed"
 
 
 def submit(c, match, user, pick, clock, observe=observed):
@@ -266,8 +283,11 @@ def run_maintenance(stop, db, snapshot, clock, interval=60):
             with closing(db()) as c,c:
                 import legal
 
-                if not staging and legal.publication(c) is None:
-                    return
+                unpublished=not staging and legal.publication(c) is None
+            if unpublished:
+                stop.wait(interval)
+                continue
+            with closing(db()) as c,c:
                 moment=clock()
                 discussion.purge_evidence(c,moment.isoformat())
                 c.execute("DELETE FROM fan_report_events WHERE created<?",( (moment-timedelta(days=1)).isoformat(),))
@@ -581,14 +601,30 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         gate()
         if not public_request.get() or authorization:
             user_from(authorization)
-        fixture(ident)
+        match=fixture(ident)
+        user=user_from(authorization) if authorization else None
         with closing(db()) as c:
             row=c.execute("""SELECT COUNT(*) total,SUM(home>away) home,SUM(home=away) draw,SUM(home<away) away
                              FROM fan_picks WHERE fixture=?""",(ident,)).fetchone()
+            mine=c.execute("SELECT home,away,submitted FROM fan_picks WHERE fixture=? AND user_id=? AND account_created=?",
+                           (ident,user["id"],user["created"])).fetchone() if user else None
         total=row["total"]
-        return JSONResponse({"kind":"fan_predictions","total":total,
+        return JSONResponse({"kind":"fan_predictions","total":total,"window":pick_window(match,clock()),
+                             "mine":dict(mine) if mine else None,
                              "percent":{k:round(row[k]*100/total,2) if total else None for k in ("home","draw","away")}},
                             headers=NO_STORE)
+
+    @api.get("/championship-decisions")
+    def championship_decisions(authorization:str=Header(None)):
+        gate()
+        user=user_from(authorization)
+        with closing(db()) as c:
+            rows=c.execute("""SELECT d.period,d.starts,a.filed AS appealed,a.resolved,a.reversed
+                FROM fan_competition_disqualifications d LEFT JOIN fan_competition_appeals a
+                ON a.period=d.period AND a.starts=d.starts AND a.user_id=d.user_id AND a.account_created=d.account_created
+                WHERE d.user_id=? AND d.account_created=? ORDER BY d.starts DESC LIMIT 50""",
+                (user["id"],user["created"])).fetchall()
+        return JSONResponse({"decisions":[dict(r) for r in rows]},headers=NO_STORE)
 
     @api.post("/fan/{ident}/settle")
     def settlement(ident:str, authorization:str=Header(None)):
@@ -680,6 +716,9 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                 if kind=="appeal":
                     c.execute("""INSERT OR IGNORE INTO fan_competition_appeals
                                 VALUES(?,?,?,?,?,?,NULL,NULL,NULL)""",(*key,decision.evidence_ref,now))
+                    if decision.statement and decision.statement.strip():
+                        c.execute("INSERT OR IGNORE INTO fan_competition_appeal_statements VALUES(?,?,?,?,?,?)",
+                                  (*key,decision.statement.strip(),now))
                 else:
                     involved=c.execute("""SELECT 1 FROM fan_competition_evidence WHERE
                           period=? AND starts=? AND user_id=? AND account_created=? AND kind='fraud' AND actor=?""",
@@ -765,7 +804,8 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             discussion.remove_room_messages(c,ident,now.isoformat())
             c.commit()
         if status!="open":
-            raise HTTPException(409,"Verified match discussion is unavailable")
+            raise HTTPException(409,{"upcoming":"discussion_opens_later","closed":"discussion_closed",
+                                     "expired":"discussion_closed"}.get(status,"discussion_unverified"))
 
     def reviewed_message(c, ident, language, message):
         row=discussion.room_message(c,ident,language,message)
@@ -1175,18 +1215,18 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     def member_analysis_page(language:str):
         if not analysis_release.enabled() or language not in seo.LANGUAGES:
             raise HTTPException(404)
-        markup="""<a href="__HOME__">YALLA90</a><ul id="member-articles"></ul><article id="member-body"></article>
+        markup="""<ul id="member-articles" class="an-list an-member"></ul><article id="member-body" hidden></article>
         <script>
         (()=>{const token=localStorage.getItem('kp_tok'), list=document.querySelector('#member-articles');
           const body=document.querySelector('#member-body'), root='/api/member-analysis/__LANG__';
           const request=async path=>{const r=await fetch(path,{headers:token?{Authorization:'Bearer '+token}:{}});
             if(!r.ok)throw Error();return r.json();};
-          const unavailable=()=>{body.textContent='🔒 Premium';};
-          request(root).then(rows=>{if(!rows.length){body.textContent=__EMPTY__;return;}for(const row of rows){
+          const unavailable=()=>{body.hidden=false;body.textContent='🔒 Premium';};
+          request(root).then(rows=>{if(!rows.length){body.hidden=false;body.className='an-card an-empty';body.textContent=__EMPTY__;return;}for(const row of rows){
             const item=document.createElement('li'), button=document.createElement('button');
             button.textContent=row.title;item.append(button);list.append(item);
             button.onclick=()=>request(root+'/'+encodeURIComponent(row.slug))
-              .then(article=>{body.replaceChildren();const p=document.createElement('p');
+              .then(article=>{body.hidden=false;body.replaceChildren();const p=document.createElement('p');
                 p.textContent=article.body;body.append(p);}).catch(unavailable);
           }}).catch(unavailable);
         })();
@@ -1357,7 +1397,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     # Reuse the existing policy handlers. Editorial and operational settlement remain on their existing paths.
     release_paths={
         "/preferences","/profile-identity","/prediction-history","/dashboard","/shared-profile/{share_id}",
-        "/fan/{ident}","/fan/{ident}/community","/fan-profile","/championships","/fan-rank/{period}",
+        "/fan/{ident}","/fan/{ident}/community","/fan-profile","/championships","/fan-rank/{period}","/championship-decisions",
         "/discussion/{ident}/{language}","/discussion/{ident}/{language}/presence","/discussion-restriction",
         "/discussion/{ident}/{language}/{message}/like","/discussion/{ident}/{language}/{message}/report",
         "/discussion/{ident}/{language}/{message}/mute","/moderation/restrictions/{ident}/appeal",

@@ -210,8 +210,8 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
               <select name="operator_type" required><option value="">Select type</option><option value="individual">Individual</option><option value="company">Registered Company</option></select>
             </label>
             <label class="f">Legal operator name<input name="operator_name" type="text" maxlength="160" required></label>
-            <label class="f">Data controller name<input name="controller_name" type="text" maxlength="160" required></label>
-            <label class="f">Business or service address<input name="address" type="text" maxlength="500" required></label>
+            <label class="f">Data controller name <small>(individual: leave empty to use the operator name)</small><input name="controller_name" type="text" maxlength="160"></label>
+            <label class="f">Business or service address <small>(required for a company; optional for an individual)</small><input name="address" type="text" maxlength="500"></label>
             <label class="f">Country of operation<input name="country" type="text" maxlength="120" required></label>
             <label class="f">Support email<input name="support_email" type="email" maxlength="200" required></label>
             <label class="f">Business registration number<input name="registration" type="text" maxlength="120"></label>
@@ -229,7 +229,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
         <p><label><input type="checkbox" id="legalApprove" required> I confirm the draft is accurate, includes every applicable disclosure, and is approved for public release.</label></p>
         <div class="acts"><button class="btn" type="submit">Publish approved policies</button></div>
       </form>
-      <p id="legalMessage" class="hint" role="status"></p>
+      <p id="legalMessage" class="hint" role="status" style="font-weight:600;font-size:15px"></p>
     </div>
     <div class="card"><h2>Publication history</h2><ul id="legalHistory"></ul></div>
   </section>
@@ -472,6 +472,7 @@ async function loadPay(){const r=await api('/api/admin/payments');
 
 // ---- legal settings
 let legalRevision=null;
+const legalErr=err=>{const m=$('legalMessage');m.textContent='⚠️ '+err.message;m.style.color='#d93838'};
 const resetLegalApproval=()=>{
   $('legalApprove').checked=false;
   $('legalRenewal').value='';
@@ -495,7 +496,7 @@ async function loadLegal(){
     if(!history.length)$('legalHistory').textContent='No published policies.';
     $('legalFields').disabled=false;
     $('legalPublish').hidden=!draft.revision;
-  }catch(err){$('legalMessage').textContent=err.message}
+  }catch(err){legalErr(err)}
 }
 $('legalForm').addEventListener('input',()=>{
   $('legalPublish').hidden=true;
@@ -510,9 +511,9 @@ $('legalForm').addEventListener('submit',async e=>{
   try{
     const draft=await api('/api/admin/legal',{method:'PUT',body:JSON.stringify({revision:legalRevision,fields})});
     legalRevision=draft.revision;
-    $('legalMessage').textContent='Draft saved.';
+    $('legalMessage').textContent='Draft saved.';$('legalMessage').style.color='';
     $('legalPublish').hidden=false;
-  }catch(err){$('legalMessage').textContent=err.message}
+  }catch(err){legalErr(err)}
   finally{$('legalFields').disabled=false}
 });
 $('legalPublish').addEventListener('submit',async e=>{
@@ -523,10 +524,10 @@ $('legalPublish').addEventListener('submit',async e=>{
     const result=await api('/api/admin/legal/publish',{method:'POST',body:JSON.stringify({
       approved:$('legalApprove').checked,revision:legalRevision,renewal_required:$('legalRenewal').value==='yes'
     })});
-    $('legalMessage').textContent='Published policy version '+result.version+'.';
+    $('legalMessage').textContent='✓ Published policy version '+result.version+'.';$('legalMessage').style.color='#00875a';
     await loadLegal();
   }catch(err){
-    $('legalMessage').textContent=err.message;
+    legalErr(err);
     $('legalFields').disabled=false;
     $('legalPublish').hidden=false;
   }finally{resetLegalApproval()}
