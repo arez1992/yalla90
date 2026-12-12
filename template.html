@@ -47,6 +47,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .top .w{display:flex;align-items:center;justify-content:space-between;gap:12px;height:60px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
 .brand img{width:103px;height:30px;object-fit:contain;flex:none}
+:root[data-theme=light] .brand img{background:#081310;border-radius:5px}
+@media(prefers-color-scheme:light){:root:not([data-theme]) .brand img{background:#081310;border-radius:5px}}
 .brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr{display:flex;align-items:center;gap:8px}
 .prem{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;background:var(--gold);color:light-dark(#fff,#1a1406);white-space:nowrap}
