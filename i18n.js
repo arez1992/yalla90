@@ -597,3 +597,4 @@ for (const l in B) if (window.I18N[l]) window.I18N[l].bfNote=B[l];
 const F={en:"Fan prediction",ar:"توقع المشجعين",ckb:"پێشبینیی هاندەران",es:"Pronóstico de aficionados",pt:"Palpite dos torcedores",fr:"Pronostic des supporters",tr:"Taraftar tahmini",fa:"پیش‌بینی هواداران",id:"Prediksi penggemar",hi:"प्रशंसक पूर्वानुमान"};
 for (const l in F) if (window.I18N[l]) window.I18N[l].fanLink=F[l];
 })();
+Object.entries({en:"Profile",ar:"الملف الشخصي",ckb:"پرۆفایل",es:"Perfil",pt:"Perfil",fr:"Profil",tr:"Profil",fa:"پروفایل",id:"Profil",hi:"प्रोफ़ाइल"}).forEach(([k,v])=>{if(window.I18N[k])window.I18N[k].profile=v;});

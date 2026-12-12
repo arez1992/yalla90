@@ -877,15 +877,22 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             discussion_room(c,ident,language)
             rows=c.execute("""SELECT m.id,m.sent,m.body,m.reply,
                                 CASE WHEN p.public=1 THEN p.username END AS username,
+                                CASE WHEN p.public=1 THEN p.avatar END AS avatar,
+                                (m.user_id=? AND m.account_created=?) AS mine,
+                                (SELECT COUNT(*) FROM fan_championship_history t WHERE t.user_id=m.user_id
+                                    AND t.account_created=m.account_created AND t.period='week') weekly_titles,
+                                (SELECT COUNT(*) FROM fan_championship_history t WHERE t.user_id=m.user_id
+                                    AND t.account_created=m.account_created AND t.period='month') monthly_titles,
                                 (SELECT COUNT(*) FROM fan_message_likes l WHERE l.message=m.id) likes
                                 FROM fan_messages m LEFT JOIN fan_profile_identity p USING(user_id,account_created)
                                 WHERE fixture=? AND language=? AND id>? AND hidden=0
                                 AND 1=(SELECT a.visible FROM fan_moderation_audit a WHERE a.message=m.id ORDER BY a.id DESC LIMIT 1)
                                 AND NOT EXISTS(SELECT 1 FROM fan_account_mutes mu WHERE mu.user_id=?
                                     AND mu.account_created=? AND mu.muted_id=m.user_id AND mu.muted_created=m.account_created)
-                                ORDER BY id LIMIT 50""",(ident,language,max(after,0),user["id"] if user else None,user["created"] if user else None)).fetchall()
+                                ORDER BY id DESC LIMIT 50""",(user["id"] if user else None,user["created"] if user else None,
+                                ident,language,max(after,0),user["id"] if user else None,user["created"] if user else None)).fetchall()[::-1]
         members=release_enabled() or os.environ.get("YALLA90_V3_PUBLIC_PROFILE_RELEASE")=="1"
-        return JSONResponse([{key:value for key,value in dict(row).items() if key!="username" or members}
+        return JSONResponse([{key:value for key,value in dict(row).items() if key not in ("username","avatar") or members}
                              for row in rows],headers=NO_STORE)
 
     @api.post("/discussion/{ident}/{language}/presence")

@@ -82,8 +82,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
       <img src="/brand/yalla90.png" alt="YALLA90" width="103" height="30">
     </div>
     <div class="tr">
-      <button class="acc" id="accBtn" type="button"></button>
       <button class="prem" id="premBtn" type="button"></button>
+      <button class="acc" id="accBtn" type="button"></button>
       <label class="lang"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M2 10h16M10 2c2.5 2.6 2.5 13.4 0 16M10 2c-2.5 2.6-2.5 13.4 0 16"/></svg><select id="lang" aria-label="Language"></select><svg class="ch" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></label>
     </div>
   </div>
@@ -495,8 +495,8 @@ function renderStatic(){
   $('premBtn').innerHTML=star+`<span>${esc(L.premium||'Premium')}</span>`;
   const user='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="7" r="3.5"/><path d="M3 18c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5"/></svg>';
   $('accBtn').className='acc'+(ME?.premium?' pm':'');
-  $('accBtn').innerHTML=!API?'':ME?(ME.premium?star+`<span>${esc(L.premium||'Premium')}</span>`:user+`<span>${esc(L.account)}</span>`):user+`<span>${esc(L.loginShort||L.login)}</span>`;
-  $('accBtn').hidden=!API;
+  $('accBtn').innerHTML=ME?user+`<span>${esc(L.profile||L.account)}</span>`:user+`<span>${esc(L.loginShort||L.login)}</span>`;
+  $('accBtn').hidden=false;
   if(!D)return;
   const stale=D.last_result&&(new Date(D.generated)-new Date(D.last_result))/864e5>10;
   if(!matchPage){$('note').hidden=!stale;if(stale)$('noteT').textContent=L.note(dFull(D.last_result));}
@@ -723,15 +723,13 @@ function renderModal(msg,okMsg){
   let h='';
   if(acct){
     h+=`<div class="stt ${ME.premium?'pm':''}"><b>${esc(ME.premium?`${L.premium||'Premium'}${ME.plan&&L.plan[ME.plan]?' · '+L.plan[ME.plan]:''}`:L.freeAcc)}</b>${ME.premium?`<span>${esc(L.active(dFull(ME.until)))}</span>`:''}<span>${esc(ME.email)}</span></div>`;
-    h+=countryControl(true);
     if(document.body.dataset.fanEnabled)h+='<div id="fan-account"></div>';
-    if(ME.legal_renewal&&policies?.version){
-      h+=renewalControl()+`<button class="go" type="button" id="out">${esc(L.logout)}</button>`;
-      if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
-      $('mdB').innerHTML=h;return;
-    }
-    if(ME.premium){h+=`<button class="go" type="button" id="out" style="background:var(--sf2);color:var(--ink)">${esc(L.logout)}</button>`;$('mdB').innerHTML=h;return}
-    h+=`<p style="margin:0 0 12px;color:var(--mute);font-size:14px">${esc(L.unlockSub)}</p>`;
+    h+=countryControl(true);
+    if(ME.legal_renewal&&policies?.version)h+=renewalControl();
+    if(!ME.premium)h+=`<button class="go" type="button" id="toPlans" style="background:var(--gold);color:light-dark(#fff,#1a1406)">★ ${esc(L.unlock)}</button>`;
+    h+=`<button class="go" type="button" id="out" style="background:var(--sf2);color:var(--ink);border:1px solid var(--line);margin-top:10px">⎋ ${esc(L.logout)}</button>`;
+    if(msg)h+=`<p class="msg ${okMsg?'ok':''}">${esc(msg)}</p>`;
+    $('mdB').innerHTML=h;return;
   }else if(ME&&!auth)h+=`<div class="acct"><span>${esc(ME.email)}</span><button type="button" id="out">${esc(L.logout)}</button></div>`;
   if(auth){
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${mode==='signup'?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
@@ -766,6 +764,7 @@ $('mdB').addEventListener('change',e=>{
 });
 $('mdB').addEventListener('click',async e=>{
   if(e.target.id==='swap'){mode=mode==='login'?'signup':mode==='signup'?'login':(mode==='plans-login'?'plans':'plans-login');renderModal();return}
+  if(e.target.id==='toPlans'){mode='plans';renderModal();return}
   if(e.target.id==='out'){tok=null;ME=null;try{localStorage.removeItem('kp_tok')}catch(_){}location.reload();return}
   if(e.target.id==='saveCountry'){
     const field=$('accountCountry');if(!field.reportValidity())return;
@@ -801,8 +800,8 @@ $('mdB').addEventListener('submit',async e=>{
   if(pw.length<8&&signup){renderModal(L.errPw);return}
   try{const r=await api(signup?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(signup?{email:em,password:pw,consent,country:country?.value}:{email:em,password:pw})});
     tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}
-    if(ME.premium){await loadPremium();closeModal();renderAll()}
-    else if(mode==='login'||mode==='signup'){closeModal();renderAll()}
+    if(ME.premium)await loadPremium();
+    if(ME.premium||mode==='login'||mode==='signup'){renderAll();mode='account';renderModal();return}
     else{mode='plans';renderStatic();renderModal()}
   }catch(err){renderModal(policyError(err)||(err.status===401?L.errLogin:err.status===409?L.errExists:L.err))}
 });

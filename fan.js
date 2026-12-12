@@ -14,6 +14,7 @@ hi:["आपका पूर्वानुमान","पूर्वानु�
 };
 
 const fanProfileCopy={"en": ["Predictions", "Total points", "Accuracy", "Correct results", "Global rank", "Weekly rank", "Exact scores", "YALLA90 Member", "Fan"], "ar": ["التوقعات", "مجموع النقاط", "الدقة", "نتائج صحيحة", "الترتيب العالمي", "ترتيب الأسبوع", "نتائج دقيقة", "عضو YALLA90", "مشجع"], "ku": ["پێشبینییەکان", "کۆی خاڵەکان", "وردی", "ئەنجامی ڕاست", "پلەی گشتی", "پلەی هەفتانە", "ئەنجامی ورد", "ئەندامی YALLA90", "هاندەر"], "es": ["Pronósticos", "Puntos totales", "Precisión", "Resultados acertados", "Ranking global", "Ranking semanal", "Marcadores exactos", "Miembro de YALLA90", "Aficionado"], "pt": ["Palpites", "Pontos totais", "Precisão", "Resultados certos", "Ranking global", "Ranking semanal", "Placares exatos", "Membro YALLA90", "Torcedor"], "fr": ["Pronostics", "Points totaux", "Précision", "Bons résultats", "Classement mondial", "Classement hebdo", "Scores exacts", "Membre YALLA90", "Supporter"], "tr": ["Tahminler", "Toplam puan", "İsabet", "Doğru sonuçlar", "Genel sıra", "Haftalık sıra", "Tam skorlar", "YALLA90 Üyesi", "Taraftar"], "fa": ["پیش‌بینی‌ها", "مجموع امتیاز", "دقت", "نتایج درست", "رتبه کلی", "رتبه هفتگی", "نتایج دقیق", "عضو YALLA90", "هوادار"], "id": ["Prediksi", "Total poin", "Akurasi", "Hasil benar", "Peringkat global", "Peringkat mingguan", "Skor tepat", "Anggota YALLA90", "Penggemar"], "hi": ["पूर्वानुमान", "कुल अंक", "सटीकता", "सही परिणाम", "वैश्विक रैंक", "साप्ताहिक रैंक", "सटीक स्कोर", "YALLA90 सदस्य", "प्रशंसक"]};
+const fanChatCopy={"en": ["Live discussion", "online", "Write your message…", "Chat opens 1 hour before kick-off and closes 60 minutes after full time.", "Up to 300 characters · no links · one message every 5 seconds · respect all fans", "Share match discussion", "Copy link", "Link copied", "Weekly champion", "Monthly champion", "LIVE", "FT", "You", "View profile"], "ar": ["النقاش المباشر", "متصل", "اكتب رسالتك…", "تُفتح الدردشة قبل ساعة من البداية وتُغلق بعد 60 دقيقة من نهاية المباراة.", "حتى 300 حرف · بدون روابط · رسالة كل 5 ثوانٍ · احترم جميع المشجعين", "شارك نقاش المباراة", "نسخ الرابط", "تم نسخ الرابط", "بطل الأسبوع", "بطل الشهر", "مباشر", "انتهت", "أنت", "عرض الملف"], "ku": ["گفتوگۆی ڕاستەوخۆ", "ئۆنلاین", "نامەکەت بنووسە…", "چات یەک کاتژمێر پێش یاری دەکرێتەوە و ٦٠ خولەک دوای تەواوبوونی یاری دادەخرێت.", "تا ٣٠٠ پیت · بێ لینک · هەر ٥ چرکە یەک نامە · ڕێز لە هەموو هاندەران بگرە", "هاوبەشکردنی گفتوگۆی یاری", "کۆپیکردنی لینک", "لینک کۆپی کرا", "پاڵەوانی هەفتە", "پاڵەوانی مانگ", "ڕاستەوخۆ", "کۆتایی", "تۆ", "بینینی پرۆفایل"], "es": ["Debate en directo", "en línea", "Escribe tu mensaje…", "El chat abre 1 hora antes del inicio y cierra 60 minutos después del final.", "Hasta 300 caracteres · sin enlaces · un mensaje cada 5 segundos · respeta a todos", "Compartir el debate", "Copiar enlace", "Enlace copiado", "Campeón semanal", "Campeón mensual", "EN VIVO", "FIN", "Tú", "Ver perfil"], "pt": ["Discussão ao vivo", "online", "Escreva sua mensagem…", "O chat abre 1 hora antes do início e fecha 60 minutos após o fim.", "Até 300 caracteres · sem links · uma mensagem a cada 5 segundos · respeite todos", "Compartilhar a discussão", "Copiar link", "Link copiado", "Campeão da semana", "Campeão do mês", "AO VIVO", "FIM", "Você", "Ver perfil"], "fr": ["Discussion en direct", "en ligne", "Écrivez votre message…", "Le chat ouvre 1 heure avant le coup d’envoi et ferme 60 minutes après la fin.", "300 caractères max · pas de liens · un message toutes les 5 secondes · respectez tous les fans", "Partager la discussion", "Copier le lien", "Lien copié", "Champion de la semaine", "Champion du mois", "EN DIRECT", "FIN", "Vous", "Voir le profil"], "tr": ["Canlı sohbet", "çevrimiçi", "Mesajını yaz…", "Sohbet maçtan 1 saat önce açılır, bitişten 60 dakika sonra kapanır.", "En fazla 300 karakter · bağlantı yok · 5 saniyede bir mesaj · herkese saygı", "Maç sohbetini paylaş", "Bağlantıyı kopyala", "Bağlantı kopyalandı", "Haftanın şampiyonu", "Ayın şampiyonu", "CANLI", "MS", "Sen", "Profili gör"], "fa": ["گفت‌وگوی زنده", "آنلاین", "پیام خود را بنویسید…", "گفت‌وگو ۱ ساعت قبل از شروع باز و ۶۰ دقیقه پس از پایان بسته می‌شود.", "حداکثر ۳۰۰ نویسه · بدون لینک · هر ۵ ثانیه یک پیام · به همه احترام بگذارید", "اشتراک گفت‌وگوی مسابقه", "کپی لینک", "لینک کپی شد", "قهرمان هفته", "قهرمان ماه", "زنده", "پایان", "شما", "دیدن نمایه"], "id": ["Diskusi langsung", "online", "Tulis pesanmu…", "Obrolan dibuka 1 jam sebelum kick-off dan ditutup 60 menit setelah laga selesai.", "Maks. 300 karakter · tanpa tautan · satu pesan tiap 5 detik · hormati semua fans", "Bagikan diskusi", "Salin tautan", "Tautan disalin", "Juara mingguan", "Juara bulanan", "LIVE", "FT", "Kamu", "Lihat profil"], "hi": ["लाइव चर्चा", "ऑनलाइन", "अपना संदेश लिखें…", "चैट किक-ऑफ से 1 घंटा पहले खुलती है और मैच खत्म होने के 60 मिनट बाद बंद होती है।", "अधिकतम 300 अक्षर · कोई लिंक नहीं · हर 5 सेकंड में एक संदेश · सभी का सम्मान करें", "मैच चर्चा साझा करें", "लिंक कॉपी करें", "लिंक कॉपी हुआ", "साप्ताहिक विजेता", "मासिक विजेता", "लाइव", "समाप्त", "आप", "प्रोफ़ाइल देखें"]};
 const fanPickCopy={
 en:["Result (1 · X · 2)", "Exact score", "{t} to win", "Draw", "Choose one: the match result or an exact score. One prediction per match.", "Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed."],
 ar:["النتيجة (1 · X · 2)", "النتيجة الدقيقة", "فوز {t}", "تعادل", "اختر واحدًا: نتيجة المباراة أو النتيجة الدقيقة. توقع واحد لكل مباراة.", "نتيجة دقيقة: 5 نقاط · فارق أهداف صحيح: 3 نقاط · نتيجة صحيحة (فوز أو تعادل أو خسارة): 2 نقطة · خطأ: 0. تُحتسب أعلى قيمة فقط. يُغلق التوقع قبل 5 دقائق من البداية ولا يمكن تغييره."],
@@ -49,6 +50,7 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
   const x = fanExtra[lang] || fanExtra.en;
   const pk = fanPickCopy[lang] || fanPickCopy.en;
   const pc = fanProfileCopy[lang] || fanProfileCopy.en;
+  const cc = fanChatCopy[lang] || fanChatCopy.en;
   const appealWord={en:'Appeal',ar:'استئناف',ku:'سکاڵا',es:'Apelación',pt:'Recurso',fr:'Recours',tr:'İtiraz',fa:'اعتراض',id:'Banding',hi:'अपील'}[lang]||'Appeal';
   const num = n => { try { return new Intl.NumberFormat(lang==='ku'?'ckb':lang).format(n); } catch(e) { return String(n); } };
   const token = () => { try { return localStorage.getItem('kp_tok'); } catch(e) { return null; } };
@@ -133,6 +135,60 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
 .fan-tabs::-webkit-scrollbar{display:none}
 .fan-tabs button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .fan-tabs button[aria-selected="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
+.fan-chat{padding:0;overflow:hidden}
+.fan-chat>*:not(.fan-live){margin-inline:16px}
+.fan-live{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:16px;background:var(--sf2);border-bottom:1px solid var(--line)}
+.fan-side{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-weight:800;font-size:14px;min-width:0}
+.fan-side span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.fan-crest{width:52px;height:52px;border-radius:14px;background:var(--sf);border:1px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:12px}
+.fan-crest img{width:38px;height:38px;object-fit:contain}
+.fan-mid{display:flex;flex-direction:column;align-items:center;gap:4px}
+.fan-score{font-size:28px;font-weight:900;white-space:nowrap;display:flex;gap:8px}
+.fan-min{font-size:13px;font-weight:800;color:var(--acc)}
+.fan-badge{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--sf);color:var(--mute);min-height:1em}
+.fan-badge:empty{display:none}
+.fan-badge.on{background:#e5484d1a;color:#e5484d}
+.fan-chat-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+.fan-chat-h h2{display:flex;align-items:center;gap:8px;margin:0}
+.fan-chat-h h2 svg{width:20px;height:20px;color:var(--acc)}
+.fan-online{font-size:12px;font-weight:700;color:#1f9d55;white-space:nowrap}
+.fan-chat .fan-msgs{display:flex;flex-direction:column;gap:10px;max-height:440px;overflow-y:auto;padding:12px 2px;margin-top:8px}
+.fan-msg{display:flex;gap:8px;align-items:flex-start;border:0!important;padding:0!important;background:none!important}
+.fan-msg .fan-ava{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:900;font-size:14px;color:var(--ac);background:var(--sf2);box-shadow:inset 0 0 0 2px var(--ac)}
+.fan-bubble{flex:1;min-width:0;background:var(--sf2);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.fan-msg.mine .fan-bubble{background:var(--accbg,var(--sf2));border-color:var(--acc)}
+.fan-bubble header{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px}
+.fan-who{display:flex;align-items:center;gap:6px;min-width:0;font-weight:800}
+.fan-who a,.fan-who b{text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fan-title{font-size:12px;padding:1px 6px;border-radius:999px;background:var(--sf);border:1px solid var(--line)}
+.fan-bubble time{font-size:11px;color:var(--mute);flex:none}
+.fan-bubble p{margin:4px 0 2px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.fan-quote{font-size:12px;color:var(--mute);border-inline-start:3px solid var(--acc);padding-inline-start:6px;margin-top:4px}
+.fan-acts{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.fan-act{border:0;background:none;color:var(--mute);font:inherit;font-size:12px;font-weight:700;padding:4px 6px;border-radius:8px;cursor:pointer}
+.fan-act:hover{background:var(--sf);color:var(--ink)}
+.fan-chat .fan-compose{display:block;margin-top:8px}
+.fan-inputrow{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--sf);border-radius:999px;padding:4px 4px 4px 14px}
+[dir=rtl] .fan-inputrow{padding:4px 14px 4px 4px}
+.fan-inputrow input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;color:var(--ink);outline:none;min-height:40px}
+.fan-send{width:42px;height:42px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
+.fan-send svg{width:18px;height:18px}
+[dir=rtl] .fan-send svg{transform:scaleX(-1)}
+.fan-send:disabled{opacity:.5}
+.fan-count{display:block;text-align:end;font-size:11px;color:var(--mute);margin-top:4px}
+.fan-share{border-top:1px solid var(--line);margin-top:12px!important;padding:12px 0 16px}
+.fan-share h3{margin:0 0 10px;font-size:15px}
+.fan-sh-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.fan-sh{display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:var(--ink);font-size:11px;font-weight:700;background:none;border:0;font-family:inherit;cursor:pointer;padding:0}
+.fan-sh i{width:44px;height:44px;border-radius:14px;background:var(--b);color:#fff;display:grid;place-items:center;font-size:18px;font-weight:900}
+.fan-champs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.fan-champ{background:#1b241e;border-radius:14px;padding:12px;text-align:center}
+.fan-champ i{display:block;font-style:normal;font-size:24px}.fan-champ b{display:block;font-size:26px;color:#e8c766;font-weight:900}
+.fan-champ span{font-size:12px;color:#9aa89e;font-weight:700}
+.fan-chist{margin-top:10px;display:grid;gap:6px}
+.fan-chist div{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #26332a}
+.fan-chist i{font-style:normal;font-size:18px}.fan-chist span{flex:1;display:flex;flex-direction:column}
+.fan-chist small{color:#9aa89e}.fan-chist em{font-style:normal;color:#c8f04a;font-weight:800;font-size:13px}
 .fan-hero{background:#111713;color:#f4f7f2;border-radius:20px;padding:18px;margin-bottom:12px;border:1px solid #223027}
 .fan-hero-top{display:flex;align-items:center;gap:12px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #26332a}
 .fan-ava{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;flex:none;background:#1f2b23;color:var(--ac,#c8f04a);font-weight:900;font-size:22px;box-shadow:inset 0 0 0 2px currentColor}
@@ -360,52 +416,117 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
     }
     loadPick();
 
-    // discussion card
-    const chatCard=h('section',{class:'fan-card',id:'fan-matches-discussion'});
-    const refreshBtn=h('button',{class:'fan-icon',type:'button',text:m[7]});
-    const presence=h('span',{class:'fan-empty',style:'padding:0;font-size:12px'});
+    // discussion card (live header, bubbles, share; site colours)
+    const chatCard=h('section',{class:'fan-card fan-chat',id:'fan-matches-discussion'});
+    const presence=h('span',{class:'fan-online'});
     const chatNote=note(), list=h('div',{class:'fan-msgs','aria-live':'polite'});
-    const text=h('textarea',{maxlength:'300',placeholder:m[9],'aria-label':m[9],rows:'2'});
-    const send=h('button',{class:'fan-btn',type:'button'},m[10]);
+    const text=h('input',{type:'text',maxlength:'300',placeholder:cc[2],'aria-label':cc[2],enterkeyhint:'send'});
+    const count=h('span',{class:'fan-count',text:'0/300'});
+    const send=h('button',{class:'fan-send',type:'button','aria-label':m[10]},icon('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>'));
     const replyNote=h('p',{class:'fan-note'});
-    const compose=h('div',{class:'fan-compose'},replyNote,text,send);
-    chatCard.append(h('h2',{},h('span',{},m[2]),h('span',{style:'display:flex;gap:8px;align-items:center'},presence,refreshBtn)),chatNote,list,compose);
+    const compose=h('div',{class:'fan-compose'},replyNote,h('div',{class:'fan-inputrow'},text,send),count);
+    const scoreBox=h('div',{class:'fan-live'});
+    const share=h('div',{class:'fan-share'});
+    chatCard.append(scoreBox,
+      h('div',{class:'fan-chat-h'},h('h2',{},icon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),cc[0]),presence),
+      chatNote,list,compose,
+      h('p',{class:'fan-rules',text:cc[3]}),h('p',{class:'fan-rules',text:cc[4]}),share);
     match.append(chatCard);
     const room='/discussion/'+id+'/'+lang;
-    let reply=null, available=false;
+    let reply=null, available=false, lastIds='';
     const setComposer=(on)=>{ available=on; text.disabled=send.disabled=!on||!token(); compose.hidden=!on; };
+    text.addEventListener('input',()=>{count.textContent=num(text.value.length)+'/'+num(300);});
+    text.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); send.click(); } });
+
+    // header: crests, score and minute from the published snapshot and the live feed
+    (async()=>{
+      const d=await data(); const r=fixtureMap(d)[id]; if(!r) return;
+      const crestEl=k=>{ const t=(d.teams||{})[k]||[]; const logo=t[4]; const box=h('span',{class:'fan-crest'});
+        if(logo&&/^https:\/\//.test(logo)) box.append(h('img',{src:logo,alt:'',loading:'lazy',referrerpolicy:'no-referrer'})); else box.textContent=(t[1]||'').slice(0,3); return box; };
+      const scoreEl=h('b',{class:'fan-score'}), minute=h('span',{class:'fan-min'}), badge=h('span',{class:'fan-badge'});
+      scoreBox.append(h('div',{class:'fan-side'},crestEl(r.hk),h('span',{text:teamName(d,r.hk)})),
+        h('div',{class:'fan-mid'},badge,scoreEl,minute),
+        h('div',{class:'fan-side'},crestEl(r.ak),h('span',{text:teamName(d,r.ak)})));
+      const paint=(st,el,hg,ag)=>{
+        const has=hg!=null&&ag!=null;
+        if(has) scoreEl.replaceChildren(h('span',{text:num(hg)}),h('span',{text:'–'}),h('span',{text:num(ag)})); else scoreEl.textContent=fmtDate(r.kickoff).split(/,\s*/).pop();
+        const live=st&&!['NS','TBD','FT','AET','PEN','PST','CANC','ABD'].includes(st);
+        badge.textContent=live?'● '+cc[10]:['FT','AET','PEN'].includes(st)||r.done?cc[11]:'';
+        badge.className='fan-badge'+(live?' on':'');
+        minute.textContent=live&&el?num(el)+'′':(has?'':fmtDay(r.kickoff));
+      };
+      paint(r.done?'FT':null,null,r.done?r.hg:null,r.done?r.ag:null);
+      const poll=async()=>{ try{ const j=await (await fetch('/api/live',{cache:'no-store'})).json();
+        const v=j.live&&j.live[id]; const f=(j.done||[]).find(x=>String(x.id)===String(id));
+        if(v) paint(v.st,v.el,v.hg,v.ag); else if(f) paint('FT',null,f.hg,f.ag);
+        if(v) setTimeout(poll,45000);
+      }catch(e){} };
+      poll();
+    })();
+
+    // share links (no tracking parameters)
+    const shareUrl=location.origin+location.pathname+'#fan-matches-discussion';
+    const shareText=document.title;
+    const net=[['X','https://twitter.com/intent/tweet?url='+encodeURIComponent(shareUrl)+'&text='+encodeURIComponent(shareText),'#111'],
+      ['Telegram','https://t.me/share/url?url='+encodeURIComponent(shareUrl)+'&text='+encodeURIComponent(shareText),'#229ed9'],
+      ['WhatsApp','https://wa.me/?text='+encodeURIComponent(shareText+' '+shareUrl),'#25d366'],
+      ['Facebook','https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(shareUrl),'#1877f2']];
+    const copyBtn=h('button',{type:'button',class:'fan-sh',style:'--b:var(--sf2)'},h('i',{style:'color:var(--ink);border:1px solid var(--line)'},'🔗'),h('span',{text:cc[6]}));
+    copyBtn.addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText(shareUrl); copyBtn.lastChild.textContent=cc[7]; }catch(e){} });
+    share.append(h('h3',{text:cc[5]}),h('div',{class:'fan-sh-row'},
+      ...net.map(([n,u,c])=>h('a',{class:'fan-sh',href:u,target:'_blank',rel:'noopener noreferrer',style:'--b:'+c},h('i',{text:n[0]}),h('span',{text:n}))),copyBtn));
+
+    const AV={pitch:'#00875a',lime:'#7cb518',gold:'#c99a1e',blue:'#317ee7'};
+    const timeOf=s=>{ try{ return new Date(s).toLocaleTimeString(lang==='ku'?'ckb':lang,{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
     function messageEl(row){
-      const acts=token()?h('div',{class:'fan-acts'},
-        h('button',{class:'fan-icon',type:'button',text:m[11],onclick:()=>{reply=row.id;say(replyNote,'↪ '+m[11]+' #'+row.id);text.focus();}}),
-        h('button',{class:'fan-icon',type:'button',text:'♥ '+num(row.likes),onclick:async()=>{try{await api(room+'/'+row.id+'/like','PUT');}catch(e){try{await api(room+'/'+row.id+'/like','DELETE');}catch(_){}}refresh();}}),
-        h('button',{class:'fan-icon',type:'button',text:m[14],onclick:async e=>{try{await api(room+'/'+row.id+'/report','POST',{category:'other'});e.target.disabled=true;e.target.textContent='✓ '+m[14];}catch(err){say(chatNote,err.message,'bad');}}}),
-        h('button',{class:'fan-icon',type:'button',text:m[15],onclick:async()=>{try{await api(room+'/'+row.id+'/mute','PUT');refresh();}catch(err){say(chatNote,err.message,'bad');}}})):null;
-      const who=row.username?h('a',{href:'/fan-profile/'+encodeURIComponent(row.username)+'?lang='+lang,text:row.username}):h('span',{text:x[36]});
-      return h('article',{class:'fan-msg'},h('header',{},who,h('span',{},(row.reply?'↪ #'+row.reply+' · ':'')+fmtDate(row.sent))),h('p',{text:row.body}),acts);
+      const name=row.mine?(row.username||cc[12]):(row.username||x[36]);
+      const color=AV[row.avatar]||'var(--acc)';
+      const titles=[];
+      if(row.monthly_titles) titles.push(h('span',{class:'fan-title gold',title:cc[9]},'👑'+(row.monthly_titles>1?'×'+num(row.monthly_titles):'')));
+      if(row.weekly_titles) titles.push(h('span',{class:'fan-title',title:cc[8]},'🏆'+(row.weekly_titles>1?'×'+num(row.weekly_titles):'')));
+      const who=row.username&&!row.mine?h('a',{href:'/fan-profile/'+encodeURIComponent(row.username)+'?lang='+lang,title:cc[13],style:'color:'+color,text:name}):h('b',{style:'color:'+color,text:name});
+      const like=h('button',{class:'fan-act',type:'button','aria-label':m[12]},'♥ '+num(row.likes));
+      like.addEventListener('click',async()=>{ if(!token()) return login(); try{await api(room+'/'+row.id+'/like','PUT');}catch(e){try{await api(room+'/'+row.id+'/like','DELETE');}catch(_){}} refresh(); });
+      const acts=h('div',{class:'fan-acts'},like);
+      if(token()&&!row.mine){
+        acts.append(h('button',{class:'fan-act',type:'button',onclick:()=>{reply=row.id;say(replyNote,'↪ '+m[11]+': '+name);text.focus();}},'↪ '+m[11]),
+          h('button',{class:'fan-act',type:'button',onclick:async e=>{try{await api(room+'/'+row.id+'/report','POST',{category:'other'});e.target.disabled=true;e.target.textContent='✓ '+m[14];}catch(err){say(chatNote,err.message,'bad');}}},'⚑ '+m[14]),
+          h('button',{class:'fan-act',type:'button',onclick:async()=>{try{await api(room+'/'+row.id+'/mute','PUT');refresh();}catch(err){say(chatNote,err.message,'bad');}}},'🔇 '+m[15]));
+      }
+      const quoted=row.reply?h('div',{class:'fan-quote',text:'↪ #'+row.reply}):null;
+      return h('article',{class:'fan-msg'+(row.mine?' mine':'')},
+        h('span',{class:'fan-ava',style:'--ac:'+color,text:(name[0]||'?').toUpperCase()}),
+        h('div',{class:'fan-bubble'},h('header',{},h('span',{class:'fan-who'},who,...titles),h('time',{text:timeOf(row.sent)})),quoted,h('p',{text:row.body}),acts));
     }
     async function refresh(){
       try{
         const rows=await api(room);
         setComposer(true);
         say(chatNote,token()?'':m[8]);
-        list.replaceChildren(...(rows.length?rows.map(messageEl):[h('p',{class:'fan-empty',text:x[9]})]));
-        if(token()){ api(room+'/presence','POST').then(d=>{presence.textContent='● '+num(d.active_accounts);}).catch(()=>{}); }
+        const ids=rows.map(r=>r.id+':'+r.likes).join(',');
+        if(ids!==lastIds){
+          const atEnd=list.scrollHeight-list.scrollTop-list.clientHeight<60;
+          list.replaceChildren(...(rows.length?rows.map(messageEl):[h('p',{class:'fan-empty',text:x[9]})]));
+          if(atEnd||!lastIds) list.scrollTop=list.scrollHeight;
+          lastIds=ids;
+        }
+        if(token()){ api(room+'/presence','POST').then(d=>{presence.textContent='● '+num(d.active_accounts)+' '+cc[1];}).catch(()=>{}); }
       }catch(e){
         setComposer(false); list.replaceChildren(); say(chatNote,e.message);
       }
     }
-    refreshBtn.addEventListener('click',refresh);
+    setInterval(()=>{ if(!document.hidden&&available) refresh(); },15000);
     send.addEventListener('click',()=>busy(send,async()=>{
       if(!text.value.trim()) return;
       try{
         const r=await api(room,'POST',{body:text.value,reply});
-        text.value=''; reply=null; say(replyNote,'');
+        text.value=''; count.textContent='0/300'; reply=null; say(replyNote,'');
         say(chatNote,r.status==='visible'?'':x[8],'ok'); refresh();
       }catch(e){ say(chatNote,e.message,'bad'); }
     }));
     if(!token()){
-      compose.append(h('button',{class:'fan-btn ghost',type:'button',onclick:login},m[8]));
-      text.hidden=send.hidden=true;
+      compose.append(h('button',{class:'fan-btn',type:'button',onclick:login},m[8]));
+      text.closest('.fan-inputrow').hidden=true; count.hidden=true;
     }else{
       api('/discussion-restriction').then(state=>{
         if(!state.active) return;
@@ -459,6 +580,14 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
             tile(pc[2],stats.accuracy===null?'—':num(Math.round(stats.accuracy))+'%'),tile(pc[3],num(stats.correct)),
             tile(pc[4],rk(stats.ranks?.global)),tile(pc[5],rk(stats.ranks?.weekly)),
             tile(pc[6],num(stats.exact)),tile(t[21],num(stats.level))));
+        const hist=(champions&&champions.history)||[];
+        const wk=hist.filter(r=>r.period==='week').length, mo=hist.filter(r=>r.period==='month').length;
+        card.append(h('div',{class:'fan-champs'},
+          h('div',{class:'fan-champ'},h('i',{text:'👑'}),h('b',{text:'×'+num(mo)}),h('span',{text:cc[9]})),
+          h('div',{class:'fan-champ'},h('i',{text:'🏆'}),h('b',{text:'×'+num(wk)}),h('span',{text:cc[8]}))));
+        if(hist.length) card.append(h('div',{class:'fan-chist'},hist.slice().sort((a,b)=>b.starts.localeCompare(a.starts)).slice(0,6).map(r=>
+          h('div',{},h('i',{text:r.period==='month'?'👑':'🏆'}),h('span',{},h('b',{text:r.period==='month'?cc[9]:cc[8]}),h('small',{text:fmtDay(r.starts)})),
+            h('em',{text:'+'+num(r.reward_days)+' Premium'})))));
         const badges=stats.badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean);
         card.append(h('h3',{text:x[32]}),badges.length?h('div',{class:'fan-badges'},badges.map(b=>h('span',{text:b}))):h('p',{class:'fan-empty',style:'text-align:start;padding:0 0 8px',text:t[23]}));
         const form=h('section',{class:'fan-card'});
