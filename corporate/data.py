@@ -94,6 +94,21 @@ def read(db_path, root, now=None):
             key=row.get("league")
             if isinstance(key,str) and key.isalnum():
                 scores["verified_settled_by_league"][key]=scores["verified_settled_by_league"].get(key,0)+1
+        # Analysis and social focus: matches by club tier (1 elite, 2 major leagues, 3 other).
+        try:
+            import tiers
+            teams=data.get("teams") or {}
+            soon=sorted((m for m in data.get("matches",[]) if isinstance(m,dict) and m.get("kickoff","")>=stamp(now)
+                         and m.get("kickoff","")<=stamp(now+timedelta(days=2))),key=lambda m:m["kickoff"])
+            name=lambda k:((teams.get(str(k)) or [""])[0])
+            ranked=[{"fixture":str(m["id"]),"tier":tiers.match(data,m),"kickoff":m["kickoff"],
+                     "match":core_short(name(m["hk"])+" - "+name(m["ak"]))} for m in soon]
+            scores["analysis_focus"]={"tier_1":[r for r in ranked if r["tier"]==1][:12],
+                                      "tier_2_count":sum(r["tier"]==2 for r in ranked),
+                                      "tier_3_count":sum(r["tier"]==3 for r in ranked),
+                                      "rule":"Social posts and premium analysis: tier 1 first; tier 2 only for major fixtures; tier 3 site-only."}
+        except Exception:
+            pass
         result["football"]=scores
     except (OSError,ValueError,TypeError,KeyError):
         pass
@@ -103,7 +118,7 @@ def read(db_path, root, now=None):
 INPUTS={
     "CEO":("customers","payments","football","technical","business"),
     "COO":("technical","traffic"),"CFO":("payments","customers","railway_billing"),
-    "CTO":("technical","football"),"CMO":("traffic","search_console","social","customers"),
+    "CTO":("technical","football"),"CMO":("traffic","search_console","social","customers","football"),
     "CDO":("football","traffic"),"CCO":("legal","technical"),
     "CPO":("customers","traffic","business","payments"),"CRO":("legal","technical","payments"),
     "EDITOR":("football","legal"),"QA":("football","legal","technical"),
@@ -178,6 +193,8 @@ def workflow(db, role, metrics, now=None):
                     "conversion_cohort":"insufficient","public_actions":"owner review only"}
         if role=="CPO":
             department["expiring_memberships"]=evidence["customers"].get("expires_7d")
+        if role=="CMO" and "football" in evidence:
+            department["social_focus"]=evidence["football"].get("analysis_focus")
     elif role=="CCO":
         department={"policy_checks":["Facebook","Instagram","TikTok","Google AdSense","API terms",
                                      "Privacy Policy","Terms of Service","sponsorship disclosure","media rights"],
@@ -185,6 +202,7 @@ def workflow(db, role, metrics, now=None):
                     "advertising":"disabled pending compliance review","publication":"owner approval required"}
     elif role=="EDITOR":
         department={"verified_results":evidence["football"].get("verified_settled_results"),
+                    "analysis_focus":evidence["football"].get("analysis_focus"),
                     "draft_outline":["Competition context","Verified result or fixture","Sourced discussion","Owner review"],
                     "publication":"private"}
     elif role=="CDO":
@@ -385,6 +403,10 @@ def cached_competition_source(template, competition, season, now):
                 "data":{"competition":competition,"season":season,"rows":values}}
     except (ValueError,TypeError,KeyError,IndexError,AttributeError):
         return unavailable
+
+
+def core_short(text):
+    return str(text)[:90]
 
 
 def editorial_evidence(payload):

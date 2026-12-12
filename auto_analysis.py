@@ -236,7 +236,8 @@ def free_ids(data):
         by_day.setdefault(m["kickoff"][:10], []).append(m)
     out = set()
     for ms in by_day.values():
-        ms = sorted(ms, key=lambda m: (not m.get("free"), m["kickoff"]))
+        import tiers
+        ms = sorted(ms, key=lambda m: (tiers.match(data, m), not m.get("free"), m["kickoff"]))
         out |= {str(m["id"]) for m in ms[:FREE_PER_DAY]}
     return out
 
@@ -322,6 +323,11 @@ def pre_body(data, m, p, lang):
         lst = lambda xs: "<br>".join(escape(i["n"]) + (f' <small style="color:var(--mute)">· {escape(i["r"])}</small>' if i.get("r") else "") for i in xs) or escape(t(lang, 23))
         out.append(f'<div class="aa-card"><h2>{escape(t(lang, 22))}</h2><div class="aa-grid">'
                    f'<div class="aa-kv"><span>{escape(h)}</span>{lst(inj[0])}</div><div class="aa-kv"><span>{escape(a)}</span>{lst(inj[1])}</div></div></div>')
+    try:
+        import analysis_players
+        out.append(analysis_players.pre_section(lang, m["id"], (m["hk"], h), (m["ak"], a)))
+    except Exception:
+        pass
     return "".join(out)
 
 
@@ -346,6 +352,11 @@ def post_body(data, m, lang):
            f'<div class="aa-card"><h2>{escape(t(lang, 7))}</h2><div class="aa-legend">'
            f'<span>{escape(t(lang, 8, h=h))}<b>{pct(m.get("pH"))}</b></span><span>{escape(t(lang, 9))}<b>{pct(m.get("pD"))}</b></span>'
            f'<span>{escape(t(lang, 10, a=a))}<b>{pct(m.get("pA"))}</b></span></div></div>']
+    try:
+        import analysis_players
+        out.insert(3, analysis_players.post_section(lang, str(m["id"]).lstrip("p"), (m["hk"], h), (m["ak"], a)))
+    except Exception:
+        pass
     return "".join(out)
 
 
@@ -368,10 +379,14 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         horizon = (now + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
         now_s = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         free = free_ids(data)
-        upcoming = sorted((m for m in data.get("matches", []) if now_s <= m["kickoff"] <= horizon), key=lambda m: m["kickoff"])
+        import tiers
+        upcoming = sorted((m for m in data.get("matches", []) if now_s <= m["kickoff"] <= horizon),
+                          key=lambda m: (tiers.match(data, m), m["kickoff"]))
+        tier_name = lambda k: __import__("analysis_players").p(lang, 13 + k)
         items = "".join(list_item(data, m, f'{base(lang)}/match/{m["id"]}',
                                   f'<span class="aa-tag free">{escape(t(lang, 29))}</span>' if str(m["id"]) in free
-                                  else f'<span class="aa-tag prem">★ {escape(t(lang, 30))}</span>', kickoff_text(m["kickoff"]))
+                                  else f'<span class="aa-tag prem">★ {escape(t(lang, 30))}</span>',
+                                  ("🔥 " if tiers.match(data, m) == 1 else "") + tier_name(tiers.match(data, m)) + " · " + kickoff_text(m["kickoff"]))
                         for m in upcoming[:60])
         past = sorted((m for m in data.get("past", []) if m.get("hg") is not None and m.get("tip")),
                       key=lambda m: m["kickoff"], reverse=True)[:40]

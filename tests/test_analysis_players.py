@@ -1,0 +1,47 @@
+import unittest
+from unittest.mock import patch
+
+import analysis_players
+import tiers
+
+
+def players(team):
+    def row(pid, name, g, a, mins, rating):
+        return {"player": {"id": pid, "name": name, "photo": f"https://media.api-sports.io/football/players/{pid}.png"},
+                "statistics": [{"team": {"id": team}, "games": {"appearences": 15, "minutes": mins, "rating": rating, "position": "F"},
+                                "goals": {"total": g, "assists": a}}]}
+    return [row(team * 10 + 1, "Star", 12, 4, 1300, "7.6"), row(team * 10 + 2, "Mid", 2, 5, 1250, "7.0"),
+            row(team * 10 + 3, "Back", 0, 1, 1350, "6.8"), row(team * 10 + 4, "Sub", 1, 0, 200, "6.5")]
+
+
+def fake_read(endpoint, params):
+    if endpoint == "fixtures":
+        return [{"fixture": {"id": 99}, "league": {"season": 2026}}]
+    if endpoint == "players":
+        return players(int(params["team"])) if params["page"] == 1 else []
+    if endpoint == "injuries":
+        return [{"team": {"id": 1}, "player": {"id": 11, "name": "Star", "reason": "Hamstring"}}]
+    if endpoint == "fixtures/lineups":
+        return [{"team": {"id": 2}, "startXI": [{"player": {"id": 22}}, {"player": {"id": 23}}]}]
+    return None
+
+
+class PlayerAnalysis(unittest.TestCase):
+    def test_tiers(self):
+        self.assertEqual(tiers.club("Real Madrid", "140"), 1)
+        self.assertEqual(tiers.club("Getafe", "140", rank=3), 1)
+        self.assertEqual(tiers.club("Getafe", "140", rank=12), 2)
+        self.assertEqual(tiers.club("Preston", "40"), 3)
+
+    def test_absence_and_lineup_impact(self):
+        with patch.object(analysis_players.match_data, "read", side_effect=fake_read):
+            html = analysis_players.pre_section("en", 99, ("1", "Home FC"), ("2", "Away FC"))
+        self.assertIn("Key players", html)
+        self.assertIn("Star is out (Hamstring)", html)
+        self.assertIn("64% of Home FC", html)          # (12+4) of 25 goal involvements
+        self.assertIn("High impact", html)
+        self.assertIn("Star is not in the starting XI", html)   # away star (id 21) left out of the XI
+
+
+if __name__ == "__main__":
+    unittest.main()

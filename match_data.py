@@ -22,7 +22,7 @@ MAX_PAYLOAD = 4 * 1024 * 1024
 RECEIPT_PAGES_HEADROOM = 2 * 1024 * 1024
 RETENTION = 7 * 86400
 PRIORITY = ("fixtures", "fixtures/lineups", "fixtures/events", "fixtures/statistics",
-            "fixtures/players", "injuries", "fixtures/headtohead", "standings")
+            "fixtures/players", "injuries", "fixtures/headtohead", "standings", "players")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS responses (
     key TEXT PRIMARY KEY, received INTEGER NOT NULL, data BLOB NOT NULL
@@ -135,6 +135,13 @@ def jobs(matches, now):
         leagues = [f.get("league", {}) for f in fixtures if str(f.get("fixture", {}).get("id")) == mid]
         if len(leagues) == 1 and str(leagues[0].get("id")) == lid and type(leagues[0].get("season")) is int:
             yield "standings", {"league": lid, "season": leagues[0]["season"]}, 6*3600
+            # Season player statistics for analysis (key players, absence impact): major leagues, next 26 hours.
+            import tiers
+            if age < 0 and lid in tiers.DEEP:
+                for team in (row["hk"], row["ak"]):
+                    if str(team).isdecimal():
+                        for page in (1, 2):
+                            yield "players", {"team": str(team), "season": leagues[0]["season"], "page": page}, 86400
 
 
 def collect(key, matches, transport=fetch):
