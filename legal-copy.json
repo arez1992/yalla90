@@ -15,7 +15,8 @@
         "title": "Terms & Conditions",
         "paragraphs": [
           "YALLA90 provides football predictions, statistics and match information. Some content is free. Premium gives access to member predictions for the fixed period and price shown before purchase. Access starts once payment is confirmed and credited. Payments are made through NOWPayments in USDT on the network shown at checkout. Each purchase is for the selected period and does not automatically renew.",
-          "Use accurate account details, keep your credentials private and do not share access or abuse the site. Predictions may change as information changes, and coverage, schedules and availability may vary. Read the Refund Policy before paying and use Support for account or purchase issues. Your mandatory consumer rights remain unaffected."
+          "Use accurate account details, keep your credentials private and do not share access or abuse the site. Predictions may change as information changes, and coverage, schedules and availability may vary. Read the Refund Policy before paying and use Support for account or purchase issues. Your mandatory consumer rights remain unaffected.",
+          "Community predictions are free, without wagers, deposits or Premium subscriptions. Submitted picks are immutable; verified result corrections or reviewed violations may change rankings. Competition eligibility is proposed at 18+, subject to jurisdiction. Proposed weekly/monthly rewards are 7/30 days of Premium, without cash value; issuance is disabled. Harassment, impersonation, spam, discrimination and fraud are prohibited; decisions may be reviewed and appealed."
         ]
       },
       "privacy": {
@@ -23,35 +24,40 @@
         "paragraphs": [
           "We process account email, a password hash, membership status, account and policy acceptance records, and sign-in information to run and protect accounts. For purchases we retain order, invoice and payment references, amount, status and credit records to activate access, provide support and handle disputes. NOWPayments handles the payment and processes transaction information under its own privacy practices.",
           "We process support names, email addresses, messages and conversation identifiers. When enabled, support notifications can send message details to Telegram. We use IP and browser information to operate and protect the site, estimate country and count visits with a daily hashed identifier. Railway hosts the service. Google Fonts and external sports image hosts receive connection information when your browser loads their assets.",
-          "We keep records as needed to operate the service and handle disputes or legal obligations. Backups may retain copies. Contact us using the site's Support chat to request access, correction or deletion or to raise a privacy concern. Applicable rights and legal retention requirements may affect what can be removed."
+          "We keep records as needed to operate the service and handle disputes or legal obligations. Backups may retain copies. Contact us using the site's Support chat to request access, correction or deletion or to raise a privacy concern. Applicable rights and legal retention requirements may affect what can be removed.",
+          "Community data includes aliases, preferences, self-declared country, picks, points, levels, badges, rankings, favorites, notifications, messages, reports and moderation records. Country does not establish nationality, location or eligibility. Public profiles and public country visibility require separate, revocable opt-ins. Records may be retained for integrity, disputes, security and legal obligations. The proposed moderation evidence target is 30 days, subject to appeals, holds and legal obligations. Contact Support for access, correction or deletion, subject to applicable rights and justified retention."
         ]
       },
       "refunds": {
         "title": "Refund Policy",
         "paragraphs": [
           "Premium purchases are generally final and non-refundable once payment is made and access is activated, except where a refund or other remedy is required by applicable law. A losing prediction or a change of mind does not normally qualify for a refund. This policy does not waive mandatory consumer rights.",
-          "Cryptocurrency transfers are generally irreversible. Check the USDT network and amount on the invoice before sending. For duplicate payments, a failed activation or a legally required refund, contact Support with the order or invoice reference and a brief explanation. A transfer's irreversibility does not remove any right to a refund that applies by law."
+          "Cryptocurrency transfers are generally irreversible. Check the USDT network and amount on the invoice before sending. For duplicate payments, a failed activation or a legally required refund, contact Support with the order or invoice reference and a brief explanation. A transfer's irreversibility does not remove any right to a refund that applies by law.",
+          "Free participation creates no payment or refund obligation. Complimentary rewards have no cash value. Existing paid Premium terms and mandatory consumer rights remain unchanged."
         ]
       },
       "disclaimer": {
         "title": "Disclaimer",
         "paragraphs": [
           "Football predictions are informational and probabilistic. Predictions, statistics and past results do not guarantee any outcome, winnings, profit or financial return. YALLA90 sells access to predictions. It is not a betting operator and does not accept or place bets.",
-          "You are responsible for your decisions and for following rules that apply to you. Avoid relying on predictions as financial advice or risking money you cannot afford to lose. Your mandatory consumer rights remain unaffected."
+          "You are responsible for your decisions and for following rules that apply to you. Avoid relying on predictions as financial advice or risking money you cannot afford to lose. Your mandatory consumer rights remain unaffected.",
+          "Predictions, analysis and rankings do not guarantee outcomes or returns. YALLA90 does not accept or place bets."
         ]
       },
       "cookies": {
         "title": "Cookie Policy",
         "paragraphs": [
           "YALLA90 uses browser local storage to remember your language, keep you signed in and resume support chats, including the last message seen. Staff sign-in also uses local storage. The site's visit counter does not use cookies. Third-party assets such as fonts and sports images are loaded by your browser, and NOWPayments may use its own cookies or storage on its payment pages.",
-          "You can manage or clear site data in your browser. Doing so may sign you out, reset language preferences or prevent you from resuming a chat on that device."
+          "You can manage or clear site data in your browser. Doing so may sign you out, reset language preferences or prevent you from resuming a chat on that device.",
+          "Browser storage may maintain sessions and preferences. Additional advertising or tracking requires separate disclosure and applicable consent before activation."
         ]
       },
       "contact": {
         "title": "Contact & Support",
         "paragraphs": [
           "Open Support on the YALLA90 homepage for help with accounts, Premium access, purchases, refunds or privacy. If you are signed out, the chat asks for a name and email so we can identify your request. Include the order or invoice reference when relevant.",
-          "Never send passwords, wallet seed phrases or private keys in chat. Use the same conversation to follow up."
+          "Never send passwords, wallet seed phrases or private keys in chat. Use the same conversation to follow up.",
+          "Contact Support for account, privacy, prediction disputes, moderation appeals or purchases. Never disclose passwords, private keys or recovery phrases."
         ]
       }
     },
@@ -90,7 +96,8 @@
         "title": "الشروط والأحكام",
         "paragraphs": [
           "تقدّم YALLA90 توقعات وإحصاءات ومعلومات عن مباريات كرة القدم. بعض المحتوى مجاني، بينما يتيح Premium توقعات الأعضاء لمدة محددة وبالسعر المعروض قبل الشراء. يبدأ الوصول بعد تأكيد الدفع وقيده. يتم الدفع بعملة USDT عبر NOWPayments على الشبكة المعروضة عند الدفع. كل عملية شراء تخص المدة المختارة ولا تتجدد تلقائياً.",
-          "استخدم بيانات حساب دقيقة، واحفظ بيانات الدخول، ولا تشارك الوصول أو تسئ استخدام الموقع. قد تتغير التوقعات حسب المعلومات وقد تتغير التغطية والمواعيد والإتاحة. اقرأ سياسة الاسترداد قبل الدفع واستخدم الدعم لمشكلات الحساب أو الشراء. تبقى حقوق المستهلك الإلزامية محفوظة."
+          "استخدم بيانات حساب دقيقة، واحفظ بيانات الدخول، ولا تشارك الوصول أو تسئ استخدام الموقع. قد تتغير التوقعات حسب المعلومات وقد تتغير التغطية والمواعيد والإتاحة. اقرأ سياسة الاسترداد قبل الدفع واستخدم الدعم لمشكلات الحساب أو الشراء. تبقى حقوق المستهلك الإلزامية محفوظة.",
+          "المشاركة في توقعات المجتمع مجانية ولا تتطلب رهاناً أو إيداعاً أو اشتراك Premium. لا يمكن تعديل التوقع بعد إرساله، وقد تتغير التصنيفات نتيجة تصحيح رسمي موثوق أو مخالفة خضعت للمراجعة. السن المقترح للمنافسات 18 عاماً فأكثر وفق الاختصاص القانوني. المكافآت المقترحة أسبوعياً وشهرياً هي 7 و30 يوماً من Premium بلا قيمة نقدية، وإصدارها معطل. يحظر التحرش والانتحال والرسائل المزعجة والتمييز والاحتيال، وتخضع القرارات للمراجعة والاستئناف."
         ]
       },
       "privacy": {
@@ -98,35 +105,40 @@
         "paragraphs": [
           "نعالج البريد الإلكتروني وتجزئة كلمة المرور وحالة العضوية وسجلات الحساب والموافقة وبيانات الدخول لتشغيل الحسابات وحمايتها. نحتفظ بمراجع الطلب والفاتورة والدفع والمبلغ والحالة وسجل تفعيل العضوية لتقديم الخدمة والدعم وتسوية النزاعات. يعالج NOWPayments الدفع ومعلومات المعاملة وفق ممارساته للخصوصية.",
           "نعالج الاسم والبريد والرسائل ومعرّفات المحادثات للدعم. إذا فُعّلت الإشعارات فقد تُرسل تفاصيل الدعم إلى Telegram. نستخدم عنوان IP ومعلومات المتصفح للتشغيل والحماية وتقدير البلد وإحصاء الزيارات بمعرّف يومي مجزّأ. تستضيف Railway الخدمة، وتتلقى Google Fonts ومضيفو الصور الرياضية معلومات الاتصال عند تحميل الأصول.",
-          "نحتفظ بالسجلات بالقدر اللازم للتشغيل والنزاعات والالتزامات القانونية، وقد تبقى نسخ احتياطية. استخدم محادثة الدعم لطلب الوصول إلى بياناتك أو تصحيحها أو حذفها أو للإبلاغ عن مشكلة خصوصية. قد تؤثر حقوقك ومتطلبات الاحتفاظ القانونية في إمكانية الحذف."
+          "نحتفظ بالسجلات بالقدر اللازم للتشغيل والنزاعات والالتزامات القانونية، وقد تبقى نسخ احتياطية. استخدم محادثة الدعم لطلب الوصول إلى بياناتك أو تصحيحها أو حذفها أو للإبلاغ عن مشكلة خصوصية. قد تؤثر حقوقك ومتطلبات الاحتفاظ القانونية في إمكانية الحذف.",
+          "تشمل بيانات المجتمع الأسماء المستعارة والتفضيلات والبلد المصرح به ذاتياً والتوقعات والنقاط والمستويات والشارات والتصنيفات والمفضلات والإشعارات والرسائل والبلاغات وسجلات الإشراف. البلد لا يثبت الجنسية أو الموقع أو الأهلية. يتطلب إظهار الملف العام والبلد موافقتين منفصلتين قابلتين للسحب. قد تحفظ السجلات للنزاهة والنزاعات والأمن والالتزامات القانونية. المدة المستهدفة المقترحة لأدلة الإشراف 30 يوماً مع استثناءات للاستئناف وحفظ الأدلة والالتزامات القانونية. تواصل مع الدعم للوصول أو التصحيح أو الحذف وفق الحقوق السارية ومتطلبات الاحتفاظ المبررة."
         ]
       },
       "refunds": {
         "title": "سياسة الاسترداد",
         "paragraphs": [
           "مشتريات Premium عادةً نهائية وغير قابلة للاسترداد بعد الدفع والتفعيل، إلا إذا تطلب القانون استرداداً أو تعويضاً آخر. لا يبرر التوقع الخاطئ أو تغيير الرأي عادةً استرداد المبلغ. تبقى الحقوق الإلزامية للمستهلك سارية.",
-          "معاملات العملات المشفرة غالباً غير قابلة للعكس. تحقق من شبكة USDT والمبلغ في الفاتورة قبل الإرسال. تواصل مع الدعم بشأن الدفع المكرر أو تعذر التفعيل أو الاسترداد المطلوب قانوناً، وأرسل مرجع الطلب أو الفاتورة ووصفاً موجزاً. عدم قابلية التحويل للعكس لا يلغي الحق القانوني في الاسترداد."
+          "معاملات العملات المشفرة غالباً غير قابلة للعكس. تحقق من شبكة USDT والمبلغ في الفاتورة قبل الإرسال. تواصل مع الدعم بشأن الدفع المكرر أو تعذر التفعيل أو الاسترداد المطلوب قانوناً، وأرسل مرجع الطلب أو الفاتورة ووصفاً موجزاً. عدم قابلية التحويل للعكس لا يلغي الحق القانوني في الاسترداد.",
+          "المشاركة المجانية لا تنشئ التزاماً بالدفع أو الاسترداد. المكافآت المجانية بلا قيمة نقدية. تبقى شروط Premium المدفوع وحقوق المستهلك الإلزامية دون تغيير."
         ]
       },
       "disclaimer": {
         "title": "إخلاء المسؤولية",
         "paragraphs": [
           "توقعات كرة القدم معلومات احتمالية. لا تضمن التوقعات والإحصاءات والنتائج السابقة أي نتيجة أو أرباح أو مكاسب أو عوائد مالية. تبيع YALLA90 الوصول إلى التوقعات ولا تعمل كمشغّل مراهنات ولا تقبل الرهانات أو تضعها.",
-          "أنت مسؤول عن قراراتك واتباع القواعد التي تنطبق عليك. لا تعتمد على التوقعات كمشورة مالية ولا تخاطر بأموال لا تتحمل خسارتها. تبقى حقوق المستهلك الإلزامية محفوظة."
+          "أنت مسؤول عن قراراتك واتباع القواعد التي تنطبق عليك. لا تعتمد على التوقعات كمشورة مالية ولا تخاطر بأموال لا تتحمل خسارتها. تبقى حقوق المستهلك الإلزامية محفوظة.",
+          "لا تضمن التوقعات والتحليلات والتصنيفات النتائج أو العوائد. لا يقبل YALLA90 الرهانات ولا يضعها."
         ]
       },
       "cookies": {
         "title": "سياسة ملفات تعريف الارتباط",
         "paragraphs": [
           "تستخدم YALLA90 التخزين المحلي في المتصفح لتذكر اللغة والحفاظ على تسجيل الدخول واستئناف المحادثات بما فيها آخر رسالة مقروءة. يستخدم دخول الموظفين التخزين المحلي كذلك. عداد الزيارات لا يستخدم ملفات تعريف الارتباط. يحمّل متصفحك الخطوط والصور الخارجية وقد يستخدم NOWPayments ملفات أو تخزيناً خاصاً به على صفحات الدفع.",
-          "يمكنك إدارة بيانات الموقع أو حذفها من المتصفح. قد يؤدي ذلك إلى تسجيل خروجك أو إعادة ضبط اللغة أو فقدان القدرة على استئناف محادثة من الجهاز."
+          "يمكنك إدارة بيانات الموقع أو حذفها من المتصفح. قد يؤدي ذلك إلى تسجيل خروجك أو إعادة ضبط اللغة أو فقدان القدرة على استئناف محادثة من الجهاز.",
+          "قد يستخدم تخزين المتصفح للجلسات والتفضيلات. يتطلب الإعلان أو التتبع الإضافي إفصاحاً منفصلاً والموافقة اللازمة قبل التفعيل."
         ]
       },
       "contact": {
         "title": "الاتصال والدعم",
         "paragraphs": [
           "افتح الدعم في الصفحة الرئيسية للمساعدة في الحساب أو Premium أو الشراء أو الاسترداد أو الخصوصية. إذا لم تكن مسجلاً سيطلب الدعم اسماً وبريداً للتعرف على طلبك. أرفق مرجع الطلب أو الفاتورة عند الحاجة.",
-          "لا ترسل كلمة مرور أو عبارة استرداد محفظة أو مفتاحاً خاصاً. تابع من خلال المحادثة نفسها."
+          "لا ترسل كلمة مرور أو عبارة استرداد محفظة أو مفتاحاً خاصاً. تابع من خلال المحادثة نفسها.",
+          "تواصل مع الدعم للحساب والخصوصية ونزاعات التوقعات والاستئناف والمشتريات. لا تكشف كلمات المرور أو المفاتيح الخاصة أو عبارات الاسترداد."
         ]
       }
     },
@@ -165,7 +177,8 @@
         "title": "مەرج و ڕێساکان",
         "paragraphs": [
           "YALLA90 پێشبینی، ئامار و زانیاری یارییەکانی تۆپی پێ دەدات. بەشێک خۆڕاییە و پرێمیەم بۆ ماوەی دیاریکراو بە نرخی پیشاندراو پێش کڕین دەستگەیشتن دەدات. دەستگەیشتن دوای پشتڕاستکردنەوە و تۆمارکردنی پارەدان دەست پێدەکات. پارەدان بە USDT لە ڕێی NOWPayments و لە تۆڕی پیشاندراوە. کڕین بۆ ماوەی هەڵبژێردراوە و خۆکارانە نوێ نابێتەوە.",
-          "زانیاری دروستی هەژمار بەکاربهێنە و زانیاری چوونەژوورەوە بپارێزە. دەستگەیشتن هاوبەش مەکە و سایت بە خراپی بەکارمەهێنە. پێشبینی و کات و بەردەستبوون دەگۆڕێن. پێش پارەدان سیاسەتی گەڕاندنەوە بخوێنەوە و بۆ کێشەکان پشتگیری بەکاربهێنە. مافە ناچارییەکانی بەکارهێنەر پارێزراون."
+          "زانیاری دروستی هەژمار بەکاربهێنە و زانیاری چوونەژوورەوە بپارێزە. دەستگەیشتن هاوبەش مەکە و سایت بە خراپی بەکارمەهێنە. پێشبینی و کات و بەردەستبوون دەگۆڕێن. پێش پارەدان سیاسەتی گەڕاندنەوە بخوێنەوە و بۆ کێشەکان پشتگیری بەکاربهێنە. مافە ناچارییەکانی بەکارهێنەر پارێزراون.",
+          "بەشداری لە پێشبینییەکانی کۆمەڵگە بەخۆڕاییە و پێویستی بە مەرج، پارەدان یان Premium نییە. پێشبینی دوای ناردن دەستکاری ناکرێت؛ ڕاستکردنەوەی فەرمی پشتڕاستکراو یان پێشێلکاری پێداچوونەوەکراو دەتوانێت پلەبەندی بگۆڕێت. تەمەنی پێشنیارکراوی بەشداری ١٨ ساڵ و زیاترە بە پێی یاسای پەیوەندیدار. پاداشتی پێشنیارکراوی هەفتانە و مانگانە ٧ و ٣٠ ڕۆژی Premium ـە، نرخی نەختینەیی نییە و دابەشکردنی ناچالاکە. ئازاردان، خۆبەکەسێکی تر ناساندن، سپام، جیاکاری و فێڵکردن قەدەغەن؛ بڕیارەکان دەکرێت پێداچوونەوە و تانەیان لێ بدرێت."
         ]
       },
       "privacy": {
@@ -173,35 +186,40 @@
         "paragraphs": [
           "ئیمەیڵ، هاشی وشەی نهێنی، دۆخی ئەندامێتی، تۆماری هەژمار و ڕەزامەندی و زانیاری چوونەژوورەوە بۆ بەڕێوەبردن و پاراستنی هەژمار بەکار دەهێنین. ژمارەی داواکاری، پسووڵە و پارەدان، بڕ، دۆخ و تۆماری چالاککردن بۆ خزمەتگوزاری، پشتگیری و چارەسەری ناکۆکی هەڵدەگرین. NOWPayments بە پێی سیاسەتی خۆی مامەڵەکان بەڕێوە دەبات.",
           "ناو، ئیمەیڵ، پەیام و ناسێنەری گفتوگۆ بۆ پشتگیری بەکار دەهێنین. ئەگەر چالاک بێت، وردەکاری پەیام دەنێردرێت بۆ Telegram. IP و زانیاری وێبگەڕ بۆ کارکردن، پاراستن، خەمڵاندنی وڵات و ژماردنی سەردان بە ناسێنەری هاشکراوی ڕۆژانە بەکار دەهێنین. Railway میوانداری دەکات. Google Fonts و میواندارانی وێنەی وەرزشی زانیاری پەیوەندی وەردەگرن کاتێک وێبگەڕ فایلیان دادەبەزێنێت.",
-          "تۆمارەکان بە پێی پێویستی خزمەتگوزاری، ناکۆکی و ئەرکی یاسایی هەڵدەگرین و ڕەنگە لە باکئەپ بمێننەوە. بۆ وەرگرتن، ڕاستکردنەوە، سڕینەوە یان پرسی تایبەتمەندی، چاتی پشتگیری بەکاربهێنە. ماف و ئەرکە یاساییەکان کاریگەرییان لەسەر سڕینەوە هەیە."
+          "تۆمارەکان بە پێی پێویستی خزمەتگوزاری، ناکۆکی و ئەرکی یاسایی هەڵدەگرین و ڕەنگە لە باکئەپ بمێننەوە. بۆ وەرگرتن، ڕاستکردنەوە، سڕینەوە یان پرسی تایبەتمەندی، چاتی پشتگیری بەکاربهێنە. ماف و ئەرکە یاساییەکان کاریگەرییان لەسەر سڕینەوە هەیە.",
+          "داتای کۆمەڵگە ناوی خوازراو، هەڵبژاردەکان، وڵاتی خۆڕاگەیەنراو، پێشبینی، خاڵ، ئاست، نیشان، پلەبەندی، دڵخوازەکان، ئاگادارکردنەوە، پەیام، ڕاپۆرت و تۆماری چاودێری دەگرێتەوە. وڵات بەڵگەی ڕەگەزنامە، شوێن یان شایستەیی نییە. پرۆفایلی گشتی و پیشاندانی وڵات هەریەک ڕەزامەندی جیاوازی هەڵوەشێنراوە دەوێت. تۆمارەکان دەکرێت بۆ دادپەروەری، ناکۆکی، ئاسایش و پابەندی یاسایی هەڵبگیرێن. ماوەی پێشنیارکراوی بەڵگەی چاودێری ٣٠ ڕۆژە، بە استثنای تانە، پاراستنی بەڵگە و پابەندی یاسایی. بۆ دەستگەیشتن، ڕاستکردنەوە یان سڕینەوە پەیوەندی بە پشتگیری بکە بە پێی ماف و مەرجە ڕەواکانی هەڵگرتن."
         ]
       },
       "refunds": {
         "title": "سیاسەتی گەڕاندنەوەی پارە",
         "paragraphs": [
           "کڕینی پرێمیەم دوای پارەدان و چالاککردن بە گشتی یەکلاییە و پارە ناگەڕێتەوە، جگە لەو کاتەی یاسا گەڕاندنەوە یان چارەسەرێکی تر داوا دەکات. پێشبینی هەڵە یان گۆڕینی بڕیار بە گشتی هۆی گەڕاندنەوە نییە. مافە ناچارییەکانی بەکارهێنەر پارێزراون.",
-          "مامەڵەی دراوی دیجیتاڵ بە گشتی ناگەڕێنرێتەوە. پێش ناردن تۆڕ و بڕی USDT لە پسووڵە بپشکنە. بۆ پارەدانی دووبارە، چالاکنەبوون یان گەڕاندنەوەی یاسایی، ژمارەی داواکاری یان پسووڵە و کورتەی کێشەکە بۆ پشتگیری بنێرە. نەگەڕانەوەی مامەڵە مافی یاسایی گەڕاندنەوە لانا‌بات."
+          "مامەڵەی دراوی دیجیتاڵ بە گشتی ناگەڕێنرێتەوە. پێش ناردن تۆڕ و بڕی USDT لە پسووڵە بپشکنە. بۆ پارەدانی دووبارە، چالاکنەبوون یان گەڕاندنەوەی یاسایی، ژمارەی داواکاری یان پسووڵە و کورتەی کێشەکە بۆ پشتگیری بنێرە. نەگەڕانەوەی مامەڵە مافی یاسایی گەڕاندنەوە لانا‌بات.",
+          "بەشداری خۆڕایی پابەندی پارەدان یان گەڕاندنەوە دروست ناکات. پاداشتی خۆڕایی نرخی نەختینەیی نییە. مەرجەکانی Premium ـی پارەدار و مافە ناچارییەکانی کڕیار ناگۆڕدرێن."
         ]
       },
       "disclaimer": {
         "title": "سنووری بەرپرسیاری",
         "paragraphs": [
           "پێشبینی تۆپی پێ زانیارییە و لەسەر ئەگەرەکانە. پێشبینی، ئامار و ئەنجامەکانی پێشوو هیچ ئەنجام، بردنەوە، قازانج یان داهاتێک مسۆگەر ناکەن. YALLA90 دەستگەیشتن بە پێشبینی دەفرۆشێت و دامەزراوەی بەستنەوە نییە و بەستنەوە وەرناگرێت یان دانانێت.",
-          "بەرپرسی بڕیارەکانت و پابەندبوون بە ڕێساکانی پەیوەندیدار خۆتیت. پێشبینی وەک ڕاوێژی دارایی بەکارمەهێنە و پارەیەک مەخەرە مەترسی کە ناتوانیت لەدەستی بدەیت. مافە ناچارییەکان پارێزراون."
+          "بەرپرسی بڕیارەکانت و پابەندبوون بە ڕێساکانی پەیوەندیدار خۆتیت. پێشبینی وەک ڕاوێژی دارایی بەکارمەهێنە و پارەیەک مەخەرە مەترسی کە ناتوانیت لەدەستی بدەیت. مافە ناچارییەکان پارێزراون.",
+          "پێشبینی، شیکردنەوە و پلەبەندی ئەنجام یان قازانج مسۆگەر ناکەن. YALLA90 مەرج وەرناگرێت و دانانێت."
         ]
       },
       "cookies": {
         "title": "سیاسەتی کوکی",
         "paragraphs": [
           "YALLA90 هەڵگرتنی ناوخۆیی وێبگەڕ بۆ زمان، مانەوەی چوونەژوورەوە و گەڕانەوە بۆ چات و دوا پەیامی بینراو بەکار دەهێنێت. چوونەژوورەوەی کارمەندانیش هەڵگرتنی ناوخۆیی بەکار دەهێنێت. ژمێرەری سەردان کوکی بەکارناهێنێت. وێبگەڕ فۆنت و وێنەی دەرەکی دادەبەزێنێت و NOWPayments دەکرێت لە پەڕەی پارەدان کوکی یان هەڵگرتنی خۆی بەکاربهێنێت.",
-          "دەتوانیت داتای سایت لە وێبگەڕ بەڕێوە ببەیت یان بیسڕیتەوە. سڕینەوە دەتوانێت بتخاتە دەرەوە، زمان بگەڕێنێتەوە یان گەڕانەوە بۆ چات لەو ئامێرە ڕابگرێت."
+          "دەتوانیت داتای سایت لە وێبگەڕ بەڕێوە ببەیت یان بیسڕیتەوە. سڕینەوە دەتوانێت بتخاتە دەرەوە، زمان بگەڕێنێتەوە یان گەڕانەوە بۆ چات لەو ئامێرە ڕابگرێت.",
+          "هەڵگرتنی داتا لە وێبگەڕ دەکرێت بۆ دانیشتن و هەڵبژاردەکان بەکاربهێنرێت. ڕیکلام و بەدواداچوونی زیادە پێش چالاککردن پێویستی بە ڕاگەیاندنی جیاواز و ڕەزامەندی پەیوەندیدار هەیە."
         ]
       },
       "contact": {
         "title": "پەیوەندی و پشتگیری",
         "paragraphs": [
           "بۆ هەژمار، پرێمیەم، کڕین، گەڕاندنەوە یان تایبەتمەندی، پشتگیری لە سەرەکی بکەرەوە. ئەگەر نەچوویتە ژوورەوە، ناو و ئیمەیڵ داوا دەکرێت بۆ ناسینەوەی داواکەت. ئەگەر پێویست بوو ژمارەی داواکاری یان پسووڵە بنێرە.",
-          "وشەی نهێنی، دەستەواژەی گەڕاندنەوەی جزدان یان کلیلی تایبەت مەنێرە. بە هەمان گفتوگۆ بەدواداچوون بکە."
+          "وشەی نهێنی، دەستەواژەی گەڕاندنەوەی جزدان یان کلیلی تایبەت مەنێرە. بە هەمان گفتوگۆ بەدواداچوون بکە.",
+          "بۆ ئەکاونت، تایبەتمەندی، ناکۆکی پێشبینی، تانەی چاودێری و کڕین پەیوەندی بکە. وشەی نهێنی، کلیلی تایبەت و وشەکانی گەڕاندنەوە ئاشکرا مەکە."
         ]
       }
     },
@@ -240,7 +258,8 @@
         "title": "Términos y condiciones",
         "paragraphs": [
           "YALLA90 ofrece pronósticos, estadísticas e información de fútbol. Hay contenido gratuito. Premium permite acceder a pronósticos para miembros durante el plazo y al precio indicados antes de comprar. El acceso comienza cuando el pago se confirma y se acredita. Se paga en USDT mediante NOWPayments en la red indicada. La compra cubre el plazo seleccionado y no se renueva automáticamente.",
-          "Facilita datos correctos, protege tus credenciales y evita compartir el acceso o hacer un uso abusivo del sitio. Los pronósticos, la cobertura, los horarios y la disponibilidad pueden variar. Lee la política de reembolso antes de pagar y usa el chat para consultas. Tus derechos imperativos como consumidor siguen vigentes."
+          "Facilita datos correctos, protege tus credenciales y evita compartir el acceso o hacer un uso abusivo del sitio. Los pronósticos, la cobertura, los horarios y la disponibilidad pueden variar. Lee la política de reembolso antes de pagar y usa el chat para consultas. Tus derechos imperativos como consumidor siguen vigentes.",
+          "Participar en los pronósticos de la comunidad es gratuito y no exige apuestas, depósitos ni suscripción Premium. Los pronósticos enviados son inmodificables; las correcciones oficiales verificadas o las infracciones revisadas pueden modificar las clasificaciones. La edad propuesta para competir es de 18 años o más, según la jurisdicción. Las recompensas semanales y mensuales propuestas son 7 y 30 días de Premium, sin valor monetario; su concesión está desactivada. Se prohíben el acoso, la suplantación, el spam, la discriminación y el fraude; las decisiones pueden revisarse y recurrirse."
         ]
       },
       "privacy": {
@@ -248,35 +267,40 @@
         "paragraphs": [
           "Tratamos el correo, el hash de la contraseña, la membresía, los registros de cuenta y aceptación y los datos de inicio de sesión para gestionar y proteger las cuentas. Conservamos referencias de pedidos, facturas y pagos, importes, estados y registros de activación para prestar el servicio, asistir y resolver disputas. NOWPayments procesa las transacciones conforme a sus propias prácticas de privacidad.",
           "Tratamos nombres, correos, mensajes e identificadores de chat. Si se activa, Telegram puede recibir detalles de los mensajes de asistencia. Usamos la IP y datos del navegador para operar y proteger el sitio, estimar el país y contar visitas con un identificador diario cifrado mediante hash. Railway aloja el servicio. Google Fonts y los servidores de imágenes deportivas reciben datos de conexión cuando se cargan sus recursos.",
-          "Conservamos registros según las necesidades del servicio, las disputas y las obligaciones legales, y puede haber copias de seguridad. Usa el chat para solicitar acceso, corrección o eliminación de datos, o plantear una cuestión de privacidad. Los derechos aplicables y las obligaciones legales de conservación pueden limitar la eliminación."
+          "Conservamos registros según las necesidades del servicio, las disputas y las obligaciones legales, y puede haber copias de seguridad. Usa el chat para solicitar acceso, corrección o eliminación de datos, o plantear una cuestión de privacidad. Los derechos aplicables y las obligaciones legales de conservación pueden limitar la eliminación.",
+          "Los datos comunitarios incluyen alias, preferencias, país declarado por el usuario, pronósticos, puntos, niveles, insignias, clasificaciones, favoritos, notificaciones, mensajes, denuncias y registros de moderación. El país no acredita nacionalidad, ubicación ni elegibilidad. El perfil público y la visibilidad pública del país requieren consentimientos separados y revocables. Los registros pueden conservarse por integridad, controversias, seguridad y obligaciones legales. El plazo propuesto para las pruebas de moderación es de 30 días, sujeto a recursos, órdenes de conservación y obligaciones legales. Contacte con Soporte para solicitar acceso, rectificación o supresión, según los derechos aplicables y la conservación justificada."
         ]
       },
       "refunds": {
         "title": "Política de reembolso",
         "paragraphs": [
           "Las compras Premium suelen ser definitivas y no reembolsables tras el pago y la activación, salvo cuando la ley exige un reembolso u otra solución. Un pronóstico fallido o un cambio de opinión normalmente no dan derecho a reembolso. Se mantienen los derechos imperativos del consumidor.",
-          "Las transferencias de criptomonedas suelen ser irreversibles. Comprueba el importe y la red USDT antes de enviar. Para pagos duplicados, problemas de activación o reembolsos exigidos por ley, contacta con asistencia con la referencia del pedido o factura y una explicación breve. La irreversibilidad del pago no anula los derechos legales de reembolso."
+          "Las transferencias de criptomonedas suelen ser irreversibles. Comprueba el importe y la red USDT antes de enviar. Para pagos duplicados, problemas de activación o reembolsos exigidos por ley, contacta con asistencia con la referencia del pedido o factura y una explicación breve. La irreversibilidad del pago no anula los derechos legales de reembolso.",
+          "La participación gratuita no genera obligaciones de pago ni reembolso. Las recompensas gratuitas carecen de valor monetario. No cambian las condiciones de Premium de pago ni los derechos imperativos del consumidor."
         ]
       },
       "disclaimer": {
         "title": "Aviso de responsabilidad",
         "paragraphs": [
           "Los pronósticos de fútbol tienen carácter informativo y probabilístico. Los pronósticos, las estadísticas y los resultados pasados no garantizan resultados, ganancias, beneficios ni rendimientos. YALLA90 vende acceso a pronósticos. No es un operador de apuestas y no acepta ni realiza apuestas.",
-          "Eres responsable de tus decisiones y de cumplir las reglas aplicables. No uses los pronósticos como asesoramiento financiero ni arriesgues dinero que no puedas perder. Se mantienen tus derechos imperativos como consumidor."
+          "Eres responsable de tus decisiones y de cumplir las reglas aplicables. No uses los pronósticos como asesoramiento financiero ni arriesgues dinero que no puedas perder. Se mantienen tus derechos imperativos como consumidor.",
+          "Los pronósticos, análisis y clasificaciones no garantizan resultados ni rendimientos. YALLA90 no acepta ni realiza apuestas."
         ]
       },
       "cookies": {
         "title": "Política de cookies",
         "paragraphs": [
           "YALLA90 usa el almacenamiento local del navegador para recordar el idioma, mantener la sesión y reanudar chats, incluida la última lectura. El acceso del personal también usa este almacenamiento. El contador de visitas no usa cookies. El navegador carga fuentes e imágenes externas y NOWPayments puede usar sus propias cookies o almacenamiento en sus páginas de pago.",
-          "Puedes gestionar o borrar los datos del sitio en el navegador. Esto puede cerrar la sesión, restablecer el idioma o impedir reanudar un chat en el dispositivo."
+          "Puedes gestionar o borrar los datos del sitio en el navegador. Esto puede cerrar la sesión, restablecer el idioma o impedir reanudar un chat en el dispositivo.",
+          "El almacenamiento del navegador puede mantener sesiones y preferencias. La publicidad o el seguimiento adicionales requieren información separada y el consentimiento aplicable antes de activarse."
         ]
       },
       "contact": {
         "title": "Contacto y asistencia",
         "paragraphs": [
           "Abre el chat de asistencia en la página principal para consultas de cuenta, Premium, compras, reembolsos o privacidad. Sin sesión iniciada, el chat pide nombre y correo para identificar tu solicitud. Incluye la referencia del pedido o factura si procede.",
-          "Nunca compartas contraseñas, frases de recuperación ni claves privadas. Continúa en la misma conversación."
+          "Nunca compartas contraseñas, frases de recuperación ni claves privadas. Continúa en la misma conversación.",
+          "Contacte con Soporte para cuentas, privacidad, disputas sobre pronósticos, recursos de moderación o compras. Nunca revele contraseñas, claves privadas ni frases de recuperación."
         ]
       }
     },
@@ -315,7 +339,8 @@
         "title": "Termos e condições",
         "paragraphs": [
           "O YALLA90 oferece previsões, estatísticas e informações sobre partidas de futebol. Parte do conteúdo é gratuito. O Premium dá acesso às previsões para membros pelo prazo e preço exibidos antes da compra. O acesso começa após confirmação e crédito do pagamento. O pagamento é feito em USDT pelo NOWPayments na rede indicada. A compra vale pelo período escolhido e não se renova automaticamente.",
-          "Forneça dados corretos, proteja suas credenciais e não compartilhe o acesso nem abuse do serviço. Previsões, cobertura, horários e disponibilidade podem mudar. Leia a política de reembolso antes de pagar e use o suporte para dúvidas. Seus direitos obrigatórios de consumidor permanecem intactos."
+          "Forneça dados corretos, proteja suas credenciais e não compartilhe o acesso nem abuse do serviço. Previsões, cobertura, horários e disponibilidade podem mudar. Leia a política de reembolso antes de pagar e use o suporte para dúvidas. Seus direitos obrigatórios de consumidor permanecem intactos.",
+          "A participação nos palpites da comunidade é gratuita e não exige apostas, depósitos ou assinatura Premium. Palpites enviados não podem ser alterados; correções oficiais verificadas ou infrações analisadas podem alterar as classificações. A idade proposta para competir é de 18 anos ou mais, conforme a jurisdição. As recompensas semanais e mensais propostas são 7 e 30 dias de Premium, sem valor monetário; sua concessão está desativada. Assédio, falsidade de identidade, spam, discriminação e fraude são proibidos; decisões podem ser revistas e contestadas."
         ]
       },
       "privacy": {
@@ -323,35 +348,40 @@
         "paragraphs": [
           "Tratamos e-mail, hash da senha, situação da assinatura, registros de conta e aceitação e informações de login para operar e proteger contas. Guardamos referências do pedido, fatura e pagamento, valor, status e registros de ativação para prestar o serviço e resolver dúvidas e disputas. O NOWPayments processa transações segundo suas próprias práticas de privacidade.",
           "Tratamos nomes, e-mails, mensagens e identificadores de conversa para suporte. Se ativadas, notificações podem encaminhar detalhes de mensagens ao Telegram. Usamos IP e informações do navegador para operar e proteger o site, estimar o país e contar visitas com um identificador diário derivado por hash. A Railway hospeda o serviço. O Google Fonts e os servidores de imagens esportivas recebem dados de conexão ao carregar os recursos.",
-          "Mantemos registros conforme as necessidades do serviço, disputas e deveres legais. Cópias de segurança podem conter esses dados. Use o chat para pedir acesso, correção, eliminação ou tratar questões de privacidade. Direitos aplicáveis e obrigações de retenção podem limitar a exclusão."
+          "Mantemos registros conforme as necessidades do serviço, disputas e deveres legais. Cópias de segurança podem conter esses dados. Use o chat para pedir acesso, correção, eliminação ou tratar questões de privacidade. Direitos aplicáveis e obrigações de retenção podem limitar a exclusão.",
+          "Os dados comunitários incluem apelidos, preferências, país autodeclarado, palpites, pontos, níveis, distintivos, classificações, favoritos, notificações, mensagens, denúncias e registros de moderação. O país não comprova nacionalidade, localização ou elegibilidade. O perfil público e a exibição pública do país exigem consentimentos separados e revogáveis. Registros podem ser mantidos para integridade, disputas, segurança e obrigações legais. O prazo proposto para evidências de moderação é de 30 dias, sujeito a recursos, medidas de preservação e obrigações legais. Contate o Suporte para acesso, correção ou exclusão, conforme os direitos aplicáveis e a retenção justificada."
         ]
       },
       "refunds": {
         "title": "Política de reembolso",
         "paragraphs": [
           "Compras Premium em geral são definitivas e não reembolsáveis após pagamento e ativação, salvo quando a lei exigir reembolso ou outra medida. Uma previsão incorreta ou mudança de ideia normalmente não dá direito a reembolso. Os direitos obrigatórios do consumidor continuam aplicáveis.",
-          "Transferências de criptomoedas geralmente são irreversíveis. Confira a rede USDT e o valor na fatura. Para pagamentos duplicados, falha de ativação ou reembolso obrigatório, fale com o suporte e envie a referência do pedido ou fatura e uma breve explicação. A irreversibilidade não anula direitos legais de reembolso."
+          "Transferências de criptomoedas geralmente são irreversíveis. Confira a rede USDT e o valor na fatura. Para pagamentos duplicados, falha de ativação ou reembolso obrigatório, fale com o suporte e envie a referência do pedido ou fatura e uma breve explicação. A irreversibilidade não anula direitos legais de reembolso.",
+          "A participação gratuita não gera obrigação de pagamento ou reembolso. Recompensas gratuitas não têm valor monetário. As condições do Premium pago e os direitos obrigatórios do consumidor permanecem inalterados."
         ]
       },
       "disclaimer": {
         "title": "Aviso de responsabilidade",
         "paragraphs": [
           "Previsões de futebol são informativas e probabilísticas. Previsões, estatísticas e resultados anteriores não garantem resultados, ganhos, lucros ou retorno financeiro. O YALLA90 vende acesso a previsões. Não é operador de apostas e não recebe nem realiza apostas.",
-          "Você é responsável por suas decisões e por seguir as regras aplicáveis. Não use previsões como orientação financeira nem arrisque dinheiro que não possa perder. Seus direitos obrigatórios de consumidor permanecem intactos."
+          "Você é responsável por suas decisões e por seguir as regras aplicáveis. Não use previsões como orientação financeira nem arrisque dinheiro que não possa perder. Seus direitos obrigatórios de consumidor permanecem intactos.",
+          "Palpites, análises e classificações não garantem resultados ou retornos. YALLA90 não aceita nem realiza apostas."
         ]
       },
       "cookies": {
         "title": "Política de cookies",
         "paragraphs": [
           "O YALLA90 usa armazenamento local do navegador para lembrar o idioma, manter a sessão e retomar conversas, incluindo a última mensagem vista. O acesso da equipe também usa armazenamento local. O contador de visitas não usa cookies. O navegador carrega fontes e imagens externas e o NOWPayments pode usar cookies ou armazenamento próprios nas páginas de pagamento.",
-          "Você pode gerenciar ou apagar os dados no navegador. Isso pode encerrar a sessão, redefinir o idioma ou impedir a retomada de uma conversa no dispositivo."
+          "Você pode gerenciar ou apagar os dados no navegador. Isso pode encerrar a sessão, redefinir o idioma ou impedir a retomada de uma conversa no dispositivo.",
+          "O armazenamento do navegador pode manter sessões e preferências. Publicidade ou rastreamento adicionais exigem informação separada e consentimento aplicável antes da ativação."
         ]
       },
       "contact": {
         "title": "Contato e suporte",
         "paragraphs": [
           "Abra o chat de suporte na página inicial para questões sobre conta, Premium, compras, reembolsos ou privacidade. Sem login, o chat solicita nome e e-mail para identificar seu pedido. Inclua a referência do pedido ou fatura, se pertinente.",
-          "Nunca envie senhas, frases de recuperação ou chaves privadas. Use a mesma conversa para continuar."
+          "Nunca envie senhas, frases de recuperação ou chaves privadas. Use a mesma conversa para continuar.",
+          "Contate o Suporte sobre contas, privacidade, disputas de palpites, recursos de moderação ou compras. Nunca divulgue senhas, chaves privadas ou frases de recuperação."
         ]
       }
     },
@@ -390,7 +420,8 @@
         "title": "Conditions générales",
         "paragraphs": [
           "YALLA90 fournit des pronostics, statistiques et informations sur le football. Une partie du contenu est gratuite. Premium donne accès aux pronostics réservés pendant la durée et au prix indiqués avant l’achat. L’accès commence après confirmation et comptabilisation du paiement. Le paiement se fait en USDT via NOWPayments sur le réseau indiqué. L’achat couvre la période choisie, sans renouvellement automatique.",
-          "Indiquez des données exactes et protégez vos identifiants. Ne partagez pas l’accès et n’abusez pas du service. Les pronostics, la couverture, les horaires et la disponibilité peuvent changer. Lisez la politique de remboursement et utilisez l’assistance en cas de problème. Vos droits impératifs de consommateur restent applicables."
+          "Indiquez des données exactes et protégez vos identifiants. Ne partagez pas l’accès et n’abusez pas du service. Les pronostics, la couverture, les horaires et la disponibilité peuvent changer. Lisez la politique de remboursement et utilisez l’assistance en cas de problème. Vos droits impératifs de consommateur restent applicables.",
+          "La participation aux pronostics communautaires est gratuite, sans pari, dépôt ni abonnement Premium. Les pronostics soumis sont immuables ; les corrections officielles vérifiées ou les infractions examinées peuvent modifier les classements. L’âge proposé pour participer aux compétitions est de 18 ans ou plus, selon la juridiction. Les récompenses hebdomadaires et mensuelles proposées sont de 7 et 30 jours de Premium, sans valeur monétaire ; leur attribution est désactivée. Le harcèlement, l’usurpation d’identité, le spam, la discrimination et la fraude sont interdits ; les décisions peuvent être réexaminées et contestées."
         ]
       },
       "privacy": {
@@ -398,35 +429,40 @@
         "paragraphs": [
           "Nous traitons l’adresse électronique, l’empreinte du mot de passe, le statut d’abonnement, les traces de compte et d’acceptation et les données de connexion pour gérer et protéger les comptes. Nous conservons les références de commande, facture et paiement ainsi que le montant, le statut et l’activation pour fournir le service, apporter une assistance et traiter les litiges. NOWPayments traite les transactions selon ses propres pratiques de confidentialité.",
           "Nous traitons les noms, courriels, messages et identifiants des conversations d’assistance. Si les notifications sont activées, des détails peuvent être transmis à Telegram. L’IP et les données du navigateur servent au fonctionnement, à la sécurité, à l’estimation du pays et au comptage des visites avec un identifiant quotidien haché. Railway héberge le service. Le chargement de polices Google Fonts et d’images sportives externes communique des données de connexion aux hébergeurs.",
-          "Nous conservons les données nécessaires au service, aux litiges et aux obligations légales. Des sauvegardes peuvent en contenir des copies. Utilisez le chat pour demander l’accès, la rectification, la suppression ou signaler une question de confidentialité. Vos droits et les obligations de conservation peuvent limiter la suppression."
+          "Nous conservons les données nécessaires au service, aux litiges et aux obligations légales. Des sauvegardes peuvent en contenir des copies. Utilisez le chat pour demander l’accès, la rectification, la suppression ou signaler une question de confidentialité. Vos droits et les obligations de conservation peuvent limiter la suppression.",
+          "Les données communautaires comprennent pseudonymes, préférences, pays autodéclaré, pronostics, points, niveaux, badges, classements, favoris, notifications, messages, signalements et dossiers de modération. Le pays ne prouve ni nationalité, ni localisation, ni éligibilité. Le profil public et l’affichage public du pays nécessitent des consentements distincts et révocables. Les dossiers peuvent être conservés pour l’intégrité, les litiges, la sécurité et les obligations légales. La durée cible proposée pour les preuves de modération est de 30 jours, sous réserve des recours, mesures de conservation et obligations légales. Contactez l’assistance pour demander accès, rectification ou effacement, selon les droits applicables et la conservation justifiée."
         ]
       },
       "refunds": {
         "title": "Politique de remboursement",
         "paragraphs": [
           "Les achats Premium sont généralement définitifs et non remboursables après paiement et activation, sauf remboursement ou autre recours prévu par la loi. Un pronostic erroné ou un changement d’avis ne donne généralement pas droit à un remboursement. Les droits impératifs du consommateur restent applicables.",
-          "Les transferts de cryptomonnaies sont généralement irréversibles. Vérifiez le réseau USDT et le montant indiqués sur la facture. Pour un paiement en double, un défaut d’activation ou un remboursement légal, contactez l’assistance avec la référence de commande ou de facture et une brève explication. L’irréversibilité ne supprime aucun droit légal au remboursement."
+          "Les transferts de cryptomonnaies sont généralement irréversibles. Vérifiez le réseau USDT et le montant indiqués sur la facture. Pour un paiement en double, un défaut d’activation ou un remboursement légal, contactez l’assistance avec la référence de commande ou de facture et une brève explication. L’irréversibilité ne supprime aucun droit légal au remboursement.",
+          "La participation gratuite ne crée aucune obligation de paiement ou de remboursement. Les récompenses gratuites n’ont aucune valeur monétaire. Les conditions du Premium payant et les droits impératifs des consommateurs restent inchangés."
         ]
       },
       "disclaimer": {
         "title": "Avertissement",
         "paragraphs": [
           "Les pronostics de football sont informatifs et probabilistes. Les pronostics, statistiques et résultats antérieurs ne garantissent aucun résultat, gain, profit ou rendement. YALLA90 vend un accès aux pronostics. Le site n’est pas un opérateur de paris et ne reçoit ni ne place de paris.",
-          "Vous êtes responsable de vos décisions et du respect des règles applicables. Les pronostics ne sont pas des conseils financiers. Ne risquez pas de sommes que vous ne pouvez pas perdre. Vos droits impératifs de consommateur restent applicables."
+          "Vous êtes responsable de vos décisions et du respect des règles applicables. Les pronostics ne sont pas des conseils financiers. Ne risquez pas de sommes que vous ne pouvez pas perdre. Vos droits impératifs de consommateur restent applicables.",
+          "Les pronostics, analyses et classements ne garantissent ni résultats ni rendements. YALLA90 n’accepte ni ne place de paris."
         ]
       },
       "cookies": {
         "title": "Politique relative aux cookies",
         "paragraphs": [
           "YALLA90 utilise le stockage local du navigateur pour mémoriser la langue, maintenir la connexion et reprendre les chats, y compris le dernier message vu. L’accès du personnel l’utilise également. Le compteur de visites n’utilise pas de cookies. Le navigateur charge des polices et images externes. NOWPayments peut utiliser ses propres cookies ou mécanismes de stockage sur les pages de paiement.",
-          "Vous pouvez gérer ou supprimer ces données dans le navigateur. Cela peut vous déconnecter, réinitialiser la langue ou empêcher la reprise du chat sur cet appareil."
+          "Vous pouvez gérer ou supprimer ces données dans le navigateur. Cela peut vous déconnecter, réinitialiser la langue ou empêcher la reprise du chat sur cet appareil.",
+          "Le stockage du navigateur peut maintenir les sessions et préférences. Toute publicité ou tout suivi supplémentaire nécessite une information distincte et le consentement applicable avant activation."
         ]
       },
       "contact": {
         "title": "Contact et assistance",
         "paragraphs": [
           "Ouvrez le chat d’assistance sur l’accueil pour les questions liées au compte, à Premium, aux achats, aux remboursements ou à la confidentialité. Hors connexion, le chat demande un nom et un courriel pour identifier la demande. Ajoutez la référence de commande ou de facture si nécessaire.",
-          "Ne communiquez jamais de mot de passe, de phrase de récupération ou de clé privée. Réutilisez la même conversation pour le suivi."
+          "Ne communiquez jamais de mot de passe, de phrase de récupération ou de clé privée. Réutilisez la même conversation pour le suivi.",
+          "Contactez l’assistance pour les comptes, la confidentialité, les litiges de pronostics, les recours de modération ou les achats. Ne divulguez jamais de mots de passe, clés privées ou phrases de récupération."
         ]
       }
     },
@@ -465,7 +501,8 @@
         "title": "Şartlar ve Koşullar",
         "paragraphs": [
           "YALLA90 futbol tahminleri, istatistikleri ve maç bilgileri sunar. İçeriğin bir bölümü ücretsizdir. Premium, satın almadan önce belirtilen fiyat ve süre boyunca üye tahminlerine erişim sağlar. Erişim ödeme onaylanıp hesaba işlenince başlar. Ödeme, gösterilen ağda NOWPayments üzerinden USDT ile yapılır. Satın alma seçilen dönem içindir ve otomatik olarak yenilenmez.",
-          "Doğru hesap bilgileri verin, giriş bilgilerinizi koruyun, erişiminizi paylaşmayın ve siteyi kötüye kullanmayın. Tahminler, maç kapsamı, saatler ve erişilebilirlik değişebilir. Ödemeden önce iade politikasını okuyun ve sorunlar için desteğe başvurun. Zorunlu tüketici haklarınız saklıdır."
+          "Doğru hesap bilgileri verin, giriş bilgilerinizi koruyun, erişiminizi paylaşmayın ve siteyi kötüye kullanmayın. Tahminler, maç kapsamı, saatler ve erişilebilirlik değişebilir. Ödemeden önce iade politikasını okuyun ve sorunlar için desteğe başvurun. Zorunlu tüketici haklarınız saklıdır.",
+          "Topluluk tahminlerine katılım ücretsizdir; bahis, para yatırma veya Premium aboneliği gerektirmez. Gönderilen tahminler değiştirilemez; doğrulanmış resmî sonuç düzeltmeleri veya incelenmiş ihlaller sıralamaları değiştirebilir. Yarışmalar için önerilen yaş sınırı, ilgili yargı alanına bağlı olarak 18 ve üzeridir. Önerilen haftalık ve aylık ödüller 7 ve 30 günlük Premium erişimidir, nakit değeri yoktur ve ödül verme devre dışıdır. Taciz, kimliğe bürünme, spam, ayrımcılık ve dolandırıcılık yasaktır; kararlar incelenebilir ve kararlara itiraz edilebilir."
         ]
       },
       "privacy": {
@@ -473,35 +510,40 @@
         "paragraphs": [
           "Hesapları işletmek ve korumak için e-posta, parola özeti, üyelik durumu, hesap ve politika kabul kayıtları ile giriş bilgilerini işleriz. Hizmeti sunmak ve uyuşmazlıkları çözmek için sipariş, fatura ve ödeme referanslarını, tutarı, durumu ve etkinleştirme kaydını saklarız. NOWPayments işlemleri kendi gizlilik uygulamalarına göre işler.",
           "Destek için isim, e-posta, mesaj ve görüşme tanımlayıcısı işleriz. Bildirimler etkinse mesaj ayrıntıları Telegram’a iletilebilir. IP ve tarayıcı bilgilerini işletim ve güvenlik, ülke tahmini ve günlük özetlenmiş tanımlayıcı ile ziyaret sayımı için kullanırız. Railway barındırma sağlar. Google Fonts ve spor görseli sunucuları tarayıcınız dosyaları yüklerken bağlantı bilgisi alır.",
-          "Kayıtları hizmet, uyuşmazlık ve yasal yükümlülükler için gerektiği sürece tutarız. Yedeklerde kopyaları kalabilir. Erişim, düzeltme, silme veya gizlilik soruları için destek sohbetini kullanın. Haklar ve yasal saklama yükümlülükleri silme olanağını etkileyebilir."
+          "Kayıtları hizmet, uyuşmazlık ve yasal yükümlülükler için gerektiği sürece tutarız. Yedeklerde kopyaları kalabilir. Erişim, düzeltme, silme veya gizlilik soruları için destek sohbetini kullanın. Haklar ve yasal saklama yükümlülükleri silme olanağını etkileyebilir.",
+          "Topluluk verileri takma adlar, tercihler, kişinin beyan ettiği ülke, tahminler, puanlar, seviyeler, rozetler, sıralamalar, favoriler, bildirimler, mesajlar, bildirim amaçlı şikâyetler ve moderasyon kayıtlarını kapsar. Ülke bilgisi vatandaşlığı, konumu veya uygunluğu kanıtlamaz. Herkese açık profil ve ülkenin herkese gösterilmesi ayrı ve geri alınabilir onaylar gerektirir. Kayıtlar bütünlük, uyuşmazlıklar, güvenlik ve yasal yükümlülükler için saklanabilir. Moderasyon kanıtları için önerilen hedef süre 30 gündür; itirazlar, saklama tedbirleri ve yasal yükümlülükler istisna oluşturabilir. Geçerli haklar ve gerekçeli saklama koşulları kapsamında erişim, düzeltme veya silme için Destek ile iletişime geçin."
         ]
       },
       "refunds": {
         "title": "İade Politikası",
         "paragraphs": [
           "Premium alımları ödeme ve etkinleştirmeden sonra genellikle kesindir ve iade edilmez. Yasanın iade veya başka bir çözüm öngördüğü haller saklıdır. Yanlış tahmin veya fikir değişikliği normalde iade nedeni değildir. Zorunlu tüketici hakları korunur.",
-          "Kripto para transferleri genellikle geri alınamaz. Göndermeden önce faturadaki USDT ağını ve tutarı kontrol edin. Mükerrer ödeme, etkinleştirme hatası veya yasal iade için sipariş ya da fatura referansı ve kısa açıklama ile desteğe başvurun. Transferin geri alınamaması yasal iade hakkını ortadan kaldırmaz."
+          "Kripto para transferleri genellikle geri alınamaz. Göndermeden önce faturadaki USDT ağını ve tutarı kontrol edin. Mükerrer ödeme, etkinleştirme hatası veya yasal iade için sipariş ya da fatura referansı ve kısa açıklama ile desteğe başvurun. Transferin geri alınamaması yasal iade hakkını ortadan kaldırmaz.",
+          "Ücretsiz katılım ödeme veya iade yükümlülüğü doğurmaz. Ücretsiz ödüllerin nakit değeri yoktur. Ücretli Premium koşulları ve zorunlu tüketici hakları değişmez."
         ]
       },
       "disclaimer": {
         "title": "Sorumluluk Reddi",
         "paragraphs": [
           "Futbol tahminleri bilgilendirme amaçlıdır ve olasılığa dayanır. Tahminler, istatistikler ve geçmiş sonuçlar sonuç, kazanç, kâr veya getiri garantisi vermez. YALLA90 tahmin erişimi satar. Bahis işletmecisi değildir, bahis almaz ve bahis oynamaz.",
-          "Kararlarınızdan ve geçerli kurallara uymaktan siz sorumlusunuz. Tahminleri finansal tavsiye olarak görmeyin ve kaybetmeyi göze alamayacağınız parayı riske atmayın. Zorunlu tüketici haklarınız saklıdır."
+          "Kararlarınızdan ve geçerli kurallara uymaktan siz sorumlusunuz. Tahminleri finansal tavsiye olarak görmeyin ve kaybetmeyi göze alamayacağınız parayı riske atmayın. Zorunlu tüketici haklarınız saklıdır.",
+          "Tahminler, analizler ve sıralamalar sonuç veya getiri garantisi vermez. YALLA90 bahis kabul etmez veya bahis oynamaz."
         ]
       },
       "cookies": {
         "title": "Çerez Politikası",
         "paragraphs": [
           "YALLA90 dil tercihi, oturumu açık tutma, görüşmeye dönme ve son görülen mesaj için tarayıcı yerel depolamasını kullanır. Personel girişi de yerel depolama kullanır. Ziyaret sayacı çerez kullanmaz. Tarayıcı dış yazı tipleri ve görseller yükler. NOWPayments ödeme sayfalarında kendi çerez veya depolamasını kullanabilir.",
-          "Tarayıcıda site verilerini yönetebilir ya da silebilirsiniz. Bu, oturumu kapatabilir, dili sıfırlayabilir veya görüşmeye bu cihazdan devam etmenizi engelleyebilir."
+          "Tarayıcıda site verilerini yönetebilir ya da silebilirsiniz. Bu, oturumu kapatabilir, dili sıfırlayabilir veya görüşmeye bu cihazdan devam etmenizi engelleyebilir.",
+          "Tarayıcı depolaması oturumları ve tercihleri koruyabilir. Ek reklam veya takip, etkinleştirilmeden önce ayrı bilgilendirme ve geçerli onay gerektirir."
         ]
       },
       "contact": {
         "title": "İletişim ve Destek",
         "paragraphs": [
           "Hesap, Premium, satın alma, iade veya gizlilik için ana sayfada Destek bölümünü açın. Oturum açık değilse başvuruyu tanımlamak için ad ve e-posta istenir. Uygunsa sipariş veya fatura referansını ekleyin.",
-          "Parola, cüzdan kurtarma ifadesi veya özel anahtar göndermeyin. Takip için aynı görüşmeyi kullanın."
+          "Parola, cüzdan kurtarma ifadesi veya özel anahtar göndermeyin. Takip için aynı görüşmeyi kullanın.",
+          "Hesap, gizlilik, tahmin uyuşmazlıkları, moderasyon itirazları veya satın alımlar için Destek ile iletişime geçin. Parolaları, özel anahtarları veya kurtarma ifadelerini asla paylaşmayın."
         ]
       }
     },
@@ -540,7 +582,8 @@
         "title": "شرایط و ضوابط",
         "paragraphs": [
           "YALLA90 پیش‌بینی، آمار و اطلاعات مسابقات فوتبال را ارائه می‌کند. بخشی از محتوا رایگان است. پرمیوم برای مدت و مبلغ اعلام‌شده قبل از خرید دسترسی به پیش‌بینی‌های ویژه می‌دهد. دسترسی پس از تأیید و ثبت پرداخت شروع می‌شود. پرداخت با USDT از طریق NOWPayments در شبکه نمایش‌داده‌شده انجام می‌شود. خرید برای دوره انتخابی است و خودکار تمدید نمی‌شود.",
-          "اطلاعات درست ارائه دهید، اطلاعات ورود را حفظ کنید و دسترسی را به اشتراک نگذارید یا از سایت سوءاستفاده نکنید. پیش‌بینی‌ها، پوشش، زمان‌ها و دسترسی ممکن است تغییر کنند. پیش از پرداخت سیاست بازپرداخت را بخوانید و برای مشکلات از پشتیبانی استفاده کنید. حقوق الزامی مصرف‌کننده برقرار می‌ماند."
+          "اطلاعات درست ارائه دهید، اطلاعات ورود را حفظ کنید و دسترسی را به اشتراک نگذارید یا از سایت سوءاستفاده نکنید. پیش‌بینی‌ها، پوشش، زمان‌ها و دسترسی ممکن است تغییر کنند. پیش از پرداخت سیاست بازپرداخت را بخوانید و برای مشکلات از پشتیبانی استفاده کنید. حقوق الزامی مصرف‌کننده برقرار می‌ماند.",
+          "مشارکت در پیش‌بینی‌های جامعه رایگان است و به شرط‌بندی، سپرده یا اشتراک Premium نیاز ندارد. پیش‌بینی‌های ارسال‌شده قابل تغییر نیستند؛ اصلاح رسمی تأییدشده نتایج یا تخلفات بررسی‌شده ممکن است رتبه‌بندی را تغییر دهند. سن پیشنهادی مسابقات ۱۸ سال به بالا، تابع حوزه قضایی مربوط است. پاداش‌های پیشنهادی هفتگی و ماهانه ۷ و ۳۰ روز Premium بدون ارزش نقدی هستند و اعطای آن‌ها غیرفعال است. آزار، جعل هویت، هرزنامه، تبعیض و تقلب ممنوع است؛ تصمیم‌ها قابل بازبینی و اعتراض هستند."
         ]
       },
       "privacy": {
@@ -548,35 +591,40 @@
         "paragraphs": [
           "ایمیل، هش رمز عبور، وضعیت عضویت، سوابق حساب و پذیرش و اطلاعات ورود را برای مدیریت و حفاظت حساب پردازش می‌کنیم. برای ارائه خدمت، پشتیبانی و رسیدگی به اختلاف، شناسه سفارش، فاکتور و پرداخت، مبلغ، وضعیت و سابقه فعال‌سازی را نگه می‌داریم. NOWPayments تراکنش را طبق رویه حریم خصوصی خودش پردازش می‌کند.",
           "نام، ایمیل، پیام و شناسه گفت‌وگو را برای پشتیبانی پردازش می‌کنیم. در صورت فعال‌بودن اعلان‌ها، جزئیات پیام ممکن است به Telegram ارسال شود. از IP و اطلاعات مرورگر برای کارکرد و حفاظت، تخمین کشور و شمارش بازدیدها با شناسه هش‌شده روزانه استفاده می‌کنیم. میزبانی با Railway است. Google Fonts و میزبانان تصاویر ورزشی هنگام بارگیری فایل‌ها اطلاعات اتصال را دریافت می‌کنند.",
-          "سوابق را تا حد مورد نیاز برای خدمت، اختلاف و تعهدات قانونی نگه می‌داریم و نسخه‌هایی ممکن است در پشتیبان‌ها بماند. برای دسترسی، اصلاح، حذف یا سؤال حریم خصوصی از گفت‌وگوی پشتیبانی استفاده کنید. حقوق و الزامات نگهداری قانونی می‌توانند حذف را محدود کنند."
+          "سوابق را تا حد مورد نیاز برای خدمت، اختلاف و تعهدات قانونی نگه می‌داریم و نسخه‌هایی ممکن است در پشتیبان‌ها بماند. برای دسترسی، اصلاح، حذف یا سؤال حریم خصوصی از گفت‌وگوی پشتیبانی استفاده کنید. حقوق و الزامات نگهداری قانونی می‌توانند حذف را محدود کنند.",
+          "داده‌های جامعه شامل نام مستعار، ترجیحات، کشور خوداظهاری، پیش‌بینی‌ها، امتیازها، سطوح، نشان‌ها، رتبه‌بندی، علاقه‌مندی‌ها، اعلان‌ها، پیام‌ها، گزارش‌ها و سوابق نظارت است. کشور اثبات‌کننده تابعیت، مکان یا واجد شرایط بودن نیست. نمایه عمومی و نمایش عمومی کشور به رضایت‌های جداگانه و قابل پس‌گرفتن نیاز دارند. سوابق ممکن است برای حفظ سلامت رقابت، اختلافات، امنیت و تعهدات قانونی نگهداری شوند. مدت هدف پیشنهادی برای شواهد نظارت ۳۰ روز است، با رعایت اعتراض‌ها، الزامات حفظ شواهد و تعهدات قانونی. برای دسترسی، اصلاح یا حذف، با پشتیبانی تماس بگیرید؛ حقوق قابل اعمال و نگهداری موجه رعایت می‌شوند."
         ]
       },
       "refunds": {
         "title": "سیاست بازپرداخت",
         "paragraphs": [
           "خرید پرمیوم بعد از پرداخت و فعال‌سازی معمولاً قطعی و بدون بازپرداخت است، مگر قانون بازپرداخت یا راه‌حل دیگری را الزامی کند. پیش‌بینی اشتباه یا تغییر نظر معمولاً موجب بازپرداخت نمی‌شود. حقوق الزامی مصرف‌کننده محفوظ است.",
-          "انتقال ارز دیجیتال معمولاً برگشت‌پذیر نیست. مبلغ و شبکه USDT را در فاکتور بررسی کنید. برای پرداخت تکراری، فعال‌نشدن یا بازپرداخت قانونی، مرجع سفارش یا فاکتور و توضیح کوتاه را به پشتیبانی بدهید. برگشت‌ناپذیری انتقال حق قانونی بازپرداخت را از بین نمی‌برد."
+          "انتقال ارز دیجیتال معمولاً برگشت‌پذیر نیست. مبلغ و شبکه USDT را در فاکتور بررسی کنید. برای پرداخت تکراری، فعال‌نشدن یا بازپرداخت قانونی، مرجع سفارش یا فاکتور و توضیح کوتاه را به پشتیبانی بدهید. برگشت‌ناپذیری انتقال حق قانونی بازپرداخت را از بین نمی‌برد.",
+          "مشارکت رایگان تعهد پرداخت یا بازپرداخت ایجاد نمی‌کند. پاداش‌های رایگان ارزش نقدی ندارند. شرایط Premium پولی و حقوق الزامی مصرف‌کننده بدون تغییر می‌مانند."
         ]
       },
       "disclaimer": {
         "title": "سلب مسئولیت",
         "paragraphs": [
           "پیش‌بینی‌های فوتبال اطلاع‌رسانی و احتمالی‌اند. پیش‌بینی، آمار و نتایج قبلی هیچ نتیجه، برد، سود یا بازده مالی را تضمین نمی‌کنند. YALLA90 دسترسی به پیش‌بینی می‌فروشد و گرداننده شرط‌بندی نیست و شرطی قبول یا ثبت نمی‌کند.",
-          "مسئول تصمیم‌های خود و رعایت قواعد مرتبط هستید. پیش‌بینی‌ها توصیه مالی نیستند و نباید پولی را که تحمل از دست‌دادنش ندارید به خطر بیندازید. حقوق الزامی مصرف‌کننده محفوظ است."
+          "مسئول تصمیم‌های خود و رعایت قواعد مرتبط هستید. پیش‌بینی‌ها توصیه مالی نیستند و نباید پولی را که تحمل از دست‌دادنش ندارید به خطر بیندازید. حقوق الزامی مصرف‌کننده محفوظ است.",
+          "پیش‌بینی‌ها، تحلیل‌ها و رتبه‌بندی‌ها نتیجه یا بازده را تضمین نمی‌کنند. YALLA90 شرط نمی‌پذیرد و شرط‌بندی نمی‌کند."
         ]
       },
       "cookies": {
         "title": "سیاست کوکی",
         "paragraphs": [
           "YALLA90 از ذخیره‌سازی محلی مرورگر برای زبان، حفظ ورود، بازگشت به گفت‌وگو و آخرین پیام دیده‌شده استفاده می‌کند. ورود کارکنان نیز از آن استفاده می‌کند. شمارنده بازدید کوکی ندارد. مرورگر قلم و تصویر خارجی را بارگیری می‌کند و NOWPayments ممکن است در صفحات پرداخت از کوکی یا ذخیره‌سازی خودش استفاده کند.",
-          "داده‌های سایت را می‌توانید در مرورگر مدیریت یا پاک کنید. پاک‌سازی ممکن است شما را خارج کند، زبان را بازنشانی کند یا ادامه گفت‌وگو روی آن دستگاه را ناممکن کند."
+          "داده‌های سایت را می‌توانید در مرورگر مدیریت یا پاک کنید. پاک‌سازی ممکن است شما را خارج کند، زبان را بازنشانی کند یا ادامه گفت‌وگو روی آن دستگاه را ناممکن کند.",
+          "ذخیره‌سازی مرورگر ممکن است نشست‌ها و ترجیحات را حفظ کند. تبلیغات یا ردیابی اضافی پیش از فعال‌سازی به اطلاع‌رسانی جداگانه و رضایت لازم نیاز دارد."
         ]
       },
       "contact": {
         "title": "تماس و پشتیبانی",
         "paragraphs": [
           "برای حساب، پرمیوم، خرید، بازپرداخت یا حریم خصوصی، پشتیبانی را از صفحه اصلی باز کنید. اگر وارد نشده‌اید، برای شناسایی درخواست نام و ایمیل لازم است. در صورت ارتباط، مرجع سفارش یا فاکتور را بنویسید.",
-          "رمز عبور، عبارت بازیابی کیف پول یا کلید خصوصی ارسال نکنید. از همان گفت‌وگو پیگیری کنید."
+          "رمز عبور، عبارت بازیابی کیف پول یا کلید خصوصی ارسال نکنید. از همان گفت‌وگو پیگیری کنید.",
+          "برای حساب، حریم خصوصی، اختلافات پیش‌بینی، اعتراض به نظارت یا خرید با پشتیبانی تماس بگیرید. هرگز گذرواژه، کلید خصوصی یا عبارت بازیابی را افشا نکنید."
         ]
       }
     },
@@ -615,7 +663,8 @@
         "title": "Syarat dan Ketentuan",
         "paragraphs": [
           "YALLA90 menyediakan prediksi sepak bola, statistik, dan informasi pertandingan. Sebagian konten gratis. Premium membuka akses prediksi anggota selama periode dan dengan harga yang ditampilkan sebelum pembelian. Akses dimulai setelah pembayaran dikonfirmasi dan dicatat. Pembayaran menggunakan USDT melalui NOWPayments pada jaringan yang ditampilkan. Pembelian berlaku untuk periode pilihan dan tidak diperpanjang otomatis.",
-          "Berikan data akun yang akurat, jaga informasi masuk, dan jangan berbagi akses atau menyalahgunakan situs. Prediksi, cakupan, jadwal, dan ketersediaan dapat berubah. Baca kebijakan pengembalian sebelum membayar dan gunakan dukungan jika ada masalah. Hak konsumen yang wajib tetap berlaku."
+          "Berikan data akun yang akurat, jaga informasi masuk, dan jangan berbagi akses atau menyalahgunakan situs. Prediksi, cakupan, jadwal, dan ketersediaan dapat berubah. Baca kebijakan pengembalian sebelum membayar dan gunakan dukungan jika ada masalah. Hak konsumen yang wajib tetap berlaku.",
+          "Partisipasi dalam prediksi komunitas gratis, tanpa taruhan, setoran, atau langganan Premium. Prediksi yang dikirim tidak dapat diubah; koreksi hasil resmi yang terverifikasi atau pelanggaran yang telah ditinjau dapat mengubah peringkat. Usia kompetisi yang diusulkan adalah 18 tahun ke atas, sesuai yurisdiksi. Hadiah mingguan dan bulanan yang diusulkan adalah akses Premium selama 7 dan 30 hari, tanpa nilai tunai; pemberiannya dinonaktifkan. Pelecehan, penyamaran identitas, spam, diskriminasi, dan kecurangan dilarang; keputusan dapat ditinjau dan diajukan banding."
         ]
       },
       "privacy": {
@@ -623,35 +672,40 @@
         "paragraphs": [
           "Kami memproses alamat email, hash kata sandi, status keanggotaan, catatan akun dan penerimaan kebijakan, serta informasi masuk untuk mengoperasikan dan melindungi akun. Referensi pesanan, faktur dan pembayaran, jumlah, status, serta aktivasi disimpan untuk layanan, dukungan dan sengketa. NOWPayments memproses transaksi menurut praktik privasinya sendiri.",
           "Kami memproses nama, email, pesan dan pengenal percakapan dukungan. Jika diaktifkan, notifikasi dapat mengirim detail pesan ke Telegram. IP dan informasi peramban dipakai untuk pengoperasian, keamanan, perkiraan negara dan penghitungan kunjungan dengan pengenal hash harian. Railway menyediakan hosting. Google Fonts dan penyedia gambar olahraga menerima informasi koneksi ketika peramban memuat aset.",
-          "Catatan disimpan sejauh diperlukan untuk layanan, sengketa dan kewajiban hukum. Salinan dapat tetap berada dalam cadangan. Gunakan obrolan dukungan untuk meminta akses, koreksi, penghapusan atau membahas privasi. Hak dan kewajiban retensi yang berlaku dapat membatasi penghapusan."
+          "Catatan disimpan sejauh diperlukan untuk layanan, sengketa dan kewajiban hukum. Salinan dapat tetap berada dalam cadangan. Gunakan obrolan dukungan untuk meminta akses, koreksi, penghapusan atau membahas privasi. Hak dan kewajiban retensi yang berlaku dapat membatasi penghapusan.",
+          "Data komunitas mencakup nama samaran, preferensi, negara yang dinyatakan sendiri, prediksi, poin, level, lencana, peringkat, favorit, notifikasi, pesan, laporan, dan catatan moderasi. Negara tidak membuktikan kewarganegaraan, lokasi, atau kelayakan. Profil publik dan tampilan negara secara publik memerlukan persetujuan terpisah yang dapat ditarik. Catatan dapat disimpan untuk integritas, sengketa, keamanan, dan kewajiban hukum. Target penyimpanan bukti moderasi yang diusulkan adalah 30 hari, dengan pengecualian untuk banding, kewajiban preservasi bukti, dan kewajiban hukum. Hubungi Dukungan untuk akses, koreksi, atau penghapusan sesuai hak yang berlaku dan retensi yang dapat dibenarkan."
         ]
       },
       "refunds": {
         "title": "Kebijakan Pengembalian Dana",
         "paragraphs": [
           "Pembelian Premium umumnya final dan tidak dapat dikembalikan setelah pembayaran dan aktivasi, kecuali hukum mewajibkan pengembalian atau penyelesaian lain. Prediksi yang meleset atau perubahan pikiran biasanya bukan alasan pengembalian. Hak konsumen yang wajib tetap berlaku.",
-          "Transfer kripto umumnya tidak bisa dibatalkan. Periksa jaringan USDT dan jumlah pada faktur sebelum mengirim. Untuk pembayaran ganda, gagal aktivasi atau pengembalian wajib, hubungi dukungan dengan referensi pesanan atau faktur dan penjelasan singkat. Transfer yang tak bisa dibatalkan tidak menghapus hak pengembalian berdasarkan hukum."
+          "Transfer kripto umumnya tidak bisa dibatalkan. Periksa jaringan USDT dan jumlah pada faktur sebelum mengirim. Untuk pembayaran ganda, gagal aktivasi atau pengembalian wajib, hubungi dukungan dengan referensi pesanan atau faktur dan penjelasan singkat. Transfer yang tak bisa dibatalkan tidak menghapus hak pengembalian berdasarkan hukum.",
+          "Partisipasi gratis tidak menimbulkan kewajiban pembayaran atau pengembalian dana. Hadiah gratis tidak memiliki nilai tunai. Ketentuan Premium berbayar dan hak konsumen yang wajib tetap berlaku tanpa perubahan."
         ]
       },
       "disclaimer": {
         "title": "Penafian",
         "paragraphs": [
           "Prediksi sepak bola bersifat informatif dan probabilistik. Prediksi, statistik dan hasil sebelumnya tidak menjamin hasil, kemenangan, laba atau imbal hasil. YALLA90 menjual akses prediksi. YALLA90 bukan operator taruhan dan tidak menerima atau memasang taruhan.",
-          "Anda bertanggung jawab atas keputusan dan kepatuhan terhadap aturan yang berlaku. Jangan gunakan prediksi sebagai nasihat keuangan atau mempertaruhkan uang yang tidak sanggup Anda relakan. Hak konsumen yang wajib tetap berlaku."
+          "Anda bertanggung jawab atas keputusan dan kepatuhan terhadap aturan yang berlaku. Jangan gunakan prediksi sebagai nasihat keuangan atau mempertaruhkan uang yang tidak sanggup Anda relakan. Hak konsumen yang wajib tetap berlaku.",
+          "Prediksi, analisis, dan peringkat tidak menjamin hasil atau keuntungan. YALLA90 tidak menerima atau memasang taruhan."
         ]
       },
       "cookies": {
         "title": "Kebijakan Cookie",
         "paragraphs": [
           "YALLA90 memakai penyimpanan lokal peramban untuk mengingat bahasa, mempertahankan sesi dan melanjutkan percakapan, termasuk pesan terakhir yang dilihat. Akses staf juga memakai penyimpanan lokal. Penghitung kunjungan tidak memakai cookie. Peramban memuat font dan gambar eksternal. NOWPayments dapat memakai cookie atau penyimpanan sendiri pada halaman pembayaran.",
-          "Data situs dapat dikelola atau dihapus melalui peramban. Ini bisa mengakhiri sesi, mereset bahasa atau mencegah percakapan dilanjutkan pada perangkat tersebut."
+          "Data situs dapat dikelola atau dihapus melalui peramban. Ini bisa mengakhiri sesi, mereset bahasa atau mencegah percakapan dilanjutkan pada perangkat tersebut.",
+          "Penyimpanan peramban dapat mempertahankan sesi dan preferensi. Iklan atau pelacakan tambahan memerlukan pemberitahuan terpisah dan persetujuan yang berlaku sebelum aktivasi."
         ]
       },
       "contact": {
         "title": "Kontak dan Dukungan",
         "paragraphs": [
           "Buka Dukungan pada beranda untuk akun, Premium, pembelian, pengembalian dana atau privasi. Jika belum masuk, obrolan meminta nama dan email untuk mengenali permintaan Anda. Sertakan referensi pesanan atau faktur jika relevan.",
-          "Jangan kirim kata sandi, frasa pemulihan dompet, atau kunci pribadi. Gunakan percakapan yang sama untuk tindak lanjut."
+          "Jangan kirim kata sandi, frasa pemulihan dompet, atau kunci pribadi. Gunakan percakapan yang sama untuk tindak lanjut.",
+          "Hubungi Dukungan untuk akun, privasi, sengketa prediksi, banding moderasi, atau pembelian. Jangan pernah mengungkapkan kata sandi, kunci privat, atau frasa pemulihan."
         ]
       }
     },
@@ -690,7 +744,8 @@
         "title": "नियम और शर्तें",
         "paragraphs": [
           "YALLA90 फ़ुटबॉल पूर्वानुमान, आँकड़े और मैच की जानकारी देता है। कुछ सामग्री मुफ़्त है। प्रीमियम खरीद से पहले दिखाए गए मूल्य और तय अवधि के लिए सदस्य पूर्वानुमानों तक पहुँच देता है। भुगतान की पुष्टि और दर्ज होने पर पहुँच शुरू होती है। भुगतान दिखाए गए नेटवर्क पर NOWPayments के माध्यम से USDT में होता है। खरीद चुनी हुई अवधि के लिए है और अपने आप नवीनीकृत नहीं होती।",
-          "सही जानकारी दें, लॉगिन विवरण सुरक्षित रखें और पहुँच साझा या साइट का दुरुपयोग न करें। पूर्वानुमान, कवरेज, समय और उपलब्धता बदल सकते हैं। भुगतान से पहले धनवापसी नीति पढ़ें और समस्या के लिए सहायता लें। उपभोक्ता के अनिवार्य अधिकार लागू रहते हैं।"
+          "सही जानकारी दें, लॉगिन विवरण सुरक्षित रखें और पहुँच साझा या साइट का दुरुपयोग न करें। पूर्वानुमान, कवरेज, समय और उपलब्धता बदल सकते हैं। भुगतान से पहले धनवापसी नीति पढ़ें और समस्या के लिए सहायता लें। उपभोक्ता के अनिवार्य अधिकार लागू रहते हैं।",
+          "सामुदायिक पूर्वानुमानों में भाग लेना निःशुल्क है; इसके लिए दांव, जमा राशि या Premium सदस्यता आवश्यक नहीं है। जमा किए गए पूर्वानुमान बदले नहीं जा सकते; सत्यापित आधिकारिक परिणाम-सुधार या समीक्षा किए गए उल्लंघन रैंकिंग बदल सकते हैं। प्रतियोगिता के लिए प्रस्तावित आयु 18 वर्ष या अधिक है, जो संबंधित क्षेत्राधिकार पर निर्भर है। प्रस्तावित साप्ताहिक और मासिक पुरस्कार क्रमशः 7 और 30 दिनों की Premium पहुंच हैं, जिनका कोई नकद मूल्य नहीं है; पुरस्कार देना निष्क्रिय है। उत्पीड़न, प्रतिरूपण, स्पैम, भेदभाव और धोखाधड़ी निषिद्ध हैं; निर्णयों की समीक्षा और उनके विरुद्ध अपील की जा सकती है।"
         ]
       },
       "privacy": {
@@ -698,35 +753,40 @@
         "paragraphs": [
           "खाते चलाने और सुरक्षित रखने के लिए हम ईमेल, पासवर्ड हैश, सदस्यता स्थिति, खाते और नीति स्वीकृति के रिकॉर्ड और लॉगिन जानकारी संसाधित करते हैं। सेवा, सहायता और विवाद निपटाने के लिए ऑर्डर, चालान और भुगतान संदर्भ, राशि, स्थिति और सक्रियण रिकॉर्ड रखते हैं। NOWPayments अपने गोपनीयता तरीकों के अनुसार लेनदेन संसाधित करता है।",
           "सहायता के लिए नाम, ईमेल, संदेश और बातचीत पहचानकर्ता संसाधित होते हैं। सूचनाएँ सक्षम होने पर संदेश विवरण Telegram को भेजे जा सकते हैं। IP और ब्राउज़र जानकारी का उपयोग संचालन, सुरक्षा, देश का अनुमान और दैनिक हैश पहचानकर्ता से विज़िट गिनने में होता है। Railway सेवा होस्ट करता है। Google Fonts और खेल छवि होस्टों को ब्राउज़र से संसाधन लोड होने पर कनेक्शन जानकारी मिलती है।",
-          "सेवा, विवाद और कानूनी दायित्व के लिए आवश्यक रिकॉर्ड रखते हैं, जिनकी प्रतियाँ बैकअप में रह सकती हैं। पहुँच, सुधार, हटाने या गोपनीयता प्रश्न के लिए सहायता चैट का उपयोग करें। लागू अधिकार और कानूनी प्रतिधारण दायित्व हटाने को सीमित कर सकते हैं।"
+          "सेवा, विवाद और कानूनी दायित्व के लिए आवश्यक रिकॉर्ड रखते हैं, जिनकी प्रतियाँ बैकअप में रह सकती हैं। पहुँच, सुधार, हटाने या गोपनीयता प्रश्न के लिए सहायता चैट का उपयोग करें। लागू अधिकार और कानूनी प्रतिधारण दायित्व हटाने को सीमित कर सकते हैं।",
+          "सामुदायिक डेटा में उपनाम, प्राथमिकताएं, स्वयं घोषित देश, पूर्वानुमान, अंक, स्तर, बैज, रैंकिंग, पसंदीदा, सूचनाएं, संदेश, शिकायतें और मॉडरेशन रिकॉर्ड शामिल हैं। देश की जानकारी राष्ट्रीयता, स्थान या पात्रता प्रमाणित नहीं करती। सार्वजनिक प्रोफ़ाइल और देश को सार्वजनिक रूप से दिखाने के लिए अलग-अलग सहमतियां आवश्यक हैं, जिन्हें वापस लिया जा सकता है। निष्पक्षता, विवादों, सुरक्षा और कानूनी दायित्वों के लिए रिकॉर्ड रखे जा सकते हैं। मॉडरेशन साक्ष्य रखने की प्रस्तावित लक्ष्य अवधि 30 दिन है, जो अपील, साक्ष्य संरक्षण और कानूनी दायित्वों के अधीन है। लागू अधिकारों और उचित प्रतिधारण आवश्यकताओं के अनुसार डेटा तक पहुंच, सुधार या हटाने के लिए सहायता से संपर्क करें।"
         ]
       },
       "refunds": {
         "title": "धनवापसी नीति",
         "paragraphs": [
           "भुगतान और सक्रियण के बाद प्रीमियम खरीद सामान्यतः अंतिम है और धनवापसी नहीं होती, सिवाय जहाँ कानून धनवापसी या दूसरा उपाय अनिवार्य करता है। गलत पूर्वानुमान या मन बदलने पर सामान्यतः धनवापसी नहीं मिलती। अनिवार्य उपभोक्ता अधिकार बने रहते हैं।",
-          "क्रिप्टोकरेंसी हस्तांतरण सामान्यतः पलटे नहीं जा सकते। भेजने से पहले चालान की राशि और USDT नेटवर्क जाँचें। दोहरे भुगतान, सक्रियण विफलता या कानूनी धनवापसी के लिए ऑर्डर या चालान संदर्भ और संक्षिप्त विवरण के साथ सहायता लें। हस्तांतरण की अपरिवर्तनीयता कानूनी धनवापसी अधिकार समाप्त नहीं करती।"
+          "क्रिप्टोकरेंसी हस्तांतरण सामान्यतः पलटे नहीं जा सकते। भेजने से पहले चालान की राशि और USDT नेटवर्क जाँचें। दोहरे भुगतान, सक्रियण विफलता या कानूनी धनवापसी के लिए ऑर्डर या चालान संदर्भ और संक्षिप्त विवरण के साथ सहायता लें। हस्तांतरण की अपरिवर्तनीयता कानूनी धनवापसी अधिकार समाप्त नहीं करती।",
+          "निःशुल्क भागीदारी से भुगतान या धनवापसी का दायित्व उत्पन्न नहीं होता। निःशुल्क पुरस्कारों का कोई नकद मूल्य नहीं है। सशुल्क Premium की शर्तें और अनिवार्य उपभोक्ता अधिकार अपरिवर्तित रहते हैं।"
         ]
       },
       "disclaimer": {
         "title": "अस्वीकरण",
         "paragraphs": [
           "फ़ुटबॉल पूर्वानुमान जानकारी के लिए हैं और संभावनाओं पर आधारित हैं। पूर्वानुमान, आँकड़े और पिछले परिणाम किसी नतीजे, जीत, लाभ या वित्तीय प्रतिफल की गारंटी नहीं देते। YALLA90 पूर्वानुमान की पहुँच बेचता है। यह सट्टेबाज़ी संचालक नहीं है और दाँव स्वीकार या लगाता नहीं है।",
-          "आप अपने निर्णय और लागू नियमों के पालन के लिए जिम्मेदार हैं। पूर्वानुमानों को वित्तीय सलाह न मानें और ऐसी राशि जोखिम में न डालें जिसकी हानि आप वहन नहीं कर सकते। अनिवार्य उपभोक्ता अधिकार बने रहते हैं।"
+          "आप अपने निर्णय और लागू नियमों के पालन के लिए जिम्मेदार हैं। पूर्वानुमानों को वित्तीय सलाह न मानें और ऐसी राशि जोखिम में न डालें जिसकी हानि आप वहन नहीं कर सकते। अनिवार्य उपभोक्ता अधिकार बने रहते हैं।",
+          "पूर्वानुमान, विश्लेषण और रैंकिंग परिणामों या लाभ की गारंटी नहीं देते। YALLA90 दांव स्वीकार नहीं करता और न ही लगाता है।"
         ]
       },
       "cookies": {
         "title": "कुकी नीति",
         "paragraphs": [
           "YALLA90 भाषा याद रखने, सत्र बनाए रखने और चैट व अंतिम देखे संदेश को बहाल करने के लिए ब्राउज़र के स्थानीय संग्रहण का उपयोग करता है। कर्मचारियों के लॉगिन में भी इसका उपयोग होता है। विज़िट काउंटर कुकी का उपयोग नहीं करता। ब्राउज़र बाहरी फ़ॉन्ट और चित्र लोड करता है और NOWPayments भुगतान पन्नों पर स्वयं की कुकी या संग्रहण उपयोग कर सकता है।",
-          "आप ब्राउज़र में साइट डेटा प्रबंधित या साफ़ कर सकते हैं। इससे लॉग आउट हो सकता है, भाषा रीसेट हो सकती है या उस उपकरण पर चैट जारी नहीं रह सकती।"
+          "आप ब्राउज़र में साइट डेटा प्रबंधित या साफ़ कर सकते हैं। इससे लॉग आउट हो सकता है, भाषा रीसेट हो सकती है या उस उपकरण पर चैट जारी नहीं रह सकती।",
+          "ब्राउज़र स्टोरेज सत्र और प्राथमिकताएं बनाए रख सकता है। अतिरिक्त विज्ञापन या ट्रैकिंग को सक्रिय करने से पहले अलग सूचना और लागू सहमति आवश्यक है।"
         ]
       },
       "contact": {
         "title": "संपर्क और सहायता",
         "paragraphs": [
           "खाते, प्रीमियम, खरीद, धनवापसी या गोपनीयता के लिए मुखपृष्ठ पर सहायता खोलें। लॉगिन न होने पर अनुरोध पहचानने के लिए चैट नाम और ईमेल पूछती है। प्रासंगिक होने पर ऑर्डर या चालान संदर्भ दें।",
-          "पासवर्ड, वॉलेट का पुनर्प्राप्ति वाक्यांश या निजी कुंजी कभी न भेजें। आगे की बातचीत उसी चैट में करें।"
+          "पासवर्ड, वॉलेट का पुनर्प्राप्ति वाक्यांश या निजी कुंजी कभी न भेजें। आगे की बातचीत उसी चैट में करें।",
+          "खाते, गोपनीयता, पूर्वानुमान विवाद, मॉडरेशन अपील या खरीद के लिए सहायता से संपर्क करें। पासवर्ड, निजी कुंजियां या रिकवरी वाक्यांश कभी साझा न करें।"
         ]
       }
     },
