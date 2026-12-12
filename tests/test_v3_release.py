@@ -86,7 +86,7 @@ class V3ReleaseTests(TestCase):
         start=self.now-timedelta(days=7)
         kick=self.now-timedelta(days=2)
         with closing(self.db()) as c,c:
-            c.execute("INSERT INTO fan_picks VALUES('123',1,'2025-01-01',2,1,?)",(start.isoformat(),))
+            c.execute("INSERT INTO fan_picks(fixture,user_id,account_created,home,away,submitted) VALUES('123',1,'2025-01-01',2,1,?)",(start.isoformat(),))
             c.execute("INSERT INTO fan_results VALUES('123',1,?,?,2,1,0,'regulation-v1')",
                       (kick.isoformat(),kick.isoformat()))
             c.execute("INSERT INTO fan_points VALUES('123',1,1,'2025-01-01',5,5)")

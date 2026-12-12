@@ -228,6 +228,10 @@ a.mr{color:inherit;text-decoration:none}
 .sum h3{margin:0 0 4px;font-size:16px}
 .sum p{margin:0;font-size:14px}
 .sum small{display:block;margin-top:6px;color:var(--mute);font-size:12px}
+.tps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fanl{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--ink);background:var(--sf2);border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;white-space:nowrap}
+.fanl:hover,.fanl:focus-visible{border-color:var(--acc);color:var(--acc);outline:none}
+.fanl svg{width:14px;height:14px;color:var(--acc)}
 .tp{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--acc);background:var(--accbg);border-radius:8px;padding:2px 8px;width:max-content;max-width:100%}
 .tp svg{width:11px;height:11px;flex:none}
 .tp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -599,6 +603,14 @@ function summary(Ls){
   const c=d.filter(m=>tipHit(tipOf(m).k,m.hg,m.ag)).length,w=d.filter(m=>fav(m)===res(m)).length,p=c/d.length;
   return `<section class="sum"><div class="pc" style="--p:${Math.round(p*100)}"><b class="n">${pct(p)}</b></div><div><h3>${esc(L.resH)}</h3><p><b>${esc(L.tipSum(nu(c),nu(d.length),pct(p)))}</b></p><p>${esc(L.winSum(nu(w),nu(d.length)))}</p><small>${esc(d.some(m=>m.bf)?(L.bfNote||L.pastNote):L.pastNote)}</small></div></section>`;
 }
+const fanOn=()=>document.body.dataset.fanEnabled==='1';
+function fanLink(m){
+  if(!fanOn()||!/^\d+$/.test(String(m.id))||Date.parse(m.kickoff)<=Date.now()+5*60000)return '';
+  const href=matchLink(m)+'#fan-matches-picks';
+  return `<span class="fanl" role="link" tabindex="0" data-fan="${esc(href)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14.5 14.5c3 0 6.5 1.5 6.5 5.5"/></svg>${esc(L.fanLink||'Fan prediction')}</span>`;
+}
+document.addEventListener('click',e=>{const f=e.target.closest&&e.target.closest('[data-fan]');if(!f)return;e.preventDefault();e.stopPropagation();location.href=f.dataset.fan},true);
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const f=e.target.closest&&e.target.closest('[data-fan]');if(f){e.preventDefault();e.stopPropagation();location.href=f.dataset.fan}},true);
 function row(m){
   if(m.done)return doneRow(m);
   const ok=has(m),f=ok?fav(m):'',o=ok&&open===m.id;
@@ -609,7 +621,7 @@ function row(m){
     const tmc=on?`<span class="badge lv">${esc(L.liveL)}</span><span class="lvm n">${lv.st==='HT'?esc(L.htL):lv.el!=null?nu(lv.el)+"'":''}</span>`:fin?`<span class="badge ft">${esc(L.ft)}</span>`:(m.free?`<span class="badge">${esc(L.free)}</span>`:'');
     const g=x=>(on||fin)&&x!=null?`<b class="gs n${on?' lv':''}">${nu(x)}</b>`:'';
     return `<span class="tm n">${hm(m.kickoff)}${tmc}</span>
-  <span class="tt"><span class="tn ${f==='H'?'fav':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi>${g(lv&&lv.hg)}</span><span class="tn ${f==='A'?'fav':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi>${g(lv&&lv.ag)}</span>`})()}${ok?`<span class="tp" title="${esc(L.prim)}">${star}<span>${esc(tipLabel(m))} · ${pct(tipOf(m).p)}</span></span>`:''}</span>
+  <span class="tt"><span class="tn ${f==='H'?'fav':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi>${g(lv&&lv.hg)}</span><span class="tn ${f==='A'?'fav':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi>${g(lv&&lv.ag)}</span>`})()}<span class="tps">${ok?`<span class="tp" title="${esc(L.prim)}">${star}<span>${esc(tipLabel(m))} · ${pct(tipOf(m).p)}</span></span>`:''}${fanLink(m)}</span></span>
   ${odds}${chev}</a>${o?det(m):''}</div>`;
 }
 function renderList(){

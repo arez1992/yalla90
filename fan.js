@@ -13,6 +13,19 @@ id:["Prediksimu","Prediksi tersimpan. Tidak dapat diubah.","Prediksi untuk perta
 hi:["आपका पूर्वानुमान","पूर्वानुमान सहेजा गया। इसे बदला नहीं जा सकता।","इस मैच के पूर्वानुमान बंद हैं।","आधिकारिक मैच समय की पुष्टि होने पर पूर्वानुमान खुलेंगे।","{n} पूर्वानुमान","चर्चा किक-ऑफ़ से 1 घंटा पहले खुलती है।","इस मैच की चर्चा बंद है।","आधिकारिक मैच समय की पुष्टि तक चर्चा उपलब्ध नहीं है।","भेजा गया। समीक्षा के बाद आपका संदेश दिखेगा।","अभी कोई संदेश नहीं।","रैंक","अंक","आप","अभी कोई रैंकिंग नहीं। मैच खत्म होने के बाद अंक जुड़ते हैं।","प्रोफ़ाइल","पसंदीदा","इतिहास","सूचनाएँ","क्लब","प्रतियोगिताएँ","खोजें","अभी कोई पूर्वानुमान नहीं।","अभी कोई सूचना नहीं।","अभी कोई चैंपियनशिप नहीं।","चैंपियनशिप निर्णय पर अपील करें","निर्णय","कारण","अपील के लिए कोई चैंपियनशिप निर्णय नहीं है।","अपील स्वतंत्र समीक्षा के लिए भेजी गई।","अपील की समीक्षा जारी है","सटीकता","देश","बैज","लोड हो रहा है…","कुछ गलत हुआ। फिर से कोशिश करें।","सार्वजनिक प्रोफ़ाइल","प्रशंसक","{n} चुने गए","3–24 अक्षर: a–z, 0–9 और _","साइट की शर्तें प्रकाशित होने पर भागीदारी खुलेगी।","आप इस मैच के लिए पहले ही पूर्वानुमान कर चुके हैं।"]
 };
 
+const fanPickCopy={
+en:["Result (1 · X · 2)","Exact score","{t} to win","Draw","Choose one: the match result or an exact score. One prediction per match.","Right result: 2 pts · Exact score: 5 pts · Right goal difference: 3 pts · Right winner only: 1 pt"],
+ar:["النتيجة (1 · X · 2)","النتيجة الدقيقة","فوز {t}","تعادل","اختر واحدًا: نتيجة المباراة أو النتيجة الدقيقة. توقع واحد لكل مباراة.","نتيجة صحيحة: 2 نقطة · نتيجة دقيقة: 5 نقاط · فارق أهداف صحيح: 3 نقاط · الفائز فقط: 1 نقطة"],
+ku:["ئەنجام (1 · X · 2)","ئەنجامی ورد (گۆڵ)","بردنەوەی {t}","یەکسان","یەکێک هەڵبژێرە: ئەنجامی یاری یان ئەنجامی وردی گۆڵەکان. بۆ هەر یارییەک تەنها یەک پێشبینی.","ئەنجامی ڕاست: ٢ خاڵ · ئەنجامی ورد: ٥ خاڵ · جیاوازیی گۆڵی ڕاست: ٣ خاڵ · تەنها براوەی ڕاست: ١ خاڵ"],
+es:["Resultado (1 · X · 2)","Marcador exacto","Gana {t}","Empate","Elige uno: el resultado o un marcador exacto. Un pronóstico por partido.","Resultado acertado: 2 pts · Marcador exacto: 5 pts · Diferencia de goles: 3 pts · Solo ganador: 1 pt"],
+pt:["Resultado (1 · X · 2)","Placar exato","Vitória do {t}","Empate","Escolha um: o resultado ou um placar exato. Um palpite por partida.","Resultado certo: 2 pts · Placar exato: 5 pts · Saldo de gols certo: 3 pts · Só o vencedor: 1 pt"],
+fr:["Résultat (1 · X · 2)","Score exact","Victoire de {t}","Match nul","Choisissez une option : le résultat ou un score exact. Un pronostic par match.","Bon résultat : 2 pts · Score exact : 5 pts · Bon écart de buts : 3 pts · Seul le vainqueur : 1 pt"],
+tr:["Sonuç (1 · X · 2)","Tam skor","{t} kazanır","Beraberlik","Birini seç: maç sonucu ya da tam skor. Her maç için tek tahmin.","Doğru sonuç: 2 puan · Tam skor: 5 puan · Doğru gol farkı: 3 puan · Sadece kazanan: 1 puan"],
+fa:["نتیجه (1 · X · 2)","نتیجه دقیق","برد {t}","مساوی","یکی را انتخاب کنید: نتیجه مسابقه یا نتیجه دقیق. برای هر مسابقه یک پیش‌بینی.","نتیجه درست: ۲ امتیاز · نتیجه دقیق: ۵ امتیاز · اختلاف گل درست: ۳ امتیاز · فقط برنده: ۱ امتیاز"],
+id:["Hasil (1 · X · 2)","Skor tepat","{t} menang","Seri","Pilih satu: hasil pertandingan atau skor tepat. Satu prediksi per pertandingan.","Hasil benar: 2 poin · Skor tepat: 5 poin · Selisih gol benar: 3 poin · Hanya pemenang: 1 poin"],
+hi:["परिणाम (1 · X · 2)","सटीक स्कोर","{t} की जीत","ड्रॉ","एक चुनें: मैच का परिणाम या सटीक स्कोर। हर मैच के लिए एक पूर्वानुमान।","सही परिणाम: 2 अंक · सटीक स्कोर: 5 अंक · सही गोल अंतर: 3 अंक · केवल विजेता: 1 अंक"]
+};
+
 (() => {
   const publicProfile=document.querySelector('#fan-public');
   if (!document.body.dataset.fanEnabled && !publicProfile) return;
@@ -33,6 +46,7 @@ hi:["आपका पूर्वानुमान","पूर्वानु�
   };
   const m = matchLabels[lang] || matchLabels.en;
   const x = fanExtra[lang] || fanExtra.en;
+  const pk = fanPickCopy[lang] || fanPickCopy.en;
   const appealWord={en:'Appeal',ar:'استئناف',ku:'سکاڵا',es:'Apelación',pt:'Recurso',fr:'Recours',tr:'İtiraz',fa:'اعتراض',id:'Banding',hi:'अपील'}[lang]||'Appeal';
   const num = n => { try { return new Intl.NumberFormat(lang==='ku'?'ckb':lang).format(n); } catch(e) { return String(n); } };
   const token = () => { try { return localStorage.getItem('kp_tok'); } catch(e) { return null; } };
@@ -78,6 +92,12 @@ hi:["आपका पूर्वानुमान","पूर्वानु�
 .fan-step input::-webkit-outer-spin-button,.fan-step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .fan-check{display:flex;align-items:flex-start;gap:10px;margin:12px 0;font-size:14px;line-height:1.4;cursor:pointer}
 .fan-check input{width:20px;height:20px;flex:none;accent-color:var(--acc);margin:0}
+.fan-seg.two{grid-template-columns:1fr 1fr}
+.fan-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:4px}
+.fan-opt{display:grid;gap:4px;justify-items:center;align-content:center;min-height:72px;padding:8px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--sf2);color:var(--ink);font:inherit;font-weight:800;font-size:13px;line-height:1.25;cursor:pointer;text-align:center;overflow-wrap:anywhere}
+.fan-opt small{font-size:12px;color:var(--mute)}
+.fan-opt[aria-pressed="true"]{border-color:var(--acc);background:var(--accbg);color:var(--acc)}
+.fan-rules{margin:8px 0;font-size:12px;color:var(--mute);line-height:1.5}
 .fan-mine{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:12px;background:var(--accbg);color:var(--acc);font-weight:700}
 .fan-mine strong{font-size:22px;font-variant-numeric:tabular-nums}
 .fan-split{margin-top:14px}
@@ -241,6 +261,7 @@ hi:["आपका पूर्वानुमान","पूर्वानु�
     const split=h('div',{class:'fan-split'});
     pickCard.append(h('h2',{},m[0]),pickBody,pickNote,split);
     match.append(pickCard);
+    if(location.hash==='#fan-matches-picks') setTimeout(()=>pickCard.scrollIntoView({block:'start'}),300);
     const stepper=(label)=>{
       const input=h('input',{type:'number',inputmode:'numeric',min:'0',max:'30',step:'1',value:'0','aria-label':label});
       const clamp=v=>Math.max(0,Math.min(30,Number.isFinite(v)?v:0));
@@ -264,7 +285,10 @@ hi:["आपका पूर्वानुमान","पूर्वानु�
       catch(e){ pickBody.replaceChildren(); say(pickNote,e.message,'bad'); return; }
       renderSplit(result);
       if(result.mine){
-        pickBody.replaceChildren(h('div',{class:'fan-mine'},h('span',{},x[0]),h('strong',{dir:'ltr',text:`${result.mine.home} – ${result.mine.away}`})));
+        const mm=result.mine;
+        const label=mm.kind==='outcome'?(mm.home>mm.away?pk[2].replace('{t}',home):mm.home<mm.away?pk[2].replace('{t}',away):pk[3]):`${mm.home} – ${mm.away}`;
+        pickBody.replaceChildren(h('div',{class:'fan-mine'},h('span',{},x[0]),h('strong',{dir:mm.kind==='outcome'?'auto':'ltr',text:label})),
+          h('p',{class:'fan-rules',text:pk[5]}));
         say(pickNote,x[1]); return;
       }
       if(result.window!=='open'){
@@ -273,20 +297,32 @@ hi:["आपका पूर्वानुमान","पूर्वानु�
       if(!token()){
         pickBody.replaceChildren(h('button',{class:'fan-btn',type:'button',onclick:login},m[8])); say(pickNote,''); return;
       }
+      let mode='outcome', choice=null;
       const a=stepper(m[3]+' · '+home), b=stepper(m[4]+' · '+away);
       const confirm=h('input',{type:'checkbox'});
       const submit=h('button',{class:'fan-btn',type:'button',disabled:true},m[6]);
-      confirm.addEventListener('change',()=>{submit.disabled=!confirm.checked;});
+      const ready=()=>{submit.disabled=!confirm.checked||(mode==='outcome'&&!choice);};
+      confirm.addEventListener('change',ready);
+      const options=[['1',pk[2].replace('{t}',home)],['X',pk[3]],['2',pk[2].replace('{t}',away)]].map(([key,label])=>
+        h('button',{type:'button',class:'fan-opt','aria-pressed':'false',onclick:e=>{choice=key;
+          options.forEach(o=>o.setAttribute('aria-pressed',o===e.currentTarget?'true':'false'));ready();}},
+          h('small',{text:key}),h('span',{text:label})));
+      const outcomePanel=h('div',{class:'fan-opts',role:'group','aria-label':pk[0]},options);
+      const scorePanel=h('div',{class:'fan-teams',hidden:true},h('div',{class:'fan-team'},h('b',{title:home,text:home}),a.el),h('div',{class:'fan-team'},h('b',{title:away,text:away}),b.el));
+      const tabs=[['outcome',pk[0]],['score',pk[1]]].map(([key,label])=>h('button',{type:'button','aria-pressed':key===mode?'true':'false',text:label,
+        onclick:()=>{mode=key;tabs.forEach((t2,i)=>t2.setAttribute('aria-pressed',['outcome','score'][i]===key?'true':'false'));
+          outcomePanel.hidden=key!=='outcome';scorePanel.hidden=key!=='score';ready();}}));
       submit.addEventListener('click',()=>busy(submit,async()=>{
         say(pickNote,'');
         try{
-          await api('/fan/'+id,'POST',{home:a.input.valueAsNumber||0,away:b.input.valueAsNumber||0,confirmed:confirm.checked});
+          const body=mode==='outcome'?{kind:'outcome',outcome:choice,confirmed:confirm.checked}
+            :{kind:'score',home:a.input.valueAsNumber||0,away:b.input.valueAsNumber||0,confirmed:confirm.checked};
+          await api('/fan/'+id,'POST',body);
           await loadPick(); say(pickNote,x[1],'ok');
         }catch(e){ say(pickNote,e.message,'bad'); if(e.code==='An immutable prediction already exists') loadPick(); }
       }));
-      pickBody.replaceChildren(
-        h('div',{class:'fan-teams'},h('div',{class:'fan-team'},h('b',{title:home,text:home}),a.el),h('div',{class:'fan-team'},h('b',{title:away,text:away}),b.el)),
-        h('label',{class:'fan-check'},confirm,h('span',{},m[5])),submit);
+      pickBody.replaceChildren(h('p',{class:'fan-rules',text:pk[4]}),h('div',{class:'fan-seg two'},tabs),outcomePanel,scorePanel,
+        h('label',{class:'fan-check'},confirm,h('span',{},m[5])),submit,h('p',{class:'fan-rules',text:pk[5]}));
       say(pickNote,'');
     }
     loadPick();
@@ -459,7 +495,7 @@ hi:["आपका पूर्वानुमान","पूर्वानु�
       history(){
         const rows=history.history;
         return [h('section',{class:'fan-card'},h('h2',{text:t[8]}),rows.length?h('ul',{class:'fan-list'},rows.map(r=>h('li',{},
-          h('div',{style:'min-width:0'},h('a',{href:matchHref(r.fixture),text:fixtureLabel(r.fixture)}),h('small',{text:x[0]+': '+r.home+' – '+r.away+' · '+fmtDate(r.submitted)})),
+          h('div',{style:'min-width:0'},h('a',{href:matchHref(r.fixture),text:fixtureLabel(r.fixture)}),h('small',{text:x[0]+': '+(r.kind==='outcome'?(r.home>r.away?'1':r.home<r.away?'2':'X'):r.home+' – '+r.away)+' · '+fmtDate(r.submitted)})),
           h('span',{class:'pts',text:r.points===null||r.points===undefined?t[9]:'+'+num(r.points)})))):h('p',{class:'fan-empty',text:x[21]}))];
       },
       alerts(){

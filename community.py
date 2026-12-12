@@ -27,7 +27,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS fan_picks (
  fixture TEXT NOT NULL, user_id INTEGER NOT NULL, account_created TEXT NOT NULL,
  home INT NOT NULL CHECK(home BETWEEN 0 AND 30), away INT NOT NULL CHECK(away BETWEEN 0 AND 30),
- submitted TEXT NOT NULL, PRIMARY KEY(fixture,user_id,account_created)
+ submitted TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'score', PRIMARY KEY(fixture,user_id,account_created)
 );
 CREATE TRIGGER IF NOT EXISTS fan_picks_no_update BEFORE UPDATE ON fan_picks
 BEGIN SELECT RAISE(ABORT,'immutable fan prediction'); END;
@@ -99,9 +99,23 @@ MAX_OBSERVATION_AGE = timedelta(minutes=3)
 
 
 class Pick(BaseModel):
-    home: StrictInt = Field(ge=0,le=30)
-    away: StrictInt = Field(ge=0,le=30)
+    """One immutable pick per match: either the result (1 / X / 2) or an exact score."""
+    kind: str = Field(default="score",pattern=r"^(score|outcome)$")
+    outcome: str|None = Field(default=None,pattern=r"^(1|X|2)$")
+    home: StrictInt|None = Field(default=None,ge=0,le=30)
+    away: StrictInt|None = Field(default=None,ge=0,le=30)
     confirmed: StrictBool
+
+
+OUTCOME_SCORE = {"1":(1,0),"X":(0,0),"2":(0,1)}
+OUTCOME_POINTS = 2
+
+
+def migrate(c):
+    """Additive: older databases get the pick kind column (existing picks are exact scores)."""
+    columns={row[1] for row in c.execute("PRAGMA table_info(fan_picks)")}
+    if columns and "kind" not in columns:
+        c.execute("ALTER TABLE fan_picks ADD COLUMN kind TEXT NOT NULL DEFAULT 'score'")
 
 
 class Preferences(BaseModel):
@@ -171,13 +185,15 @@ class Analysis(BaseModel):
 
 
 def points(home, away, actual_home, actual_away):
+    """Exact-score pick: exact 5, right goal difference 3, right winner only 1, otherwise 0.
+    (A result pick, 1 / X / 2, earns OUTCOME_POINTS when right; see settle.)"""
     margin, actual = home-away, actual_home-actual_away
     if (home,away)==(actual_home,actual_away):
         return 5
     if margin==actual:
         return 3
     if (margin>0 and actual>0) or (margin<0 and actual<0):
-        return 2
+        return 1
     return 0
 
 
@@ -211,8 +227,17 @@ def submit(c, match, user, pick, clock, observe=observed):
     row, seen, kickoff = observe(match,now)
     if row["fixture"]["status"]["short"]!="NS" or clock()>=kickoff-timedelta(minutes=5):
         raise HTTPException(409,"Predictions are closed")
-    cursor=c.execute("INSERT OR IGNORE INTO fan_picks VALUES (?,?,?,?,?,?)",
-                     (str(match["id"]),user["id"],user["created"],pick.home,pick.away,now.isoformat()))
+    if pick.kind=="outcome":
+        if pick.outcome is None:
+            raise HTTPException(400,"Choose home win, draw or away win")
+        home,away=OUTCOME_SCORE[pick.outcome]
+    else:
+        if pick.home is None or pick.away is None:
+            raise HTTPException(400,"Enter both scores")
+        home,away=pick.home,pick.away
+    cursor=c.execute("INSERT OR IGNORE INTO fan_picks(fixture,user_id,account_created,home,away,submitted,kind) "
+                     "VALUES (?,?,?,?,?,?,?)",
+                     (str(match["id"]),user["id"],user["created"],home,away,now.isoformat(),pick.kind))
     if cursor.rowcount!=1:
         raise HTTPException(409,"An immutable prediction already exists")
 
@@ -242,12 +267,14 @@ def settle(c, match, actor, now, observe=observed):
     revision=last["revision"]+1 if last else 1
     c.execute("INSERT INTO fan_results VALUES (?,?,?,?,?,?,?,?)",
               (fixture,revision,seen.isoformat(),canonical_kickoff,home,away,actor,rule))
-    c.execute("""INSERT INTO fan_points
-          SELECT p.fixture,?,p.user_id,p.account_created,CASE WHEN ? THEN 0 ELSE fan_score(p.home,p.away,?,?) END,
-                 (CASE WHEN ? THEN 0 ELSE fan_score(p.home,p.away,?,?) END)-COALESCE(old.points,0)
+    sign=(home>away)-(home<away)
+    score=("CASE WHEN ? THEN 0 WHEN p.kind='outcome' THEN CASE WHEN ((p.home>p.away)-(p.home<p.away))=? "
+           f"THEN {OUTCOME_POINTS} ELSE 0 END ELSE fan_score(p.home,p.away,?,?) END")
+    c.execute(f"""INSERT INTO fan_points
+          SELECT p.fixture,?,p.user_id,p.account_created,{score},({score})-COALESCE(old.points,0)
           FROM fan_picks p LEFT JOIN fan_points old ON old.fixture=p.fixture AND old.revision=?
           AND old.user_id=p.user_id AND old.account_created=p.account_created WHERE p.fixture=?""",
-              (revision,is_void,home,away,is_void,home,away,revision-1,fixture))
+              (revision,is_void,sign,home,away,is_void,sign,home,away,revision-1,fixture))
     previous_kickoff=last["kickoff"] if last else canonical_kickoff
     for table in ("fan_reward_ledger","fan_championship_titles"):
         c.execute(f"""UPDATE {table} SET correction_pending=1
@@ -525,7 +552,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         if not 0<=offset<=10000:
             raise HTTPException(400,"History offset is out of range")
         with closing(db()) as c:
-            rows=c.execute("""SELECT p.fixture,p.home,p.away,p.submitted,r.rule,f.points
+            rows=c.execute("""SELECT p.fixture,p.home,p.away,p.submitted,p.kind,r.rule,f.points
                 FROM fan_picks p LEFT JOIN fan_results r ON r.fixture=p.fixture AND r.revision=(
                     SELECT MAX(current.revision) FROM fan_results current WHERE current.fixture=p.fixture)
                 LEFT JOIN fan_points f ON f.fixture=p.fixture AND f.revision=r.revision
@@ -606,7 +633,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         with closing(db()) as c:
             row=c.execute("""SELECT COUNT(*) total,SUM(home>away) home,SUM(home=away) draw,SUM(home<away) away
                              FROM fan_picks WHERE fixture=?""",(ident,)).fetchone()
-            mine=c.execute("SELECT home,away,submitted FROM fan_picks WHERE fixture=? AND user_id=? AND account_created=?",
+            mine=c.execute("SELECT home,away,submitted,kind FROM fan_picks WHERE fixture=? AND user_id=? AND account_created=?",
                            (ident,user["id"],user["created"])).fetchone() if user else None
         total=row["total"]
         return JSONResponse({"kind":"fan_predictions","total":total,"window":pick_window(match,clock()),

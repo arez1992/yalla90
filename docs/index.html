@@ -3,7 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Football Predictions</title>
+<!--SEO_HEAD_START-->
+<title>YALLA90 | Football Predictions &amp; Match Analysis</title>
+<meta name="description" content="Explore football match predictions, win, draw and loss probabilities, expected goals and previous match results on YALLA90. Available in multiple languages.">
+<link rel="canonical" href="https://yalla90.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="YALLA90">
+<meta property="og:title" content="YALLA90 | Football Predictions &amp; Match Analysis">
+<meta property="og:description" content="Explore football predictions, match probabilities and previous results.">
+<meta property="og:url" content="https://yalla90.app/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"YALLA90","url":"https://yalla90.app/"}</script>
+<!--SEO_HEAD_END-->
 <meta name="claude:search" content="A multilingual football prediction website (English, Arabic, Kurdish, Spanish, Portuguese, French, Turkish, Persian, Indonesian and Hindi) styled like a modern sports app. Visitors pick a day and a league and see matches from about 30 competitions with club logos, win/draw/loss probabilities, expected goals, likely scores, form, league position, head-to-head and injuries. Three predictions a day are free; the rest unlock with a premium membership paid in USDT. Similar to FotMob, Sofascore or Forebet.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Vazirmatn:wght@400;500;600;700;800;900&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -35,7 +46,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .top{background:var(--sf);border-bottom:1px solid var(--line)}
 .top .w{display:flex;align-items:center;justify-content:space-between;gap:12px;height:60px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
-.brand svg{width:30px;height:30px;flex:none}
+.brand img{width:103px;height:30px;object-fit:contain;flex:none}
+:root[data-theme=light] .brand img{background:#081310;border-radius:5px}
+@media(prefers-color-scheme:light){:root:not([data-theme]) .brand img{background:#081310;border-radius:5px}}
 .brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr{display:flex;align-items:center;gap:8px}
 .prem{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;background:var(--gold);color:light-dark(#fff,#1a1406);white-space:nowrap}
@@ -57,6 +70,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .lang svg.ch{inset-inline-start:auto;inset-inline-end:10px;width:14px;height:14px}
 .lang select{appearance:none;-webkit-appearance:none;min-height:40px;padding-block:0;padding-inline:36px 30px;border:1px solid var(--line);border-radius:999px;background:var(--sf2);color:var(--ink);font:600 16px/1 inherit;font-family:inherit;cursor:pointer;max-width:170px}
 @media(max-width:560px){.brand span{display:none}.lang select{max-width:130px}}
+@media(max-width:430px){.brand img{width:82px;height:24px}.top .w{gap:6px}.acc{flex:none}.lang select{max-width:84px;padding-inline:10px 22px}}
 .info{background:light-dark(#fff8e6,#2a2312);color:light-dark(#7a5300,#f3cf7a);font-size:13px;border-bottom:1px solid var(--line)}
 .info .w{padding-block:8px}
 .toast{background:var(--accbg);color:var(--acc);font-weight:600;font-size:14px;border-bottom:1px solid var(--line)}
@@ -65,8 +79,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <header class="top">
   <div class="w">
     <div class="brand">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--acc)"/><path d="M16 9l5 3.6-1.9 5.9h-6.2L11 12.6z" fill="#fff"/><path d="M16 9V4M21 12.6l4.6-1.7M19.1 18.5l3 4.1M12.9 18.5l-3 4.1M11 12.6l-4.6-1.7" stroke="#fff" stroke-width="1.6" fill="none"/></svg>
-      <span data-t="brand">Football Predictions</span>
+      <img src="/brand/yalla90.png" alt="YALLA90" width="103" height="30">
     </div>
     <div class="tr">
       <button class="acc" id="accBtn" type="button"></button>
@@ -76,7 +89,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   </div>
 </header>
 <div class="toast" id="toast" hidden><div class="w" id="toastT"></div></div>
-<div class="info" id="note" hidden><div class="w" id="noteT"></div></div>
+<!--HOME_ONLY_START--><div class="info" id="note" hidden><div class="w" id="noteT"></div></div><!--HOME_ONLY_END-->
 
 <style>
 .strip{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
@@ -96,12 +109,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .lg[aria-pressed=true] small{color:inherit;opacity:.7}
 .row.lgs{padding:6px 0 12px}
 </style>
-<nav class="strip" aria-label="Days and leagues">
+<!--HOME_ONLY_START--><nav class="strip" aria-label="Days and leagues">
   <div class="w">
     <div class="row" id="days" role="group" aria-label="Day"></div>
     <div class="row lgs" id="lgs" role="group" aria-label="League"></div>
   </div>
-</nav>
+</nav><!--HOME_ONLY_END-->
 
 <style>
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start;padding-block:20px 40px}
@@ -133,8 +146,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 </style>
 <div class="w layout">
 <main>
-  <div id="feat"></div>
-  <div id="cta"></div>
+  <!--HOME_ONLY_START--><div id="feat"></div>
+  <div id="cta"></div><!--HOME_ONLY_END-->
 
 <style>
 .grp{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px;overflow:hidden}
@@ -144,6 +157,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .gh .c{margin-inline-start:auto;font-weight:500;font-size:13px;color:var(--mute);white-space:nowrap}
 .m+.m{border-top:1px solid var(--line)}
 .mr{width:100%;display:grid;grid-template-columns:52px minmax(0,1fr) auto 18px;align-items:center;gap:10px;padding:12px 14px;text-align:start}
+a.mr{color:inherit;text-decoration:none}
 .mr:hover{background:var(--sf2)}
 .mr{scroll-margin-top:170px}
 .tm{color:var(--mute);font-size:13px;text-align:center;display:grid;gap:4px;justify-items:center}
@@ -214,6 +228,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .sum h3{margin:0 0 4px;font-size:16px}
 .sum p{margin:0;font-size:14px}
 .sum small{display:block;margin-top:6px;color:var(--mute);font-size:12px}
+.tps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fanl{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--ink);background:var(--sf2);border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;white-space:nowrap}
+.fanl:hover,.fanl:focus-visible{border-color:var(--acc);color:var(--acc);outline:none}
+.fanl svg{width:14px;height:14px;color:var(--acc)}
 .tp{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--acc);background:var(--accbg);border-radius:8px;padding:2px 8px;width:max-content;max-width:100%}
 .tp svg{width:11px;height:11px;flex:none}
 .tp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -254,7 +272,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .see{position:relative;margin-top:14px;width:100%;min-height:42px;border-radius:12px;background:#ffffff1f;color:#fff;font-weight:700;font-size:14px}
 .empty{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);padding:48px 16px;text-align:center;color:var(--mute)}
 </style>
-  <div id="list"></div>
+  <div id="list"><!--CRAWL--></div>
 </main>
 
 <style>
@@ -280,12 +298,14 @@ aside{display:grid;gap:14px;position:sticky;top:150px}
 .how div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:13px;color:var(--mute)}
 .how b{width:28px;height:28px;border-radius:8px;background:var(--accbg);color:var(--acc);display:grid;place-items:center;font-weight:800}
 .how strong{display:block;margin-bottom:2px;color:var(--ink);font-size:14px}
+footer a{color:inherit}
+.legalLinks{margin-block-start:8px;line-height:1.85}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:12px;padding:18px 0 28px}
 </style>
-<aside>
+<!--HOME_ONLY_START--><aside>
   <section class="card" id="acc" aria-labelledby="accH">
     <h2 id="accH" data-t="accH"></h2>
-    <p id="accP"></p>
+    <p id="accP" hidden style="display:none"></p>
     <div class="big"><b class="n" id="accB"></b><span id="accL" style="color:var(--mute);font-size:13px"></span></div>
     <div class="bars" id="bars"></div>
   </section>
@@ -304,13 +324,18 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:12px;padding
     </div>
     <p style="margin-top:14px" data-t="disc"></p>
   </section>
-</aside>
+</aside><!--HOME_ONLY_END-->
 </div>
-<footer><div class="w" id="foot"></div></footer>
+<footer><div class="w"><div id="foot"></div><nav class="legalLinks"><!--LEGAL_LINKS--></nav></div></footer>
 
 <style>
 .ov{position:fixed;inset:0;z-index:50;background:#0009;display:grid;place-items:center;padding:16px;overflow-y:auto}
 .ov[hidden]{display:none}
+.consent{display:flex;align-items:start;gap:8px;margin:12px 0;color:var(--ink);font-size:13px}
+.consent input{flex:none;margin-block-start:.25em;accent-color:var(--acc)}
+.consent a,.refundNotice a{color:var(--acc)}
+.consentError:empty{display:none}
+.refundNotice{color:var(--mute);font-size:13px}
 .md{width:min(460px,100%);background:var(--sf);border-radius:20px;padding:22px 20px 20px;position:relative;box-shadow:0 20px 60px #0006;max-height:calc(100dvh - 32px);overflow-y:auto}
 .md h2{margin:0 36px 6px 0;font-size:22px;line-height:1.2}
 html[dir=rtl] .md h2{margin:0 0 6px 36px}
@@ -969,10 +994,17 @@ id:"Untuk hari-hari sebelum situs ini mulai menerbitkan, setiap prediksi dibuat 
 hi:"इस साइट के प्रकाशन शुरू करने से पहले के दिनों के लिए, हर भविष्यवाणी उसी मॉडल से केवल उस दिन से पहले के डेटा के आधार पर की गई और फिर अंतिम स्कोर से मिलाई गई।"};
 for (const l in B) if (window.I18N[l]) window.I18N[l].bfNote=B[l];
 })();
+
+// ---- fan prediction link on match rows
+(function(){
+const F={en:"Fan prediction",ar:"توقع المشجعين",ckb:"پێشبینیی هاندەران",es:"Pronóstico de aficionados",pt:"Palpite dos torcedores",fr:"Pronostic des supporters",tr:"Taraftar tahmini",fa:"پیش‌بینی هواداران",id:"Prediksi penggemar",hi:"प्रशंसक पूर्वानुमान"};
+for (const l in F) if (window.I18N[l]) window.I18N[l].fanLink=F[l];
+})();
 </script>
 <script>
 {
 const D={"generated": "2026-10-08T06:00:00Z", "source": "openfootball", "last_result": "2026-09-20T19:00:00Z", "leagues": {"39": {"name": "Premier League", "country": "England", "cc": "GB-ENG", "kind": "league", "logo": null}, "140": {"name": "La Liga", "country": "Spain", "cc": "ES", "kind": "league", "logo": null}, "135": {"name": "Serie A", "country": "Italy", "cc": "IT", "kind": "league", "logo": null}, "78": {"name": "Bundesliga", "country": "Germany", "cc": "DE", "kind": "league", "logo": null}, "61": {"name": "Ligue 1", "country": "France", "cc": "FR", "kind": "league", "logo": null}}, "teams": {"Borussia Dortmund": ["Dortmund", "BVB", "#FDE100", "#000000", null], "SV Werder Bremen": ["Werder Bremen", "SVW", "#1D9053", "#FFFFFF", null], "Racing Club de Lens": ["Lens", "RCL", "#FFE500", "#E30613", null], "Olympique Lyonnais": ["Lyon", "OL", "#FFFFFF", "#1A3A8F", null], "Málaga CF": ["Málaga", "MAL", "#4FA3DC", "#FFFFFF", null], "RCD Espanyol de Barcelona": ["Barcelona", "BAR", "#A50044", "#004D98", null], "Arsenal FC": ["Arsenal", "ARS", "#EF0107", "#FFFFFF", null], "Leeds United FC": ["Leeds", "LEE", "#FFFFFF", "#1D428A", null], "Rayo Vallecano de Madrid": ["Rayo Vallecano", "RAY", "#FFFFFF", "#E53027", null], "Athletic Club": ["Athletic Club", "ATH", "#EE2523", "#FFFFFF", null], "Genoa CFC": ["Genoa", "GEN", "#A1182D", "#002855", null], "ACF Fiorentina": ["Fiorentina", "FIO", "#592C82", "#FFFFFF", null], "1. FSV Mainz 05": ["Mainz", "M05", "#C3141E", "#FFFFFF", null], "Bayer 04 Leverkusen": ["Leverkusen", "B04", "#E32221", "#000000", null], "SC Paderborn 07": ["Paderborn", "SCP", "#005CA9", "#000000", null], "VfB Stuttgart": ["Stuttgart", "VFB", "#FFFFFF", "#E32219", null], "1. FC Union Berlin": ["Union Berlin", "FCU", "#EB1923", "#FFFFFF", null], "SV 07 Elversberg": ["Elversberg", "SVE", "#000000", "#FFFFFF", null], "TSG 1899 Hoffenheim": ["Hoffenheim", "TSG", "#1961B5", "#FFFFFF", null], "Hamburger SV": ["Hamburg", "HSV", "#0A3F86", "#FFFFFF", null], "FC Augsburg": ["Augsburg", "FCA", "#BA3733", "#46714D", null], "FC Bayern München": ["Bayern", "FCB", "#DC052D", "#FFFFFF", null], "Sunderland AFC": ["Sunderland", "SUN", "#EB172B", "#FFFFFF", null], "Brighton & Hove Albion FC": ["Brighton", "BHA", "#0057B8", "#FFFFFF", null], "Chelsea FC": ["Chelsea", "CHE", "#034694", "#FFFFFF", null], "AFC Bournemouth": ["Bournemouth", "BOU", "#DA291C", "#000000", null], "Ipswich Town FC": ["Ipswich", "IPS", "#0044A9", "#FFFFFF", null], "Fulham FC": ["Fulham", "FUL", "#FFFFFF", "#000000", null], "Aston Villa FC": ["Aston Villa", "AVL", "#670E36", "#95BFE5", null], "Brentford FC": ["Brentford", "BRE", "#E30613", "#FFFFFF", null], "Deportivo Alavés": ["Deportivo", "DEP", "#0067B1", "#FFFFFF", null], "Club Atlético de Madrid": ["Atlético Madrid", "ATM", "#CB3524", "#FFFFFF", null], "Lille OSC": ["Lille", "LOSC", "#E01E13", "#1E2C5B", null], "Le Havre AC": ["Le Havre", "HAC", "#5C9DD6", "#13234B", null], "FC Internazionale Milano": ["Inter", "INT", "#010E80", "#000000", null], "Parma Calcio 1913": ["Parma", "PAR", "#FFDD00", "#1B4F9B", null], "Manchester United FC": ["Man United", "MUN", "#DA291C", "#FBE122", null], "Tottenham Hotspur FC": ["Tottenham", "TOT", "#FFFFFF", "#132257", null], "FC Barcelona": ["Barcelona", "BAR", "#A50044", "#004D98", null], "Getafe CF": ["Getafe", "GET", "#005999", "#FFFFFF", null], "RB Leipzig": ["Leipzig", "RBL", "#FFFFFF", "#DD0741", null], "Eintracht Frankfurt": ["Frankfurt", "SGE", "#E1000F", "#000000", null], "SSC Napoli": ["Napoli", "NAP", "#12A0D7", "#FFFFFF", null], "Frosinone Calcio": ["Frosinone", "FRO", "#FFDD00", "#0047AB", null], "Stade Brestois 29": ["Brest", "SB29", "#E30613", "#FFFFFF", null], "Angers SCO": ["Angers", "SCO", "#000000", "#FFFFFF", null], "FC Lorient": ["Lorient", "FCL", "#F58113", "#000000", null], "Paris FC": ["Paris FC", "PFC", "#11264A", "#FFFFFF", null], "Paris Saint-Germain FC": ["PSG", "PSG", "#004170", "#DA291C", null], "Le Mans FC": ["Le Mans", "LMF", "#E30613", "#FFD400", null], "AS Monaco FC": ["Monaco", "ASM", "#E7231C", "#FFFFFF", null], "Toulouse FC": ["Toulouse", "TFC", "#5B2E86", "#FFFFFF", null], "Real Madrid CF": ["Real Madrid", "RMA", "#FFFFFF", "#FEBE10", null], "Villarreal CF": ["Villarreal", "VIL", "#FFE667", "#005187", null], "Como 1907": ["Como", "COM", "#1C3F94", "#FFFFFF", null], "AS Roma": ["Roma", "ROM", "#8E1F2F", "#F0BC42", null], "Elche CF": ["Elche", "ELC", "#05642C", "#FFFFFF", null], "RC Celta de Vigo": ["Celta Vigo", "CEL", "#8AC3EE", "#FFFFFF", null], "Hull City AFC": ["Hull City", "HUL", "#F5A12D", "#000000", null], "Everton FC": ["Everton", "EVE", "#003399", "#FFFFFF", null], "Crystal Palace FC": ["Crystal Palace", "CRY", "#1B458F", "#C4122E", null], "Nottingham Forest FC": ["Nottm Forest", "NFO", "#DD0000", "#FFFFFF", null], "US Lecce": ["Lecce", "LEC", "#FFE500", "#E30613", null], "Bologna FC 1909": ["Bologna", "BOL", "#1A2F48", "#A21C26", null], "SS Lazio": ["Lazio", "LAZ", "#87D8F7", "#FFFFFF", null], "AC Monza": ["Monza", "MON", "#E2001A", "#FFFFFF", null], "OGC Nice": ["Nice", "NIC", "#E30613", "#000000", null], "RC Strasbourg Alsace": ["Strasbourg", "RCS", "#009FE3", "#FFFFFF", null], "1. FC Köln": ["Köln", "KOE", "#ED1C24", "#FFFFFF", null], "Borussia Mönchengladbach": ["Gladbach", "BMG", "#FFFFFF", "#000000", null], "Real Sociedad de Fútbol": ["Real Sociedad", "RSO", "#0067B1", "#FFFFFF", null], "RC Deportivo La Coruña": ["Deportivo", "DEP", "#0067B1", "#FFFFFF", null], "Stade Rennais FC 1901": ["Rennes", "SRFC", "#E30613", "#000000", null], "AJ Auxerre": ["Auxerre", "AJA", "#FFFFFF", "#0067B1", null], "Liverpool FC": ["Liverpool", "LIV", "#C8102E", "#F6EB61", null], "Manchester City FC": ["Man City", "MCI", "#6CABDD", "#FFFFFF", null], "SC Freiburg": ["Freiburg", "SCF", "#000000", "#E2001A", null], "FC Schalke 04": ["Schalke", "S04", "#004D9D", "#FFFFFF", null], "US Sassuolo Calcio": ["Sassuolo", "SAS", "#00A752", "#000000", null], "AC Milan": ["Milan", "MIL", "#FB090B", "#000000", null], "Real Betis Balompié": ["Real Betis", "BET", "#0BB363", "#FFFFFF", null], "CA Osasuna": ["Osasuna", "OSA", "#D91A21", "#0A346F", null], "Cagliari Calcio": ["Cagliari", "CAG", "#A6192E", "#002350", null], "Juventus FC": ["Juventus", "JUV", "#FFFFFF", "#000000", null], "ES Troyes AC": ["Troyes", "EST", "#005BAB", "#FFFFFF", null], "Olympique de Marseille": ["Marseille", "OM", "#FFFFFF", "#2FAEE0", null], "Real Racing Club de Santander": ["Racing Santander", "RAC", "#00764A", "#FFFFFF", null], "Valencia CF": ["Valencia", "VAL", "#FFFFFF", "#EE3524", null], "Atalanta BC": ["Atalanta", "ATA", "#1E71B8", "#000000", null], "Venezia FC": ["Venezia", "VEN", "#F47920", "#00563F", null], "Torino FC": ["Torino", "TOR", "#8B1D24", "#FFFFFF", null], "Udinese Calcio": ["Udinese", "UDI", "#FFFFFF", "#000000", null], "Coventry City FC": ["Coventry", "COV", "#6CABDD", "#FFFFFF", null], "Newcastle United FC": ["Newcastle", "NEW", "#241F20", "#FFFFFF", null], "Levante UD": ["Levante", "LEV", "#B4053F", "#004D98", null], "Sevilla FC": ["Sevilla", "SEV", "#FFFFFF", "#D4021D", null]}, "matches": [{"id": "78-2026-36", "league": "78", "kickoff": "2026-10-09T18:30:00Z", "hk": "Borussia Dortmund", "ak": "SV Werder Bremen"}, {"id": "61-2026-45", "league": "61", "kickoff": "2026-10-09T18:45:00Z", "hk": "Racing Club de Lens", "ak": "Olympique Lyonnais"}, {"id": "140-2026-69", "league": "140", "kickoff": "2026-10-09T19:00:00Z", "hk": "Málaga CF", "ak": "RCD Espanyol de Barcelona"}, {"id": "39-2026-50", "league": "39", "kickoff": "2026-10-10T11:30:00Z", "hk": "Arsenal FC", "ak": "Leeds United FC"}, {"id": "140-2026-70", "league": "140", "kickoff": "2026-10-10T12:00:00Z", "hk": "Rayo Vallecano de Madrid", "ak": "Athletic Club"}, {"id": "135-2026-50", "league": "135", "kickoff": "2026-10-10T13:00:00Z", "hk": "Genoa CFC", "ak": "ACF Fiorentina"}, {"id": "78-2026-37", "league": "78", "kickoff": "2026-10-10T13:30:00Z", "hk": "1. FSV Mainz 05", "ak": "Bayer 04 Leverkusen"}, {"id": "78-2026-38", "league": "78", "kickoff": "2026-10-10T13:30:00Z", "hk": "SC Paderborn 07", "ak": "VfB Stuttgart"}, {"id": "78-2026-39", "league": "78", "kickoff": "2026-10-10T13:30:00Z", "hk": "1. FC Union Berlin", "ak": "SV 07 Elversberg"}, {"id": "78-2026-40", "league": "78", "kickoff": "2026-10-10T13:30:00Z", "hk": "TSG 1899 Hoffenheim", "ak": "Hamburger SV", "xh": 2.09, "xa": 1.19, "pH": 0.575, "pD": 0.221, "pA": 0.204, "o25": 0.639, "btts": 0.609, "score": "1-1", "top": [["1-1", 0.1], ["2-1", 0.098], ["2-0", 0.082], ["1-0", 0.072], ["3-1", 0.068]], "mk": {"ou": [[0.5, 0.952], [1.5, 0.838], [2.5, 0.639], [3.5, 0.432], [4.5, 0.231]], "hs": [0.876, 0.618], "as": [0.695, 0.332], "cs": [0.305, 0.124], "m2": [0.354, 0.082], "ht": {"pH": 0.435, "pD": 0.365, "pA": 0.201, "o05": 0.763, "o15": 0.422}}, "known": true, "tip": {"k": "1X", "p": 0.796}, "det": {"form": ["LLLWL", "DLLLW"], "pos": [{"rank": 14, "pts": 3, "pl": 4, "of": 18}, {"rank": 16, "pts": 3, "pl": 4, "of": 18}], "avg": [{"n": 10, "gf": 1.7, "ga": 2.1, "cs": 0.1, "o25": 0.9, "btts": 0.8}, {"n": 10, "gf": 1.0, "ga": 2.6, "cs": 0.0, "o25": 0.8, "btts": 0.6}], "h2h": [{"d": "2026-04-25", "h": "Hamburger SV", "a": "TSG 1899 Hoffenheim", "hk": "Hamburger SV", "hg": 1, "ag": 2}, {"d": "2025-12-13", "h": "TSG 1899 Hoffenheim", "a": "Hamburger SV", "hk": "TSG 1899 Hoffenheim", "hg": 4, "ag": 1}], "inj": [[], []]}, "free": true}, {"id": "78-2026-41", "league": "78", "kickoff": "2026-10-10T13:30:00Z", "hk": "FC Augsburg", "ak": "FC Bayern München"}, {"id": "39-2026-51", "league": "39", "kickoff": "2026-10-10T14:00:00Z", "hk": "Sunderland AFC", "ak": "Brighton & Hove Albion FC"}, {"id": "39-2026-52", "league": "39", "kickoff": "2026-10-10T14:00:00Z", "hk": "Chelsea FC", "ak": "AFC Bournemouth"}, {"id": "39-2026-53", "league": "39", "kickoff": "2026-10-10T14:00:00Z", "hk": "Ipswich Town FC", "ak": "Fulham FC", "xh": 1.19, "xa": 1.76, "pH": 0.246, "pD": 0.257, "pA": 0.497, "o25": 0.557, "btts": 0.572, "score": "1-1", "top": [["1-1", 0.121], ["1-2", 0.096], ["0-1", 0.082], ["0-2", 0.081], ["2-1", 0.065]], "mk": {"ou": [[0.5, 0.935], [1.5, 0.795], [2.5, 0.557], [3.5, 0.324], [4.5, 0.16]], "hs": [0.695, 0.332], "as": [0.828, 0.525], "cs": [0.172, 0.305], "m2": [0.103, 0.279], "ht": {"pH": 0.225, "pD": 0.396, "pA": 0.38, "o05": 0.726, "o15": 0.372}}, "known": true, "tip": {"k": "X2", "p": 0.754}, "det": {"form": ["WLLWL", "LLLDD"], "pos": [{"rank": 11, "pts": 6, "pl": 5, "of": 20}, {"rank": 19, "pts": 2, "pl": 5, "of": 20}], "avg": [{"n": 10, "gf": 1.0, "ga": 2.2, "cs": 0.0, "o25": 0.6, "btts": 0.5}, {"n": 10, "gf": 0.9, "ga": 1.3, "cs": 0.3, "o25": 0.3, "btts": 0.4}], "h2h": [{"d": "2025-01-05", "h": "Fulham FC", "a": "Ipswich Town FC", "hk": "Fulham FC", "hg": 2, "ag": 2}, {"d": "2024-08-31", "h": "Ipswich Town FC", "a": "Fulham FC", "hk": "Ipswich Town FC", "hg": 1, "ag": 1}], "inj": [[], []]}, "free": true}, {"id": "39-2026-54", "league": "39", "kickoff": "2026-10-10T14:00:00Z", "hk": "Aston Villa FC", "ak": "Brentford FC"}, {"id": "140-2026-71", "league": "140", "kickoff": "2026-10-10T14:15:00Z", "hk": "Deportivo Alavés", "ak": "Club Atlético de Madrid"}, {"id": "61-2026-46", "league": "61", "kickoff": "2026-10-10T15:15:00Z", "hk": "Lille OSC", "ak": "Le Havre AC"}, {"id": "135-2026-51", "league": "135", "kickoff": "2026-10-10T16:00:00Z", "hk": "FC Internazionale Milano", "ak": "Parma Calcio 1913"}, {"id": "39-2026-55", "league": "39", "kickoff": "2026-10-10T16:30:00Z", "hk": "Manchester United FC", "ak": "Tottenham Hotspur FC"}, {"id": "140-2026-72", "league": "140", "kickoff": "2026-10-10T16:30:00Z", "hk": "FC Barcelona", "ak": "Getafe CF"}, {"id": "78-2026-42", "league": "78", "kickoff": "2026-10-10T16:30:00Z", "hk": "RB Leipzig", "ak": "Eintracht Frankfurt"}, {"id": "135-2026-52", "league": "135", "kickoff": "2026-10-10T18:45:00Z", "hk": "SSC Napoli", "ak": "Frosinone Calcio"}, {"id": "61-2026-47", "league": "61", "kickoff": "2026-10-10T18:45:00Z", "hk": "Stade Brestois 29", "ak": "Angers SCO", "xh": 1.49, "xa": 0.98, "pH": 0.485, "pD": 0.271, "pA": 0.244, "o25": 0.499, "btts": 0.515, "score": "1-1", "top": [["1-1", 0.128], ["1-0", 0.121], ["2-0", 0.094], ["2-1", 0.092], ["0-0", 0.089]], "mk": {"ou": [[0.5, 0.92], [1.5, 0.739], [2.5, 0.499], [3.5, 0.286], [4.5, 0.133]], "hs": [0.775, 0.439], "as": [0.625, 0.257], "cs": [0.375, 0.225], "m2": [0.247, 0.089], "ht": {"pH": 0.354, "pD": 0.439, "pA": 0.207, "o05": 0.663, "o15": 0.297}}, "known": true, "tip": {"k": "1X", "p": 0.756}, "det": {"form": ["DDWLL", "LWLDW"], "pos": [{"rank": 11, "pts": 5, "pl": 5, "of": 18}, {"rank": 7, "pts": 7, "pl": 5, "of": 18}], "avg": [{"n": 10, "gf": 1.2, "ga": 1.9, "cs": 0.0, "o25": 0.7, "btts": 0.7}, {"n": 10, "gf": 1.0, "ga": 1.4, "cs": 0.2, "o25": 0.4, "btts": 0.6}], "h2h": [{"d": "2026-05-17", "h": "Stade Brestois 29", "a": "Angers SCO", "hk": "Stade Brestois 29", "hg": 1, "ag": 1}, {"d": "2025-09-28", "h": "Angers SCO", "a": "Stade Brestois 29", "hk": "Angers SCO", "hg": 0, "ag": 2}, {"d": "2025-03-09", "h": "Stade Brestois 29", "a": "Angers SCO", "hk": "Stade Brestois 29", "hg": 2, "ag": 0}, {"d": "2025-01-05", "h": "Angers SCO", "a": "Stade Brestois 29", "hk": "Angers SCO", "hg": 2, "ag": 0}], "inj": [[], []]}, "free": true}, {"id": "61-2026-48", "league": "61", "kickoff": "2026-10-10T18:45:00Z", "hk": "FC Lorient", "ak": "Paris FC"}, {"id": "61-2026-49", "league": "61", "kickoff": "2026-10-10T18:45:00Z", "hk": "Paris Saint-Germain FC", "ak": "Le Mans FC"}, {"id": "61-2026-50", "league": "61", "kickoff": "2026-10-10T18:45:00Z", "hk": "AS Monaco FC", "ak": "Toulouse FC"}, {"id": "140-2026-73", "league": "140", "kickoff": "2026-10-10T19:00:00Z", "hk": "Real Madrid CF", "ak": "Villarreal CF"}, {"id": "135-2026-53", "league": "135", "kickoff": "2026-10-11T10:30:00Z", "hk": "Como 1907", "ak": "AS Roma"}, {"id": "140-2026-74", "league": "140", "kickoff": "2026-10-11T12:00:00Z", "hk": "Elche CF", "ak": "RC Celta de Vigo"}, {"id": "39-2026-56", "league": "39", "kickoff": "2026-10-11T13:00:00Z", "hk": "Hull City AFC", "ak": "Everton FC"}, {"id": "39-2026-57", "league": "39", "kickoff": "2026-10-11T13:00:00Z", "hk": "Crystal Palace FC", "ak": "Nottingham Forest FC"}, {"id": "135-2026-54", "league": "135", "kickoff": "2026-10-11T13:00:00Z", "hk": "US Lecce", "ak": "Bologna FC 1909", "xh": 0.81, "xa": 1.39, "pH": 0.218, "pD": 0.275, "pA": 0.507, "o25": 0.426, "btts": 0.451, "score": "0-1", "top": [["0-1", 0.154], ["1-1", 0.125], ["0-0", 0.111], ["0-2", 0.107], ["1-0", 0.09]], "mk": {"ou": [[0.5, 0.906], [1.5, 0.685], [2.5, 0.426], [3.5, 0.208], [4.5, 0.093]], "hs": [0.555, 0.195], "as": [0.751, 0.405], "cs": [0.249, 0.445], "m2": [0.068, 0.248], "ht": {"pH": 0.18, "pD": 0.467, "pA": 0.353, "o05": 0.62, "o15": 0.253}}, "known": true, "tip": {"k": "X2", "p": 0.782}, "det": {"form": ["WLLWL", "LLDLD"], "pos": [{"rank": 12, "pts": 6, "pl": 5, "of": 20}, {"rank": 18, "pts": 2, "pl": 5, "of": 20}], "avg": [{"n": 10, "gf": 1.1, "ga": 1.4, "cs": 0.3, "o25": 0.5, "btts": 0.3}, {"n": 10, "gf": 1.0, "ga": 1.3, "cs": 0.2, "o25": 0.3, "btts": 0.4}], "h2h": [{"d": "2026-04-12", "h": "Bologna FC 1909", "a": "US Lecce", "hk": "Bologna FC 1909", "hg": 2, "ag": 0}, {"d": "2025-09-28", "h": "US Lecce", "a": "Bologna FC 1909", "hk": "US Lecce", "hg": 2, "ag": 2}, {"d": "2025-02-09", "h": "US Lecce", "a": "Bologna FC 1909", "hk": "US Lecce", "hg": 0, "ag": 0}, {"d": "2024-11-02", "h": "Bologna FC 1909", "a": "US Lecce", "hk": "Bologna FC 1909", "hg": 1, "ag": 0}], "inj": [[], []]}, "free": true}, {"id": "135-2026-55", "league": "135", "kickoff": "2026-10-11T13:00:00Z", "hk": "SS Lazio", "ak": "AC Monza"}, {"id": "61-2026-51", "league": "61", "kickoff": "2026-10-11T13:00:00Z", "hk": "OGC Nice", "ak": "RC Strasbourg Alsace", "xh": 1.41, "xa": 1.65, "pH": 0.324, "pD": 0.247, "pA": 0.429, "o25": 0.57, "btts": 0.578, "score": "1-1", "top": [["1-1", 0.113], ["1-2", 0.09], ["2-1", 0.077], ["0-1", 0.073], ["0-2", 0.064]], "mk": {"ou": [[0.5, 0.939], [1.5, 0.79], [2.5, 0.57], [3.5, 0.351], [4.5, 0.178]], "hs": [0.756, 0.412], "as": [0.808, 0.491], "cs": [0.192, 0.244], "m2": [0.149, 0.223], "ht": {"pH": 0.272, "pD": 0.391, "pA": 0.337, "o05": 0.74, "o15": 0.39}}, "known": true, "tip": {"k": "X2", "p": 0.676}, "det": {"form": ["DLDLW", "LWWDL"], "pos": [{"rank": 14, "pts": 5, "pl": 5, "of": 18}, {"rank": 8, "pts": 7, "pl": 5, "of": 18}], "avg": [{"n": 10, "gf": 0.6, "ga": 1.0, "cs": 0.3, "o25": 0.3, "btts": 0.5}, {"n": 10, "gf": 2.2, "ga": 2.0, "cs": 0.0, "o25": 0.8, "btts": 0.9}], "h2h": [{"d": "2026-04-04", "h": "RC Strasbourg Alsace", "a": "OGC Nice", "hk": "RC Strasbourg Alsace", "hg": 3, "ag": 1}, {"d": "2026-01-03", "h": "OGC Nice", "a": "RC Strasbourg Alsace", "hk": "OGC Nice", "hg": 1, "ag": 1}, {"d": "2025-04-12", "h": "RC Strasbourg Alsace", "a": "OGC Nice", "hk": "RC Strasbourg Alsace", "hg": 2, "ag": 2}, {"d": "2024-11-24", "h": "OGC Nice", "a": "RC Strasbourg Alsace", "hk": "OGC Nice", "hg": 2, "ag": 1}], "inj": [[], []]}, "free": true}, {"id": "78-2026-43", "league": "78", "kickoff": "2026-10-11T13:30:00Z", "hk": "1. FC Köln", "ak": "Borussia Mönchengladbach"}, {"id": "140-2026-75", "league": "140", "kickoff": "2026-10-11T14:15:00Z", "hk": "Real Sociedad de Fútbol", "ak": "RC Deportivo La Coruña", "xh": 1.63, "xa": 1.33, "pH": 0.445, "pD": 0.242, "pA": 0.313, "o25": 0.538, "btts": 0.578, "score": "1-1", "top": [["1-1", 0.112], ["2-1", 0.092], ["1-0", 0.084], ["1-2", 0.075], ["2-0", 0.069]], "mk": {"ou": [[0.5, 0.95], [1.5, 0.778], [2.5, 0.538], [3.5, 0.309], [4.5, 0.165]], "hs": [0.804, 0.485], "as": [0.735, 0.384], "cs": [0.265, 0.196], "m2": [0.23, 0.137], "ht": {"pH": 0.342, "pD": 0.399, "pA": 0.26, "o05": 0.728, "o15": 0.374}}, "known": true, "tip": {"k": "O15", "p": 0.778}, "det": {"form": ["WDWLW", "WWDLD"], "pos": [{"rank": 8, "pts": 10, "pl": 7, "of": 20}, {"rank": 7, "pts": 10, "pl": 7, "of": 20}], "avg": [{"n": 10, "gf": 1.4, "ga": 1.9, "cs": 0.1, "o25": 0.6, "btts": 0.7}, {"n": 7, "gf": 1.43, "ga": 1.14, "cs": 0.0, "o25": 0.29, "btts": 0.86}], "h2h": [], "inj": [[], []]}, "free": true}, {"id": "61-2026-52", "league": "61", "kickoff": "2026-10-11T15:15:00Z", "hk": "Stade Rennais FC 1901", "ak": "AJ Auxerre"}, {"id": "39-2026-58", "league": "39", "kickoff": "2026-10-11T15:30:00Z", "hk": "Liverpool FC", "ak": "Manchester City FC"}, {"id": "78-2026-44", "league": "78", "kickoff": "2026-10-11T15:30:00Z", "hk": "SC Freiburg", "ak": "FC Schalke 04"}, {"id": "135-2026-56", "league": "135", "kickoff": "2026-10-11T16:00:00Z", "hk": "US Sassuolo Calcio", "ak": "AC Milan"}, {"id": "140-2026-76", "league": "140", "kickoff": "2026-10-11T16:30:00Z", "hk": "Real Betis Balompié", "ak": "CA Osasuna"}, {"id": "135-2026-57", "league": "135", "kickoff": "2026-10-11T18:45:00Z", "hk": "Cagliari Calcio", "ak": "Juventus FC"}, {"id": "61-2026-53", "league": "61", "kickoff": "2026-10-11T18:45:00Z", "hk": "ES Troyes AC", "ak": "Olympique de Marseille"}, {"id": "140-2026-77", "league": "140", "kickoff": "2026-10-11T19:00:00Z", "hk": "Real Racing Club de Santander", "ak": "Valencia CF"}, {"id": "135-2026-58", "league": "135", "kickoff": "2026-10-12T16:30:00Z", "hk": "Atalanta BC", "ak": "Venezia FC"}, {"id": "135-2026-59", "league": "135", "kickoff": "2026-10-12T18:45:00Z", "hk": "Torino FC", "ak": "Udinese Calcio", "xh": 1.3, "xa": 1.35, "pH": 0.358, "pD": 0.261, "pA": 0.381, "o25": 0.485, "btts": 0.512, "score": "1-1", "top": [["1-1", 0.124], ["0-1", 0.095], ["1-0", 0.092], ["1-2", 0.084], ["2-1", 0.081]], "mk": {"ou": [[0.5, 0.927], [1.5, 0.734], [2.5, 0.485], [3.5, 0.256], [4.5, 0.122]], "hs": [0.728, 0.374], "as": [0.741, 0.392], "cs": [0.259, 0.272], "m2": [0.159, 0.174], "ht": {"pH": 0.28, "pD": 0.426, "pA": 0.294, "o05": 0.689, "o15": 0.326}}, "known": true, "tip": {"k": "X2", "p": 0.642}, "det": {"form": ["LLWLD", "DWLLL"], "pos": [{"rank": 14, "pts": 4, "pl": 5, "of": 20}, {"rank": 13, "pts": 4, "pl": 5, "of": 20}], "avg": [{"n": 10, "gf": 1.2, "ga": 1.7, "cs": 0.0, "o25": 0.7, "btts": 0.8}, {"n": 10, "gf": 1.5, "ga": 1.6, "cs": 0.2, "o25": 0.4, "btts": 0.5}], "h2h": [{"d": "2026-05-02", "h": "Udinese Calcio", "a": "Torino FC", "hk": "Udinese Calcio", "hg": 2, "ag": 0}, {"d": "2026-01-07", "h": "Torino FC", "a": "Udinese Calcio", "hk": "Torino FC", "hg": 1, "ag": 2}, {"d": "2025-04-23", "h": "Torino FC", "a": "Udinese Calcio", "hk": "Torino FC", "hg": 2, "ag": 0}, {"d": "2024-12-29", "h": "Udinese Calcio", "a": "Torino FC", "hk": "Udinese Calcio", "hg": 2, "ag": 2}], "inj": [[], []]}, "free": true}, {"id": "39-2026-59", "league": "39", "kickoff": "2026-10-12T19:00:00Z", "hk": "Coventry City FC", "ak": "Newcastle United FC"}, {"id": "140-2026-78", "league": "140", "kickoff": "2026-10-12T19:00:00Z", "hk": "Levante UD", "ak": "Sevilla FC"}], "backtest": {"n": 617, "acc": 0.511, "tip_acc": 0.72, "by_tip": {"X2": [225, 0.693], "1X": [166, 0.699], "H": [82, 0.756], "U35": [57, 0.684], "O15": [36, 0.889], "A": [32, 0.875], "U25": [11, 0.636], "O25": [8, 0.5]}, "over_acc": 0.603, "brier": 0.6009, "logloss": 1.0076, "home_baseline": 0.429, "from": "2026-03-24", "to": "2026-09-20", "recent": [{"home": "Udinese Calcio", "away": "Cagliari Calcio", "hk": "Udinese Calcio", "ak": "Cagliari Calcio", "kickoff": "2026-09-19T13:00:00Z", "hg": 0, "ag": 1, "pick": "H", "res": "A", "p": 0.408, "tip": {"k": "1X", "p": 0.678}}, {"home": "Hamburger SV", "away": "1. FC Köln", "hk": "Hamburger SV", "ak": "1. FC Köln", "kickoff": "2026-09-19T13:30:00Z", "hg": 2, "ag": 1, "pick": "A", "res": "H", "p": 0.381, "tip": {"k": "X2", "p": 0.639}}, {"home": "Borussia Mönchengladbach", "away": "1. FSV Mainz 05", "hk": "Borussia Mönchengladbach", "ak": "1. FSV Mainz 05", "kickoff": "2026-09-19T13:30:00Z", "hg": 3, "ag": 4, "pick": "A", "res": "A", "p": 0.393, "tip": {"k": "X2", "p": 0.662}}, {"home": "SV Werder Bremen", "away": "FC Augsburg", "hk": "SV Werder Bremen", "ak": "FC Augsburg", "kickoff": "2026-09-19T13:30:00Z", "hg": 3, "ag": 2, "pick": "H", "res": "H", "p": 0.375, "tip": {"k": "U35", "p": 0.628}}, {"home": "Eintracht Frankfurt", "away": "SC Freiburg", "hk": "Eintracht Frankfurt", "ak": "SC Freiburg", "kickoff": "2026-09-19T13:30:00Z", "hg": 2, "ag": 2, "pick": "H", "res": "D", "p": 0.444, "tip": {"k": "O15", "p": 0.859}}, {"home": "Everton FC", "away": "Ipswich Town FC", "hk": "Everton FC", "ak": "Ipswich Town FC", "kickoff": "2026-09-19T14:00:00Z", "hg": 1, "ag": 0, "pick": "H", "res": "H", "p": 0.608, "tip": {"k": "H", "p": 0.608}}, {"home": "Brighton & Hove Albion FC", "away": "Arsenal FC", "hk": "Brighton & Hove Albion FC", "ak": "Arsenal FC", "kickoff": "2026-09-19T14:00:00Z", "hg": 3, "ag": 0, "pick": "A", "res": "H", "p": 0.497, "tip": {"k": "X2", "p": 0.777}}, {"home": "Newcastle United FC", "away": "Hull City AFC", "hk": "Newcastle United FC", "ak": "Hull City AFC", "kickoff": "2026-09-19T14:00:00Z", "hg": 2, "ag": 1, "pick": "A", "res": "H", "p": 0.348, "tip": {"k": "X2", "p": 0.659}}, {"home": "Athletic Club", "away": "Deportivo Alavés", "hk": "Athletic Club", "ak": "Deportivo Alavés", "kickoff": "2026-09-19T14:15:00Z", "hg": 0, "ag": 0, "pick": "H", "res": "D", "p": 0.483, "tip": {"k": "1X", "p": 0.744}}, {"home": "Paris FC", "away": "RC Strasbourg Alsace", "hk": "Paris FC", "ak": "RC Strasbourg Alsace", "kickoff": "2026-09-19T15:15:00Z", "hg": 2, "ag": 1, "pick": "H", "res": "H", "p": 0.402, "tip": {"k": "O15", "p": 0.78}}, {"home": "AS Roma", "away": "FC Internazionale Milano", "hk": "AS Roma", "ak": "FC Internazionale Milano", "kickoff": "2026-09-19T16:00:00Z", "hg": 2, "ag": 2, "pick": "A", "res": "D", "p": 0.379, "tip": {"k": "O15", "p": 0.755}}, {"home": "RC Celta de Vigo", "away": "Real Racing Club de Santander", "hk": "RC Celta de Vigo", "ak": "Real Racing Club de Santander", "kickoff": "2026-09-19T16:30:00Z", "hg": 5, "ag": 0, "pick": "H", "res": "H", "p": 0.542, "tip": {"k": "O15", "p": 0.809}}, {"home": "Nottingham Forest FC", "away": "Coventry City FC", "hk": "Nottingham Forest FC", "ak": "Coventry City FC", "kickoff": "2026-09-19T16:30:00Z", "hg": 0, "ag": 1, "pick": "H", "res": "A", "p": 0.703, "tip": {"k": "H", "p": 0.703}}, {"home": "VfB Stuttgart", "away": "Borussia Dortmund", "hk": "VfB Stuttgart", "ak": "Borussia Dortmund", "kickoff": "2026-09-19T16:30:00Z", "hg": 0, "ag": 1, "pick": "A", "res": "A", "p": 0.425, "tip": {"k": "X2", "p": 0.661}}, {"home": "Le Mans FC", "away": "FC Lorient", "hk": "Le Mans FC", "ak": "FC Lorient", "kickoff": "2026-09-19T18:45:00Z", "hg": 2, "ag": 1, "pick": "H", "res": "H", "p": 0.398, "tip": {"k": "O15", "p": 0.799}}, {"home": "Toulouse FC", "away": "Le Havre AC", "hk": "Toulouse FC", "ak": "Le Havre AC", "kickoff": "2026-09-19T18:45:00Z", "hg": 3, "ag": 2, "pick": "H", "res": "H", "p": 0.513, "tip": {"k": "1X", "p": 0.779}}, {"home": "Angers SCO", "away": "ES Troyes AC", "hk": "Angers SCO", "ak": "ES Troyes AC", "kickoff": "2026-09-19T18:45:00Z", "hg": 2, "ag": 0, "pick": "H", "res": "H", "p": 0.42, "tip": {"k": "U35", "p": 0.706}}, {"home": "Olympique Lyonnais", "away": "Stade Rennais FC 1901", "hk": "Olympique Lyonnais", "ak": "Stade Rennais FC 1901", "kickoff": "2026-09-19T18:45:00Z", "hg": 4, "ag": 0, "pick": "H", "res": "H", "p": 0.486, "tip": {"k": "1X", "p": 0.722}}, {"home": "Venezia FC", "away": "SS Lazio", "hk": "Venezia FC", "ak": "SS Lazio", "kickoff": "2026-09-19T18:45:00Z", "hg": 0, "ag": 2, "pick": "A", "res": "A", "p": 0.565, "tip": {"k": "X2", "p": 0.809}}, {"home": "Sevilla FC", "away": "FC Barcelona", "hk": "Sevilla FC", "ak": "FC Barcelona", "kickoff": "2026-09-19T19:00:00Z", "hg": 1, "ag": 3, "pick": "A", "res": "A", "p": 0.683, "tip": {"k": "A", "p": 0.683}}, {"home": "ACF Fiorentina", "away": "SSC Napoli", "hk": "ACF Fiorentina", "ak": "SSC Napoli", "kickoff": "2026-09-20T10:30:00Z", "hg": 1, "ag": 1, "pick": "A", "res": "D", "p": 0.515, "tip": {"k": "X2", "p": 0.77}}, {"home": "Getafe CF", "away": "Málaga CF", "hk": "Getafe CF", "ak": "Málaga CF", "kickoff": "2026-09-20T12:00:00Z", "hg": 1, "ag": 0, "pick": "H", "res": "H", "p": 0.467, "tip": {"k": "U25", "p": 0.651}}, {"home": "AJ Auxerre", "away": "Stade Brestois 29", "hk": "AJ Auxerre", "ak": "Stade Brestois 29", "kickoff": "2026-09-20T13:00:00Z", "hg": 2, "ag": 1, "pick": "H", "res": "H", "p": 0.413, "tip": {"k": "U35", "p": 0.676}}, {"home": "AFC Bournemouth", "away": "Liverpool FC", "hk": "AFC Bournemouth", "ak": "Liverpool FC", "kickoff": "2026-09-20T13:00:00Z", "hg": 0, "ag": 1, "pick": "A", "res": "A", "p": 0.383, "tip": {"k": "X2", "p": 0.646}}, {"home": "Leeds United FC", "away": "Crystal Palace FC", "hk": "Leeds United FC", "ak": "Crystal Palace FC", "kickoff": "2026-09-20T13:00:00Z", "hg": 0, "ag": 0, "pick": "H", "res": "D", "p": 0.478, "tip": {"k": "1X", "p": 0.756}}, {"home": "Manchester City FC", "away": "Sunderland AFC", "hk": "Manchester City FC", "ak": "Sunderland AFC", "kickoff": "2026-09-20T13:00:00Z", "hg": 5, "ag": 3, "pick": "H", "res": "H", "p": 0.628, "tip": {"k": "H", "p": 0.628}}, {"home": "Frosinone Calcio", "away": "Como 1907", "hk": "Frosinone Calcio", "ak": "Como 1907", "kickoff": "2026-09-20T13:00:00Z", "hg": 2, "ag": 0, "pick": "A", "res": "H", "p": 0.447, "tip": {"k": "X2", "p": 0.7}}, {"home": "Parma Calcio 1913", "away": "Genoa CFC", "hk": "Parma Calcio 1913", "ak": "Genoa CFC", "kickoff": "2026-09-20T13:00:00Z", "hg": 2, "ag": 1, "pick": "A", "res": "H", "p": 0.36, "tip": {"k": "U25", "p": 0.608}}, {"home": "Bayer 04 Leverkusen", "away": "RB Leipzig", "hk": "Bayer 04 Leverkusen", "ak": "RB Leipzig", "kickoff": "2026-09-20T13:30:00Z", "hg": 2, "ag": 0, "pick": "H", "res": "H", "p": 0.481, "tip": {"k": "1X", "p": 0.712}}, {"home": "Club Atlético de Madrid", "away": "Real Madrid CF", "hk": "Club Atlético de Madrid", "ak": "Real Madrid CF", "kickoff": "2026-09-20T14:15:00Z", "hg": 2, "ag": 1, "pick": "A", "res": "H", "p": 0.395, "tip": {"k": "X2", "p": 0.639}}, {"home": "OGC Nice", "away": "Lille OSC", "hk": "OGC Nice", "ak": "Lille OSC", "kickoff": "2026-09-20T15:15:00Z", "hg": 2, "ag": 1, "pick": "A", "res": "H", "p": 0.476, "tip": {"k": "X2", "p": 0.751}}, {"home": "Fulham FC", "away": "Manchester United FC", "hk": "Fulham FC", "ak": "Manchester United FC", "kickoff": "2026-09-20T15:30:00Z", "hg": 1, "ag": 1, "pick": "A", "res": "D", "p": 0.394, "tip": {"k": "X2", "p": 0.673}}, {"home": "FC Schalke 04", "away": "SV 07 Elversberg", "hk": "FC Schalke 04", "ak": "SV 07 Elversberg", "kickoff": "2026-09-20T15:30:00Z", "hg": 0, "ag": 0, "pick": "A", "res": "D", "p": 0.407, "tip": {"k": "X2", "p": 0.642}}, {"home": "Juventus FC", "away": "Atalanta BC", "hk": "Juventus FC", "ak": "Atalanta BC", "kickoff": "2026-09-20T16:00:00Z", "hg": 2, "ag": 0, "pick": "H", "res": "H", "p": 0.393, "tip": {"k": "1X", "p": 0.673}}, {"home": "RC Deportivo La Coruña", "away": "Real Betis Balompié", "hk": "RC Deportivo La Coruña", "ak": "Real Betis Balompié", "kickoff": "2026-09-20T16:30:00Z", "hg": 1, "ag": 1, "pick": "H", "res": "D", "p": 0.449, "tip": {"k": "O15", "p": 0.793}}, {"home": "Villarreal CF", "away": "Levante UD", "hk": "Villarreal CF", "ak": "Levante UD", "kickoff": "2026-09-20T16:30:00Z", "hg": 3, "ag": 1, "pick": "H", "res": "H", "p": 0.649, "tip": {"k": "H", "p": 0.649}}, {"home": "SC Paderborn 07", "away": "TSG 1899 Hoffenheim", "hk": "SC Paderborn 07", "ak": "TSG 1899 Hoffenheim", "kickoff": "2026-09-20T17:30:00Z", "hg": 3, "ag": 1, "pick": "A", "res": "H", "p": 0.474, "tip": {"k": "X2", "p": 0.752}}, {"home": "Olympique de Marseille", "away": "Paris Saint-Germain FC", "hk": "Olympique de Marseille", "ak": "Paris Saint-Germain FC", "kickoff": "2026-09-20T18:45:00Z", "hg": 1, "ag": 2, "pick": "A", "res": "A", "p": 0.491, "tip": {"k": "X2", "p": 0.717}}, {"home": "AC Milan", "away": "US Lecce", "hk": "AC Milan", "ak": "US Lecce", "kickoff": "2026-09-20T18:45:00Z", "hg": 3, "ag": 0, "pick": "H", "res": "H", "p": 0.62, "tip": {"k": "H", "p": 0.62}}, {"home": "Valencia CF", "away": "Real Sociedad de Fútbol", "hk": "Valencia CF", "ak": "Real Sociedad de Fútbol", "kickoff": "2026-09-20T19:00:00Z", "hg": 2, "ag": 3, "pick": "H", "res": "A", "p": 0.426, "tip": {"k": "O15", "p": 0.755}}]}, "plans": {"week": {"days": 7, "price": 4.99}, "month": {"days": 30, "price": 14.99}, "year": {"days": 365, "price": 99.0}}, "past": [{"league": "135", "kickoff": "2026-09-14T16:30:00Z", "hk": "Como 1907", "ak": "Parma Calcio 1913", "free": false, "pH": 0.639, "pD": 0.229, "pA": 0.132, "score": "1-0", "o25": 0.449, "btts": 0.436, "xh": 1.74, "xa": 0.64, "tip": {"k": "H", "p": 0.639}, "hg": 2, "ag": 1, "id": "135-2026-37"}, {"league": "135", "kickoff": "2026-09-14T16:30:00Z", "hk": "Torino FC", "ak": "AS Roma", "free": false, "pH": 0.162, "pD": 0.217, "pA": 0.621, "score": "0-1", "o25": 0.495, "btts": 0.484, "xh": 0.85, "xa": 1.9, "tip": {"k": "A", "p": 0.621}, "hg": 0, "ag": 2, "id": "135-2026-38"}, {"league": "135", "kickoff": "2026-09-14T18:45:00Z", "hk": "FC Internazionale Milano", "ak": "Udinese Calcio", "free": false, "pH": 0.695, "pD": 0.176, "pA": 0.129, "score": "2-0", "o25": 0.555, "btts": 0.513, "xh": 2.36, "xa": 0.92, "tip": {"k": "H", "p": 0.695}, "hg": 5, "ag": 3, "id": "135-2026-39"}, {"league": "39", "kickoff": "2026-09-14T19:00:00Z", "hk": "Leeds United FC", "ak": "Newcastle United FC", "free": false, "pH": 0.355, "pD": 0.283, "pA": 0.363, "score": "1-1", "o25": 0.539, "btts": 0.569, "xh": 1.38, "xa": 1.4, "tip": {"k": "X2", "p": 0.646}, "hg": 4, "ag": 1, "id": "39-2026-39"}, {"league": "140", "kickoff": "2026-09-14T19:00:00Z", "hk": "Villarreal CF", "ak": "Real Betis Balompié", "free": true, "pH": 0.531, "pD": 0.218, "pA": 0.251, "score": "1-1", "o25": 0.569, "btts": 0.594, "xh": 1.98, "xa": 1.3, "tip": {"k": "O15", "p": 0.8}, "hg": 1, "ag": 2, "id": "140-2026-50"}, {"league": "140", "kickoff": "2026-09-15T17:00:00Z", "hk": "Rayo Vallecano de Madrid", "ak": "RCD Espanyol de Barcelona", "free": false, "pH": 0.454, "pD": 0.274, "pA": 0.273, "score": "1-0", "o25": 0.46, "btts": 0.515, "xh": 1.36, "xa": 0.99, "tip": {"k": "U35", "p": 0.762}, "hg": 2, "ag": 1, "id": "140-2026-51"}, {"league": "140", "kickoff": "2026-09-15T18:00:00Z", "hk": "Deportivo Alavés", "ak": "Valencia CF", "free": false, "pH": 0.498, "pD": 0.256, "pA": 0.246, "score": "1-1", "o25": 0.485, "btts": 0.53, "xh": 1.54, "xa": 1.0, "tip": {"k": "1X", "p": 0.754}, "hg": 0, "ag": 1, "id": "140-2026-52"}, {"league": "140", "kickoff": "2026-09-15T19:30:00Z", "hk": "Elche CF", "ak": "Real Madrid CF", "free": false, "pH": 0.191, "pD": 0.204, "pA": 0.605, "score": "1-2", "o25": 0.565, "btts": 0.577, "xh": 1.11, "xa": 2.13, "tip": {"k": "A", "p": 0.605}, "hg": 2, "ag": 3, "id": "140-2026-53"}, {"league": "140", "kickoff": "2026-09-16T17:00:00Z", "hk": "RC Deportivo La Coruña", "ak": "Sevilla FC", "free": false, "pH": 0.574, "pD": 0.212, "pA": 0.214, "score": "2-1", "o25": 0.557, "btts": 0.576, "xh": 2.01, "xa": 1.14, "tip": {"k": "1X", "p": 0.786}, "hg": 0, "ag": 1, "id": "140-2026-54"}, {"league": "140", "kickoff": "2026-09-16T17:00:00Z", "hk": "Club Atlético de Madrid", "ak": "CA Osasuna", "free": false, "pH": 0.628, "pD": 0.209, "pA": 0.162, "score": "1-0", "o25": 0.523, "btts": 0.533, "xh": 1.97, "xa": 0.88, "tip": {"k": "H", "p": 0.628}, "hg": 4, "ag": 0, "id": "140-2026-55"}, {"league": "140", "kickoff": "2026-09-16T19:30:00Z", "hk": "FC Barcelona", "ak": "Real Racing Club de Santander", "free": false, "pH": 0.874, "pD": 0.076, "pA": 0.05, "score": "4-1", "o25": 0.694, "btts": 0.601, "xh": 4.06, "xa": 1.05, "tip": {"k": "H", "p": 0.874}, "hg": 7, "ag": 2, "id": "140-2026-56"}, {"league": "140", "kickoff": "2026-09-17T17:00:00Z", "hk": "Real Betis Balompié", "ak": "Getafe CF", "free": false, "pH": 0.521, "pD": 0.282, "pA": 0.196, "score": "1-0", "o25": 0.418, "btts": 0.464, "xh": 1.33, "xa": 0.7, "tip": {"k": "1X", "p": 0.803}, "hg": 1, "ag": 0, "id": "140-2026-57"}, {"league": "140", "kickoff": "2026-09-17T19:30:00Z", "hk": "Málaga CF", "ak": "Villarreal CF", "free": true, "pH": 0.205, "pD": 0.246, "pA": 0.549, "score": "0-1", "o25": 0.481, "btts": 0.515, "xh": 0.88, "xa": 1.62, "tip": {"k": "X2", "p": 0.795}, "hg": 1, "ag": 3, "id": "140-2026-58"}, {"league": "78", "kickoff": "2026-09-18T18:30:00Z", "hk": "FC Bayern München", "ak": "1. FC Union Berlin", "free": false, "pH": 0.874, "pD": 0.086, "pA": 0.041, "score": "3-0", "o25": 0.731, "btts": 0.572, "xh": 3.65, "xa": 0.8, "tip": {"k": "H", "p": 0.874}, "hg": 7, "ag": 0, "id": "78-2026-27"}, {"league": "135", "kickoff": "2026-09-18T18:45:00Z", "hk": "AC Monza", "ak": "US Sassuolo Calcio", "free": true, "pH": 0.204, "pD": 0.212, "pA": 0.583, "score": "1-2", "o25": 0.541, "btts": 0.534, "xh": 1.12, "xa": 2.02, "tip": {"k": "X2", "p": 0.795}, "hg": 2, "ag": 1, "id": "135-2026-40"}, {"league": "61", "kickoff": "2026-09-18T18:45:00Z", "hk": "AS Monaco FC", "ak": "Racing Club de Lens", "free": false, "pH": 0.404, "pD": 0.246, "pA": 0.35, "score": "1-1", "o25": 0.57, "btts": 0.58, "xh": 1.62, "xa": 1.49, "tip": {"k": "O15", "p": 0.791}, "hg": 2, "ag": 1, "id": "61-2026-36"}, {"league": "39", "kickoff": "2026-09-18T19:00:00Z", "hk": "Brentford FC", "ak": "Chelsea FC", "free": false, "pH": 0.406, "pD": 0.261, "pA": 0.334, "score": "1-1", "o25": 0.582, "btts": 0.601, "xh": 1.66, "xa": 1.49, "tip": {"k": "O15", "p": 0.814}, "hg": 3, "ag": 0, "id": "39-2026-40"}, {"league": "140", "kickoff": "2026-09-18T19:00:00Z", "hk": "RCD Espanyol de Barcelona", "ak": "Elche CF", "free": false, "pH": 0.477, "pD": 0.244, "pA": 0.279, "score": "1-1", "o25": 0.517, "btts": 0.557, "xh": 1.61, "xa": 1.18, "tip": {"k": "O15", "p": 0.763}, "hg": 1, "ag": 3, "id": "140-2026-59"}, {"league": "39", "kickoff": "2026-09-19T11:30:00Z", "hk": "Tottenham Hotspur FC", "ak": "Aston Villa FC", "free": false, "pH": 0.32, "pD": 0.283, "pA": 0.397, "score": "1-1", "o25": 0.537, "btts": 0.566, "xh": 1.29, "xa": 1.46, "tip": {"k": "X2", "p": 0.68}, "hg": 2, "ag": 3, "id": "39-2026-41"}, {"league": "140", "kickoff": "2026-09-19T12:00:00Z", "hk": "CA Osasuna", "ak": "Rayo Vallecano de Madrid", "free": false, "pH": 0.412, "pD": 0.268, "pA": 0.32, "score": "1-1", "o25": 0.471, "btts": 0.525, "xh": 1.31, "xa": 1.12, "tip": {"k": "U35", "p": 0.752}, "hg": 1, "ag": 1, "id": "140-2026-60"}, {"league": "135", "kickoff": "2026-09-19T13:00:00Z", "hk": "Bologna FC 1909", "ak": "Torino FC", "free": false, "pH": 0.493, "pD": 0.251, "pA": 0.256, "score": "1-1", "o25": 0.484, "btts": 0.503, "xh": 1.58, "xa": 1.06, "tip": {"k": "1X", "p": 0.744}, "hg": 1, "ag": 1, "id": "135-2026-41"}, {"league": "135", "kickoff": "2026-09-19T13:00:00Z", "hk": "Udinese Calcio", "ak": "Cagliari Calcio", "free": false, "pH": 0.41, "pD": 0.27, "pA": 0.32, "score": "1-1", "o25": 0.463, "btts": 0.494, "xh": 1.33, "xa": 1.14, "tip": {"k": "1X", "p": 0.68}, "hg": 0, "ag": 1, "id": "135-2026-42"}, {"league": "78", "kickoff": "2026-09-19T13:30:00Z", "hk": "Hamburger SV", "ak": "1. FC Köln", "free": false, "pH": 0.362, "pD": 0.259, "pA": 0.379, "score": "1-1", "o25": 0.61, "btts": 0.607, "xh": 1.48, "xa": 1.52, "tip": {"k": "X2", "p": 0.638}, "hg": 2, "ag": 1, "id": "78-2026-28"}, {"league": "78", "kickoff": "2026-09-19T13:30:00Z", "hk": "Borussia Mönchengladbach", "ak": "1. FSV Mainz 05", "free": false, "pH": 0.34, "pD": 0.269, "pA": 0.39, "score": "1-1", "o25": 0.586, "btts": 0.589, "xh": 1.34, "xa": 1.45, "tip": {"k": "X2", "p": 0.659}, "hg": 3, "ag": 4, "id": "78-2026-29"}, {"league": "78", "kickoff": "2026-09-19T13:30:00Z", "hk": "SV Werder Bremen", "ak": "FC Augsburg", "free": false, "pH": 0.377, "pD": 0.272, "pA": 0.35, "score": "1-1", "o25": 0.58, "btts": 0.585, "xh": 1.4, "xa": 1.35, "tip": {"k": "U35", "p": 0.627}, "hg": 3, "ag": 2, "id": "78-2026-30"}, {"league": "78", "kickoff": "2026-09-19T13:30:00Z", "hk": "Eintracht Frankfurt", "ak": "SC Freiburg", "free": false, "pH": 0.446, "pD": 0.228, "pA": 0.326, "score": "1-1", "o25": 0.674, "btts": 0.654, "xh": 1.97, "xa": 1.67, "tip": {"k": "O15", "p": 0.859}, "hg": 2, "ag": 2, "id": "78-2026-31"}, {"league": "39", "kickoff": "2026-09-19T14:00:00Z", "hk": "Everton FC", "ak": "Ipswich Town FC", "free": false, "pH": 0.609, "pD": 0.232, "pA": 0.159, "score": "1-1", "o25": 0.563, "btts": 0.553, "xh": 2.02, "xa": 0.96, "tip": {"k": "H", "p": 0.609}, "hg": 1, "ag": 0, "id": "39-2026-42"}, {"league": "39", "kickoff": "2026-09-19T14:00:00Z", "hk": "Brighton & Hove Albion FC", "ak": "Arsenal FC", "free": false, "pH": 0.224, "pD": 0.28, "pA": 0.496, "score": "1-1", "o25": 0.515, "btts": 0.538, "xh": 1.0, "xa": 1.58, "tip": {"k": "X2", "p": 0.776}, "hg": 3, "ag": 0, "id": "39-2026-43"}, {"league": "39", "kickoff": "2026-09-19T14:00:00Z", "hk": "Newcastle United FC", "ak": "Hull City AFC", "free": false, "pH": 0.344, "pD": 0.311, "pA": 0.345, "score": "1-1", "o25": 0.487, "btts": 0.528, "xh": 1.18, "xa": 1.18, "tip": {"k": "X2", "p": 0.656}, "hg": 2, "ag": 1, "id": "39-2026-44"}, {"league": "140", "kickoff": "2026-09-19T14:15:00Z", "hk": "Athletic Club", "ak": "Deportivo Alavés", "free": false, "pH": 0.484, "pD": 0.259, "pA": 0.257, "score": "1-0", "o25": 0.473, "btts": 0.52, "xh": 1.46, "xa": 0.98, "tip": {"k": "1X", "p": 0.743}, "hg": 0, "ag": 0, "id": "140-2026-61"}, {"league": "61", "kickoff": "2026-09-19T15:15:00Z", "hk": "Paris FC", "ak": "RC Strasbourg Alsace", "free": false, "pH": 0.402, "pD": 0.253, "pA": 0.345, "score": "1-1", "o25": 0.555, "btts": 0.569, "xh": 1.55, "xa": 1.42, "tip": {"k": "O15", "p": 0.781}, "hg": 2, "ag": 1, "id": "61-2026-37"}, {"league": "135", "kickoff": "2026-09-19T16:00:00Z", "hk": "AS Roma", "ak": "FC Internazionale Milano", "free": false, "pH": 0.375, "pD": 0.247, "pA": 0.378, "score": "1-1", "o25": 0.518, "btts": 0.538, "xh": 1.46, "xa": 1.46, "tip": {"k": "O15", "p": 0.755}, "hg": 2, "ag": 2, "id": "135-2026-43"}, {"league": "39", "kickoff": "2026-09-19T16:30:00Z", "hk": "Nottingham Forest FC", "ak": "Coventry City FC", "free": true, "pH": 0.704, "pD": 0.211, "pA": 0.085, "score": "2-0", "o25": 0.517, "btts": 0.476, "xh": 2.02, "xa": 0.58, "tip": {"k": "H", "p": 0.704}, "hg": 0, "ag": 1, "id": "39-2026-45"}, {"league": "140", "kickoff": "2026-09-19T16:30:00Z", "hk": "RC Celta de Vigo", "ak": "Real Racing Club de Santander", "free": true, "pH": 0.591, "pD": 0.187, "pA": 0.222, "score": "2-1", "o25": 0.624, "btts": 0.629, "xh": 2.42, "xa": 1.45, "tip": {"k": "O25", "p": 0.624}, "hg": 5, "ag": 0, "id": "140-2026-62"}, {"league": "78", "kickoff": "2026-09-19T16:30:00Z", "hk": "VfB Stuttgart", "ak": "Borussia Dortmund", "free": false, "pH": 0.341, "pD": 0.237, "pA": 0.422, "score": "1-1", "o25": 0.656, "btts": 0.642, "xh": 1.63, "xa": 1.83, "tip": {"k": "X2", "p": 0.659}, "hg": 0, "ag": 1, "id": "78-2026-32"}, {"league": "135", "kickoff": "2026-09-19T18:45:00Z", "hk": "Venezia FC", "ak": "SS Lazio", "free": false, "pH": 0.193, "pD": 0.244, "pA": 0.563, "score": "0-1", "o25": 0.467, "btts": 0.475, "xh": 0.85, "xa": 1.65, "tip": {"k": "X2", "p": 0.807}, "hg": 0, "ag": 2, "id": "135-2026-44"}, {"league": "61", "kickoff": "2026-09-19T18:45:00Z", "hk": "Le Mans FC", "ak": "FC Lorient", "free": false, "pH": 0.398, "pD": 0.241, "pA": 0.362, "score": "1-1", "o25": 0.584, "btts": 0.592, "xh": 1.66, "xa": 1.58, "tip": {"k": "O15", "p": 0.799}, "hg": 2, "ag": 1, "id": "61-2026-38"}, {"league": "61", "kickoff": "2026-09-19T18:45:00Z", "hk": "Toulouse FC", "ak": "Le Havre AC", "free": true, "pH": 0.513, "pD": 0.266, "pA": 0.221, "score": "1-0", "o25": 0.494, "btts": 0.508, "xh": 1.55, "xa": 0.93, "tip": {"k": "1X", "p": 0.779}, "hg": 3, "ag": 2, "id": "61-2026-39"}, {"league": "61", "kickoff": "2026-09-19T18:45:00Z", "hk": "Angers SCO", "ak": "ES Troyes AC", "free": false, "pH": 0.42, "pD": 0.275, "pA": 0.304, "score": "1-1", "o25": 0.502, "btts": 0.527, "xh": 1.39, "xa": 1.15, "tip": {"k": "U35", "p": 0.706}, "hg": 2, "ag": 0, "id": "61-2026-40"}, {"league": "61", "kickoff": "2026-09-19T18:45:00Z", "hk": "Olympique Lyonnais", "ak": "Stade Rennais FC 1901", "free": false, "pH": 0.487, "pD": 0.236, "pA": 0.277, "score": "1-1", "o25": 0.577, "btts": 0.58, "xh": 1.83, "xa": 1.34, "tip": {"k": "1X", "p": 0.723}, "hg": 4, "ag": 0, "id": "61-2026-41"}, {"league": "140", "kickoff": "2026-09-19T19:00:00Z", "hk": "Sevilla FC", "ak": "FC Barcelona", "free": false, "pH": 0.151, "pD": 0.173, "pA": 0.676, "score": "1-2", "o25": 0.595, "btts": 0.582, "xh": 1.08, "xa": 2.45, "tip": {"k": "A", "p": 0.676}, "hg": 1, "ag": 3, "id": "140-2026-63"}, {"league": "135", "kickoff": "2026-09-20T10:30:00Z", "hk": "ACF Fiorentina", "ak": "SSC Napoli", "free": false, "pH": 0.231, "pD": 0.252, "pA": 0.517, "score": "0-1", "o25": 0.467, "btts": 0.485, "xh": 0.95, "xa": 1.56, "tip": {"k": "X2", "p": 0.769}, "hg": 1, "ag": 1, "id": "135-2026-45"}, {"league": "140", "kickoff": "2026-09-20T12:00:00Z", "hk": "Getafe CF", "ak": "Málaga CF", "free": false, "pH": 0.493, "pD": 0.331, "pA": 0.177, "score": "1-0", "o25": 0.363, "btts": 0.416, "xh": 1.09, "xa": 0.52, "tip": {"k": "U25", "p": 0.637}, "hg": 1, "ag": 0, "id": "140-2026-64"}, {"league": "39", "kickoff": "2026-09-20T13:00:00Z", "hk": "AFC Bournemouth", "ak": "Liverpool FC", "free": false, "pH": 0.358, "pD": 0.259, "pA": 0.383, "score": "1-1", "o25": 0.578, "btts": 0.596, "xh": 1.53, "xa": 1.59, "tip": {"k": "X2", "p": 0.642}, "hg": 0, "ag": 1, "id": "39-2026-46"}, {"league": "39", "kickoff": "2026-09-20T13:00:00Z", "hk": "Leeds United FC", "ak": "Crystal Palace FC", "free": false, "pH": 0.483, "pD": 0.273, "pA": 0.244, "score": "1-1", "o25": 0.527, "btts": 0.548, "xh": 1.6, "xa": 1.08, "tip": {"k": "1X", "p": 0.756}, "hg": 0, "ag": 0, "id": "39-2026-47"}, {"league": "39", "kickoff": "2026-09-20T13:00:00Z", "hk": "Manchester City FC", "ak": "Sunderland AFC", "free": false, "pH": 0.634, "pD": 0.236, "pA": 0.13, "score": "2-0", "o25": 0.518, "btts": 0.504, "xh": 1.87, "xa": 0.73, "tip": {"k": "H", "p": 0.634}, "hg": 5, "ag": 3, "id": "39-2026-48"}, {"league": "135", "kickoff": "2026-09-20T13:00:00Z", "hk": "Frosinone Calcio", "ak": "Como 1907", "free": false, "pH": 0.299, "pD": 0.25, "pA": 0.451, "score": "1-1", "o25": 0.494, "btts": 0.516, "xh": 1.2, "xa": 1.53, "tip": {"k": "X2", "p": 0.701}, "hg": 2, "ag": 0, "id": "135-2026-46"}, {"league": "135", "kickoff": "2026-09-20T13:00:00Z", "hk": "Parma Calcio 1913", "ak": "Genoa CFC", "free": false, "pH": 0.328, "pD": 0.311, "pA": 0.361, "score": "0-1", "o25": 0.391, "btts": 0.435, "xh": 0.94, "xa": 1.0, "tip": {"k": "U25", "p": 0.609}, "hg": 2, "ag": 1, "id": "135-2026-47"}, {"league": "61", "kickoff": "2026-09-20T13:00:00Z", "hk": "AJ Auxerre", "ak": "Stade Brestois 29", "free": true, "pH": 0.417, "pD": 0.261, "pA": 0.322, "score": "1-1", "o25": 0.537, "btts": 0.553, "xh": 1.51, "xa": 1.3, "tip": {"k": "U35", "p": 0.676}, "hg": 2, "ag": 1, "id": "61-2026-42"}, {"league": "78", "kickoff": "2026-09-20T13:30:00Z", "hk": "Bayer 04 Leverkusen", "ak": "RB Leipzig", "free": false, "pH": 0.483, "pD": 0.23, "pA": 0.287, "score": "1-1", "o25": 0.655, "btts": 0.637, "xh": 1.95, "xa": 1.48, "tip": {"k": "1X", "p": 0.713}, "hg": 2, "ag": 0, "id": "78-2026-33"}, {"league": "140", "kickoff": "2026-09-20T14:15:00Z", "hk": "Club Atlético de Madrid", "ak": "Real Madrid CF", "free": false, "pH": 0.379, "pD": 0.244, "pA": 0.377, "score": "1-1", "o25": 0.538, "btts": 0.58, "xh": 1.49, "xa": 1.48, "tip": {"k": "X2", "p": 0.621}, "hg": 2, "ag": 1, "id": "140-2026-65"}, {"league": "61", "kickoff": "2026-09-20T15:15:00Z", "hk": "OGC Nice", "ak": "Lille OSC", "free": false, "pH": 0.254, "pD": 0.276, "pA": 0.469, "score": "1-1", "o25": 0.49, "btts": 0.51, "xh": 0.99, "xa": 1.44, "tip": {"k": "X2", "p": 0.745}, "hg": 2, "ag": 1, "id": "61-2026-43"}, {"league": "39", "kickoff": "2026-09-20T15:30:00Z", "hk": "Fulham FC", "ak": "Manchester United FC", "free": false, "pH": 0.331, "pD": 0.274, "pA": 0.395, "score": "1-1", "o25": 0.546, "btts": 0.571, "xh": 1.34, "xa": 1.49, "tip": {"k": "X2", "p": 0.669}, "hg": 1, "ag": 1, "id": "39-2026-49"}, {"league": "78", "kickoff": "2026-09-20T15:30:00Z", "hk": "FC Schalke 04", "ak": "SV 07 Elversberg", "free": false, "pH": 0.358, "pD": 0.235, "pA": 0.407, "score": "1-1", "o25": 0.659, "btts": 0.645, "xh": 1.67, "xa": 1.79, "tip": {"k": "X2", "p": 0.642}, "hg": 0, "ag": 0, "id": "78-2026-34"}, {"league": "135", "kickoff": "2026-09-20T16:00:00Z", "hk": "Juventus FC", "ak": "Atalanta BC", "free": false, "pH": 0.394, "pD": 0.278, "pA": 0.329, "score": "1-1", "o25": 0.444, "btts": 0.479, "xh": 1.24, "xa": 1.1, "tip": {"k": "1X", "p": 0.672}, "hg": 2, "ag": 0, "id": "135-2026-48"}, {"league": "140", "kickoff": "2026-09-20T16:30:00Z", "hk": "RC Deportivo La Coruña", "ak": "Real Betis Balompié", "free": false, "pH": 0.389, "pD": 0.248, "pA": 0.362, "score": "1-1", "o25": 0.528, "btts": 0.572, "xh": 1.47, "xa": 1.41, "tip": {"k": "X2", "p": 0.61}, "hg": 1, "ag": 1, "id": "140-2026-66"}, {"league": "140", "kickoff": "2026-09-20T16:30:00Z", "hk": "Villarreal CF", "ak": "Levante UD", "free": true, "pH": 0.652, "pD": 0.182, "pA": 0.166, "score": "2-1", "o25": 0.597, "btts": 0.591, "xh": 2.41, "xa": 1.14, "tip": {"k": "H", "p": 0.652}, "hg": 3, "ag": 1, "id": "140-2026-67"}, {"league": "78", "kickoff": "2026-09-20T17:30:00Z", "hk": "SC Paderborn 07", "ak": "TSG 1899 Hoffenheim", "free": true, "pH": 0.253, "pD": 0.276, "pA": 0.471, "score": "1-1", "o25": 0.552, "btts": 0.555, "xh": 1.02, "xa": 1.49, "tip": {"k": "X2", "p": 0.747}, "hg": 3, "ag": 1, "id": "78-2026-35"}, {"league": "135", "kickoff": "2026-09-20T18:45:00Z", "hk": "AC Milan", "ak": "US Lecce", "free": false, "pH": 0.62, "pD": 0.235, "pA": 0.145, "score": "1-0", "o25": 0.445, "btts": 0.439, "xh": 1.68, "xa": 0.66, "tip": {"k": "H", "p": 0.62}, "hg": 3, "ag": 0, "id": "135-2026-49"}, {"league": "61", "kickoff": "2026-09-20T18:45:00Z", "hk": "Olympique de Marseille", "ak": "Paris Saint-Germain FC", "free": false, "pH": 0.287, "pD": 0.228, "pA": 0.486, "score": "1-1", "o25": 0.602, "btts": 0.599, "xh": 1.46, "xa": 1.94, "tip": {"k": "X2", "p": 0.714}, "hg": 1, "ag": 2, "id": "61-2026-44"}, {"league": "140", "kickoff": "2026-09-20T19:00:00Z", "hk": "Valencia CF", "ak": "Real Sociedad de Fútbol", "free": false, "pH": 0.425, "pD": 0.256, "pA": 0.319, "score": "1-1", "o25": 0.506, "btts": 0.553, "xh": 1.46, "xa": 1.24, "tip": {"k": "O15", "p": 0.756}, "hg": 2, "ag": 3, "id": "140-2026-68"}]};
+const policies=/*__LEGAL__*/null;
 const I=window.I18N,ORDER=window.I18N_ORDER||Object.keys(I);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1022,10 +1054,18 @@ document.addEventListener('load',e=>{if(e.target&&e.target.tagName==='IMG')e.tar
 const M=D?.matches||[],P=D?.past||[],bt=D?.backtest;
 P.forEach(m=>{m.done=true;m.id='p'+m.id});
 const ALL=[...P,...M];
+const route=location.pathname.match(/^(?:\/lang\/([a-z]+))?(?:\/match\/([0-9-]+))?\/?$/);
+const fixtureId=m=>String(m.id).replace(/^p/,'');
+const pagePath=(k,id)=>`${k==='en'?'':'/lang/'+(k==='ckb'?'ku':k)}${id?'/match/'+id:''}`||'/';
+const matchLink=m=>pagePath(lang,fixtureId(m));
+const publishedIds=new Set(ALL.map(fixtureId));
+const matchPage=Boolean(route?.[2]);
+const selected=matchPage&&ALL.find(m=>fixtureId(m)===route[2]);
 ALL.forEach(m=>m.day=dayKey(m.kickoff));
 const days=[...new Set(ALL.map(m=>m.day))].sort();
 const yday=(()=>{const d=new Date(today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)})();
 let day=days.includes(today)?today:(days.find(d=>d>=today)||(M[0]&&M[0].day)||days[days.length-1]),lg='all',open=null,shown=8;
+if(selected){day=selected.day;open=selected.id}
 let tok=null,ME=null,API=null,mode='plans',plan='month';
 try{tok=localStorage.getItem('kp_tok')}catch(e){}
 const has=m=>m.pH!=null;
@@ -1048,7 +1088,7 @@ async function loadPremium(){
 
 function renderLang(){$('lang').innerHTML=ORDER.filter(k=>I[k]).map(k=>`<option value="${k}" lang="${k}" ${k===lang?'selected':''}>${esc(I[k].name)}</option>`).join('')}
 function renderStatic(){
-  document.documentElement.lang=lang;document.documentElement.dir=L.dir;document.title=L.brand;
+  document.documentElement.lang=lang;document.documentElement.dir=L.dir;
   document.querySelectorAll('[data-t]').forEach(el=>{const k=el.dataset.t;if(/^n\d$/.test(k))el.textContent=nu(k[1]);else if(typeof L[k]==='string')el.textContent=nu(L[k])});
   $('premBtn').className='prem';$('premBtn').hidden=!!ME?.premium;
   $('premBtn').innerHTML=star+`<span>${esc(L.premium||'Premium')}</span>`;
@@ -1058,7 +1098,7 @@ function renderStatic(){
   $('accBtn').hidden=!API;
   if(!D)return;
   const stale=D.last_result&&(new Date(D.generated)-new Date(D.last_result))/864e5>10;
-  $('note').hidden=!stale;if(stale)$('noteT').textContent=L.note(dFull(D.last_result));
+  if(!matchPage){$('note').hidden=!stale;if(stale)$('noteT').textContent=L.note(dFull(D.last_result));}
   $('foot').textContent=L.foot(D.source==='api-football'?'API-Football':'openfootball',dFull(D.generated),hm(D.generated));
 }
 function renderDays(){
@@ -1150,31 +1190,41 @@ function det(m){
 const res=m=>m.hg>m.ag?'H':m.hg===m.ag?'D':'A';
 function doneRow(m){
   const f=fav(m),r=res(m),t=tipOf(m),hit=!!tipHit(t.k,m.hg,m.ag);
-  return `<div class="m"><div class="mr done">
+  const published=publishedIds.has(fixtureId(m));
+  return `<div class="m">${published?`<a class="mr done" href="${esc(matchLink(m))}">`:'<div class="mr done">'}
   <span class="tm n">${hm(m.kickoff)}<span class="badge ft">${esc(L.ft)}</span></span>
   <span class="tt"><span class="tn ${r==='H'?'fav':r==='A'?'lose':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi><b class="gs n">${nu(m.hg)}</b></span><span class="tn ${r==='A'?'fav':r==='H'?'lose':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi><b class="gs n">${nu(m.ag)}</b></span></span>
   <span class="tq ${hit?'y':'x'}"><small>${esc(L.prim)}</small><b>${esc(tipLabel(m,t))}</b><small class="n">${pct(t.p)}</small></span>
-  <span class="ic ${hit?'y':'x'}" role="img" aria-label="${esc(hit?L.ok:L.bad)}">${hit?'✓':'✕'}</span></div></div>`;
+  <span class="ic ${hit?'y':'x'}" role="img" aria-label="${esc(hit?L.ok:L.bad)}">${hit?'✓':'✕'}</span>${published?'</a>':'</div>'}</div>`;
 }
 function summary(Ls){
   const d=Ls.filter(m=>m.done);if(!d.length)return '';
   const c=d.filter(m=>tipHit(tipOf(m).k,m.hg,m.ag)).length,w=d.filter(m=>fav(m)===res(m)).length,p=c/d.length;
   return `<section class="sum"><div class="pc" style="--p:${Math.round(p*100)}"><b class="n">${pct(p)}</b></div><div><h3>${esc(L.resH)}</h3><p><b>${esc(L.tipSum(nu(c),nu(d.length),pct(p)))}</b></p><p>${esc(L.winSum(nu(w),nu(d.length)))}</p><small>${esc(d.some(m=>m.bf)?(L.bfNote||L.pastNote):L.pastNote)}</small></div></section>`;
 }
+const fanOn=()=>document.body.dataset.fanEnabled==='1';
+function fanLink(m){
+  if(!fanOn()||!/^\d+$/.test(String(m.id))||Date.parse(m.kickoff)<=Date.now()+5*60000)return '';
+  const href=matchLink(m)+'#fan-matches-picks';
+  return `<span class="fanl" role="link" tabindex="0" data-fan="${esc(href)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14.5 14.5c3 0 6.5 1.5 6.5 5.5"/></svg>${esc(L.fanLink||'Fan prediction')}</span>`;
+}
+document.addEventListener('click',e=>{const f=e.target.closest&&e.target.closest('[data-fan]');if(!f)return;e.preventDefault();e.stopPropagation();location.href=f.dataset.fan},true);
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const f=e.target.closest&&e.target.closest('[data-fan]');if(f){e.preventDefault();e.stopPropagation();location.href=f.dataset.fan}},true);
 function row(m){
   if(m.done)return doneRow(m);
   const ok=has(m),f=ok?fav(m):'',o=ok&&open===m.id;
   const odds=ok?`<span class="od"><span class="o ${f==='H'?'on':''}"><small>${nu(1)}</small><b class="n">${pct(m.pH)}</b></span><span class="o ${f==='D'?'on':''}"><small>X</small><b class="n">${pct(m.pD)}</b></span><span class="o ${f==='A'?'on':''}"><small>${nu(2)}</small><b class="n">${pct(m.pA)}</b></span></span>`
     :`<span class="od lock" aria-label="${esc(L.lockTitle)}"><span class="o"><small>${nu(1)}</small><b>00%</b></span><span class="o"><small>X</small><b>00%</b></span><span class="o"><small>${nu(2)}</small><b>00%</b></span></span>`;
-  return `<div class="m"><button class="mr" type="button" data-i="${esc(m.id)}" ${ok?`aria-expanded="${o}" aria-controls="d-${esc(m.id)}"`:'data-open="1"'}>
+  return `<div class="m"><a class="mr" href="${esc(matchLink(m))}" data-i="${esc(m.id)}" ${ok?`aria-expanded="${o}" aria-controls="d-${esc(m.id)}"`:'data-open="1"'}>
   ${(()=>{const lv=LIVE[m.id],on=lv&&LIVE_ST.has(lv.st),fin=lv&&FIN_ST.has(lv.st);
     const tmc=on?`<span class="badge lv">${esc(L.liveL)}</span><span class="lvm n">${lv.st==='HT'?esc(L.htL):lv.el!=null?nu(lv.el)+"'":''}</span>`:fin?`<span class="badge ft">${esc(L.ft)}</span>`:(m.free?`<span class="badge">${esc(L.free)}</span>`:'');
     const g=x=>(on||fin)&&x!=null?`<b class="gs n${on?' lv':''}">${nu(x)}</b>`:'';
     return `<span class="tm n">${hm(m.kickoff)}${tmc}</span>
-  <span class="tt"><span class="tn ${f==='H'?'fav':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi>${g(lv&&lv.hg)}</span><span class="tn ${f==='A'?'fav':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi>${g(lv&&lv.ag)}</span>`})()}${ok?`<span class="tp" title="${esc(L.prim)}">${star}<span>${esc(tipLabel(m))} · ${pct(tipOf(m).p)}</span></span>`:''}</span>
-  ${odds}${chev}</button>${o?det(m):''}</div>`;
+  <span class="tt"><span class="tn ${f==='H'?'fav':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi>${g(lv&&lv.hg)}</span><span class="tn ${f==='A'?'fav':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi>${g(lv&&lv.ag)}</span>`})()}<span class="tps">${ok?`<span class="tp" title="${esc(L.prim)}">${star}<span>${esc(tipLabel(m))} · ${pct(tipOf(m).p)}</span></span>`:''}${fanLink(m)}</span></span>
+  ${odds}${chev}</a>${o?det(m):''}</div>`;
 }
 function renderList(){
+  if(matchPage){$('list').innerHTML=selected?'<section class="grp">'+row(selected)+'</section>':'';return}
   const Ls=dayMatches().filter(m=>lg==='all'||m.league===lg);
   feat(Ls);renderCta();
   if(!Ls.length){$('list').innerHTML=`<div class="empty">${lg!=='all'&&!ALL.some(m=>m.league===lg)?esc(L.noUp):L.empty(esc(day?dLong(day):''))}</div>`;return}
@@ -1200,6 +1250,69 @@ function renderAcc(){
 // ---- premium window
 function openModal(m){mode=m||'plans';$('ov').hidden=false;renderModal();setTimeout(()=>($('em')||$('mdX')).focus(),0)}
 function closeModal(){$('ov').hidden=true}
+function policyLink(key){
+  const [url,title]=policies.links[key];
+  return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(title)}</a>`;
+}
+function consentControl(kind){
+  if(!policies)return '';
+  if(!policies.version)return `<p class="msg">${esc(policies.draft)}</p>`;
+  const text=esc(policies[kind]).replace(/\{(terms|privacy|refunds)\}/g,(_,key)=>policyLink(key));
+  return `<label class="consent"><input id="policyAccept" type="checkbox" required aria-describedby="policyError"><span>${text}</span></label>
+    <p class="msg consentError" id="policyError" aria-live="polite"></p>`;
+}
+function acceptedPolicy(kind){
+  if(!policies?.version)return null;
+  const box=$('policyAccept');
+  if(box?.checked)return {accepted:true,version:policies.version,language:lang==='ckb'?'ku':lang};
+  $('policyError').textContent=policies[kind+'_error'];
+  box?.focus();
+  return null;
+}
+function renewalControl(){
+  return `<p class="refundNotice">${esc(policies.renew_notice)}</p>${consentControl('register')}
+    <button class="go" type="button" id="renewLegal">${esc(policies.renew)}</button>`;
+}
+function policyError(err){
+  if(err.message==='consent_required')return policies?.reload||L.err;
+  if(err.message==='policies_unpublished')return policies?.draft||L.err;
+  if(err.message==='legal_renewal_required'){
+    if(ME)ME.legal_renewal=true;
+    return policies?.renew_notice||L.err;
+  }
+  return null;
+}
+let accountCountries=[],accountCountryNames={};
+const countryLabels={en:['Country or territory','Search','Save'],ar:['البلد أو الإقليم','بحث','حفظ'],ku:['وڵات یان هەرێم','گەڕان','پاشەکەوت'],es:['País o territorio','Buscar','Guardar'],pt:['País ou território','Buscar','Salvar'],fr:['Pays ou territoire','Rechercher','Enregistrer'],tr:['Ülke veya bölge','Ara','Kaydet'],fa:['کشور یا قلمرو','جستجو','ذخیره'],id:['Negara atau wilayah','Cari','Simpan'],hi:['देश या क्षेत्र','खोजें','सहेजें']};
+function countryOptions(search='',chosen=''){
+  const lng=lang==='ku'?'ckb':lang;
+  const names=accountCountryNames[lang==='ckb'?'ku':lang]||accountCountryNames.en;
+  const q=search.trim().toLocaleLowerCase(lng);
+  return '<option value=""></option>'+accountCountries.map(code=>[code,names[code]])
+    .filter(([code,name])=>code===chosen||code.toLowerCase()===search.trim().toLowerCase()||name.toLocaleLowerCase(lng).includes(q))
+    .sort((a,b)=>a[1].localeCompare(b[1],lng))
+    .map(([code,name])=>`<option value="${code}" ${code===chosen?'selected':''}>${String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)))} ${esc(name)}</option>`).join('');
+}
+function countryControl(account=false){
+  if(!accountCountries.length)return '';
+  const [label,search,save]=countryLabels[lang==='ckb'?'ku':lang]||countryLabels.en;
+  return `<div class="fld"><label for="accountCountrySearch">${esc(search)} · ${esc(label)}</label>
+    <input id="accountCountrySearch" type="search" autocomplete="off">
+    <label for="accountCountry">${esc(label)}</label><select id="accountCountry" required style="min-height:44px;font:inherit;color:var(--ink);background:var(--sf2);border:1px solid var(--line);border-radius:10px;padding-inline:10px">${countryOptions('',account?ME.account_country:'')}</select>
+    ${account?`<button class="go" id="saveCountry" type="button">${esc(save)}</button>`:''}</div>`;
+}
+$('mdB').addEventListener('input',e=>{
+  if(e.target.id==='accountCountrySearch'){
+    const select=$('accountCountry');select.innerHTML=countryOptions(e.target.value,select.value);
+  }
+});
+async function loadAccountCountries(){
+  try{
+    const data=await api('/api/account/countries');
+    if(data.enabled){accountCountries=data.codes;accountCountryNames=data.names;if($('em')||mode==='account')renderModal()}
+  }catch(_){}
+}
+loadAccountCountries();
 function renderModal(msg,okMsg){
   const P=(API&&API.plans)||D.plans||{};
   const auth=mode==='login'||mode==='signup',acct=mode==='account'&&ME;
@@ -1209,12 +1322,19 @@ function renderModal(msg,okMsg){
   let h='';
   if(acct){
     h+=`<div class="stt ${ME.premium?'pm':''}"><b>${esc(ME.premium?`${L.premium||'Premium'}${ME.plan&&L.plan[ME.plan]?' · '+L.plan[ME.plan]:''}`:L.freeAcc)}</b>${ME.premium?`<span>${esc(L.active(dFull(ME.until)))}</span>`:''}<span>${esc(ME.email)}</span></div>`;
+    h+=countryControl(true);
+    if(document.body.dataset.fanEnabled)h+='<div id="fan-account"></div>';
+    if(ME.legal_renewal&&policies?.version){
+      h+=renewalControl()+`<button class="go" type="button" id="out">${esc(L.logout)}</button>`;
+      if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
+      $('mdB').innerHTML=h;return;
+    }
     if(ME.premium){h+=`<button class="go" type="button" id="out" style="background:var(--sf2);color:var(--ink)">${esc(L.logout)}</button>`;$('mdB').innerHTML=h;return}
     h+=`<p style="margin:0 0 12px;color:var(--mute);font-size:14px">${esc(L.unlockSub)}</p>`;
   }else if(ME&&!auth)h+=`<div class="acct"><span>${esc(ME.email)}</span><button type="button" id="out">${esc(L.logout)}</button></div>`;
   if(auth){
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${mode==='signup'?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
-      <button class="go" type="submit">${esc(mode==='login'?L.login:L.signup)}</button></form><button class="sw" type="button" id="swap">${esc(mode==='login'?L.toSignup:L.toLogin)}</button>`;
+      ${mode==='signup'?countryControl()+consentControl('register'):''}<button class="go" type="submit" ${mode==='signup'&&policies&&!policies.version?'disabled':''}>${esc(mode==='login'?L.login:L.signup)}</button></form><button class="sw" type="button" id="swap">${esc(mode==='login'?L.toSignup:L.toLogin)}</button>`;
     if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
     $('mdB').innerHTML=h;return;
   }
@@ -1225,29 +1345,65 @@ function renderModal(msg,okMsg){
   else if(!ME){
     const su=mode!=='plans-login';
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${su?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
-      <button class="go" type="submit">${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
+      ${su?countryControl()+consentControl('register'):''}<button class="go" type="submit" ${su&&policies&&!policies.version?'disabled':''}>${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
+  }else if(ME.legal_renewal&&policies?.version){
+    h+=renewalControl();
   }else{
-    h+=`<button class="go" type="button" id="payB" ${API.payments?'':'disabled'}>${esc(L.pay)}</button>`;
+    h+=`${policies?`<p class="refundNotice">${esc(policies.notice)} ${policyLink('refunds')}</p>`:''}
+      ${consentControl('purchase')}<button class="go" type="button" id="payB" ${API.payments&&(!policies||policies.version)?'':'disabled'}>${esc(L.pay)}</button>`;
   }
   if(msg)h+=`<p class="msg ${okMsg?'ok':''}">${esc(msg)}</p>`;
   h+=`<p class="fine">${esc(L.payNote)}</p>`;
   $('mdB').innerHTML=h;
 }
-$('mdB').addEventListener('change',e=>{if(e.target.name==='plan')plan=e.target.value});
+$('mdB').addEventListener('change',e=>{
+  if(e.target.name==='plan'){
+    plan=e.target.value;
+    if($('payB')&&$('policyAccept'))$('policyAccept').checked=false;
+  }
+  if(e.target.id==='policyAccept')$('policyError').textContent='';
+});
 $('mdB').addEventListener('click',async e=>{
   if(e.target.id==='swap'){mode=mode==='login'?'signup':mode==='signup'?'login':(mode==='plans-login'?'plans':'plans-login');renderModal();return}
   if(e.target.id==='out'){tok=null;ME=null;try{localStorage.removeItem('kp_tok')}catch(_){}location.reload();return}
-  if(e.target.id==='payB'){e.target.disabled=true;try{const r=await api('/api/pay',{method:'POST',body:JSON.stringify({plan})});if(r.invoice_url)location.href=r.invoice_url;else throw 0}catch(err){const m=/below minimum ([\d.]+)/.exec(err?.message||'');renderModal(m?L.err+' (USDT min $'+m[1]+')':L.err)}}
+  if(e.target.id==='saveCountry'){
+    const field=$('accountCountry');if(!field.reportValidity())return;
+    try{Object.assign(ME,await api('/api/account/country',{method:'PUT',body:JSON.stringify({country:field.value})}));renderModal()}
+    catch(_){renderModal(L.err)}
+    return;
+  }
+  if(e.target.id==='renewLegal'){
+    const consent=acceptedPolicy('register');if(!consent)return;
+    e.target.disabled=true;
+    try{ME=await api('/api/legal/renew',{method:'POST',body:JSON.stringify({consent})});renderAll()}
+    catch(err){renderModal(policyError(err)||L.err)}
+    return;
+  }
+  if(e.target.id==='payB'){
+    const consent=acceptedPolicy('purchase');if(policies&&!consent)return;
+    e.target.disabled=true;
+    try{
+      const r=await api('/api/pay',{method:'POST',body:JSON.stringify({plan,consent})});
+      if(r.invoice_url)location.href=r.invoice_url;else throw 0;
+    }catch(err){
+      const min=/below minimum ([\d.]+)/.exec(err?.message||'');
+      renderModal(policyError(err)||(min?L.err+' ('+(policies?.minimum||'USDT')+' '+money(+min[1])+')':L.err));
+    }
+  }
 });
 $('mdB').addEventListener('submit',async e=>{
   e.preventDefault();const em=$('em').value.trim(),pw=$('pw').value;
-  if(pw.length<8&&mode!=='login'&&mode!=='plans-login'){renderModal(L.errPw);return}
-  try{const r=await api(mode==='login'||mode==='plans-login'?'/api/login':'/api/register',{method:'POST',body:JSON.stringify({email:em,password:pw})});
+  const signup=mode!=='login'&&mode!=='plans-login';
+  const consent=signup?acceptedPolicy('register'):null;
+  if(signup&&policies&&!consent)return;
+  const country=$('accountCountry');if(signup&&country&&!country.reportValidity())return;
+  if(pw.length<8&&signup){renderModal(L.errPw);return}
+  try{const r=await api(signup?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(signup?{email:em,password:pw,consent,country:country?.value}:{email:em,password:pw})});
     tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}
     if(ME.premium){await loadPremium();closeModal();renderAll()}
     else if(mode==='login'||mode==='signup'){closeModal();renderAll()}
     else{mode='plans';renderStatic();renderModal()}
-  }catch(err){renderModal(err.status===401?L.errLogin:err.status===409?L.errExists:L.err)}
+  }catch(err){renderModal(policyError(err)||(err.status===401?L.errLogin:err.status===409?L.errExists:L.err))}
 });
 $('mdX').addEventListener('click',closeModal);
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
@@ -1259,26 +1415,55 @@ async function refreshMe(){if(!API||!tok)return;try{const was=!!ME?.premium;ME=a
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMe()});
 setInterval(()=>{if(ME&&!ME.premium)refreshMe()},60000);
 
-function renderAll(){renderLang();renderStatic();if(!D){$('list').innerHTML=`<div class="empty">${esc(L.nodata)}</div>`;return}renderDays();renderLgs();renderList();renderAcc();if(!$('ov').hidden)renderModal()}
-function setLang(k,save){
-  if(!I[k])k='en';lang=k;L=I[k];setNum();
-  if(save){try{localStorage.setItem('kp_lang',k)}catch(e){}try{history.replaceState(null,'','#'+k)}catch(e){}}
-  renderAll();
+function renderAll(){renderLang();renderStatic();if(!D){$('list').innerHTML=`<div class="empty">${esc(L.nodata)}</div>`;return}if(matchPage){renderList()}else{renderDays();renderLgs();renderList();renderAcc()}if(!$('ov').hidden)renderModal()}
+function setLang(k){
+  lang=I[k]?k:'en';L=I[lang];setNum();renderAll();
 }
-$('lang').addEventListener('change',e=>setLang(e.target.value,true));
-$('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;day=b.dataset.d;open=null;renderDays();renderLgs();renderList()});
-$('lgs').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;lg=b.dataset.l;open=null;
+function navigateLanguage(k){
+  if(k==='ku')k='ckb';
+  if(!I[k])return;
+  try{localStorage.setItem('kp_lang',k)}catch(e){}
+  location.assign(pagePath(k,route?.[2])+(location.hash==='#paid'?'#paid':''));
+}
+$('lang').addEventListener('change',e=>navigateLanguage(e.target.value));
+$('days')?.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;day=b.dataset.d;open=null;renderDays();renderLgs();renderList()});
+$('lgs')?.addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;lg=b.dataset.l;open=null;
   if(lg!=='all'&&!dayMatches().some(m=>m.league===lg)){const nx=M.filter(m=>m.league===lg).map(m=>m.day).sort();const d=nx.find(x=>x>=today)||nx[0];if(d){day=d;renderDays()}}
   renderLgs();renderList()});
-document.addEventListener('click',e=>{if(e.target.closest('[data-open]')){openModal('plans')}});
-$('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b||b.dataset.open)return;const i=b.dataset.i;open=open===i?null:i;const y=b.getBoundingClientRect().top;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(i)}"]`);if(nb){window.scrollBy(0,nb.getBoundingClientRect().top-y);nb.focus({preventScroll:true})}});
-$('more').addEventListener('click',()=>{shown+=8;renderAcc()});
-$('feat').addEventListener('click',e=>{const b=e.target.closest('[data-see]');if(!b)return;open=b.dataset.see;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(open)}"]`);if(nb){nb.scrollIntoView({block:'start',behavior:'smooth'});nb.focus({preventScroll:true})}});
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(I[h]&&h!==lang)setLang(h,true)});
+const isCurrentMatchCard=link=>link.matches('a[data-i]')&&link.pathname===location.pathname;
+document.addEventListener('click',e=>{
+  const trigger=e.target.closest('[data-open]');
+  if(!trigger||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  // Match links navigate until the visitor is on that match's detail page.
+  if(trigger.matches('a[data-i]')&&!isCurrentMatchCard(trigger))return;
+  e.preventDefault();openModal('plans');
+});
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b||!isCurrentMatchCard(b)||b.dataset.open||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();const i=b.dataset.i;open=open===i?null:i;const y=b.getBoundingClientRect().top;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(i)}"]`);if(nb){window.scrollBy(0,nb.getBoundingClientRect().top-y);nb.focus({preventScroll:true})}});
+$('more')?.addEventListener('click',()=>{shown+=8;renderAcc()});
+$('feat')?.addEventListener('click',e=>{const b=e.target.closest('[data-see]');if(!b)return;open=b.dataset.see;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(open)}"]`);if(nb){nb.scrollIntoView({block:'start',behavior:'smooth'});nb.focus({preventScroll:true})}});
+addEventListener('hashchange',()=>{if(!route?.[1])navigateLanguage(location.hash.slice(1))});
 
-let start='en';const h=location.hash.slice(1);
-if(I[h])start=h;else{let s=null;try{s=localStorage.getItem('kp_lang')}catch(e){}if(I[s])start=s;else{const nav=(navigator.languages||[navigator.language||'']).map(x=>String(x).toLowerCase().split('-')[0]);const hit=nav.find(x=>I[x]);if(hit)start=hit}}
-setLang(start,false);
+$('list').addEventListener('keydown',e=>{
+  if(e.key===' '&&e.target.matches('a[data-i]')){e.preventDefault();e.target.click()}
+});
+const h=location.hash.slice(1);
+if(!route?.[1]&&(I[h]||h==='ku')){
+  navigateLanguage(h);
+}else if(location.pathname==='/'&&!route?.[1]&&!history.state?.yalla90Home&&performance.getEntriesByType('navigation')[0]?.type!=='back_forward'){
+  let preferred;
+  try{preferred=localStorage.getItem('kp_lang')}catch(e){}
+  if(!I[preferred]){
+    preferred=(navigator.languages||[]).map(code=>code.toLowerCase().split('-')[0])
+      .map(code=>code==='ku'?'ckb':code).find(code=>I[code]);
+  }
+  if(preferred&&preferred!=='en')navigateLanguage(preferred);
+  else history.replaceState({...history.state,yalla90Home:true},'');
+}
+setLang(route?.[1]==='ku'?'ckb':route?.[1]||'en');
+if(matchPage)document.querySelector('.intel-crumb a')?.addEventListener('click',()=>{
+  try{localStorage.setItem('kp_lang',lang)}catch(e){}
+});
 if(h==='paid'){$('toast').hidden=false;$('toastT').textContent=L.paid;let n=0;const t=setInterval(async()=>{n++;try{ME=await api('/api/me');if(ME.premium){clearInterval(t);await loadPremium();$('toast').hidden=true;renderAll()}}catch(e){}if(n>40)clearInterval(t)},15000)}
 // ---- live scores (from our own server, no API cost per visitor)
 let liveT=null;
@@ -1286,12 +1471,12 @@ async function livePoll(){
   clearTimeout(liveT);if(!API||!D)return;
   try{const r=await fetch('/api/live');if(r.ok){const j=await r.json();let changed=false;
     for(const k in LIVE)if(!j.live[k]){delete LIVE[k];changed=true}
-    for(const [k,v] of Object.entries(j.live)){if(JSON.stringify(LIVE[k])!==JSON.stringify(v)){LIVE[k]=v;changed=true}
+    for(const [k,v] of Object.entries(j.live)){if(matchPage&&k!==route[2])continue;if(JSON.stringify(LIVE[k])!==JSON.stringify(v)){LIVE[k]=v;changed=true}
       const mk=v.ko&&M.find(x=>x.id===k);if(mk&&mk.kickoff!==v.ko&&!isNaN(Date.parse(v.ko))){mk.kickoff=new Date(v.ko).toISOString().replace('.000','');changed=true}}
-    for(const d of j.done){const m=M.find(x=>x.id===d.id);
+    for(const d of j.done){if(matchPage&&d.id!==route[2])continue;const m=M.find(x=>x.id===d.id);
       if(m){if(!m.done){Object.assign(m,d,{id:m.id,done:true,day:m.day});changed=true}}
       else if(!P.some(x=>x.id==='p'+d.id)){const n={...d,id:'p'+d.id,done:true,day:dayKey(d.kickoff)};P.push(n);ALL.push(n);changed=true}}
-    if(changed){renderList();renderAcc();renderLgs()}}}catch(e){}
+    if(changed){renderList();if(!matchPage){renderAcc();renderLgs()}}}}catch(e){}
   liveT=setTimeout(livePoll,Object.keys(LIVE).length?45000:90000);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)livePoll()});
@@ -1344,7 +1529,7 @@ $('supF').addEventListener('submit',async e=>{
 });
 const _ra=renderAll;renderAll=function(){_ra();supStatic();if(!$('supW').hidden){supBody();supForm();chLastId=0;chPoll()}};
 supStatic();
-boot().then(()=>{chPoll();livePoll()});
+boot().then(()=>{if(location.hash==='#support')openSup();else chPoll();livePoll()});
 }
 </script>
 </body>

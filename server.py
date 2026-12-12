@@ -111,6 +111,7 @@ def init_db():
         if (os.environ.get("YALLA90_V3_PRIVATE_TEST") == "1" or analysis_release.enabled()
                 or os.environ.get("YALLA90_V3_PUBLIC_PROFILE_RELEASE")=="1" or community.release_enabled()):
             c.executescript(community.SCHEMA)
+            community.migrate(c)
         # Serialize additive migrations so concurrent startups cannot add the same column.
         c.execute("BEGIN IMMEDIATE")
         for table in ("users", "payments"):

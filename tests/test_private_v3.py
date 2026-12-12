@@ -65,7 +65,7 @@ class PrivateV3Tests(TestCase):
 
     def test_settlement_delta_revision_notifications_and_ranks(self):
         with closing(self.connect()) as c,c:
-            c.execute("INSERT INTO fan_picks VALUES('123',1,'2026-01-01',2,1,?)",(self.now.isoformat(),))
+            c.execute("INSERT INTO fan_picks(fixture,user_id,account_created,home,away,submitted) VALUES('123',1,'2026-01-01',2,1,?)",(self.now.isoformat(),))
         def settle(home,away,seen,status="FT"):
             row={"fixture":{"status":{"short":status}},"score":{"fulltime":{"home":home,"away":away}}}
             with closing(self.connect()) as c,c:
@@ -84,7 +84,7 @@ class PrivateV3Tests(TestCase):
             self.assertEqual(c.execute("SELECT COUNT(*) FROM fan_notifications").fetchone()[0],2)
             self.assertEqual(community.rankings(c,None,self.user),[{"position":1,"points":0,"is_me":True}])
         self.assertEqual(community.period_start(self.now,"week","Asia/Baghdad").isoformat(),"2026-12-06T21:00:00+00:00")
-        self.assertEqual([community.points(*scores,2,0) for scores in ((2,0),(3,1),(1,0),(0,1))],[5,3,2,0])
+        self.assertEqual([community.points(*scores,2,0) for scores in ((2,0),(3,1),(1,0),(0,1))],[5,3,1,0])
 
     def test_chat_language_isolation_global_throttle_policy_and_cleanup(self):
         policy=self.root/"policy.json"
@@ -183,7 +183,7 @@ class PrivateV3Tests(TestCase):
 
     def test_void_reverses_the_award_once_and_reinstatement_uses_new_evidence(self):
         with closing(self.connect()) as c,c:
-            c.execute("INSERT INTO fan_picks VALUES('123',1,'2026-01-01',2,1,?)",(self.now.isoformat(),))
+            c.execute("INSERT INTO fan_picks(fixture,user_id,account_created,home,away,submitted) VALUES('123',1,'2026-01-01',2,1,?)",(self.now.isoformat(),))
         def apply(status, offset):
             seen=self.now+timedelta(minutes=offset)
             row={"fixture":{"status":{"short":status}},"score":{"fulltime":{"home":2,"away":1}}}
@@ -202,7 +202,7 @@ class PrivateV3Tests(TestCase):
     def test_local_backup_preserves_ledger_and_immutable_pick_trigger(self):
         copy=self.root/"restored.sqlite"
         with closing(self.connect()) as source,source:
-            source.execute("INSERT INTO fan_picks VALUES('123',1,'2026-01-01',2,1,?)",(self.now.isoformat(),))
+            source.execute("INSERT INTO fan_picks(fixture,user_id,account_created,home,away,submitted) VALUES('123',1,'2026-01-01',2,1,?)",(self.now.isoformat(),))
         with closing(self.connect()) as source,closing(sqlite3.connect(copy)) as destination:
             source.backup(destination)
             self.assertEqual(destination.execute("PRAGMA integrity_check").fetchone()[0],"ok")

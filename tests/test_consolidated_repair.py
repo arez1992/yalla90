@@ -111,3 +111,46 @@ class RawStatisticsCache(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PickKinds(unittest.TestCase):
+    def test_result_and_exact_score_picks_settle_with_their_own_points(self):
+        import sqlite3
+        from contextlib import closing
+        import community
+        from fastapi import HTTPException
+        path = Path(tempfile.mkdtemp(), "site.sqlite")
+        now = datetime(2026, 12, 12, 12, tzinfo=timezone.utc)
+        match = {"id": "123", "league": "40", "hk": "12", "ak": "14", "kickoff": "2026-12-12T13:00:00Z"}
+
+        def connect():
+            db = sqlite3.connect(path, timeout=5)
+            db.row_factory = sqlite3.Row
+            db.create_function("fan_score", 4, community.points, deterministic=True)
+            return db
+        with closing(connect()) as c, c:
+            c.executescript(community.SCHEMA)
+            c.execute("CREATE TABLE users(id INTEGER, created TEXT)")
+        scheduled = lambda m, n: ({"fixture": {"status": {"short": "NS"}}}, n, now + timedelta(hours=1))
+        picks = {1: community.Pick(kind="outcome", outcome="1", confirmed=True),   # right result
+                 2: community.Pick(kind="outcome", outcome="X", confirmed=True),   # wrong
+                 3: community.Pick(home=2, away=1, confirmed=True),                # exact
+                 4: community.Pick(home=3, away=2, confirmed=True),                # right difference
+                 5: community.Pick(home=4, away=0, confirmed=True)}                # right winner only
+        for uid, pick in picks.items():
+            with closing(connect()) as c, c:
+                community.submit(c, match, {"id": uid, "created": "2026-01-01"}, pick, lambda: now, scheduled)
+        with self.assertRaises(HTTPException):     # one pick per match
+            with closing(connect()) as c, c:
+                community.submit(c, match, {"id": 1, "created": "2026-01-01"},
+                                 community.Pick(home=1, away=0, confirmed=True), lambda: now, scheduled)
+        with self.assertRaises(HTTPException):     # a result pick needs a choice
+            with closing(connect()) as c, c:
+                community.submit(c, match, {"id": 9, "created": "2026-01-01"},
+                                 community.Pick(kind="outcome", confirmed=True), lambda: now, scheduled)
+        seen = now + timedelta(hours=3)
+        row = {"fixture": {"status": {"short": "FT"}}, "score": {"fulltime": {"home": 2, "away": 1}}}
+        with closing(connect()) as c, c:
+            community.settle(c, match, 0, seen, lambda m, n: (row, seen, now + timedelta(hours=1)))
+            got = dict(c.execute("SELECT user_id, points FROM fan_points"))
+        self.assertEqual(got, {1: 2, 2: 0, 3: 5, 4: 3, 5: 1})

@@ -591,3 +591,9 @@ id:"Untuk hari-hari sebelum situs ini mulai menerbitkan, setiap prediksi dibuat 
 hi:"इस साइट के प्रकाशन शुरू करने से पहले के दिनों के लिए, हर भविष्यवाणी उसी मॉडल से केवल उस दिन से पहले के डेटा के आधार पर की गई और फिर अंतिम स्कोर से मिलाई गई।"};
 for (const l in B) if (window.I18N[l]) window.I18N[l].bfNote=B[l];
 })();
+
+// ---- fan prediction link on match rows
+(function(){
+const F={en:"Fan prediction",ar:"توقع المشجعين",ckb:"پێشبینیی هاندەران",es:"Pronóstico de aficionados",pt:"Palpite dos torcedores",fr:"Pronostic des supporters",tr:"Taraftar tahmini",fa:"پیش‌بینی هواداران",id:"Prediksi penggemar",hi:"प्रशंसक पूर्वानुमान"};
+for (const l in F) if (window.I18N[l]) window.I18N[l].fanLink=F[l];
+})();
