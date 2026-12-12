@@ -1540,8 +1540,14 @@ def league_page(request: Request, league_id: str, language: str = "en"):
         raise HTTPException(404)
     if request.url.path != canonical:
         return RedirectResponse(canonical, status_code=308)
-    return Response(league_seo.render(PUBLIC_URL, data, language, league_id, matches),
-                    media_type="text/html", headers={"Cache-Control": "no-cache"})
+    import site_nav
+    page = league_seo.render(PUBLIC_URL, data, language, league_id, matches)
+    label = analysis_release.LABELS[language] if analysis_release.enabled() else None
+    home = seo.path(language, None)
+    bar = (f'<header class="top"><div class="w"><a class="brand" href="{home}"><img src="/brand/yalla90.png" alt="YALLA90" '
+           f'width="103" height="30"></a></div></header>' + site_nav.nav(language, "", label))
+    page = re.sub(r'(<body[^>]*>)', lambda m: m.group(1) + bar, page, count=1)
+    return Response(page, media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/legal/{page}")

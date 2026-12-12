@@ -151,7 +151,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 <style>
 .grp{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);margin-bottom:14px;overflow:hidden}
-.gh{display:flex;align-items:center;gap:10px;padding:12px 14px;font-weight:700;font-size:15px;border-bottom:1px solid var(--line)}
+.gh{display:flex;align-items:center;gap:10px;padding:12px 14px;font-weight:700;font-size:15px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+a.gh:hover{background:var(--sf2)}a.gh:hover div{color:var(--acc)}
 .lb{position:relative;overflow:hidden;width:24px;height:24px;border-radius:6px;background:var(--d);display:grid;place-items:center;color:#fff;font:800 9px system-ui;direction:ltr;flex:none}
 .gh small{display:block;font-weight:500;font-size:12px;color:var(--mute);line-height:1.2}
 .gh .c{margin-inline-start:auto;font-weight:500;font-size:13px;color:var(--mute);white-space:nowrap}
@@ -290,8 +291,9 @@ aside{display:grid;gap:14px;position:sticky;top:150px}
 .bars div{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:4px 10px;font-size:13px}
 .bars u{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);text-decoration:none;overflow:hidden}
 .bars u::after{content:"";display:block;height:100%;width:var(--p);background:var(--c,var(--acc))}
-.rc{display:grid;grid-template-columns:minmax(0,1fr) auto 26px;align-items:center;gap:10px;padding:9px 0;font-size:13px}
+.rc{display:grid;grid-template-columns:auto minmax(0,1fr) auto 26px;color:inherit;text-decoration:none;align-items:center;gap:10px;padding:9px 0;font-size:13px}
 .rc+.rc{border-top:1px solid var(--line)}
+a.rc:hover{background:var(--sf2)}.rcc{display:flex}.rcc .crest{width:26px;height:26px;font-size:8px}.rcc .crest+.crest{margin-inline-start:-6px}
 .rc .p{color:var(--mute);font-size:12px}
 .rc .s{font-weight:800;font-size:14px}
 .ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:800}
@@ -641,7 +643,7 @@ function renderList(){
   const G={};Ls.forEach(m=>(G[m.league]??=[]).push(m));
   const order=Object.keys(G).sort((a,b)=>(D.leagues[a]?.kind==='cup'?-1:0)-(D.leagues[b]?.kind==='cup'?-1:0)||G[b].length-G[a].length);
   $('list').innerHTML=sm+order.map(k=>{const ms=G[k];ms.sort((a,b)=>(a.done?1:0)-(b.done?1:0)||(b.free?1:0)-(a.free?1:0)||a.kickoff.localeCompare(b.kickoff));
-    return `<section class="grp"><div class="gh">${lbadge(k)}<div>${esc(LG(k).name)}<small>${esc(country(LG(k).cc))}</small></div><span class="c">${esc(L.matches(nu(ms.length),ms.length))}</span></div>${ms.map(row).join('')}</section>`}).join('');
+    return `<section class="grp"><a class="gh" href="${esc(pagePath(lang,'').replace(/\/$/,'')+'/league/'+encodeURIComponent(k))}">${lbadge(k)}<div>${esc(LG(k).name)}<small>${esc(country(LG(k).cc))}</small></div><span class="c">${esc(L.matches(nu(ms.length),ms.length))} ›</span></a>${ms.map(row).join('')}</section>`}).join('');
 }
 function renderAcc(){
   if(!bt){$('acc').hidden=true;$('more').hidden=true;return}
@@ -658,7 +660,9 @@ function renderAcc(){
       $('recent').before(b);b.addEventListener('click',e=>{const x=e.target.closest('[data-ld]');if(!x)return;latestDay=x.dataset.ld;b.querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x));renderAcc()})}
     if(latestDay!=='all')R=R.filter(r=>dayKey(r.kickoff)===(latestDay==='today'?today:yd));
     if(!R.length){$('recent').innerHTML=`<p class="empty" style="padding:28px 12px">${esc(L.noRecent||'—')}</p>`;$('more').hidden=true;return}}
-  $('recent').innerHTML=R.slice(0,shown).map(r=>{const t=tipOf(r),ok=!!tipHit(t.k,r.hg,r.ag);return `<div class="rc"><div><bdi>${nm(r.hk)}</bdi> – <bdi>${nm(r.ak)}</bdi><div class="p">${esc(L.prim)}: ${esc(tipLabel(r,t))} ${pct(t.p)}</div></div><span class="s n">${nu(r.hg)} - ${nu(r.ag)}</span><span class="ic ${ok?'y':'x'}" role="img" aria-label="${esc(ok?L.ok:L.bad)}">${ok?'✓':'✕'}</span></div>`}).join('');
+  $('recent').innerHTML=R.slice(0,shown).map(r=>{const t=tipOf(r),ok=!!tipHit(t.k,r.hg,r.ag),id=fixtureId(r),linked=/^\d+$/.test(String(id));
+    const inner=`<span class="rcc">${crest(r.hk)}${crest(r.ak)}</span><div><bdi>${nm(r.hk)}</bdi> – <bdi>${nm(r.ak)}</bdi><div class="p">${esc(L.prim)}: ${esc(tipLabel(r,t))} ${pct(t.p)}</div></div><span class="s n">${nu(r.hg)} - ${nu(r.ag)}</span><span class="ic ${ok?'y':'x'}" role="img" aria-label="${esc(ok?L.ok:L.bad)}">${ok?'✓':'✕'}</span>`;
+    return linked?`<a class="rc" href="${esc(matchLink(r))}">${inner}</a>`:`<div class="rc">${inner}</div>`}).join('');
   $('more').hidden=shown>=R.length;
 }
 
