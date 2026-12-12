@@ -191,6 +191,43 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
 .fan-chist div{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
 .fan-chist i{font-style:normal;font-size:18px}.fan-chist span{flex:1;display:flex;flex-direction:column}
 .fan-chist small{color:var(--mute)}.fan-chist em{font-style:normal;color:var(--acc);font-weight:800;font-size:13px}
+.fan-chat{padding:0!important;overflow:visible}
+.fan-chat>*:not(.fan-live){margin-inline:0}
+.fan-chatbox{display:flex;flex-direction:column;height:min(78vh,720px);min-height:460px;border-radius:var(--r,16px);overflow:hidden;background:var(--sf);border-bottom:1px solid var(--line)}
+.fan-chatbox.full{position:fixed;inset:0;z-index:1000;height:100dvh;min-height:0;border-radius:0;border:0}
+html.fan-lock,html.fan-lock body{overflow:hidden}
+.fan-chatbox .fan-chat-h h2{font-size:17px}
+.fan-chatbox .fan-chat-h{margin:0;padding:12px 14px;background:var(--sf);border-bottom:1px solid var(--line);flex:none}
+.fan-chat-tools{display:flex;align-items:center;gap:10px}
+.fan-expand{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--sf2);color:var(--ink);font-size:16px;cursor:pointer;display:grid;place-items:center}
+.fan-chatbox .fan-live{flex:none;padding:10px 14px;gap:6px;grid-template-columns:1fr auto 1fr}
+.fan-chatbox .fan-side{flex-direction:row;gap:8px;font-size:13px}
+.fan-chatbox .fan-live .fan-side:last-child{flex-direction:row-reverse}
+.fan-chatbox .fan-side span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fan-chatbox .fan-crest{width:34px;height:34px;border-radius:10px;flex:none}
+.fan-chatbox .fan-crest img{width:26px;height:26px}
+.fan-chatbox .fan-score{font-size:22px}
+.fan-chatbox .fan-min{font-size:11px}
+.fan-chat .fan-msgs{flex:1;max-height:none!important;margin:0!important;padding:14px 12px!important;overflow-y:auto;display:flex;flex-direction:column;gap:6px;
+ background-color:var(--sf2);background-image:radial-gradient(color-mix(in srgb,var(--acc) 10%,transparent) 1px,transparent 1px);background-size:18px 18px}
+.fan-msg{max-width:min(82%,560px)}
+.fan-msg.mine{align-self:flex-end;flex-direction:row-reverse}
+.fan-msg .fan-bubble{background:var(--sf);border:0;border-radius:4px 16px 16px 16px;box-shadow:0 1px 1px #0000001a;padding:6px 10px 4px}
+[dir=rtl] .fan-msg .fan-bubble{border-radius:16px 4px 16px 16px}
+.fan-msg.mine .fan-bubble{background:color-mix(in srgb,var(--acc) 16%,var(--sf));border:0;border-radius:16px 4px 16px 16px}
+[dir=rtl] .fan-msg.mine .fan-bubble{border-radius:4px 16px 16px 16px}
+.fan-msg.mine .fan-who{display:none}
+.fan-bubble header{margin-bottom:0}
+.fan-bubble p{font-size:15.5px;margin:2px 0}
+.fan-bubble time{align-self:flex-end}
+.fan-msg .fan-acts{opacity:.75}
+.fan-sys{margin:auto;text-align:center}.fan-sys span{display:inline-block;background:var(--sf);color:var(--mute);font-size:13px;font-weight:700;padding:8px 14px;border-radius:12px;box-shadow:0 1px 1px #0000001a}
+.fan-chatbox .fan-note:empty{display:none}
+.fan-chatbox>.fan-note{margin:0;padding:6px 14px;flex:none}
+.fan-chat .fan-compose{flex:none;margin:0!important;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--sf);border-top:1px solid var(--line)}
+.fan-chat .fan-compose .fan-note{margin:0 4px 6px}
+.fan-chat .fan-count{display:none}
+.fan-chat-foot{padding:4px 16px 0}
 .fan-lead{font-size:16px;color:var(--mute);margin:0 0 14px;line-height:1.6}
 .fan-two{display:grid;gap:12px;margin-top:12px}@media(min-width:720px){.fan-two{grid-template-columns:1fr 1fr}}
 .fan-rules-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -436,10 +473,13 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
     const compose=h('div',{class:'fan-compose'},replyNote,h('div',{class:'fan-inputrow'},text,send),count);
     const scoreBox=h('div',{class:'fan-live'});
     const share=h('div',{class:'fan-share'});
-    chatCard.append(scoreBox,
-      h('div',{class:'fan-chat-h'},h('h2',{},icon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),cc[0]),presence),
-      chatNote,list,compose,
-      h('p',{class:'fan-rules',text:cc[3]}),h('p',{class:'fan-rules',text:cc[4]}),share);
+    const expand=h('button',{class:'fan-expand',type:'button','aria-label':'⤢'},'⤢');
+    const box=h('div',{class:'fan-chatbox'},
+      h('div',{class:'fan-chat-h'},h('h2',{},icon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),cc[0]),h('span',{class:'fan-chat-tools'},presence,expand)),
+      scoreBox,list,chatNote,compose);
+    expand.addEventListener('click',()=>{ const on=!box.classList.contains('full'); box.classList.toggle('full',on); document.documentElement.classList.toggle('fan-lock',on); expand.textContent=on?'✕':'⤢'; list.scrollTop=list.scrollHeight; });
+    addEventListener('keydown',e=>{ if(e.key==='Escape'&&box.classList.contains('full')) expand.click(); });
+    chatCard.append(box,h('div',{class:'fan-chat-foot'},h('p',{class:'fan-rules',text:cc[3]}),h('p',{class:'fan-rules',text:cc[4]}),share));
     match.append(chatCard);
     const room='/discussion/'+id+'/'+lang;
     let reply=null, available=false, lastIds='';
@@ -458,7 +498,7 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
         h('div',{class:'fan-side'},crestEl(r.ak),h('span',{text:teamName(d,r.ak)})));
       const paint=(st,el,hg,ag)=>{
         const has=hg!=null&&ag!=null;
-        if(has) scoreEl.replaceChildren(h('span',{text:num(hg)}),h('span',{text:'–'}),h('span',{text:num(ag)})); else scoreEl.textContent=fmtDate(r.kickoff).split(/,\s*/).pop();
+        if(has) scoreEl.replaceChildren(h('span',{text:num(hg)}),h('span',{text:'–'}),h('span',{text:num(ag)})); else scoreEl.textContent=(()=>{ try{ return new Date(r.kickoff).toLocaleTimeString(lang==='ku'?'ckb':lang,{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } })();
         const live=st&&!['NS','TBD','FT','AET','PEN','PST','CANC','ABD'].includes(st);
         badge.textContent=live?'● '+cc[10]:['FT','AET','PEN'].includes(st)||r.done?cc[11]:'';
         badge.className='fan-badge'+(live?' on':'');
@@ -498,13 +538,13 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
       like.addEventListener('click',async()=>{ if(!token()) return login(); try{await api(room+'/'+row.id+'/like','PUT');}catch(e){try{await api(room+'/'+row.id+'/like','DELETE');}catch(_){}} refresh(); });
       const acts=h('div',{class:'fan-acts'},like);
       if(token()&&!row.mine){
-        acts.append(h('button',{class:'fan-act',type:'button',onclick:()=>{reply=row.id;say(replyNote,'↪ '+m[11]+': '+name);text.focus();}},'↪ '+m[11]),
-          h('button',{class:'fan-act',type:'button',onclick:async e=>{try{await api(room+'/'+row.id+'/report','POST',{category:'other'});e.target.disabled=true;e.target.textContent='✓ '+m[14];}catch(err){say(chatNote,err.message,'bad');}}},'⚑ '+m[14]),
-          h('button',{class:'fan-act',type:'button',onclick:async()=>{try{await api(room+'/'+row.id+'/mute','PUT');refresh();}catch(err){say(chatNote,err.message,'bad');}}},'🔇 '+m[15]));
+        acts.append(h('button',{class:'fan-act',type:'button',title:m[11],'aria-label':m[11],onclick:()=>{reply=row.id;say(replyNote,'↪ '+m[11]+': '+name);text.focus();}},'↪'),
+          h('button',{class:'fan-act',type:'button',onclick:async e=>{try{await api(room+'/'+row.id+'/report','POST',{category:'other'});e.target.disabled=true;e.target.textContent='✓';}catch(err){say(chatNote,err.message,'bad');}},title:m[14],'aria-label':m[14]},'⚑'),
+          h('button',{class:'fan-act',type:'button',onclick:async()=>{try{await api(room+'/'+row.id+'/mute','PUT');refresh();}catch(err){say(chatNote,err.message,'bad');}},title:m[15],'aria-label':m[15]},'🔇'));
       }
       const quoted=row.reply?h('div',{class:'fan-quote',text:'↪ #'+row.reply}):null;
       return h('article',{class:'fan-msg'+(row.mine?' mine':'')},
-        h('span',{class:'fan-ava',style:'--ac:'+color,text:(name[0]||'?').toUpperCase()}),
+        row.mine?null:h('span',{class:'fan-ava',style:'--ac:'+color,text:(name[0]||'?').toUpperCase()}),
         h('div',{class:'fan-bubble'},h('header',{},h('span',{class:'fan-who'},who,...titles),h('time',{text:timeOf(row.sent)})),quoted,h('p',{text:row.body}),acts));
     }
     async function refresh(){
@@ -521,7 +561,7 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
         }
         if(token()){ api(room+'/presence','POST').then(d=>{presence.textContent='● '+num(d.active_accounts)+' '+cc[1];}).catch(()=>{}); }
       }catch(e){
-        setComposer(false); list.replaceChildren(); say(chatNote,e.message);
+        setComposer(false); say(chatNote,''); list.replaceChildren(h('div',{class:'fan-sys'},h('span',{text:'🕐 '+e.message})));
       }
     }
     setInterval(()=>{ if(!document.hidden&&available) refresh(); },15000);
