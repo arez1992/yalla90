@@ -615,6 +615,7 @@ function summary(Ls){
   const c=d.filter(m=>tipHit(tipOf(m).k,m.hg,m.ag)).length,w=d.filter(m=>fav(m)===res(m)).length,p=c/d.length;
   return `<section class="sum"><div class="pc" style="--p:${Math.round(p*100)}"><b class="n">${pct(p)}</b></div><div><h3>${esc(L.resH)}</h3><p><b>${esc(L.tipSum(nu(c),nu(d.length),pct(p)))}</b></p><p>${esc(L.winSum(nu(w),nu(d.length)))}</p><small>${esc(d.some(m=>m.bf)?(L.bfNote||L.pastNote):L.pastNote)}</small></div></section>`;
 }
+(()=>{try{const r=new URLSearchParams(location.search).get('ref');if(r&&/^[A-Za-z0-9]{4,16}$/.test(r)&&!localStorage.getItem('kp_tok'))localStorage.setItem('kp_ref',r)}catch(e){}})();
 const fanOn=()=>document.body.dataset.fanEnabled==='1';
 function fanLink(m){
   if(!fanOn()||!/^\d+$/.test(String(m.id)))return '';
@@ -822,7 +823,7 @@ $('mdB').addEventListener('submit',async e=>{
   if(signup&&policies&&!consent)return;
   const country=$('accountCountry');if(signup&&country&&!country.reportValidity())return;
   if(pw.length<8&&signup){renderModal(L.errPw);return}
-  try{const r=await api(signup?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(signup?{email:em,password:pw,consent,country:country?.value}:{email:em,password:pw})});
+  try{const r=await api(signup?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(signup?{email:em,password:pw,consent,country:country?.value,ref:(()=>{try{return localStorage.getItem('kp_ref')||undefined}catch(e){}})()}:{email:em,password:pw})});
     tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}
     if(ME.premium)await loadPremium();
     if(ME.premium||mode==='login'||mode==='signup'){renderAll();if(document.body.dataset.fanEnabled){location.href=profileHref();return}mode='account';renderModal();return}

@@ -130,6 +130,9 @@ def metadata(origin, language, data, match_id, match, verification, legal_page=N
     og = {"type": "website", "site_name": "YALLA90", "title": title, "description": description,
           "url": url, "image": origin + "/og-image.png", "image:width": "1200", "image:height": "630",
           "image:alt": "YALLA90"}
+    if match:
+        # The shareable match card doubles as the link preview in WhatsApp, Telegram and Facebook.
+        og.update({"image": f"{origin}/share/{match['id']}.png?lang={language}", "image:width": "1080", "image:height": "1350"})
     elements.extend(f'<meta property="og:{key}" content="{escape(value)}">' for key, value in og.items())
     if verification:
         elements.append(f'<meta name="google-site-verification" content="{escape(verification)}">')

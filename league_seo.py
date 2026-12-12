@@ -271,6 +271,34 @@ def form_chip(language, gf, ga):
 
 
 
+SHARE = {"en": ("Share card", "Image saved — share it in your group"), "ku": ("شەیرکردنی کارت", "وێنەکە دابەزی — لە گروپەکەت شەیری بکە"),
+         "ar": ("مشاركة البطاقة", "تم حفظ الصورة — شاركها في مجموعتك"), "es": ("Compartir tarjeta", "Imagen guardada — compártela en tu grupo"),
+         "pt": ("Compartilhar cartão", "Imagem salva — compartilhe no seu grupo"), "fr": ("Partager la carte", "Image enregistrée — partagez-la dans votre groupe"),
+         "tr": ("Kartı paylaş", "Görsel kaydedildi — grubunda paylaş"), "fa": ("اشتراک کارت", "تصویر ذخیره شد — در گروهت به اشتراک بگذار"),
+         "id": ("Bagikan kartu", "Gambar tersimpan — bagikan di grupmu"), "hi": ("कार्ड शेयर करें", "इमेज सेव हुई — अपने ग्रुप में शेयर करें")}
+
+
+def share_button(language, match):
+    label, saved = SHARE.get(language, SHARE["en"])
+    mid = escape(str(match["id"]), quote=True)
+    return (f'<div class="intel-share"><button type="button" class="share-card-btn" data-share-card="{mid}" data-lang="{language}" '
+            f'data-saved="{escape(saved, quote=True)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
+            f'stroke-width="2.2" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>'
+            f'<span>{escape(label)}</span></button></div>'
+            '<style>.intel-share{display:flex;justify-content:center;margin-top:14px}.share-card-btn{display:inline-flex;align-items:center;gap:8px;'
+            'background:var(--acc,#00875a);color:#fff;border:0;border-radius:999px;padding:10px 20px;font:inherit;font-weight:700;cursor:pointer;'
+            'box-shadow:0 4px 14px rgba(0,135,90,.25)}.share-card-btn[aria-busy=true]{opacity:.6}</style>'
+            '<script>(()=>{const b=document.currentScript.previousElementSibling.previousElementSibling.querySelector("[data-share-card]");'
+            'if(!b||b.dataset.ready)return;b.dataset.ready=1;b.addEventListener("click",async()=>{'
+            'const id=b.dataset.shareCard,url=location.origin+location.pathname,name="yalla90-"+id+".png";b.setAttribute("aria-busy","true");'
+            'try{const r=await fetch("/share/"+encodeURIComponent(id)+".png?lang="+b.dataset.lang);if(!r.ok)throw 0;'
+            'const blob=await r.blob(),file=new File([blob],name,{type:"image/png"}),text=document.title+" "+url;'
+            'if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text}).catch(()=>{})}'
+            'else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();'
+            'setTimeout(()=>URL.revokeObjectURL(a.href),4000);b.querySelector("span").textContent=b.dataset.saved}'
+            '}catch(e){if(navigator.share)navigator.share({text:document.title,url}).catch(()=>{})}finally{b.removeAttribute("aria-busy")}})})()</script>')
+
+
 def match_panel(origin, data, language, match, live=None):
     home, _, _, form, h2h, home_form, away_form, _, _, played, _, goals, _, _, _ = LABELS[language]
     lid = match["league"]
@@ -343,7 +371,7 @@ def match_panel(origin, data, language, match, live=None):
              f'{badge}<h1 class="intel-match-name"><bdi>{escape(name)}</bdi></h1>'
              f'<div class="intel-versus">{sides[0]}<div class="intel-score">'
              f'<span class="intel-status" data-mc-status data-phase="{escape(state or "")}">{escape(status + live_minute)}</span><div data-mc-score>{score}</div>{kickoff}{updated}</div>{sides[1]}</div>'
-             '</div></article>')
+             f'{share_button(language, match)}</div></article>')
     return panel, f'<div class="intel"><div class="intel-grid">{"".join(sections)}</div></div>', breadcrumb(origin, items)
 
 

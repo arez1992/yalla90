@@ -673,6 +673,11 @@ async def register(request: Request):
                  client_country(request), t, policy["version"], language,country,country),
             )
             uid = cur.lastrowid
+            try:
+                import referral
+                referral.attach(c, uid, t, b.get("ref"), request.client.host if request.client else "", now_utc())
+            except Exception:
+                pass
             u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     except sqlite3.IntegrityError:
         raise HTTPException(409, "email already registered")
@@ -690,6 +695,27 @@ async def login(request: Request):
     if not u or not check_pw(pw, u["pw"]):
         raise HTTPException(401, "wrong email or password")
     return {"token": make_token(u["id"]), "me": me(u)}
+
+
+@app.get("/api/referral")
+def referral_status(authorization: str = Header(None)):
+    import referral
+    user = user_from(authorization)
+    with closing(db()) as c, c:
+        return JSONResponse(referral.status(c, user, PUBLIC_URL), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/share/{mid}.png")
+def share_card(mid: str, lang: str = "en"):
+    import share_card as sc
+    if not re.fullmatch(r"[\w-]{1,40}", mid) or lang not in seo.LANGUAGES:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    match = seo.fixtures(data or {}).get(mid)
+    if not match:
+        raise HTTPException(404)
+    path = sc.render(data, match, lang, Path(DB_PATH).parent / "share-cards")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=600"})
 
 
 @app.get("/api/me")
