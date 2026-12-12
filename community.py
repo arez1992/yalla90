@@ -258,8 +258,7 @@ def run_maintenance(stop, db, snapshot, clock, interval=60):
     cursor=""
     while not stop.is_set():
         staging=os.environ.get("YALLA90_V3_PRIVATE_TEST")=="1"
-        if (not (staging or release_enabled())
-                or os.environ.get("YALLA90_V3_TEST_BACKGROUND")!="1"
+        if (not release_enabled() and (not staging or os.environ.get("YALLA90_V3_TEST_BACKGROUND")!="1")
                 or os.environ.get("DISABLE_SCHEDULER")=="1"):
             return
         try:
@@ -289,7 +288,7 @@ def run_maintenance(stop, db, snapshot, clock, interval=60):
                             discussion.remove_room_messages(c,ident,now.isoformat())
                         elif status=="unknown" and c.execute("SELECT 1 FROM fan_messages WHERE fixture=? LIMIT 1",(ident,)).fetchone():
                             discussion.metric(c,"cleanup_checks_missing_fixture_evidence",now.isoformat())
-                    if match and os.environ.get("YALLA90_V3_TEST_SETTLEMENT_RULE")==SCORING_RULE:
+                    if match and (release_enabled() or os.environ.get("YALLA90_V3_TEST_SETTLEMENT_RULE")==SCORING_RULE):
                         with closing(db()) as c,c:
                             c.create_function("fan_score",4,points,deterministic=True)
                             settle(c,match,0,clock())
@@ -402,13 +401,8 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     public_request = ContextVar("unified_community", default=False)
 
     async def release_context():
-        import legal
-
         if not release_enabled():
             raise HTTPException(404)
-        with closing(db()) as c:
-            if legal.publication(c) is None:
-                raise HTTPException(404)
         token=public_request.set(True)
         try:
             yield
@@ -418,6 +412,23 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     def gate():
         if not public_request.get() and os.environ.get("YALLA90_V3_PRIVATE_TEST")!="1":
             raise HTTPException(404)
+
+    def require_participation(c,user):
+        if not public_request.get():
+            return
+        import legal
+
+        publication=legal.publication(c)
+        if not publication:
+            raise HTTPException(409,"policies_unpublished")
+        if legal.needs_renewal(c,user,publication):
+            raise HTTPException(409,"legal_renewal_required")
+
+    def public_moderation_policy(c):
+        if os.environ.get("YALLA90_V3_TEST_CHAT_POLICY"):
+            return discussion.effective_policy(c)
+        # Without a reviewed multilingual policy, enforce text safety and queue for human review.
+        return {"languages":{language:[] for language in seo.LANGUAGES},"allow_auto_publish":False}
 
     def fixture(ident):
         if not re.fullmatch(r"[0-9]{1,20}",ident):
@@ -561,6 +572,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         user=user_from(authorization)
         match=fixture(ident)
         with closing(db()) as c, c:
+            require_participation(c,user)
             submit(c,match,user,pick,clock)
         return JSONResponse({"submitted":True},headers=NO_STORE)
 
@@ -615,7 +627,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     def championship_review(window:ChampionshipWindow,authorization:str=Header(None)):
         gate()
         reviewer=admin_from(authorization)
-        if os.environ.get("YALLA90_V3_TEST_CHAMPIONSHIPS")!="1":
+        if not public_request.get() and os.environ.get("YALLA90_V3_TEST_CHAMPIONSHIPS")!="1":
             raise HTTPException(404)
         if not window.starts.utcoffset() == window.ends.utcoffset() == timedelta(0):
             raise HTTPException(400,"Use UTC window boundaries")
@@ -639,7 +651,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
 
     def competition_review(decision, authorization, kind):
         gate()
-        if os.environ.get("YALLA90_V3_TEST_CHAMPIONSHIPS")!="1":
+        if not public_request.get() and os.environ.get("YALLA90_V3_TEST_CHAMPIONSHIPS")!="1":
             raise HTTPException(404)
         actor=(user_from if kind=="appeal" else admin_from)(authorization)["id"]
         start=decision.starts
@@ -689,7 +701,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     def disqualify_competitor(decision:Disqualification, authorization:str=Header(None)):
         gate()
         admin=admin_from(authorization)
-        if os.environ.get("YALLA90_V3_TEST_CHAMPIONSHIPS")!="1":
+        if not public_request.get() and os.environ.get("YALLA90_V3_TEST_CHAMPIONSHIPS")!="1":
             raise HTTPException(404)
         starts=decision.starts
         if (not decision.confirmed or decision.user_id==admin["id"] or starts.utcoffset()!=timedelta(0)
@@ -730,20 +742,20 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     @api.get("/fan-rank/{period}")
     def leaderboard(period:str, authorization:str=Header(None)):
         gate()
-        user=user_from(authorization)
-        if os.environ.get("YALLA90_V3_TEST_RANKING_POLICY")!="kickoff-shared-rank-v1":
+        user=user_from(authorization) if authorization or not public_request.get() else {"id":None,"created":None}
+        if not public_request.get() and os.environ.get("YALLA90_V3_TEST_RANKING_POLICY")!="kickoff-shared-rank-v1":
             raise HTTPException(409,"Test leaderboard policy is disabled")
         cutoff=championships.window_start(clock(),period) if period!="all" else None
         with closing(db()) as c:
             rows=rankings(c,cutoff,user,period)
-        return JSONResponse({"rankings":rows,"period":period,"policy":"test only"},headers=NO_STORE)
+        return JSONResponse({"rankings":rows,"period":period,"policy":SCORING_RULE if public_request.get() else "test only"},headers=NO_STORE)
 
     def emergency_stop(c):
         row=c.execute("SELECT value FROM settings WHERE key='v31_chat_emergency_stop'").fetchone()
         return os.environ.get("YALLA90_V3_CHAT_EMERGENCY_STOP")=="1" or bool(row and row[0]=="1")
 
     def discussion_room(c, ident, language):
-        if (os.environ.get("YALLA90_V3_TEST_DISCUSSION")!="1"
+        if ((not public_request.get() and os.environ.get("YALLA90_V3_TEST_DISCUSSION")!="1")
                 or (emergency_stop(c) if public_request.get() else os.environ.get("YALLA90_V3_CHAT_EMERGENCY_STOP")=="1")
                 or language not in seo.LANGUAGES):
             raise HTTPException(404)
@@ -766,8 +778,6 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     def room(ident:str,language:str,after:int=0,authorization:str=Header(None)):
         gate()
         user=user_from(authorization) if authorization or not public_request.get() else None
-        if public_request.get():
-            discussion.reviewed_policy()
         with closing(db()) as c, c:
             discussion_room(c,ident,language)
             rows=c.execute("""SELECT m.id,m.sent,m.body,m.reply,
@@ -779,7 +789,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                                 AND NOT EXISTS(SELECT 1 FROM fan_account_mutes mu WHERE mu.user_id=?
                                     AND mu.account_created=? AND mu.muted_id=m.user_id AND mu.muted_created=m.account_created)
                                 ORDER BY id LIMIT 50""",(ident,language,max(after,0),user["id"] if user else None,user["created"] if user else None)).fetchall()
-        members=os.environ.get("YALLA90_V3_PUBLIC_PROFILE_RELEASE")=="1"
+        members=release_enabled() or os.environ.get("YALLA90_V3_PUBLIC_PROFILE_RELEASE")=="1"
         return JSONResponse([{key:value for key,value in dict(row).items() if key!="username" or members}
                              for row in rows],headers=NO_STORE)
 
@@ -832,7 +842,8 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                 raise HTTPException(403,"Discussion access is restricted in staging")
             if message.reply:
                 reviewed_message(c,ident,language,message.reply)
-            policy=discussion.effective_policy(c) if public_request.get() else discussion.reviewed_policy()
+            require_participation(c,user)
+            policy=public_moderation_policy(c) if public_request.get() else discussion.reviewed_policy()
             stamp=now.isoformat()
             discussion.metric(c,"messages_submitted",stamp)
             try:
@@ -1075,7 +1086,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                     raise HTTPException(409,"A different moderator must review the message")
                 discussion_room(c,row["fixture"],row["language"])
                 if public_request.get():
-                    discussion.moderation_decision(row["body"],discussion.effective_policy(c))
+                    discussion.moderation_decision(row["body"],public_moderation_policy(c))
                 else:
                     discussion.check_message(row["body"])
             c.execute("UPDATE fan_messages SET hidden=? WHERE id=?",(not visible,message))
@@ -1168,11 +1179,10 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         <script>
         (()=>{const token=localStorage.getItem('kp_tok'), list=document.querySelector('#member-articles');
           const body=document.querySelector('#member-body'), root='/api/member-analysis/__LANG__';
-          const request=async path=>{const r=await fetch(path,{headers:{Authorization:'Bearer '+token}});
+          const request=async path=>{const r=await fetch(path,{headers:token?{Authorization:'Bearer '+token}:{}});
             if(!r.ok)throw Error();return r.json();};
           const unavailable=()=>{body.textContent='🔒 Premium';};
-          if(!token){unavailable();return;}
-          request(root).then(rows=>{for(const row of rows){
+          request(root).then(rows=>{if(!rows.length){body.textContent=__EMPTY__;return;}for(const row of rows){
             const item=document.createElement('li'), button=document.createElement('button');
             button.textContent=row.title;item.append(button);list.append(item);
             button.onclick=()=>request(root+'/'+encodeURIComponent(row.slug))
@@ -1180,7 +1190,8 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                 p.textContent=article.body;body.append(p);}).catch(unavailable);
           }}).catch(unavailable);
         })();
-        </script>""".replace("__LANG__",language).replace("__HOME__",seo.path(language,None))
+        </script>""".replace("__LANG__",language).replace("__HOME__",seo.path(language,None)).replace(
+            "__EMPTY__",seo.script_json(analysis_release.EMPTY[language]))
         response=analysis_release.page(language,"Premium · "+analysis_release.LABELS[language],
                     "/member-analysis/"+language,markup)
         response.headers.update(NO_STORE)
@@ -1191,7 +1202,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     def member_analysis(language:str,slug:str|None=None,authorization:str=Header(None)):
         if not analysis_release.enabled() or language not in seo.LANGUAGES:
             raise HTTPException(404)
-        if not premium(user_from(authorization)):
+        if slug and not premium(user_from(authorization)):
             raise HTTPException(404)
         with closing(db()) as c:
             rows=c.execute("""SELECT a.slug,a.title,CASE WHEN ? IS NOT NULL THEN a.body END body
@@ -1251,7 +1262,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             stopped=emergency_stop(c) if public_request.get() else os.environ.get("YALLA90_V3_CHAT_EMERGENCY_STOP")=="1"
         fixtures=seo.fixtures(snapshot()[0])
         now=clock()
-        counts["active_rooms_with_recent_presence"]=sum(not stopped and os.environ.get("YALLA90_V3_TEST_DISCUSSION")=="1"
+        counts["active_rooms_with_recent_presence"]=sum(not stopped and (public_request.get() or os.environ.get("YALLA90_V3_TEST_DISCUSSION")=="1")
           and row["fixture"] in fixtures and discussion.room_status(fixtures[row["fixture"]],now)=="open" for row in rooms)
         try:
             with closing(db()) as c:
@@ -1336,7 +1347,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         with closing(db()) as c,c:
             c.execute("BEGIN IMMEDIATE")
             if not stopped:
-                discussion.reviewed_policy()
+                public_moderation_policy(c)
             c.execute("INSERT OR REPLACE INTO settings VALUES('v31_chat_emergency_stop',?)",("1" if stopped else "0",))
             c.execute("INSERT INTO fan_chat_emergency_audit(actor,stopped,recorded) VALUES(?,?,?)",
                       (actor["id"],stopped,clock().isoformat()))
@@ -1377,7 +1388,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
 
     @app.get("/fans/{username}",include_in_schema=False)
     def public_fan(username:str):
-        if os.environ.get("YALLA90_V3_PUBLIC_PROFILE_RELEASE")!="1":
+        if not release_enabled() and os.environ.get("YALLA90_V3_PUBLIC_PROFILE_RELEASE")!="1":
             raise HTTPException(404)
         with closing(db()) as c:
             row=c.execute("""SELECT p.username,p.avatar,p.user_id,p.account_created,

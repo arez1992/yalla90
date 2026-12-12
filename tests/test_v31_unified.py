@@ -42,8 +42,13 @@ class UnifiedReleaseTests(TestCase):
             self.assertIn(self.client.get(file,follow_redirects=False).status_code,(200,307,308),file)
 
     def test_unified_routes_do_not_open_private_gate_or_skip_consent(self):
-        self.assertEqual(self.client.get("/api/community/fan-profile").status_code,404)
-        self.assertNotIn("/assets/fan.js",self.client.get("/").text)
+        self.assertEqual(self.client.get("/api/community/fan-profile").status_code,401)
+        self.assertEqual(self.client.get("/api/community/fan-profile",headers=self.admin).status_code,200)
+        self.assertEqual(self.client.get("/api/community/fan-rank/all").status_code,200)
+        snap={"matches":[{"id":"123","hk":"1","ak":"2","league":"10","kickoff":server.iso(server.now_utc())}]}
+        with patch("seo.public_snapshot",return_value=(snap,None)):
+            blocked=self.client.post("/api/community/fan/123",headers=self.admin,json={"home":1,"away":0,"confirmed":True})
+            self.assertEqual(blocked.json()["detail"],"policies_unpublished")
         self.publish()
         self.assertIn("/assets/fan.js",self.client.get("/").text)
         self.assertEqual(self.client.get("/api/community/fan-profile").status_code,401)
@@ -51,7 +56,7 @@ class UnifiedReleaseTests(TestCase):
         self.assertEqual(self.client.get("/api/private-v3/access",headers=self.admin).status_code,404)
         disabled={"period":"week","starts":"2026-12-06T21:00:00Z","ends":"2026-12-13T21:00:00Z"}
         with patch.dict(os.environ,{"YALLA90_V3_TEST_CHAMPIONSHIPS":"0"}):
-            self.assertEqual(self.client.post("/api/community/championship-review",headers=self.admin,json=disabled).status_code,404)
+            self.assertEqual(self.client.post("/api/community/championship-review",headers=self.admin,json=disabled).status_code,400)
         self.assertEqual(self.client.get("/api/community/moderation/cases").status_code,401)
         self.assertEqual(self.client.get("/api/community/moderation/cases",headers=self.admin).status_code,200)
         with patch.dict(os.environ,{"YALLA90_V31_COMMUNITY_RELEASE":"0"}):
@@ -161,3 +166,24 @@ class UnifiedReleaseTests(TestCase):
             self.assertEqual([counts[k] for k in ("messages_submitted","messages_blocked","messages_removed","removed_bodies_redacted")],[2,1,1,1])
             policy.write_text(json.dumps({**base,"version":"new-reviewed-base"}))
             self.assertEqual(self.client.get(dictionary,headers=self.admin).json()["active"],0)
+
+    def test_public_discussion_can_queue_without_dictionary_or_test_flags(self):
+        self.publish()
+        snap={"matches":[{"id":"123","hk":"1","ak":"2","league":"10","kickoff":server.iso(server.now_utc())}]}
+        with closing(server.db()) as db,db:
+            member=db.execute("INSERT INTO users(email,pw,created,is_admin) VALUES('chat@example.test','unused','2026-01-01',0)").lastrowid
+        headers={"Authorization":"Bearer "+server.make_token(member)}
+        route="/api/community/discussion/123/en"
+        with patch.dict(os.environ,{"YALLA90_V3_TEST_CHAT_POLICY":"","YALLA90_V3_TEST_DISCUSSION":"0",
+                                    "YALLA90_V3_TEST_CHAT_AUTOPUBLISH":"1"}), \
+                patch("seo.public_snapshot",return_value=(snap,None)), \
+                patch.object(match_discussion,"room_status",return_value="open"):
+            blocked=self.client.post(route,headers=headers,json={"body":"Visit https://example.test"})
+            self.assertEqual(blocked.status_code,400)
+            result=self.client.post(route,headers=headers,json={"body":"Well played"})
+            self.assertEqual(result.json()["status"],"pending_review")
+            ident=result.json()["id"]
+            self.assertEqual(self.client.get(route).json(),[])
+            self.assertEqual(self.client.put(f"/api/community/moderation/{ident}",headers=headers,json=True).status_code,403)
+            self.assertEqual(self.client.put(f"/api/community/moderation/{ident}",headers=self.admin,json=True).status_code,200)
+            self.assertEqual(self.client.get(route).json()[0]["body"],"Well played")

@@ -31,8 +31,16 @@ LABELS=dict(zip(("en","ar","ku","es","pt","fr","tr","fa","id","hi"),
                  "Analiz","تحلیل","Analisis","विश्लेषण")))
 
 
+EMPTY = dict(zip(LABELS, (
+    "No approved articles yet.", "لا توجد مقالات معتمدة بعد.", "هێشتا هیچ وتارێکی پەسەندکراو نییە.",
+    "Aún no hay artículos aprobados.", "Ainda não há artigos aprovados.", "Aucun article approuvé pour le moment.",
+    "Henüz onaylanmış makale yok.", "هنوز مقالهٔ تأییدشده‌ای وجود ندارد.", "Belum ada artikel yang disetujui.",
+    "अभी कोई स्वीकृत लेख नहीं है।",
+)))
+
+
 def enabled():
-    return os.environ.get("YALLA90_V3_ANALYSIS_RELEASE")=="1"
+    return os.environ.get("YALLA90_V31_COMMUNITY_RELEASE")=="1" or os.environ.get("YALLA90_V3_ANALYSIS_RELEASE")=="1"
 
 
 def path(language, slug=None):
@@ -161,7 +169,7 @@ def install(app, db, snapshot, clock, origin):
         member_path=f"/member-analysis/{language}"
         links="".join(f'<li><a href="{path(language,row["slug"])}">{escape(row["title"])}</a></li>' for row in rows)
         return page(language,LABELS[language],origin()+path(language),
-                    f'<p><a href="{path(language)}/daily-model-performance">Daily Model Performance</a> · <a href="{member_path}">Premium</a></p><ul>{links}</ul>')
+                    f'<p><a href="{path(language)}/daily-model-performance">Daily Model Performance</a> · <a href="{member_path}">Premium</a></p>{f"<ul>{links}</ul>" if links else f"<p>{escape(EMPTY[language])}</p>"}')
 
     @app.get("/analysis/{slug}")
     @app.get("/lang/{language}/analysis/{slug}")

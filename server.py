@@ -52,7 +52,7 @@ ACCOUNT_COUNTRIES = frozenset(("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ 
 
 
 def country_selection_enabled():
-    return os.environ.get("YALLA90_V31_COUNTRY") == "1"
+    return community.release_enabled() or os.environ.get("YALLA90_V31_COUNTRY") == "1"
 
 
 def selected_country(body):
@@ -501,8 +501,8 @@ async def lifespan(_app):
         corporate_thread.start()
     v3_stop = threading.Event()
     v3_thread = None
-    if ((os.environ.get("YALLA90_V3_PRIVATE_TEST")=="1" or community.release_enabled())
-            and os.environ.get("YALLA90_V3_TEST_BACKGROUND")=="1"
+    if ((community.release_enabled() or (os.environ.get("YALLA90_V3_PRIVATE_TEST")=="1"
+            and os.environ.get("YALLA90_V3_TEST_BACKGROUND")=="1"))
             and os.environ.get("DISABLE_SCHEDULER")!="1"):
         v3_thread=threading.Thread(target=community.run_maintenance,
                                    args=(v3_stop,db,public_snapshot,now_utc),daemon=True)
@@ -1416,9 +1416,11 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
     if page is None:
         raise HTTPException(404)
     count_visit(request)
-    if community.release_enabled() and published:
+    if community.release_enabled():
         page=page.replace('<body', '<body data-fan-enabled="1"',1)
         page=page.replace('</body>', '<script defer src="/assets/fan.js"></script></body>',1)
+        if not match_id:
+            page=page.replace('<footer>','<div class="w" id="fan-rankings"></div><footer>',1)
         if match_id and match_id.isascii() and match_id.isdecimal() and len(match_id)<=20:
             page=page.replace('<footer>',f'<div class="w" id="fan-match" data-fixture="{match_id}"></div><footer>',1)
     if analysis_release.enabled():

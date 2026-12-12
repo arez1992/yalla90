@@ -40,7 +40,12 @@ const profileCopy={"en": {"labels": ["Profile settings", "Username", "Avatar col
       body:body===undefined?undefined:JSON.stringify(body),
     });
     const data=await result.json();
-    if (!result.ok) throw Error(typeof data.detail==='string'?data.detail:'Request could not be completed.');
+    if (!result.ok) {
+      const legalCopy=typeof policies==='undefined'?null:policies;
+      if(data.detail==='policies_unpublished')throw Error(legalCopy?.draft||'Registration and participation require published terms.');
+      if(data.detail==='legal_renewal_required')throw Error(legalCopy?.renew_notice||'Review and accept the current terms from your account.');
+      throw Error(typeof data.detail==='string'?data.detail:'Request could not be completed.');
+    }
     return data;
   }
   function panel(parent, title) {
@@ -69,11 +74,38 @@ const profileCopy={"en": {"labels": ["Profile settings", "Username", "Avatar col
     return result;
   };
 
+  const navigation=node('nav');
+  navigation.className='w legalLinks';
+  navigation.setAttribute('aria-label',m[17]);
+  const links=[[(lang==='en'?'':'/lang/'+lang)+'/analysis',
+                 document.querySelector('footer a[href$="/analysis"]')?.textContent||'Analysis']];
+  if(document.querySelector('#fan-rankings')) links.push(['#fan-rankings',m[17]]);
+  if(document.querySelector('#fan-match'))links.push(['#fan-matches-picks',m[0]],['#fan-matches-discussion',m[2]]);
+  for(const [href,label] of links){
+    const link=node('a',label);link.href=href;
+    if(navigation.childElementCount)navigation.append(document.createTextNode(' · '));
+    navigation.append(link);
+  }
+  document.querySelector('header.top')?.after(navigation);
+  function rankings(host){
+    const ranks=panel(host,m[17]),table=node('div');
+    ['day','week','month','all'].forEach((period,index)=>ranks.container.append(ranks.action(m[19+index],async()=>{
+      const result=await api('/fan-rank/'+period);
+      table.replaceChildren(result.rankings.length
+        ?list(result.rankings,row=>row.position+' · '+row.points+' '+t[10]+(row.is_me?' ★':''))
+        :node('p','— · 0'));
+    })));
+    ranks.container.append(table);
+  }
+  const publicRankings=document.querySelector('#fan-rankings');
+  if(publicRankings) rankings(publicRankings);
+
   const match=document.querySelector('#fan-match');
   if(match){
     document.querySelector('.intel.mc')?.append(match);
     const id=match.dataset.fixture;
     const picks=panel(match,m[0]), chat=panel(match,m[2]);
+    picks.container.id='fan-matches-picks';chat.container.id='fan-matches-discussion';
     const summary=node('p');
     async function stats(){
       const result=await api('/fan/'+id+'/community');
@@ -96,6 +128,7 @@ const profileCopy={"en": {"labels": ["Profile settings", "Username", "Avatar col
     stats().catch(error=>{picks.status.textContent=error.message;});
     const room='/discussion/'+id+'/'+lang;
     const messages=node('div'),text=node('textarea'),presence=node('p');text.maxLength=300;
+    const appealLabels={en:'Appeal',ar:'استئناف',ku:'سکاڵا',es:'Apelación',pt:'Recurso',fr:'Recours',tr:'İtiraz',fa:'اعتراض',id:'Banding',hi:'अपील'};
     let reply=null;
     async function refresh(){
       const rows=await api(room);
@@ -123,9 +156,21 @@ const profileCopy={"en": {"labels": ["Profile settings", "Username", "Avatar col
       }
     }
     chat.container.append(chat.action(m[7],refresh),chat.action(m[16],()=>navigator.clipboard.writeText(location.href)),presence,messages);
-    if(token())chat.container.append(chat.field(m[9],text),chat.action(m[10],async()=>{
-      await api(room,'POST',{body:text.value,reply});text.value='';reply=null;await refresh();
-    }));
+    if(token()){
+      const send=chat.action(m[10],async()=>{
+        await api(room,'POST',{body:text.value,reply});text.value='';reply=null;await refresh();
+      });
+      chat.container.append(chat.field(m[9],text),send);
+      api('/discussion-restriction').then(state=>{
+        if(!state.active)return;
+        text.disabled=send.disabled=true;
+        const statement=node('textarea');statement.maxLength=500;
+        chat.container.append(chat.field(appealLabels[lang],statement),chat.action(appealLabels[lang],async()=>{
+          await api('/moderation/restrictions/'+state.restriction+'/appeal','POST',{statement:statement.value});
+          statement.value='';chat.status.textContent=t[16];
+        }));
+      }).catch(error=>{chat.status.textContent=error.message;});
+    }
     else chat.container.append(chat.action(m[8],()=>document.querySelector('#accBtn').click()));
     refresh().catch(error=>{chat.status.textContent=error.message;});
   }
@@ -187,12 +232,7 @@ const profileCopy={"en": {"labels": ["Profile settings", "Username", "Avatar col
         evidence_ref:reference.value});
       appeal.status.textContent=t[16];
     }));
-    const ranks=panel(host,m[17]), table=node('div');
-    ['day','week','month','all'].forEach((period,index)=>ranks.container.append(ranks.action(m[19+index],async()=>{
-      const result=await api('/fan-rank/'+period);
-      table.replaceChildren(list(result.rankings,row=>row.position+' · '+row.points+' '+t[10]+(row.is_me?' ★':'')));
-    })));
-    ranks.container.append(table);
+    rankings(host);
   }
   const modal=document.querySelector('#mdB');
   if(modal)new MutationObserver(()=>{
