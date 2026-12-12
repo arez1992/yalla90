@@ -351,7 +351,18 @@ def transition(db,operation,p,actor,root,docs):
         params={"platform":name,"account":configured["account"],"organization":configured["organization"],
                 "credential":core.digest(configured["credential"]),"mode":mode,"categories":[CATEGORY]}
         if not p.get("approval"):
-            return {"approval":core.request_approval(db,None,"social-policy",params,actor)}
+            # The owner may already have approved this exact policy: use it instead of opening a new request.
+            for row in db.execute("SELECT id,params FROM approvals WHERE action='social-policy' AND status='approved' "
+                                  "AND expires>? ORDER BY created DESC",(core.stamp(),)):
+                if core.decode(row["params"])==params:
+                    p=dict(p,approval=row["id"])
+                    break
+            else:
+                pending=[r["id"] for r in db.execute("SELECT id,params FROM approvals WHERE action='social-policy' "
+                         "AND status='pending' AND expires>?",(core.stamp(),)) if core.decode(r["params"])==params]
+                if pending:
+                    return {"approval":pending[0],"state":"waiting for owner approval"}
+                return {"approval":core.request_approval(db,None,"social-policy",params,actor)}
         if not core.consume(db,p["approval"],"social-policy",params,core.clock()):
             raise core.Issue("Exact active policy approval required",409)
         db.execute("UPDATE social_accounts SET mode=?,categories=?,policy=? WHERE platform=?",

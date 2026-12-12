@@ -28,3 +28,26 @@ class CeoMode(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PolicyApproval(unittest.TestCase):
+    def test_second_save_uses_the_approved_policy(self):
+        from corporate import social
+        folder = tempfile.mkdtemp(dir="/dev/shm")
+        store = core.Store(Path(folder) / "corporate-v1.sqlite")
+        with store.open() as db, core.atomic(db):
+            db.execute("INSERT OR REPLACE INTO social_accounts(platform,credential,account,mode) VALUES('facebook','enc','1559','disabled')")
+        body = {"platform": "facebook", "mode": "automatic", "categories": [social.CATEGORY], "confirm": True}
+        with store.open() as db, core.atomic(db):
+            first = social.transition(db, "policy", dict(body), "owner", Path(folder), Path(folder))
+        with store.open() as db, core.atomic(db):
+            again = social.transition(db, "policy", dict(body), "owner", Path(folder), Path(folder))
+        self.assertEqual(first["approval"], again["approval"])            # no duplicate requests
+        with store.open() as db, core.atomic(db):
+            fp = db.execute("SELECT fingerprint FROM approvals WHERE id=?", (first["approval"],)).fetchone()[0]
+            core.decide(db, first["approval"], "approve", "owner", fp)
+        with store.open() as db, core.atomic(db):
+            done = social.transition(db, "policy", dict(body), "owner", Path(folder), Path(folder))
+        self.assertEqual(done, {"mode": "automatic"})
+        with store.open() as db:
+            self.assertEqual(db.execute("SELECT mode FROM social_accounts WHERE platform='facebook'").fetchone()[0], "automatic")
