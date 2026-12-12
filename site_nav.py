@@ -18,7 +18,10 @@ ICONS = {
     "latest": '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
 }
 
-STYLE = ("<style>.site-nav{display:flex;gap:8px;overflow-x:auto;padding-block:10px;scrollbar-width:none}"
+STYLE = ("<style>.site-bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg,#f0f2f0) 92%,transparent);"
+         "backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}"
+         ".site-bar~.strip,.site-bar~* .strip{top:57px!important}aside{top:210px!important}[id]{scroll-margin-top:130px}"
+         ".site-nav{display:flex;gap:8px;overflow-x:auto;padding-block:10px;scrollbar-width:none}"
          ".site-nav::-webkit-scrollbar{display:none}"
          ".site-nav a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;"
          "border-radius:999px;background:var(--sf);border:1px solid var(--line);color:var(--ink);font-weight:700;"
@@ -52,4 +55,5 @@ def nav(language, active="", analysis_label=None):
         f'<a href="{href}"{current if key == active else ""}>'
         f'<svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[key]}</svg>{escape(label)}</a>'
         for key, href, label in items)
-    return f'{STYLE}<nav class="w site-nav" aria-label="{escape(HOME.get(language, "Home"), quote=True)}">{links}</nav>'
+    return (f'{STYLE}<div class="site-bar"><nav class="w site-nav" '
+            f'aria-label="{escape(HOME.get(language, "Home"), quote=True)}">{links}</nav></div>')
