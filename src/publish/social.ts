@@ -3,7 +3,7 @@
 // The program runs on a home computer with no public address, so:
 //   1. the image file is uploaded directly to the Facebook Page,
 //   2. Instagram and Buffer (TikTok) get the public link of that Facebook photo (or reel).
-import { setState } from "../state";
+import { getState, setState } from "../state";
 import type { Env } from "../env";
 import { postToTikTok } from "./buffer";
 import { COVER_MS, coverFrame } from "../graphics/video";
@@ -153,6 +153,7 @@ async function instagramReel(env: Env, video: Buffer, caption: string): Promise<
  */
 export async function publish(env: Env, image: Buffer, caption: string, video?: Buffer, opts: { tiktok?: boolean; fbReel?: boolean; fb?: boolean; ig?: boolean; only?: string[]; videoOnly?: boolean; igCaption?: string; igFormat?: "reel" | "post" | "story"; igStoryToo?: boolean } = {}): Promise<PublishResult[]> {
   if (!env.FACEBOOK_PAGE_ACCESS_TOKEN) throw new Error("FACEBOOK_PAGE_ACCESS_TOKEN is not set");
+  if ((await getState(env, "yalla_paused")) === "true") return []; // owner's switch: Yalla 90 paused on every platform
   const platforms = env.PLATFORMS.split(",").map((s) => s.trim()).filter((p) => p !== "tiktok" || opts.tiktok !== false)
     .filter((p) => p !== "instagram" || opts.ig !== false)
     .filter((p) => p !== "facebook" || opts.fb !== false)

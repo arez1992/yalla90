@@ -49,6 +49,7 @@ async function publishReady(env: Env) {
     `SELECT id, key, kind, data, context, created_at::text AS created_at, image_key, video_key, caption_ku, caption_ar, caption_en, hashtags FROM posts WHERE status IN ${statuses} AND image_key IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id LIMIT ?`,
   ).bind(MAX_PER_RUN).all<{ id: number; key: string; kind: string; data: string; context: string; created_at: string; image_key: string; video_key: string | null; caption_ku: string; caption_ar: string; caption_en: string; hashtags: string | null }>();
   for (const p of results) {
+    if (!p.key?.startsWith("tt2:") && (await yallaPaused(env))) { await setStatus(env, p.id, "stopped", { error: "Yalla 90 paused (owner)" }); continue; }
     const claim = await env.DB.prepare("UPDATE posts SET status = 'publishing', updated_at = now() WHERE id = ? AND status IN ('ready','approved')").bind(p.id).run();
     if (!claim.meta.changes) continue;
     try {
@@ -95,8 +96,13 @@ async function setStatus(env: Env, id: number, status: string, extra: Record<str
     .bind(status, ...cols.map((c) => extra[c] as string | number | null), id).run();
 }
 
+/** Owner's switch (state "yalla_paused" = "true", 12 Dec): nothing goes out on Yalla 90's Facebook, Instagram or TikTok;
+ * FOOTVORA (keys "tt2:") carries on. */
+const yallaPaused = async (env: Env) => (await getState(env, "yalla_paused")) === "true";
+
 async function processPost(env: Env, p: PostRow) {
   const tt2 = p.key.startsWith("tt2:");
+  if (!tt2 && (await yallaPaused(env))) { await setStatus(env, p.id, "stopped", { error: "Yalla 90 paused (owner)" }); return; }
   // Second TikTok account: 20 minutes between its posts; try again a little later.
   if (tt2 && !takes(env, "tiktok2", p.kind)) { await setStatus(env, p.id, "stopped", { error: "FOOTVORA: this kind is not chosen for FOOTVORA (dashboard, Accounts)" }); return; }
   if (tt2) {
