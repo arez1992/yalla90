@@ -126,10 +126,21 @@ def fixture_detail(record, observed, endpoint, params):
     cached, received = read_observed(endpoint, params)
     if received is None:
         cached, received = league.cache_observed(endpoint, **params)
+    # The fixture record (fixtures?id=) carries events/statistics/lineups inline; keep the fullest copy.
+    options = [cached if isinstance(cached, list) else []]
     inline = record.get(endpoint.split("/")[-1])
-    if isinstance(inline, list) and observed and (received is None or observed.timestamp() >= received):
+    if isinstance(inline, list) and inline and observed and (received is None or observed.timestamp() >= received):
         return inline
-    return cached or []
+    if isinstance(inline, list):
+        options.append(inline)
+    from match_data import read
+    direct = read("fixtures", {"id": str(params.get("fixture"))}) or []
+    for item in direct if isinstance(direct, list) else []:
+        if isinstance(item, dict) and str((item.get("fixture") or {}).get("id")) == str(params.get("fixture")):
+            extra = item.get(endpoint.split("/")[-1])
+            if isinstance(extra, list):
+                options.append(extra)
+    return max(options, key=len)
 
 
 def opponents(match, prior):
@@ -149,6 +160,19 @@ def opponents(match, prior):
                     previous.setdefault(str(row["id"]), row)
             except (KeyError, TypeError, ValueError):
                 continue
+    # Older meetings in this competition (previous two seasons, cached permanently by the main build).
+    seasons = {row.get("season") for row in prior if type(row.get("season")) is int}
+    if seasons:
+        current = max(seasons)
+        for season in (current-1, current-2):
+            for item in league.cache_response("fixtures", league=match["league"], season=season) or []:
+                try:
+                    row = league.sources._norm_fixture(item, match["league"], season)
+                    if (row and {row["hk"], row["ak"]} == {home, away}
+                            and all(type(row[key]) is int for key in ("hg", "ag"))):
+                        previous.setdefault(str(row["id"]), row)
+                except (KeyError, TypeError, ValueError):
+                    continue
     return sorted(previous.values(), key=lambda row:row["kickoff"], reverse=True)
 
 

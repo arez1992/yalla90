@@ -15,6 +15,7 @@ import zlib
 import config
 
 RESERVE = 1700
+URGENCY = {}   # fixture id -> 0 live/just finished, 1 near, 2 other
 PLAYER_FIXTURES = set()   # the day's analysed fixtures; set by the server from auto_analysis.picked_ids
 CAP = 2500     # daily attempts; RESERVE still protects the main prediction quota
 MAX_DB = 96 * 1024 * 1024
@@ -121,6 +122,7 @@ def jobs(matches, now):
             historical_jobs += 1
         live = 0 <= age <= 3*3600
         near = -3*3600 <= age <= 4*3600
+        URGENCY[mid] = 0 if -1800 <= age <= 4*3600 else 1 if near else 2
         yield "fixtures", {"id": mid}, 180 if live else RETENTION if historical else 3600
         if near or historical:
             # Line-ups are published ~1 hour before kick-off: refresh every 15 minutes until the match is old,
@@ -209,7 +211,10 @@ def collect_locked(db, key, matches, transport):
 
     successes = 0
     # Keep verified live score work ahead of enrichment; retain insertion order for ties.
-    ranked = sorted(candidates.items(), key=lambda x: (PRIORITY.index(x[1][1]), x[1][0]))
+    def urgency(params):
+        return URGENCY.get(str(params.get("fixture") or params.get("id") or ""), 2)
+    # Live and just-finished matches first (all their details), then the usual endpoint order.
+    ranked = sorted(candidates.items(), key=lambda x: (urgency(x[1][2]), PRIORITY.index(x[1][1]), x[1][0]))
     fixture_jobs = [job for job in ranked if job[1][1] == "fixtures"]
     detail_jobs = [job for job in ranked if job[1][1] != "fixtures"]
     work = fixture_jobs[:3] + detail_jobs[:7]
