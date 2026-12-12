@@ -64,6 +64,13 @@ STYLE = """<style>
 </style>"""
 
 
+ABSENT = {"en": "Injuries and suspensions", "ar": "الإصابات والإيقافات", "ku": "برینداری و سزادراوەکان", "es": "Lesiones y sanciones",
+          "pt": "Lesões e suspensões", "fr": "Blessures et suspensions", "tr": "Sakatlık ve cezalar", "fa": "مصدومیت و محرومیت",
+          "id": "Cedera dan skorsing", "hi": "चोट और निलंबन"}
+POWER = {"en": "Power rating", "ar": "تصنيف القوة", "ku": "پلەی هێز", "es": "Índice de fuerza", "pt": "Índice de força",
+         "fr": "Indice de force", "tr": "Güç puanı", "fa": "شاخص قدرت", "id": "Peringkat kekuatan", "hi": "पावर रेटिंग"}
+
+
 def copy(language):
     return COPY[language].split("|")
 
@@ -374,11 +381,17 @@ def render(data, language, match, tab, existing_details):
         params = scopes(match)
         if params:
             injuries = source("injuries", **params)
-            entries = [f'<li><bdi>{text((r.get("player") or {}).get("name"))}</bdi>'
-                       f' · <bdi>{text((r.get("player") or {}).get("reason"))}</bdi></li>'
-                       for r in injuries if str((r.get("team") or {}).get("id")) in {str(match["hk"]),str(match["ak"])}]
-            if entries:
-                content += "<ul>" + "".join(entries) + "</ul>"
+            groups = []
+            for team in (match["hk"], match["ak"]):
+                entries = [f'<li><bdi>{text((r.get("player") or {}).get("name"))}</bdi>'
+                           f' <small>· {text((r.get("player") or {}).get("reason") or (r.get("player") or {}).get("type"))}</small></li>'
+                           for r in injuries if str((r.get("team") or {}).get("id")) == str(team)]
+                if entries:
+                    groups.append(f'<section class="mc-side"><h3>{league.team_image(data,team,24)}'
+                                  f'<bdi>{text(league.names(data,team))}</bdi></h3><ul style="margin:6px 0 0;padding-inline-start:18px">'
+                                  + "".join(entries) + "</ul></section>")
+            if groups:
+                content += f'<h3 style="margin:14px 0 8px">🚑 {text(ABSENT.get(language, ABSENT["en"]))}</h3><div class="mc-pair">{"".join(groups)}</div>'
         totals = []
         for team in (match["hk"],match["ak"]):
             count, rates = metrics(prior,team)
@@ -465,11 +478,15 @@ def power(data, match, language):
             gf, ga = (row["hg"], row["ag"]) if row["hk"] == team else (row["ag"], row["hg"])
             a, d = a+gf, d+ga
         measures.append((team, ratings[team], a/len(recent), d/len(recent)))
+        lab = labels(language)
         output.append(f'<section class="mc-side"><h3>{league.team_image(data,team,24)}<bdi>{text(league.names(data, team))}</bdi></h3>'
-                      f'<p><bdi>Elo {ratings[team]:.0f} · n={count}</bdi></p>'
-                      f'<p><bdi>GF {a/len(recent):.2f} · GA {d/len(recent):.2f} · n={len(recent)}</bdi></p></section>')
+                      f'<p><b style="font-size:22px">{ratings[team]:.0f}</b> <small>{text(POWER.get(language,POWER["en"]))}</small></p>'
+                      f'<p><small>{text(lab["played"])} {count}</small></p>'
+                      f'<p>{text(lab["scored"])} <b>{a/len(recent):.1f}</b> · {text(lab["conceded"])} <b>{d/len(recent):.1f}</b></p></section>')
     if not output:
         return f'<p>{text(copy(language)[8])}</p>'
-    stats = [{"team":{"id":team},"statistics":[{"type":name,"value":round(v,2)}
-              for name,v in zip(("Elo","GF","GA"),(elo,gf,ga))]} for team,elo,gf,ga in measures]
+    lab = labels(language)
+    stats = [{"team":{"id":team},"statistics":[{"type":name,"value":v}
+              for name,v in zip((POWER.get(language,POWER["en"]),lab["scored"],lab["conceded"]),
+                                (round(elo),round(gf,1),round(ga,1)))]} for team,elo,gf,ga in measures]
     return f'<div class="mc-pair">{"".join(output)}</div>' + comparison(stats,match)

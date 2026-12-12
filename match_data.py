@@ -16,8 +16,8 @@ import config
 
 RESERVE = 1700
 PLAYER_FIXTURES = set()   # the day's analysed fixtures; set by the server from auto_analysis.picked_ids
-CAP = 120
-MAX_DB = 32 * 1024 * 1024
+CAP = 2500     # daily attempts; RESERVE still protects the main prediction quota
+MAX_DB = 96 * 1024 * 1024
 MIN_DISK = 256 * 1024 * 1024
 MAX_PAYLOAD = 4 * 1024 * 1024
 RECEIPT_PAGES_HEADROOM = 2 * 1024 * 1024
@@ -123,7 +123,9 @@ def jobs(matches, now):
         near = -3*3600 <= age <= 4*3600
         yield "fixtures", {"id": mid}, 180 if live else RETENTION if historical else 3600
         if near or historical:
-            yield "fixtures/lineups", {"fixture": mid}, 600 if age < 1800 else RETENTION if historical else 86400
+            # Line-ups are published ~1 hour before kick-off: refresh every 15 minutes until the match is old,
+            # so an early empty answer is never kept for a day.
+            yield "fixtures/lineups", {"fixture": mid}, RETENTION if historical else 900
         if age >= 0:
             for endpoint in ("fixtures/events", "fixtures/statistics", "fixtures/players"):
                 yield endpoint, {"fixture": mid}, 300 if live else RETENTION if historical else 7200
@@ -210,9 +212,9 @@ def collect_locked(db, key, matches, transport):
     ranked = sorted(candidates.items(), key=lambda x: (PRIORITY.index(x[1][1]), x[1][0]))
     fixture_jobs = [job for job in ranked if job[1][1] == "fixtures"]
     detail_jobs = [job for job in ranked if job[1][1] != "fixtures"]
-    work = fixture_jobs[:2] + detail_jobs[:4]
+    work = fixture_jobs[:3] + detail_jobs[:7]
     chosen = {key for key, _ in work}
-    work.extend([job for job in ranked if job[0] not in chosen][:6-len(work)])
+    work.extend([job for job in ranked if job[0] not in chosen][:10-len(work)])
     if balance is None:
         work.insert(0, ("", (0, "status", {})))
         balance = RESERVE+1
