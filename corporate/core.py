@@ -296,7 +296,8 @@ def context(db, role):
     return [dict(r) for r in db.execute(
         "SELECT m.id,m.version,m.kind,m.title FROM memory m WHERE (role IS NULL OR role=?) AND "
         "version=(SELECT max(version) FROM memory WHERE id=m.id) AND kind IN ('objective','policy','strategy','decision','directive') "
-        "ORDER BY created DESC LIMIT 8",(role,))]
+        "ORDER BY (m.id IN (SELECT json_extract(subject,'$.id') FROM audit "
+        "WHERE action='owner-visual-policy-v1')) DESC, created DESC LIMIT 8",(role,))]
 
 
 def recover(db, now=None):
@@ -333,3 +334,27 @@ def schedule(db, now=None):
         db.execute("INSERT INTO schedule_occurrences VALUES(?,?)",(slot,key))
         output.append(key)
     return output
+
+
+VISUAL_POLICY_TITLE = "YALLA90 CORPORATE VISUAL CONTENT POLICY V1.0"
+VISUAL_POLICY = (
+    "Use fresh, authentic, high-quality photography with strict content–image relevance. "
+    "Verify the football subject, current club, kit and actual event. Use official Instagram first. "
+    "Reject outdated, irrelevant, low-quality and AI-generated photographs and misleading event representations. "
+    "Preserve the approved masters. Verify internal review, editing and publication rights separately. "
+    "Require editorial and QA acceptance, preserve existing budget restrictions and hold unsuitable artwork."
+)
+
+
+def register_visual_policy(db, actor, now=None):
+    decision = digest([VISUAL_POLICY_TITLE, VISUAL_POLICY])
+    existing = db.execute(
+        "SELECT subject FROM audit WHERE action='owner-visual-policy-v1' "
+        "AND json_extract(subject,'$.decision')=?", (decision,)
+    ).fetchone()
+    if existing:
+        return decode(existing["subject"])
+    ident = memory(db, {"kind":"policy", "title":VISUAL_POLICY_TITLE, "body":VISUAL_POLICY}, actor, now)
+    record = {"id":ident, "version":1, "decision":decision}
+    audit(db, actor, "owner-visual-policy-v1", encode(record), now)
+    return record

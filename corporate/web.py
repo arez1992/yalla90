@@ -195,13 +195,23 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                 return social.reconcile(backend,p,actor)
             with backend.open() as db, core.atomic(db):
                 return social.transition(db,action,p,actor,health_root(),docs)
+        if operation=="photo-instagram":
+            with store().open() as db:
+                _,target=router.photo_search_subject(db,p)
+            return creative_photos.discover_instagram(store(),target,actor)
+        if operation=="register-visual-policy":
+            with store().open() as db, core.atomic(db):
+                return core.register_visual_policy(db,actor)
         if operation=="photo-search":
             return router.discover_photos(store(),p,actor)
         if operation=="photo-candidate":
             with store().open() as db:
                 plan,target=router.photo_search_subject(db,p)
             staged=creative_photos.staged_photo(target["player_id"],target["club_id"],target["fixture"],
-                                               core.clock(),plan["source"]["data"].get("kickoff"))
+                                               core.clock(),plan["source"]["data"].get("kickoff"),
+                                               creative_photos.photo_context(plan["template"],{
+                                                   **plan["source"]["data"],
+                                                   "editorial_source_url":plan["source"].get("source_url")}))
             if not staged:
                 raise core.Issue("No eligible, rights-reviewed photo is staged for this subject",409)
             image,record=staged

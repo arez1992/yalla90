@@ -353,3 +353,20 @@ def comments(platform, post, secret):
         raise DeliveryError("Comment reading is unavailable on this integration")
     response=graph(secret,"/"+safe_id(post)+"/comments",{"fields":"id,message,text,created_time,timestamp","limit":10})
     return response.get("data") or []
+
+
+def instagram_discovery(account, username, secret):
+    if not re.fullmatch(r"[a-z0-9._]{1,30}", username):
+        raise DeliveryError("Invalid Instagram username")
+    fields = "id,media_type,caption,timestamp,permalink,media_url"
+    response = graph(secret, "/" + safe_id(account), {
+        "fields":f"business_discovery.username({username}){{username,media.limit(10)"
+                 f"{{{fields},children.limit(10){{id,media_type,media_url}}}}}}",
+    })
+    record = response.get("business_discovery")
+    if not isinstance(record,dict) or record.get("username") != username:
+        raise DeliveryError("Instagram account identity does not match the verified mapping")
+    items = record.get("media",{}).get("data",[])
+    if not isinstance(items,list):
+        raise DeliveryError("Instagram media is unavailable")
+    return items[:10]

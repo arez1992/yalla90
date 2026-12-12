@@ -1,0 +1,1557 @@
+YALLA90 — MASTER IMPLEMENTATION SPECIFICATION V3.0
+
+Project: YALLA90
+Owner: Arez Ali
+Website: https://yalla90.app
+Repository: arez1992/yalla90
+Environment: Railway
+Implementation mode: Existing project continuation
+Authorization: Development and private testing only
+
+1. PRIMARY OBJECTIVE
+
+Transform the existing YALLA90 platform into a professional, multilingual football intelligence, media, fan engagement, and revenue-generating digital company.
+
+Primary business objectives:
+
+* Increase organic website traffic.
+* Increase registered users.
+* Increase returning visitors.
+* Increase user engagement and retention.
+* Generate advertising revenue through Google AdSense.
+* Increase Premium membership conversions.
+* Acquire sponsors and commercial partners.
+* Sell original football analysis and media content to business customers.
+* Operate through the existing integrated AI Corporate Management System.
+
+Implement the approved requirements without unnecessary complexity, duplicated infrastructure, or unapproved features.
+
+2. MANDATORY DEVELOPMENT RULES
+
+* Inspect the existing repository, branches, architecture, database, configuration, and previous implementations before writing code.
+* Continue from the latest relevant creative development branch, locked-creative-templates.
+* Previously verified creative checkpoint: 21cabdf3d65dc2b041186a62387eed641786c68a.
+* Verify whether newer work exists before selecting the implementation base.
+* Preserve all existing production functionality and completed work.
+* Do not overwrite unrelated changes.
+* Do not rebuild existing working modules.
+* Do not modify the existing football prediction engine.
+* Do not modify its algorithms, probabilities, historical evaluations, or prediction methodology.
+* Preserve the existing website design except for explicitly approved branding and feature integrations.
+* Preserve existing payment processing and membership pricing.
+* Do not expose credentials, API keys, private data, or Premium content.
+* Do not introduce paid infrastructure or subscriptions.
+* Do not deploy to production without separate owner approval.
+* Do not activate automatic public publishing.
+* Do not activate paid AI execution or automatic AI schedules.
+* Do not contact external companies or sponsors.
+* Do not submit an AdSense application.
+* Do not activate advertising.
+* Use backward-compatible, tested database migrations.
+* Create verified backups before any authorized production migration.
+* Never fabricate implementation results, API responses, test results, or business metrics.
+
+Continue through approved development phases without repeatedly requesting approval for routine implementation decisions.
+
+If a requirement remains undecided, isolate it behind a disabled configuration or approval gate and continue with independent approved work.
+
+3. CORPORATE MANAGEMENT SYSTEM
+
+Retain and complete the existing twelve executive roles.
+
+CEO — Chief Executive Officer
+
+* Corporate strategy.
+* Revenue growth strategy.
+* Business objectives and priorities.
+* Executive supervision.
+* Department performance evaluation.
+* Cross-department coordination.
+* Strategic recommendations.
+* Owner approval preparation.
+* Business opportunity evaluation.
+* Daily, weekly, and monthly executive reports.
+
+COO — Chief Operating Officer
+
+* Daily operational planning.
+* Department task assignment.
+* Workflow orchestration.
+* Dependency management.
+* Editorial planning.
+* Task completion monitoring.
+* Deadline management.
+* Duplicate task prevention.
+* Operational efficiency.
+* Escalation of blocked tasks.
+
+CFO — Chief Financial Officer
+
+* Revenue monitoring.
+* Operating expenses.
+* AI expenditure.
+* Infrastructure expenditure.
+* Subscription revenue.
+* Advertising revenue.
+* Sponsorship revenue.
+* Profitability analysis.
+* Return on investment.
+* Financial forecasting.
+* Commercial pricing recommendations.
+* Budget protection.
+* Financial reporting.
+
+CTO — Chief Technology Officer
+
+* Website reliability.
+* Infrastructure monitoring.
+* Database integrity.
+* API integration.
+* Security.
+* Backup and recovery.
+* Technical SEO.
+* Performance optimization.
+* Authentication.
+* Fan Prediction infrastructure.
+* Leaderboard infrastructure.
+* Chat infrastructure.
+* Technical moderation controls.
+* AdSense technical integration readiness.
+
+CMO — Chief Marketing Officer
+
+* Website traffic growth.
+* Organic audience acquisition.
+* Social media strategy.
+* SEO content strategy.
+* User engagement.
+* Returning visitor growth.
+* Free-to-Premium conversion.
+* Advertising monetization strategy.
+* AdSense performance analysis when authorized.
+* Fan competition promotion.
+* Audience segmentation.
+* Marketing performance measurement.
+* Brand development.
+* Competitor research.
+* Media Kit preparation.
+
+CDO — Chief Data Officer
+
+* Football data verification.
+* Business data integrity.
+* Website analytics.
+* Audience analytics.
+* Prediction performance reporting.
+* Fan prediction result verification.
+* Points calculation.
+* Leaderboard integrity.
+* User engagement statistics.
+* Revenue attribution.
+* Data quality.
+* Data privacy.
+* Verified business metrics.
+
+CCO — Chief Compliance Officer
+
+* Google AdSense compliance.
+* Social media platform compliance.
+* Content licensing.
+* Image and video rights.
+* API licensing and redistribution rights.
+* Privacy requirements.
+* Community Guidelines.
+* Fan competition rules.
+* Premium reward compliance.
+* Advertising disclosures.
+* Commercial contract review.
+* User-generated content moderation.
+* Compliance approval gates.
+
+CPO — Chief Product Officer
+
+* Product strategy.
+* User experience.
+* Premium membership value.
+* Football analysis product.
+* Fan Prediction product.
+* Leaderboard.
+* User profiles.
+* Achievement systems.
+* Fan rewards.
+* Live Match Discussion.
+* User retention.
+* Product quality.
+* Feature performance measurement.
+
+CRO — Chief Risk Officer
+
+CRO means Chief Risk Officer, not Chief Revenue Officer.
+
+* Operational risk.
+* Financial risk.
+* Platform suspension risk.
+* AdSense account risk.
+* Fraud detection.
+* Invalid traffic prevention.
+* Fake account detection.
+* Prediction manipulation prevention.
+* Chat abuse prevention.
+* False report detection.
+* Business continuity.
+* Reputation protection.
+
+Editor-in-Chief
+
+* Daily editorial planning.
+* Football news selection.
+* Original football analysis.
+* Pre-match analysis.
+* Post-match analysis.
+* Editorial originality.
+* Fact verification.
+* Content quality.
+* Social media editorial content.
+* Visual relevance.
+* Source attribution.
+* Multilingual content quality.
+* Prevention of repetitive articles.
+
+QA Director
+
+* Independent quality assurance.
+* Football data validation.
+* Editorial quality checks.
+* Visual quality checks.
+* Technical testing.
+* Prediction settlement testing.
+* Leaderboard testing.
+* Reward verification.
+* Chat moderation testing.
+* Security testing.
+* Duplicate prevention.
+* Premium content protection.
+* AdSense readiness checks.
+* Authority to hold unsafe or incomplete work.
+
+Business Development Director
+
+* Sponsorship acquisition research.
+* Commercial opportunity discovery.
+* Direct advertising opportunities.
+* Media partnerships.
+* Broadcasting partnerships.
+* Identify potential buyers of professional football analysis.
+* Research sports websites, newspapers, broadcasters, sports applications, and other relevant customers.
+* Prepare commercial proposals.
+* Prepare sample analysis packages.
+* Prepare licensing proposals.
+* Research market pricing.
+* Develop recurring monthly and annual commercial contract proposals.
+* Maintain potential customer and partnership records.
+* Prepare follow-up recommendations.
+* Coordinate with CFO, CMO, CCO, Editor-in-Chief, and CEO.
+
+Do not autonomously contact companies, send proposals, sign contracts, or create financial commitments.
+
+Additional commercial products such as external APIs, widgets, white-label platforms, and content redistribution require separate owner approval before implementation.
+
+4. CORPORATE COLLABORATION AND MEMORY
+
+Use the existing Corporate Management architecture.
+
+Maintain:
+
+* One shared Corporate Memory.
+* One coordinated task queue.
+* One scheduler.
+* Existing owner approval system.
+* Existing audit system.
+* Existing AI routing and expenditure controls.
+
+Do not create twelve continuously running independent AI agents.
+
+Every executive must have meaningful responsibilities, measurable outcomes, and collaboration dependencies.
+
+Corporate workflow:
+
+COO planning → responsible departments → editorial and compliance checks → QA → CEO → owner approval where required.
+
+Store approved corporate policies in versioned, auditable shared memory.
+
+Support daily, weekly, and monthly reporting.
+
+Do not generate unnecessary AI requests merely to keep executives busy.
+
+Executive performance evaluation should consider:
+
+* Task completion.
+* Work quality.
+* Business contribution.
+* Collaboration.
+* Budget compliance.
+* Policy compliance.
+
+Do not introduce fixed evaluation weights without owner approval.
+
+5. AI BUDGET AND COST PROTECTION
+
+Preserve existing approved controls:
+
+* Total AI monthly budget: $15.
+* OpenAI monthly allocation: $9.
+* Gemini monthly allocation: $6.
+* Total daily AI budget: $1.
+* OpenAI daily allocation: $0.60.
+* Gemini daily allocation: $0.40.
+* Maximum request cost: $0.10.
+* Maximum corporate requests: 25 per UTC day.
+* Maximum concurrency: 1.
+* OpenAI search fallback sublimit: $3 monthly, inside the existing OpenAI and corporate budgets.
+
+Preserve existing model assignments and validated provider integrations.
+
+Do not silently replace models.
+
+Gemini free-tier access must be verified for the exact model, credential, capability, billing configuration, and permitted data category.
+
+Do not assume free-tier search grounding or vision is available.
+
+Do not send private corporate or customer data through a route restricted to synthetic free-tier testing.
+
+Use Python and SQL for deterministic calculations, validation, statistics, scheduling, filtering, and business logic.
+
+No visitor-triggered paid AI requests.
+
+No AI request for every chat message, prediction, like, or profile view.
+
+Preserve budget reservations, usage reconciliation, audit logs, and automatic budget protection.
+
+6. CREATIVE PRODUCTION AND SOCIAL MEDIA
+
+Complete the previously approved creative implementation.
+
+Preserve the eight approved blank master layouts covering seven categories:
+
+1. Breaking News — static.
+2. Breaking News — vertical.
+3. Match Preview.
+4. Starting XI.
+5. Full Time.
+6. Transfer News.
+7. League Table.
+8. Top Scorers.
+
+Preserve:
+
+* Original YALLA90 logo.
+* Black, neon lime, and white identity.
+* Approved typography.
+* Approved backgrounds.
+* Approved panels and graphic structures.
+* Original layout and proportions.
+* Premium professional football media quality.
+
+Do not replace approved designs with generic text cards.
+
+Image discovery priority
+
+1. Official club Instagram accounts.
+2. Official player Instagram accounts.
+3. Official competition Instagram accounts.
+4. Official club websites.
+5. Verified permitted Gemini free search capability.
+6. Controlled OpenAI fallback within approved budget and authorization.
+
+Reuse the previously verified Instagram Business Discovery integration.
+
+Support:
+
+* Official account mapping.
+* IMAGE media.
+* CAROUSEL_ALBUM image children.
+* Captions.
+* Source URLs.
+* Publication timestamps.
+* Expiring media URLs.
+* Local caching where permitted.
+* Image checksums.
+* Duplicate prevention.
+* Source provenance.
+
+Do not use API-Football player headshots as substitutes for premium action photography.
+
+API-Football football data, club crests, and competition logos may remain in use subject to applicable permissions.
+
+Visual freshness and relevance
+
+* Prioritize authentic photographs captured within 24–48 hours.
+* Maximum age: seven days for fresh editorial imagery.
+* Verify capture date rather than relying solely on publication date.
+* Verify current club and relevant kit.
+* Full Time imagery must correspond to the actual fixture.
+* Transfer imagery must correspond to the verified transfer context.
+* Match Preview imagery must be relevant to the participating teams.
+* Starting XI imagery must represent the correct players and current clubs.
+* Top Scorers imagery must represent the correct players.
+* Never substitute unrelated lifestyle or vacation photographs.
+* Do not generate artificial player photographs.
+
+Maintain separate discovery, internal-use, editing, and public-publication rights statuses.
+
+Hold public publication when required rights are unverified.
+
+Output specifications
+
+Static graphics:
+
+* 1080 × 1350.
+* 4:5 aspect ratio.
+
+Vertical graphics and motion videos:
+
+* 1080 × 1920.
+* 9:16 aspect ratio.
+* 30 FPS.
+* MP4.
+* H.264.
+* yuv420p.
+* AAC when audio is present.
+* No stretching.
+* No black bars.
+* Respect platform safe areas.
+
+Use the approved visual references for private quality comparison.
+
+Preserve Facebook, Instagram, and TikTok integrations.
+
+TikTok uses the existing Buffer integration.
+
+Maximum TikTok publishing limit remains six posts per Baghdad calendar day.
+
+One event, one publication per platform.
+
+Do not retry the unresolved historical Buffer draft attempt.
+
+No public publishing during implementation.
+
+7. WEBSITE BRANDING
+
+Use the original owner-approved YALLA90 logo.
+
+Preserve the current website structure and visual identity.
+
+The exact replacement website display name must be confirmed by the owner before changing it.
+
+Do not invent a replacement brand name.
+
+Integrate approved new features consistently with the existing website design.
+
+Support mobile, tablet, and desktop layouts.
+
+Preserve the ten existing website languages:
+
+* English.
+* Kurdish Sorani.
+* Arabic.
+* Turkish.
+* Persian.
+* French.
+* Spanish.
+* Portuguese.
+* Indonesian.
+* Hindi.
+
+Maintain correct RTL support.
+
+8. PROFESSIONAL FOOTBALL ANALYSIS
+
+Add the approved Analysis navigation section.
+
+Support:
+
+* Pre-Match Analysis.
+* Post-Match Analysis.
+* Free Analysis.
+* Premium Analysis.
+
+Publish two complete Free analyses per day as the editorial target, subject to data availability and quality approval.
+
+Do not publish weak or fabricated articles to meet quotas.
+
+Premium publication frequency remains an owner decision.
+
+Premium analysis must be included in the existing $4.99 weekly membership.
+
+Do not introduce additional payment requirements.
+
+Pre-Match Analysis
+
+Use verified relevant information, including:
+
+* Recent team form.
+* Tactical systems.
+* Strengths and weaknesses.
+* Player availability.
+* Tactical matchups.
+* Relevant statistics.
+* xG where verified.
+* Fatigue and scheduling.
+* Possible match scenarios.
+
+Post-Match Analysis
+
+Use verified relevant information, including:
+
+* Tactical reasons behind the result.
+* Important turning points.
+* Coaching decisions.
+* Substitutions.
+* Player contributions.
+* Statistical performance.
+* Defensive and attacking problems.
+* Implications for future matches.
+
+Every article must be original, professionally written, and specific to the match.
+
+Do not use repetitive article templates that merely replace team and player names.
+
+Compare new articles against previous articles for duplication and excessive structural repetition.
+
+Free and Premium articles must both maintain professional quality.
+
+Premium articles should provide greater analytical depth.
+
+Create individual article URLs.
+
+Public Free articles should support SEO.
+
+Protect Premium content on the server.
+
+Do not expose Premium articles through public HTML, APIs, metadata, caches, or search engine previews.
+
+9. DAILY MODEL PERFORMANCE
+
+Keep Daily Model Performance on the website and SEO channels only.
+
+Use verified completed historical predictions.
+
+Show:
+
+* Total evaluated predictions.
+* Correct predictions.
+* Incorrect predictions.
+* Accuracy.
+* Transparent evaluation methodology.
+
+Do not selectively remove incorrect predictions.
+
+Do not publish Daily Model Performance on Facebook, Instagram, or TikTok.
+
+Do not create an additional social graphic template for this feature.
+
+Do not change the existing prediction engine.
+
+10. FAN PREDICTION SYSTEM
+
+Implement a separate user-generated football prediction system.
+
+Do not modify or merge it with the existing AI prediction engine.
+
+Participation rules
+
+* Existing user authentication is required.
+* Users must be logged in before submitting predictions.
+* Participation is completely free.
+* Free and Premium members have equal competition rights.
+* Unlimited daily predictions across eligible matches.
+* Exactly one prediction per user per fixture.
+* Users predict the home and away team score.
+* Predictions must be confirmed before submission.
+* Submitted predictions are permanently immutable.
+* No editing.
+* No replacement.
+* No ordinary user or administrator deletion or modification.
+* Legally required privacy deletion must be handled separately without permitting competition manipulation.
+
+Display a clear confirmation warning before final submission.
+
+Five-minute deadline
+
+Close prediction submissions exactly five minutes before the scheduled kick-off.
+
+Enforce the deadline on the server using authoritative UTC time.
+
+Never trust browser or mobile device time.
+
+If a match starts earlier than scheduled, close predictions immediately upon verified live status.
+
+Fail closed when reliable fixture timing or status cannot be established.
+
+Do not accept late submissions through direct API requests.
+
+Prevent concurrent submissions and duplicate records through database-level uniqueness and transactional validation.
+
+Points system
+
+Approved working scoring design:
+
+* Exact score: 5 points.
+* Correct signed goal difference: 3 points.
+* Correct win, draw, or loss outcome: 2 points.
+* Incorrect prediction: 0 points.
+
+Award only the highest applicable points category.
+
+Keep the scoring policy versioned and auditable.
+
+The regulation-time versus extra-time settlement rule must receive final owner confirmation before competitive activation. Recommended default: 90 minutes plus stoppage time, excluding extra time and penalties.
+
+Automatic settlement
+
+Use the existing verified API-Football integration.
+
+Match predictions to the official Fixture ID.
+
+After a verified final result:
+
+* Retrieve eligible predictions.
+* Calculate points deterministically.
+* Update user statistics.
+* Update leaderboard totals.
+* Update achievements.
+* Create relevant in-app notifications.
+
+Prevent duplicate settlement.
+
+Maintain an auditable points ledger.
+
+Official result corrections must create auditable settlement corrections without changing original user predictions.
+
+Cancelled matches must not award points.
+
+Postponed predictions remain immutable.
+
+Uncertain, abandoned, or disputed results remain pending until verified.
+
+Do not invent results.
+
+11. COMMUNITY PREDICTION STATISTICS
+
+Show aggregated fan predictions for each eligible match.
+
+Include:
+
+* Home win percentage.
+* Draw percentage.
+* Away win percentage.
+* Total submitted predictions.
+
+Calculate statistics from real submitted predictions only.
+
+Do not fabricate participation numbers.
+
+Clearly distinguish fan predictions from YALLA90 model predictions.
+
+12. LEADERBOARD
+
+Implement:
+
+* Daily Leaderboard.
+* Weekly Leaderboard.
+* Monthly Leaderboard.
+* All-Time Leaderboard.
+
+Rank users by verified earned prediction points.
+
+Show the user’s own position.
+
+Leaderboards must be global across all ten website languages.
+
+Chat language selection must not affect competition rankings.
+
+Use consistent competition period boundaries.
+
+Owner confirmation is required for:
+
+* Official competition timezone and period boundaries.
+* Tie-breaking rules.
+* Treatment of matches settling after a competition period ends.
+
+Do not activate competitive rewards until these rules are finalized.
+
+13. PREMIUM CHAMPION REWARDS
+
+Approved rewards:
+
+* Weekly first-place champion: seven days of free Premium membership.
+* Monthly first-place champion: one month of free Premium membership.
+
+Participation must remain free.
+
+No entry fees.
+
+No deposits.
+
+No stakes.
+
+No purchasable competition points.
+
+No cash prizes.
+
+No conversion of points or rewards into money.
+
+Premium membership must not provide competitive advantages.
+
+Reward activation
+
+Implement a controlled, auditable membership entitlement mechanism.
+
+If the winner already has Premium, extend the existing membership entitlement by the reward duration.
+
+Do not create a payment transaction.
+
+Do not alter existing payment provider processing.
+
+Prevent duplicate reward activation.
+
+Record the competition period, winner, verification status, and entitlement grant.
+
+The exact definition of one month, simultaneous reward stacking, competition eligibility, and legal requirements must be finalized before activation.
+
+CCO and QA must verify competition integrity and compliance.
+
+Keep rewards disabled until owner authorization and compliance approval.
+
+14. USER PROFILES AND CHAMPIONSHIPS
+
+Display:
+
+* Public username.
+* Profile avatar.
+* Membership join date.
+* Total prediction points.
+* Total predictions.
+* Correct outcomes.
+* Exact scores.
+* Prediction accuracy.
+* Weekly ranking.
+* Monthly ranking.
+* Global ranking.
+* Prediction history.
+* Weekly championship count.
+* Monthly championship count.
+* Championship history.
+* Earned achievements.
+
+Weekly and monthly championship counters must remain after Premium rewards expire.
+
+Only finalized and verified championship results may update these counters.
+
+Do not expose email addresses, private account information, payment information, or other sensitive data.
+
+Provide profile privacy controls.
+
+15. FAN LEVEL AND XP SYSTEM
+
+Use verified earned prediction points as XP.
+
+Do not create a separate purchasable currency.
+
+Approved levels:
+
+Level	Title	XP
+1	Beginner	0–99
+2	Bronze Fan	100–499
+3	Silver Fan	500–999
+4	Gold Fan	1,000–2,499
+5	Platinum Fan	2,500–4,999
+6	Elite Analyst	5,000–9,999
+7	Football Legend	10,000+
+
+Display the user’s level in their profile and appropriate chat identity presentation.
+
+Do not award XP for:
+
+* Chat messages.
+* Likes.
+* Shares.
+* Advertising impressions.
+* Advertising clicks.
+* Artificial engagement.
+
+16. ACHIEVEMENT BADGES
+
+Implement the approved badges:
+
+* First Prediction.
+* Exact Master: ten exact scores.
+* Century Club: 100 correct predictions.
+* Weekly King.
+* Monthly King.
+* Hat-Trick: three consecutive exact-score predictions.
+* Veteran: one year of membership.
+* Football Expert: 500 correct predictions.
+* Legend: 10,000 earned points.
+
+Achievements must be deterministic, auditable, and protected against duplicate grants.
+
+Define consistent chronological ordering for streak calculations.
+
+Do not fabricate achievements.
+
+17. PERSONALIZED FOOTBALL EXPERIENCE
+
+Allow users to select favorite clubs and competitions.
+
+Provide a personalized dashboard containing relevant:
+
+* Upcoming fixtures.
+* Match results.
+* Football analysis.
+* Prediction history.
+* Personal performance.
+
+Provide personal statistics by league and competition.
+
+Display monthly prediction performance and accuracy.
+
+Calculate accuracy from settled eligible predictions using a clearly documented methodology.
+
+Do not count pending or cancelled predictions as incorrect.
+
+18. NOTIFICATION CENTER
+
+Implement in-app notifications for:
+
+* Favorite team fixtures.
+* Settled predictions.
+* Earned points.
+* Relevant ranking changes.
+* New achievements.
+* Championship results.
+* Premium rewards.
+
+Provide user notification preferences.
+
+Prevent duplicate notifications.
+
+Do not introduce external paid notification services.
+
+Email, SMS, or browser push campaigns require separate approval.
+
+19. SHAREABLE PROFILES AND ACHIEVEMENTS
+
+Allow users to share public profile links.
+
+Generate original branded achievement cards using existing deterministic rendering infrastructure.
+
+Support privacy-controlled sharing.
+
+Include relevant verified achievements and championship statistics.
+
+Do not include private account data.
+
+Do not award points or Premium for sharing.
+
+20. LIVE MATCH DISCUSSION
+
+Implement an independent discussion room for each eligible football fixture.
+
+Do not create a general global chat room.
+
+Do not create private direct messaging.
+
+Chat lifecycle
+
+* Open 60 minutes before scheduled kick-off.
+* Remain available during the match.
+* Remain available for 60 minutes after verified full time.
+* Close automatically after the 60-minute post-match period.
+* Delete ordinary messages and associated temporary interactions.
+
+The expiration time must be determined by the server.
+
+Do not rely on browser timers.
+
+Preserve prediction records, points, profiles, and leaderboards independently.
+
+Handle postponed, cancelled, and abandoned matches safely.
+
+Participation
+
+* Public visitors may read available discussions.
+* Login is required to write messages.
+* Login is required for likes and reports.
+* Text messages only.
+* No image uploads.
+* No video uploads.
+* No user-posted links.
+* Maximum message length: 300 characters.
+* Minimum interval between messages: five seconds.
+* Prevent duplicate messages and spam.
+
+Chat features
+
+* Like and unlike messages.
+* One like per user per message.
+* Reply to messages.
+* Report messages.
+* Mute users locally.
+* View public user profiles.
+* Display champion titles and fan levels.
+* Show verified active-user counts.
+* Share the match discussion link.
+* Automatic expiration.
+* Emergency administrator shutdown.
+
+Do not reward chat activity with competition points.
+
+21. LANGUAGE-BASED CHAT ROOMS
+
+Separate match discussions by the website language selected by the user.
+
+Support all ten existing website languages.
+
+Use one shared Chat Engine and database.
+
+Identify rooms using:
+
+Fixture ID + Language Code
+
+Examples:
+
+* 123456:ku
+* 123456:ar
+* 123456:en
+
+Automatically route users to the appropriate language room.
+
+When the website language changes, switch the active chat room.
+
+Keep messages, likes, replies, and active-user counts isolated by room.
+
+Chat sharing links should preserve the intended language.
+
+Create rooms on demand rather than pre-creating unnecessary records.
+
+Enforce all room boundaries on the server.
+
+Chat penalties apply globally across every language and fixture.
+
+Changing languages must not bypass restrictions.
+
+Do not implement automatic message translation.
+
+Fan predictions, points, championships, and leaderboards remain global.
+
+22. MULTILINGUAL SMART WORD FILTER
+
+Implement server-side pre-publication filtering.
+
+Every message must be checked before becoming publicly visible.
+
+Create real reviewed blocked-word and blocked-phrase dictionaries for all ten supported languages.
+
+Do not implement empty placeholder dictionaries and claim completion.
+
+Include appropriate regional spelling variations and transliterations.
+
+Categories:
+
+* Profanity.
+* Sexual abuse and explicit inappropriate content.
+* Racism.
+* Religious hatred.
+* Harassment.
+* Threats.
+* Violent incitement.
+* Gambling promotion.
+* Drug promotion.
+* Scams.
+* Spam.
+* Personal information exposure.
+* Extremist promotion.
+
+Support safe normalization and detection of:
+
+* Unicode variations.
+* Invisible characters.
+* Repeated letters.
+* Separated characters.
+* Symbol substitutions.
+* Numeric substitutions.
+* Mixed-language content.
+* Latin transliteration of Kurdish, Arabic, and other supported languages.
+
+Use all relevant language dictionaries even when the user is inside a specific language room.
+
+Avoid naive substring matching that blocks ordinary football vocabulary.
+
+Implement context-sensitive rules and an allowed-word exception mechanism.
+
+Clearly prohibited messages must be rejected before publication.
+
+Uncertain high-risk messages should be held for review.
+
+Provide localized rejection notices.
+
+Do not expose internal filter bypass details to public users.
+
+Provide authorized administrative management of:
+
+* Blocked words.
+* Blocked phrases.
+* Allowed exceptions.
+* Dictionary versions.
+* Filter testing.
+* Moderation history.
+
+Maintain an auditable policy update process.
+
+Do not use paid AI for every message.
+
+23. REPORTING AND PENALTIES
+
+Implement independent message reporting.
+
+Report categories:
+
+* Abusive language.
+* Hate speech.
+* Harassment.
+* Spam.
+* Inappropriate content.
+* Gambling promotion.
+* Threats.
+* Other violations.
+
+Each authenticated account may report a specific message only once.
+
+Prevent fake reports and coordinated report abuse.
+
+Proposed moderation thresholds:
+
+* One report: record for review.
+* Two independent reports: elevated review priority.
+* Three independent reports: automatically hide the message pending verification.
+* Confirmed violation: remove the message and apply the applicable penalty.
+
+Proposed progressive penalties:
+
+* First confirmed violation: 24-hour chat restriction.
+* Second: three days.
+* Third: seven days.
+* Fourth: 30 days.
+* Repeated serious violations: permanent chat restriction after authorized review.
+
+These numerical thresholds and penalty durations require final owner confirmation before punitive enforcement.
+
+Implement the mechanism and tests, but do not silently activate unconfirmed punishment rules.
+
+Report counts alone must not establish guilt.
+
+Support user appeals.
+
+Support review and reversal of incorrect restrictions.
+
+Confirmed deliberate false reporting may receive moderation penalties.
+
+Chat restrictions must apply across all matches and languages.
+
+Chat restrictions must not remove legitimate prediction points, championship history, or paid Premium access.
+
+Provide localized restriction notices and remaining restriction duration.
+
+24. CHAT DATA RETENTION
+
+Delete ordinary chat messages 60 minutes after verified match completion.
+
+Delete associated expired likes and temporary reply data.
+
+Keep only necessary moderation evidence in a restricted-access store.
+
+Do not retain complete expired discussions unnecessarily.
+
+Define and document a limited retention policy for:
+
+* Confirmed violations.
+* Reported evidence.
+* Appeals.
+* Security incidents.
+* Backups.
+
+Exact moderation evidence retention duration requires owner and compliance approval.
+
+Do not expose expired messages through APIs, caches, search engines, or shared links.
+
+Expired discussion links should resolve safely to the relevant match page.
+
+25. CORPORATE MODERATION DASHBOARD
+
+Integrate moderation management into the existing authorized Corporate/Admin Dashboard.
+
+Include verified statistics:
+
+* Messages submitted.
+* Messages blocked.
+* Reports received.
+* Messages hidden.
+* Confirmed violations.
+* Active restrictions.
+* False reports.
+* Appeals.
+* Active discussion rooms.
+* Expired discussion cleanup status.
+
+Provide authorized controls for:
+
+* Review.
+* Hide.
+* Remove.
+* Restore where appropriate.
+* Restrict.
+* Review appeals.
+* Emergency shutdown.
+* Filter management.
+
+Protect access using existing administrative authentication and authorization.
+
+AI executives may prepare recommendations and reports but must not be represented as human moderators.
+
+Provide an operational human review workflow.
+
+26. GOOGLE ADSENSE COMPLIANCE
+
+AdSense readiness is a mandatory project requirement.
+
+Before implementation decisions involving advertising, inspect the current official Google Publisher Policies, Publisher Restrictions, AdSense Program Policies, and supported content languages.
+
+Official sources:
+
+* https://support.google.com/adsense/
+* https://support.google.com/publisherpolicies/
+
+Do not rely on assumptions or outdated policy summaries.
+
+Record the policy review date, source links, findings, and unresolved risks.
+
+Evaluate the entire website, including:
+
+* Existing football predictions.
+* Paid Premium prediction content.
+* Fan Predictions.
+* Premium competition rewards.
+* Live Match Discussion.
+* User profiles.
+* User-generated content.
+* Supported languages.
+* Advertising placement.
+* Traffic sources.
+* Privacy and consent.
+
+Do not claim that free participation automatically guarantees AdSense eligibility.
+
+Do not claim that moderation filters guarantee compliance.
+
+Do not activate advertising in unsupported content languages.
+
+Preserve website language support even when a language is not eligible for advertising.
+
+Advertising safety
+
+* No incentivized ad impressions.
+* No incentivized ad clicks.
+* No rewards for viewing advertisements.
+* No automated ad traffic.
+* No artificial page refreshes for impressions.
+* No traffic exchange services.
+* No purchased fake visitors.
+* No misleading advertisement placement.
+* No advertisements resembling prediction buttons or chat controls.
+* No advertisements inside chat messages.
+* No advertising on dedicated chat-only pages initially.
+* No advertisements on pages with unresolved prohibited content.
+* No advertisements on insufficient-content pages.
+* No advertising activation without approval.
+
+Implement a server-controlled advertising eligibility mechanism.
+
+Advertising must default to disabled.
+
+Allow automatic suppression when a page becomes ineligible.
+
+Provide emergency global advertising shutdown.
+
+Do not introduce a new advertising layout without owner review.
+
+AdSense account integration readiness
+
+Prepare the website for later authorized integration with:
+
+* Owner-supplied publisher ID.
+* Google site verification.
+* Correct ads.txt configuration.
+* Approved ad placements.
+* Required consent mechanisms.
+* Applicable privacy disclosures.
+
+Do not invent a publisher ID.
+
+Do not create fake ads.txt publisher entries.
+
+Do not submit the website for Google review.
+
+Do not activate Auto Ads.
+
+Do not create or modify the owner’s Google account.
+
+27. LEGAL AND PRIVACY READINESS
+
+Inspect and preserve the existing legal settings and publication system.
+
+Prepare required updates for:
+
+* Privacy Policy.
+* Terms and Conditions.
+* Community Guidelines.
+* Fan Competition Rules.
+* Premium Reward Rules.
+* User-generated content.
+* Moderation.
+* Data retention.
+* Advertising and cookies.
+* Contact information.
+* About Us.
+
+Do not invent legal identities, company registration details, addresses, or contact information.
+
+Keep legal documents in draft until owner review and authorization.
+
+Evaluate applicable age eligibility and competition requirements.
+
+Implement consent and privacy controls appropriate to actual operating jurisdictions and Google requirements.
+
+28. SEO AND ORGANIC TRAFFIC
+
+Preserve existing working SEO infrastructure.
+
+Integrate original football analysis with:
+
+* Individual URLs.
+* Accurate titles.
+* Relevant metadata.
+* Canonical URLs.
+* Language alternatives.
+* Sitemap integration.
+* Appropriate structured data.
+* Internal linking.
+
+Do not index:
+
+* Private account pages.
+* Unapproved legal drafts.
+* Temporary chat messages.
+* Moderation records.
+* Private Corporate reports.
+* Premium content bodies.
+* Empty or low-value generated pages.
+
+Avoid duplicate multilingual URLs and automatically generated low-quality content.
+
+Preserve existing Search Console verification.
+
+Do not submit misleading structured data.
+
+29. SOCIAL MEDIA TRAFFIC STRATEGY
+
+Use approved social media channels to attract genuine visitors.
+
+Support editorial campaigns based on:
+
+* Daily match schedules.
+* Invitations to submit free fan predictions.
+* Invitations to join relevant match discussions.
+* Original football news.
+* Approved match analysis excerpts.
+* Verified weekly and monthly champion announcements with appropriate consent.
+
+Direct users to relevant website pages where platform rules permit.
+
+Do not publish existing Premium predictions or free model prediction tips on social media where prohibited by the approved policy.
+
+Do not publish Daily Model Performance on social media.
+
+Do not disclose Premium analysis content through social excerpts.
+
+No misleading gambling claims, guaranteed winnings, or financial promises.
+
+Do not create new social graphic templates beyond the approved creative scope without authorization.
+
+No automatic public publishing during development.
+
+30. REVENUE AND BUSINESS DEVELOPMENT
+
+Implement internal planning, research, reporting, and opportunity management for:
+
+* Premium membership revenue.
+* Advertising revenue.
+* Direct sponsorship.
+* Media partnerships.
+* Broadcasting partnerships.
+* Football analysis licensing.
+* Original editorial content sales.
+* Recurring business contracts.
+
+CMO is responsible for audience growth and website traffic monetization strategy.
+
+Business Development Director is responsible for new commercial opportunities, sponsors, and potential buyers.
+
+CFO evaluates pricing, costs, profitability, and financial risk.
+
+CCO verifies legal, advertising, and content licensing requirements.
+
+CEO prepares strategic recommendations for owner approval.
+
+Prepare a Media Kit using verified metrics only.
+
+Do not fabricate visitor numbers, engagement, audience demographics, or revenue.
+
+Do not contact potential customers.
+
+Do not activate affiliate programs or advertising networks.
+
+Do not sell or redistribute third-party football data without verified rights.
+
+31. SECURITY AND PERFORMANCE
+
+Reuse existing infrastructure wherever technically appropriate.
+
+Do not introduce unnecessary microservices, databases, or paid services.
+
+Implement:
+
+* Server-side authorization.
+* Secure session handling.
+* CSRF protection where applicable.
+* Input validation.
+* Output escaping.
+* XSS prevention.
+* SQL injection prevention.
+* Rate limiting.
+* Duplicate prevention.
+* Transactional integrity.
+* Secure administrative access.
+* Data isolation.
+* Safe database migrations.
+* Efficient indexes.
+* Pagination.
+* Bounded queries.
+* Controlled chat update frequency.
+* Automatic expired-data cleanup.
+
+Do not implement aggressive polling that creates unnecessary infrastructure load.
+
+Do not allow public users to trigger AI inference.
+
+Test database concurrency for predictions, points, rewards, chat, and likes.
+
+Measure infrastructure capacity before claiming scalability.
+
+If existing Railway or SQLite capacity becomes a verified blocker, report evidence and recommend the smallest necessary change.
+
+Do not purchase or activate additional infrastructure.
+
+32. IMPLEMENTATION PHASES
+
+Phase 01 — Corporate Intelligence
+
+Complete executive responsibilities, collaboration, shared memory, revenue planning, and audit integration.
+
+Phase 02 — Creative Production
+
+Complete approved image discovery, visual quality, media rights, templates, motion output, and private proofs.
+
+Phase 03 — Website Branding and Analysis
+
+Implement approved logo integration, Analysis navigation, Free and Premium analysis, editorial quality, and SEO.
+
+Hold the final replacement display name until confirmed.
+
+Phase 04 — Fan Predictions
+
+Implement authentication, immutable predictions, five-minute deadlines, verified result settlement, and community statistics.
+
+Phase 05 — Leaderboards and Rewards
+
+Implement rankings, championship history, reward entitlements, and anti-cheat protections.
+
+Keep competitive activation and reward grants disabled pending final rules and compliance approval.
+
+Phase 06 — Live Match Discussion
+
+Implement match-specific chat, language isolation, likes, replies, sharing, and automatic expiration.
+
+Phase 07 — Community Safety
+
+Implement multilingual dictionaries, pre-publication filtering, reports, moderation, appeals, and advertising safety.
+
+Phase 08 — Advanced User Profiles
+
+Implement levels, XP, achievements, favorites, personalized statistics, notifications, and sharing.
+
+Phase 09 — Revenue and AdSense Readiness
+
+Implement internal business development workflows, monetization planning, policy review, and disabled advertising integration.
+
+Phase 10 — Final Integration and Testing
+
+Run full regression, security, performance, localization, compliance, and end-to-end testing.
+
+33. MANDATORY TESTING
+
+Test at minimum:
+
+* Existing production functionality remains intact.
+* Existing prediction engine remains unchanged.
+* Existing payment processing remains unchanged.
+* Authentication and authorization.
+* Duplicate prediction rejection.
+* Prediction immutability.
+* Exact five-minute deadline boundaries.
+* Early kick-off protection.
+* Concurrent prediction submissions.
+* Correct points calculations.
+* Cancelled and postponed matches.
+* Official result corrections.
+* Duplicate settlement prevention.
+* Leaderboard period boundaries.
+* Championship counter integrity.
+* Duplicate reward prevention.
+* Existing Premium entitlement preservation.
+* Chat language isolation.
+* Unauthorized cross-room access.
+* Message filtering before publication.
+* Multilingual false positives.
+* Spam prevention.
+* Duplicate report prevention.
+* Coordinated report abuse.
+* Chat restrictions across all languages.
+* Appeals and moderation reversal.
+* Chat expiration and cleanup.
+* Like and unlike integrity.
+* Profile privacy.
+* Notification deduplication.
+* Premium content leakage.
+* Advertising disabled by default.
+* Advertising eligibility and suppression.
+* Unsupported advertising languages.
+* Mobile layouts.
+* RTL layouts.
+* Existing SEO functionality.
+* AI budget protection.
+* Database integrity.
+* Load and concurrency behavior.
+
+Use mocked or synthetic fixtures where live access is unavailable.
+
+Clearly distinguish mocked tests from real integration tests.
+
+Never claim live integration success based solely on mocked tests.
+
+34. OWNER DECISIONS AND ACTIVATION GATES
+
+Do not silently decide the following unresolved matters:
+
+* Final website display name.
+* Premium analysis publication frequency.
+* Final regulation-time settlement rule.
+* Leaderboard timezone and period boundaries.
+* Leaderboard tie-breaking.
+* Late match settlement treatment.
+* Monthly reward duration definition.
+* Simultaneous reward stacking.
+* Final report thresholds and penalty durations.
+* Moderation evidence retention period.
+* Competition legal eligibility.
+* Final AdSense eligibility.
+* Final advertising placement.
+* Public launch authorization.
+
+Implement configurable and tested foundations where possible.
+
+Continue independent development without waiting for every unresolved decision.
+
+Keep affected production functionality disabled until the relevant decision is approved.
+
+35. FINAL DELIVERY REQUIREMENTS
+
+Create a versioned implementation specification in the repository.
+
+Maintain a progress tracker with:
+
+* Completed requirements.
+* In-progress requirements.
+* Blocked requirements.
+* Unverified integrations.
+* Pending owner decisions.
+* Tests performed.
+* Actual test results.
+* Security findings.
+* Compliance findings.
+* Infrastructure requirements.
+
+Use logical commits and a dedicated implementation branch.
+
+Preserve previous development work.
+
+Push development changes to the authorized GitHub repository.
+
+Provide:
+
+1. Implementation branch.
+2. Commit identifiers.
+3. Changed files.
+4. Database migration details.
+5. Test results.
+6. Private screenshots and visual proofs.
+7. Compliance review.
+8. Remaining blockers.
+9. Pending owner decisions.
+10. Production deployment readiness assessment.
+11. Backup and rollback plan.
+12. Estimated infrastructure and AI costs.
+
+Do not deploy.
+
+Do not activate advertising.
+
+Do not publish publicly.
+
+Do not enable automatic AI schedules.
+
+Do not enable competitive rewards.
+
+Do not make external commercial commitments.
+
+FINAL EXECUTION INSTRUCTION
+
+Begin by auditing the current repository and recovering all completed previous work.
+
+Implement the approved requirements in the defined phase order.
+
+Do not stop after merely producing another plan or specification.
+
+Proceed with actual code implementation, migrations, and private tests within the authorized scope.
+
+Do not repeatedly ask the owner for routine development approval.
+
+Do not introduce unrelated features.
+
+Where usage limits interrupt development, preserve the exact progress checkpoint and resume from that checkpoint rather than restarting.
+
+Report honestly and explicitly distinguish implemented, tested, verified, blocked, and pending functionality.
+
+The final objective is a reliable, professional, secure, multilingual YALLA90 platform that grows genuine football audiences and supports sustainable revenue while protecting the existing production system.
+
+END OF MASTER IMPLEMENTATION SPECIFICATION V3.0

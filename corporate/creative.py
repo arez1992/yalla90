@@ -222,7 +222,7 @@ def render(template, facts, layout, *, sample=False, assets=None):
 
     def artwork(kind, ident, size, point, *, light_badge=False, club=None, fixture=None, fixture_start=None):
         if kind=="players":
-            image=assets.photo(ident,club,fixture,size,fixture_start) if assets is not None else None
+            image=assets.photo(ident,club,fixture,size,fixture_start,creative_photos.photo_context(template,facts)) if assets is not None else None
         elif assets is None:
             image = authorized_asset(kind, ident, size)
         else:
@@ -403,6 +403,8 @@ def _render_plan(plan, layout, side, assets=None):
     facts=plan["source"]["data"]
     if plan["template"]=="Starting XI":
         facts={**facts,"side":side}
+    if plan["template"] in ("Breaking News","Transfer News"):
+        facts={**facts,"editorial_source_url":plan["source"].get("source_url")}
     return render(plan["template"],facts,layout,assets=assets)
 
 

@@ -158,6 +158,15 @@ def workflow(db, role, metrics, now=None):
             "SELECT state,COUNT(*) FROM social_posts GROUP BY state")},
             "confirmed_metric_observations":db.execute("SELECT COUNT(*) FROM social_metrics WHERE status='verified' AND measured>?",
                                                        (stamp(now-timedelta(days=1)),)).fetchone()[0]}
+    if role in ("CEO","CMO","CFO","CCO","BD"):
+        department["commercial_readiness"]={
+            "channels":["Premium membership","advertising","direct sponsorship","media partnerships",
+                        "broadcasting partnerships","analysis licensing","editorial sales","recurring contracts"],
+            "advertising":"disabled pending site, content and consent review",
+            "partnerships":"private research only; verified usage rights and owner approval required",
+            "media_kit":"verified website and revenue evidence only",
+            "outreach":"disabled",
+        }
     return {"objective":ROLE[role][1],"findings":{"evidence":evidence,"queue":queue,"department":department,
             "overdue":late,"memory_counts":memory},"evidence":list(evidence),"data_timestamp":stamp(now),
             "limitations":[k+": "+evidence[k]["status"] for k in evidence if evidence[k]["status"]!="available"],
@@ -170,12 +179,12 @@ CREATIVE_ROUTES = {
     "CDO": (("COO",), "Verify football facts, freshness and provenance."),
     "CTO": (("COO",), "Review asset delivery, render feasibility and platform dimensions."),
     "CFO": (("COO",), "Review recorded spend and budget across departments."),
-    "CPO": (("COO",), "Review website product priorities and permitted destinations."),
+    "CPO": (("COO",), "Review product quality, locked assets and permitted destinations."),
     "BD": (("COO",), "Review partnership and business development opportunities privately."),
     "CMO": (("CDO","CTO","CFO","CPO","BD"), "Select a content approach from verified data and aggregate feedback."),
-    "EDITOR": (("CMO","CDO"), "Check facts and document editorial gaps."),
-    "CCO": (("CMO","CTO"), "Review creative production and brand consistency."),
-    "CRO": (("CMO","CFO"), "Review membership growth signals, privacy and compliance."),
+    "EDITOR": (("CMO","CDO"), "Verify editorial facts, photo context and relevance evidence."),
+    "CCO": (("CMO","CTO"), "Review internal-use, editing and publication rights and platform compliance."),
+    "CRO": (("CMO","CFO"), "Review operational risk, privacy, policy risks and evidence gaps."),
     "QA": (("EDITOR","CCO","CRO","CDO","CTO"), "Hold releases without verified facts, approved art, rights and policy review."),
     "CEO": (("QA","CMO","CFO","COO"), "Summarize departmental findings and escalate the internal planning decision."),
 }
@@ -449,7 +458,8 @@ def creative_context(db, task, actor, now, report):
     role=task["role"]
     if plan.get("tasks",{}).get(role)!=task["id"] or task["mode"]!="deterministic":
         raise core.Issue("Creative handoffs must belong to an assigned plan",409)
-    brief={"plan_id":ident,"template":plan["template"],"source_status":plan["source"]["status"],
+    policy=core.register_visual_policy(db,actor,now)
+    brief={"visual_policy":policy,"plan_id":ident,"template":plan["template"],"source_status":plan["source"]["status"],
            "state":"internal review","handoffs":[]}
     for parent in CREATIVE_ROUTES[role][0]:
         upstream=db.execute("SELECT result FROM tasks WHERE id=?",(plan["tasks"][parent],)).fetchone()
@@ -460,7 +470,9 @@ def creative_context(db, task, actor, now, report):
         handoff={"from":parent,"to":role,"task":plan["tasks"][parent],"status":status}
         findings=prior.get("findings",{}).get("evidence",{})
         brief["handoffs"].append({**handoff,"recommendation":ACTIONS[parent],
-                                  "evidence_status":{key:item["status"] for key,item in findings.items()}})
+                                  "evidence_status":{key:item["status"] for key,item in findings.items()},
+                                  "upstream_visual_status":prior.get("creative",{}).get("visual_status"),
+                                  "upstream_holds":prior.get("creative",{}).get("reasons",[])})
         core.audit(db,actor,"creative-handoff",core.encode({**handoff,"plan":ident,"received_by":task["id"]}),now)
     if role in ("CDO","CMO","EDITOR","CCO","QA"):
         brief["verified_input"]=plan["source"]

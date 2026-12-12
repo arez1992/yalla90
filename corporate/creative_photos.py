@@ -44,7 +44,41 @@ def preferred_source(url):
     return public_url(url) in hosts
 
 
-def staged_photo(player, club, fixture, now, fixture_start=None):
+ACCEPTED_ACTIVITY = {
+    "Match Preview":{"match-action","team-training"},
+    "Starting XI":{"match-action","team-training"},
+    "Full Time":{"match-action","goal-celebration"},
+    "Transfer News":{"official-presentation","transfer-story-action"},
+    "Top Scorers":{"match-action","goal-celebration"},
+    "League Table":{"match-action","team-celebration"},
+    "Breaking News":{"story-action","official-presentation"},
+}
+
+
+def photo_context(template, facts):
+    return {
+        "template":template,
+        "story":facts.get("editorial_source_url") if template in ("Breaking News","Transfer News") else None,
+    }
+
+
+def context_review(entry, context):
+    if context is None:
+        return None
+    template=context["template"]
+    accepted=ACCEPTED_ACTIVITY.get(template,set())
+    if template in ("Breaking News","Transfer News") and not public_url(context.get("story")):
+        raise ValueError("Verified editorial story is required")
+    activity=entry.get("activity")
+    if (activity not in accepted or entry.get("relevance_reviewed") is not True
+            or template!=entry.get("template") or entry.get("story")!=context["story"]
+            or not preferred_source(entry.get("relevance_evidence"))):
+        raise ValueError("The source evidence does not match the creative context")
+    return {"template":template,"activity":activity,"story":context["story"],
+            "evidence":entry["relevance_evidence"]}
+
+
+def staged_photo(player, club, fixture, now, fixture_start=None, context=None):
     """Staging is a private editorial attestation, never inferred from a search result."""
     player,club=identity(player),identity(club)
     if not player or not club or fixture is not None and not identity(fixture):
@@ -72,6 +106,7 @@ def staged_photo(player, club, fixture, now, fixture_start=None):
                 or entry.get("rights") not in ("private-review","publication-cleared")
                 or not core.short(entry["rights_reference"],350)):
             return None
+        relevance=context_review(entry,context)
         captured=core.instant(entry["captured_at"])
         rights_until=core.instant(entry["rights_until"])
         if not core.stamp(now-MAX_AGE)<=captured<=core.stamp(now)<rights_until:
@@ -139,6 +174,124 @@ def staged_photo(player, club, fixture, now, fixture_start=None):
                        "dimensions":list(original_size), "subject_dimensions":list(image.size),
                        "mask_sha256":mask_hash, "permitted_edits":sorted(entry["permitted_edits"]),
                        "rights":entry["rights"],
-                       "rights_reference":entry["rights_reference"], "rights_until":rights_until}
+                       "rights_reference":entry["rights_reference"], "rights_until":rights_until,
+                       "relevance":relevance}
     except (core.Issue, OSError, ValueError, TypeError, KeyError, AttributeError, SyntaxError, Image.DecompressionBombError):
         return None
+
+
+def instagram_accounts(target):
+    """Read owner-verified mappings from a private file. IDs are API-Football IDs."""
+    from urllib.parse import urlsplit
+
+    try:
+        with Path(os.environ["CORPORATE_INSTAGRAM_FOOTBALL_MAP"]).open("rb") as source:
+            maps = json.loads(source.read(131073))
+    except (KeyError, OSError, ValueError):
+        return []
+    names = []
+    for kind, field in (("clubs","club_id"),("players","player_id"),("competitions","competition_id")):
+        ident = identity(target.get(field))
+        category = maps.get(kind,{}) if isinstance(maps,dict) else {}
+        entry = category.get(ident) if ident and isinstance(category,dict) else None
+        if not isinstance(entry,dict) or entry.get("verified") is not True:
+            continue
+        username = entry.get("username")
+        evidence = entry.get("evidence")
+        if (isinstance(username,str) and re.fullmatch(r"[a-z0-9._]{1,30}",username)
+                and public_url(evidence) and urlsplit(evidence).hostname not in ("instagram.com","www.instagram.com")
+                and username not in names):
+            names.append(username)
+    return names
+
+
+def instagram_candidates(items, username, now):
+    from urllib.parse import parse_qs
+
+    candidates = {}
+    for post in items:
+        if not isinstance(post,dict):
+            continue
+        try:
+            published = core.instant(post.get("timestamp"))
+            permalink = urlsplit(post.get("permalink",""))
+        except (core.Issue, ValueError, TypeError):
+            continue
+        if (not core.stamp(now-MAX_AGE) <= published <= core.stamp(now)
+                or permalink.scheme != "https" or permalink.netloc not in ("www.instagram.com","instagram.com")
+                or not re.fullmatch(r"/p/[\w-]+/?",permalink.path)):
+            continue
+        kind = post.get("media_type")
+        children=post.get("children")
+        media = children.get("data",[]) if kind=="CAROUSEL_ALBUM" and isinstance(children,dict) else [post] if kind=="IMAGE" else []
+        if not isinstance(media,list):
+            continue
+        for row in media[:10]:
+            if not isinstance(row,dict) or row.get("media_type")!="IMAGE":
+                continue
+            ident = identity(row.get("id")) or row.get("id")
+            if not isinstance(ident,str) or not re.fullmatch(r"[0-9]{1,30}",ident):
+                continue
+            href = row.get("media_url","")
+            try:
+                url = urlsplit(href)
+                host = url.hostname or ""
+                if (url.scheme!="https" or url.netloc!=host or not host.endswith((".cdninstagram.com",".fbcdn.net"))):
+                    continue
+                raw_expiry = parse_qs(url.query).get("oe",[None])[0]
+                expiry = datetime.fromtimestamp(int(raw_expiry,16),timezone.utc) if raw_expiry else now+timedelta(minutes=15)
+                if expiry <= now:
+                    continue
+            except (ValueError, TypeError, OverflowError, OSError):
+                continue
+            candidates.setdefault(ident,{
+                "id":ident, "account":username, "source":permalink._replace(query="",fragment="").geturl(),
+                "caption":str(post.get("caption") or "")[:600], "published":published, "media_url":href,
+                "media_expires":core.stamp(expiry), "capture_date_status":"unverified",
+                "internal_review_rights":"unverified", "publication_rights":"unverified",
+            })
+    return list(candidates.values())
+
+
+def discover_instagram(store, target, actor, *, transport=None, now=None):
+    from . import providers, social_provider
+
+    now = now or core.clock()
+    if os.environ.get("CORPORATE_INSTAGRAM_DISCOVERY")!="1":
+        raise core.Issue("Instagram photo discovery is disabled",409)
+    accounts = instagram_accounts(target)
+    if not accounts:
+        raise core.Issue("No verified official Instagram account is mapped to this brief",409)
+    transport = transport or social_provider.instagram_discovery
+    candidates = {}
+    for username in accounts:
+        key = "creative-instagram:"+username
+        with store.open() as db, core.atomic(db):
+            if core.config(db)["stop"]:
+                raise core.Issue("Emergency stop is active",409)
+            cached = db.execute("SELECT value FROM cache WHERE key=? AND expires>?", (key,core.stamp(now))).fetchone()
+            if cached:
+                items = core.decode(cached["value"])
+                for item in items:
+                    if item["media_expires"]>core.stamp(now):
+                        candidates.setdefault(item["id"],item)
+                if items and any(item["media_expires"]>core.stamp(now) for item in items):
+                    continue
+                if not items:
+                    continue
+            account = db.execute("SELECT account,credential FROM social_accounts WHERE platform='instagram'").fetchone()
+            if not account or not account["account"] or not account["credential"]:
+                raise core.Issue("Existing Instagram Business Discovery connection is required",409)
+            secret = providers.decrypt(account["credential"])
+            db.execute("INSERT OR REPLACE INTO cache VALUES(?,?,?)",(key,"[]",core.stamp(now+timedelta(minutes=2))))
+        try:
+            items = instagram_candidates(transport(account["account"],username,secret),username,now)
+        except social_provider.DeliveryError:
+            raise core.Issue("Instagram discovery could not be confirmed; review the saved connection",503) from None
+        with store.open() as db, core.atomic(db):
+            db.execute("INSERT OR REPLACE INTO cache VALUES(?,?,?)",
+                       (key,core.encode(items),core.stamp(now+timedelta(minutes=15))))
+            core.audit(db,actor,"instagram-discovery",core.encode({"account":username,"candidates":len(items)}),now)
+        for item in items:
+            candidates.setdefault(item["id"],item)
+    return {"state":"discovered" if candidates else "unavailable","candidates":list(candidates.values())[:30]}

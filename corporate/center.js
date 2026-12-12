@@ -101,7 +101,7 @@
     return f;
   };
   const post=async(op,payload)=>{const r=await api(op,payload);
-    if(op==='photo-search')photoDiscovery=r;
+    if(op==='photo-search'||op==='photo-instagram')photoDiscovery=r;
     if(op==='photo-candidate')photoCandidate=r;
     notice=r.approval?
     t('Approval created')+' · '+r.approval+(r.estimated_max_micro_usd===undefined?'':' · '+money(r.estimated_max_micro_usd)):
@@ -292,7 +292,9 @@
         ['detail','Verified factual detail','text',''],['player_id','Verified player ID','text',''],
         ['photo_club_id','Verified current club ID','text','']
       ],p=>post('creative-editorial',p))),
-      disclosure('Private photo search',form('Search for player photographs',[
+      disclosure('Private photo search',form('Discover official Instagram photos',[
+        ['plan','Creative plan ID','text',''],['player_id','Verified player ID','text','']
+      ],p=>post('photo-instagram',p)),form('Search for player photographs',[
         ['plan','Creative plan ID','text',''],['player_id','Verified player ID','text',''],
         ['verify_provider','Verify provider before routine search','select','',[
           ['','Routine discovery'],['gemini','Gemini billing-disabled verification'],['openai','OpenAI verification · requires exact approval']
@@ -302,7 +304,13 @@
       ...(photoDiscovery?.candidates||[]).map(item=>{
         const link=plain('a',item.source);
         link.href=item.source;link.target='_blank';link.rel='noopener noreferrer';
-        const line=$('p');line.append(link,plain('span',' · '+item.source_kind+' · '+t('Capture date and rights unverified')));return line;
+        const line=$('p');line.append(link,plain('span',' · '+(item.source_kind||item.account)+' · '+t('Capture date and rights unverified')));
+        if(item.media_url&&item.media_expires&&Date.parse(item.media_expires)>Date.now()){
+          const imageLink=$('a','Provider image URL');imageLink.href=item.media_url;
+          imageLink.target='_blank';imageLink.rel='noopener noreferrer';line.append(' · ',imageLink);
+        }
+        if(item.caption)line.append(plain('span',' · '+item.caption));
+        return line;
       }),form('Show staged photo candidate',[
         ['plan','Creative plan ID','text',''],['player_id','Verified player ID','text','']
       ],p=>post('photo-candidate',p)),

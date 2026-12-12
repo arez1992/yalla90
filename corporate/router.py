@@ -488,7 +488,8 @@ def photo_search_subject(db, payload):
         raise core.Issue("Player and club must be verified in this brief",409)
     name,club=subjects[0]
     target={"player_id":player,"player":core.short(name,90) if name else None,"club_id":identity(club),
-            "fixture":facts.get("fixture") if template=="Full Time" else None}
+            "fixture":facts.get("fixture") if template=="Full Time" else None,
+            "competition_id":identity(facts.get("competition"))}
     return plan,target
 
 

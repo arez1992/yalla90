@@ -64,10 +64,10 @@ class PreviewAssets:
         self.images = {}
         self.deadline = monotonic() + 12
 
-    def photo(self, player, club, fixture, size, fixture_start=None):
+    def photo(self, player, club, fixture, size, fixture_start=None, context=None):
         key=f"photos/{player}/{club}/{fixture or '-'}"
         if key not in self.images:
-            result=creative_photos.staged_photo(player,club,fixture,core.clock(),fixture_start)
+            result=creative_photos.staged_photo(player,club,fixture,core.clock(),fixture_start,context)
             image,record=result or (None,{"status":"unavailable","kind":"fresh-photo"})
             if self.reviewed is not None and self.reviewed.get(key)!=record:
                 image,record=None,{"status":"unavailable","kind":"fresh-photo"}
