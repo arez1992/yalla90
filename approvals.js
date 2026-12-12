@@ -1,0 +1,134 @@
+// Admin: one place for the owner — social posts before publishing, and decisions waiting for approval.
+(() => {
+  const root = document.querySelector('#v-ap');
+  if (!root) return;
+  const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
+  const token = () => localStorage.getItem('kp_admin');
+  let csrf = '';
+  async function get(url) {
+    const r = await fetch(url, { cache: 'no-store', headers: { Authorization: 'Bearer ' + token() } });
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : 'هەڵە ' + r.status);
+    return d;
+  }
+  async function act(operation, body) {
+    const r = await fetch('/api/admin/corporate/' + operation, { method: 'POST', cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json', 'X-Corporate-CSRF': csrf }, body: JSON.stringify(body) });
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : 'هەڵە ' + r.status);
+    return d;
+  }
+  const ACTIONS = {
+    'social-publish': 'بڵاوکردنەوەی پۆستێک لە سۆشیال میدیا', 'social-policy': 'ڕێگەدان بە بڵاوکردنەوە لە ئەکاونتێک',
+    generate: 'بەکارهێنانی AI بۆ ئەرکێک (خەرجی هەیە)', budget: 'گۆڕینی بودجەی AI', assignment: 'گۆڕینی بەشێک یان دابینکەرێک',
+    model: 'زیادکردنی مۆدێلی AI', 'creative-editorial': 'پلانی دیزاینی سۆشیال', proposal: 'پێشنیارێکی بەڕێوەبەرێک',
+    'creative-instagram-mapping': 'ناساندنی ئەکاونتی Instagram',
+  };
+  const APPLY = new Set(['budget', 'assignment', 'model', 'creative-editorial']);
+  const STATE = { draft: 'ڕەشنووس · چاوەڕێی QA', validated: 'QA پشکنی · چاوەڕێی CRO', reviewed: 'پشکنراو · چاوەڕێی ڕەزامەندیی تۆ',
+    scheduled: 'خشتەکراوە بۆ بڵاوکردنەوە', retry: 'هەوڵدانەوە', cancelled: 'هەڵوەشێنراوە', failed: 'شکستی هێنا', completed: 'بڵاوکرایەوە' };
+  const fmt = s => (s || '').replace('T', ' ').slice(0, 16);
+
+  const tabs = el('div', undefined, 'tabs'); tabs.setAttribute('role', 'tablist');
+  const t1 = el('button', '📣 پۆستەکانی سۆشیال میدیا پێش بڵاوکردنەوە'), t2 = el('button', '✅ ئەو بڕیارانەی ڕەزامەندیی تۆیان دەوێت');
+  for (const b of [t1, t2]) { b.type = 'button'; b.setAttribute('role', 'tab'); tabs.append(b); }
+  const p1 = el('div'), p2 = el('div'), status = el('p', '', 'res'); status.hidden = true;
+  root.append(tabs, status, p1, p2);
+  const say = (m, ok) => { status.hidden = !m; status.textContent = m || ''; status.className = 'res ' + (ok ? 'ok' : 'bad'); };
+  const pick = n => { [t1, t2].forEach((b, i) => b.setAttribute('aria-selected', i === n)); p1.hidden = n !== 0; p2.hidden = n !== 1; };
+  t1.onclick = () => pick(0); t2.onclick = () => pick(1);
+
+  function copyBtn(text, label) {
+    const b = el('button', label || 'کۆپی'); b.type = 'button'; b.className = 'btn ghost';
+    b.onclick = async () => { try { await navigator.clipboard.writeText(text); b.textContent = '✓'; setTimeout(() => b.textContent = label || 'کۆپی', 1500); } catch (e) {} };
+    return b;
+  }
+  function card() { const c = el('div', undefined, 'card'); c.style.marginBottom = '12px'; return c; }
+
+  async function loadPosts(lang = 'ku') {
+    p1.replaceChildren(el('p', '…', 'empty'));
+    const head = card();
+    const sel = el('select'); for (const [k, v] of [['ku', 'کوردی'], ['en', 'English'], ['ar', 'العربية']]) { const o = el('option', v); o.value = k; o.selected = k === lang; sel.append(o); }
+    sel.onchange = () => loadPosts(sel.value);
+    head.append(el('h3', 'پۆستە ئامادەکراوەکان بۆ ٥ شیکارییەکەی ڕۆژ'),
+      el('p', 'CMO و سەرنووسەر ئەم دەقانە بە ئۆتۆماتیکی ئامادە دەکەن. لینکی شیکارییەکە بۆ یەکەم کۆمێنتە. هیچ شتێک بەبێ ڕەزامەندیی تۆ بڵاو نابێتەوە.', 'hint'), sel);
+    const blocks = [head];
+    try {
+      const { drafts } = await get('/api/admin/social-drafts?lang=' + lang);
+      if (!drafts.length) blocks.push(Object.assign(card(), { textContent: 'هیچ شیکارییەکی داهاتوو نییە.' }));
+      for (const d of drafts) {
+        const c = card();
+        const title = el('p', d.match + ' · ' + fmt(d.kickoff) + ' UTC · ' + (d.free ? 'بەخۆڕایی' : 'Premium')); title.style.fontWeight = '800';
+        const cap = el('pre', d.caption); cap.style.cssText = 'white-space:pre-wrap;background:var(--sf2);border-radius:10px;padding:10px;font:inherit;margin:8px 0';
+        const com = el('div', undefined, 'copy'); com.append(el('code', d.comment), copyBtn(d.comment, 'کۆپیی کۆمێنت'));
+        const row = el('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
+        const open = el('a', 'بینینی شیکاری'); open.href = d.url; open.target = '_blank'; open.className = 'btn ghost';
+        row.append(copyBtn(d.caption, 'کۆپیی دەق'), open);
+        if (d.instagram) { const ig = el('a', 'پۆستی Instagram ـی یانە'); ig.href = d.instagram; ig.target = '_blank'; ig.className = 'btn ghost'; row.append(ig); }
+        c.append(title, cap, com, row); blocks.push(c);
+      }
+    } catch (e) { blocks.push(Object.assign(card(), { textContent: e.message })); }
+
+    // posts in the corporate publishing pipeline
+    const pipe = card(); pipe.append(el('h3', 'پۆستەکانی ناو ڕێڕەوی بڵاوکردنەوە'));
+    try {
+      const social = await get('/api/admin/corporate/social');
+      const live = (social.posts || []).filter(x => !['completed', 'cancelled'].includes(x.state));
+      if (!social.live_runtime) pipe.append(el('p', 'بڵاوکردنەوەی ڕاستەوخۆ لە سێرڤەر کوژاوەیە، بۆیە پۆستی خشتەکراویش تا چالاکی نەکەیت ناڕوات.', 'hint'));
+      if (!live.length) pipe.append(el('p', 'هیچ پۆستێک لە ڕێڕەوەکەدا نییە.', 'empty'));
+      for (const x of live) {
+        const c = el('div'); c.style.cssText = 'border-top:1px solid var(--line);padding:10px 0';
+        const cap = el('pre', x.caption); cap.style.cssText = 'white-space:pre-wrap;font:inherit;margin:6px 0';
+        c.append(el('p', x.platform + ' · ' + (STATE[x.state] || x.state) + ' · ' + fmt(x.due)), cap);
+        const btns = el('div'); btns.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+        const button = (label, fn, ghost) => { const b = el('button', label); b.type = 'button'; b.className = ghost ? 'btn ghost' : 'btn';
+          b.onclick = async () => { b.disabled = true; try { await fn(); say('✓ ' + label, true); await loadPosts(sel.value); } catch (e) { say(e.message); } finally { b.disabled = false; } }; return b; };
+        if (x.state === 'draft') btns.append(button('پشکنینی QA تۆمار بکە', () => act('social-review', { id: x.id, confirm: true })));
+        if (x.state === 'validated') btns.append(button('پشکنینی CRO تۆمار بکە', () => act('social-review', { id: x.id, confirm: true })));
+        if (x.state === 'reviewed') btns.append(button('ڕەزامەندی و خشتەکردن', async () => {
+          const r = await act('social-schedule', { id: x.id });
+          if (r.approval) say('داواکارییەکە چووە تابی «بڕیارەکان». لەوێ پەسەندی بکە و دواتر دووبارە ئەم دوگمەیە دابگرە.', true);
+        }));
+        if (['draft', 'validated', 'reviewed', 'scheduled', 'retry'].includes(x.state)) btns.append(button('هەڵوەشاندنەوە', () => act('social-cancel', { id: x.id }), true));
+        c.append(btns); pipe.append(c);
+      }
+    } catch (e) { pipe.append(el('p', e.message, 'res bad')); }
+    blocks.push(pipe);
+    p1.replaceChildren(...blocks);
+  }
+
+  async function loadDecisions() {
+    p2.replaceChildren(el('p', '…', 'empty'));
+    try {
+      const data = await get('/api/admin/corporate'); csrf = data.csrf || csrf;
+      const now = new Date().toISOString();
+      const pending = (data.approvals || []).filter(a => a.status === 'pending' && a.expires > now);
+      const badge = document.getElementById('apBadge'); if (badge) { badge.hidden = !pending.length; badge.textContent = pending.length; }
+      const list = [];
+      const intro = card(); intro.append(el('h3', 'بڕیارەکانی چاوەڕێی تۆ'), el('p', 'بەڕێوەبەرەکان کاتێک کارێک خەرجی یان مەترسیی هەیە، لێرە ڕەزامەندیی تۆ وەردەگرن.', 'hint'));
+      list.push(intro);
+      if (!pending.length) list.push(Object.assign(card(), { textContent: '✓ ئێستا هیچ بڕیارێک چاوەڕێی تۆ نییە.' }));
+      for (const a of pending) {
+        const c = card();
+        let params = a.params; try { params = JSON.stringify(JSON.parse(a.params), null, 1); } catch (e) {}
+        const pre = el('pre', params); pre.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var(--sf2);border-radius:10px;padding:8px;max-height:220px;overflow:auto';
+        c.append(el('h3', ACTIONS[a.action] || a.action), el('p', 'داواکراوە: ' + fmt(a.created) + ' · بەسەردەچێت: ' + fmt(a.expires), 'hint'), pre);
+        const row = el('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
+        const decide = (label, verdict, ghost) => { const b = el('button', label); b.type = 'button'; b.className = ghost ? 'btn ghost' : 'btn';
+          b.onclick = async () => { b.disabled = true; try {
+            await act('approve', { id: a.id, verdict, fingerprint: a.fingerprint });
+            if (verdict === 'approve' && APPLY.has(a.action)) await act('apply-approval', { id: a.id });
+            if (verdict === 'approve' && a.action === 'generate' && a.task) await act('execute', { id: a.task, approval: a.id });
+            say('✓ ' + label, true); await loadDecisions();
+          } catch (e) { say(e.message); } finally { b.disabled = false; } }; return b; };
+        row.append(decide('✓ ڕەزامەندی', 'approve'), decide('✕ ڕەتکردنەوە', 'reject', true));
+        c.append(row); list.push(c);
+      }
+      p2.replaceChildren(...list);
+    } catch (e) { p2.replaceChildren(el('p', e.message, 'res bad')); }
+  }
+
+  window.loadApprovals = async () => { say(''); pick(0); await loadDecisions(); await loadPosts(); };
+  // keep the badge fresh on any admin view
+  setTimeout(() => loadDecisions().catch(() => {}), 1500);
+})();

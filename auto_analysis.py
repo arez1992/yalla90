@@ -511,3 +511,44 @@ def premium_loader(path):
             cache["mtime"] = mtime
         return cache["data"]
     return load
+
+
+SOCIAL = {
+    "en": ("{h} vs {a}: preview", "Win chance", "Draw", "Our main pick", "Full analysis on YALLA90", "Free analysis", "Premium analysis",
+           "Full analysis here"),
+    "ku": ("{h} بەرامبەر {a}: شیکاری پێش یاری", "ئەگەری بردنەوە", "یەکسان", "پێشبینیی سەرەکیمان", "شیکاریی تەواو لە YALLA90",
+           "شیکاریی بەخۆڕایی", "شیکاریی Premium", "شیکاریی تەواو لێرەیە"),
+    "ar": ("{h} ضد {a}: تحليل ما قبل المباراة", "فرصة الفوز", "تعادل", "توقعنا الرئيسي", "التحليل الكامل على YALLA90",
+           "تحليل مجاني", "تحليل بريميوم", "التحليل الكامل هنا"),
+}
+
+
+def social_drafts(data, origin, lang="ku", premium=None, now=None):
+    """Ready-to-review social captions for the coming analysed fixtures, with the analysis link for the first comment."""
+    w = SOCIAL.get(lang, SOCIAL["en"])
+    now_s = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = {str(m["id"]): m for m in data.get("matches", [])}
+    free = free_ids(data)
+    out = []
+    for day, ids in sorted(daily_picks(data).items()):
+        for ident in ids:
+            m = rows[ident]
+            if m["kickoff"] < now_s:
+                continue
+            h, _, _ = team(data, m["hk"])
+            a, _, _ = team(data, m["ak"])
+            p = m if m.get("pH") is not None else ((premium or {}).get(ident) or {})
+            prefix = "" if lang == "en" else f"/lang/{lang}"
+            url = f"{origin}{prefix}/analysis/match/{ident}"
+            lines = ["🔥 " + w[0].replace("{h}", h).replace("{a}", a)]
+            if p.get("pH") is not None:
+                lines.append(f"📊 {w[1]}: {h} {pct(p['pH'])} · {w[2]} {pct(p['pD'])} · {a} {pct(p['pA'])}")
+            if ident in free and (p.get("tip") or {}).get("k"):
+                lines.append(f"🎯 {w[3]}: {tip_label(lang if lang in T else 'en', p['tip']['k'], h, a)}")
+            lines.append(("🆓 " + w[5]) if ident in free else ("⭐ " + w[6]))
+            lines.append("👇 " + w[4])
+            lines.append("#YALLA90 #football")
+            out.append({"fixture": ident, "match": f"{h} – {a}", "kickoff": m["kickoff"], "free": ident in free,
+                        "caption": "\n".join(lines), "comment": f"{w[7]}: {url}", "url": url,
+                        "instagram": MEDIA(ident) if MEDIA else None})
+    return out

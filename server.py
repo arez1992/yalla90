@@ -1307,7 +1307,7 @@ def admin_users_csv(authorization: str = Header(None)):
 def admin_page():
     if community.release_enabled():
         page=Path(HERE,"admin.html").read_text().replace('</body>',
-                                     '<script defer src="/assets/moderation.js"></script><script defer src="/assets/analysis-media.js"></script></body>',1)
+                                     '<script defer src="/assets/moderation.js"></script><script defer src="/assets/analysis-media.js"></script><script defer src="/assets/approvals.js"></script></body>',1)
         return Response(page,media_type="text/html",headers={"Cache-Control":"no-store"})
     return FileResponse(os.path.join(HERE, "admin.html"), media_type="text/html", headers={"Cache-Control": "no-cache"})
 
@@ -1650,6 +1650,25 @@ def original_brand():
 @app.get("/og-image.png", include_in_schema=False)
 def public_og_image():
     return FileResponse(Path(DOCS)/"og-image.png",media_type="image/png")
+
+
+@app.get("/api/admin/social-drafts")
+def social_drafts(lang: str = "ku", authorization: str = Header(None)):
+    """Captions prepared for the coming five daily analyses (first-comment link included). Review only."""
+    admin_from(authorization)
+    import auto_analysis
+    data, _ = public_snapshot()
+    premium = {}
+    try:
+        premium = auto_analysis.premium_loader(PREMIUM_FILE)()
+    except Exception:
+        pass
+    return {"drafts": auto_analysis.social_drafts(data or {}, PUBLIC_URL, lang if lang in ("ku", "en", "ar") else "ku", premium)}
+
+
+@app.get("/assets/approvals.js", include_in_schema=False)
+def approvals_asset():
+    return FileResponse(Path(HERE)/"approvals.js",media_type="text/javascript")
 
 
 @app.get("/assets/analysis-media.js", include_in_schema=False)
