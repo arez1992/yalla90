@@ -227,6 +227,8 @@ def breadcrumb(origin, items):
 
 
 def visible_crumb(items):
+    # Home is already in the top navigation bar; do not repeat it here.
+    items = items[1:] if len(items) > 2 else items
     return '<nav class="intel-crumb">' + ' <span aria-hidden="true">›</span> '.join(
         f'<a href="{url}"><bdi>{escape(name)}</bdi></a>' for name, url in items[:-1]
     ) + f' <span aria-hidden="true">›</span> <bdi>{escape(items[-1][0])}</bdi></nav>'

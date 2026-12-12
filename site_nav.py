@@ -12,7 +12,13 @@ LATEST_SUB = {"en": "Our predictions against the real final results", "ar": "ت�
               "tr": "Tahminlerimiz ve gerçek maç sonuçları", "fa": "پیش‌بینی‌های ما در برابر نتایج واقعی",
               "id": "Prediksi kami dibandingkan hasil akhir sebenarnya", "hi": "हमारे पूर्वानुमान बनाम असली नतीजे"}
 
+LEADER = {"en": "Leaderboard", "ar": "الترتيب", "ku": "ڕیزبەندی", "es": "Clasificación", "pt": "Classificação",
+          "fr": "Classement", "tr": "Sıralama", "fa": "رده‌بندی", "id": "Peringkat", "hi": "लीडरबोर्ड"}
+PROFILE = {"en": "Profile", "ar": "الملف الشخصي", "ku": "پرۆفایل", "es": "Perfil", "pt": "Perfil", "fr": "Profil",
+           "tr": "Profil", "fa": "پروفایل", "id": "Profil", "hi": "प्रोफ़ाइल"}
+
 ICONS = {
+    "leaderboard": '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
     "home": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     "analysis": '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',
     "latest": '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
@@ -45,15 +51,28 @@ def latest_path(language):
     return prefix(language) + "/latest"
 
 
+def leaderboard_path(language):
+    return prefix(language) + "/leaderboard"
+
+
+def profile_path(language):
+    return prefix(language) + "/profile"
+
+
 def nav(language, active="", analysis_label=None):
     items = [("home", home_path(language), HOME.get(language, HOME["en"]))]
     if analysis_label:
         items.append(("analysis", prefix(language) + "/analysis", analysis_label))
     items.append(("latest", latest_path(language), LATEST.get(language, LATEST["en"])))
+    items.append(("leaderboard", leaderboard_path(language), LEADER.get(language, LEADER["en"])))
     current = ' aria-current="page"'
     links = "".join(
         f'<a href="{href}"{current if key == active else ""}>'
         f'<svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[key]}</svg>{escape(label)}</a>'
         for key, href, label in items)
     return (f'{STYLE}<div class="site-bar"><nav class="w site-nav" '
-            f'aria-label="{escape(HOME.get(language, "Home"), quote=True)}">{links}</nav></div>')
+            f'aria-label="{escape(HOME.get(language, "Home"), quote=True)}">{links}</nav></div>'
+            '<script>document.currentScript.previousElementSibling.addEventListener("click",function(e){'
+            'var a=e.target.closest("a");if(!a||a.getAttribute("href").charAt(0)==="#")return;'
+            'var u=new URL(a.href,location.href);if(u.pathname.replace(/\\/$/,"")===location.pathname.replace(/\\/$/,"")){'
+            'e.preventDefault();scrollTo({top:0,behavior:"smooth"});}});</script>')

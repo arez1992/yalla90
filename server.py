@@ -1426,8 +1426,6 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
     if community.release_enabled():
         page=page.replace('<body', '<body data-fan-enabled="1"',1)
         page=page.replace('</body>', '<script defer src="/assets/fan.js"></script></body>',1)
-        if not match_id:
-            page=page.replace('<footer>','<div class="w" id="fan-rankings"></div><footer>',1)
         if match_id and match_id.isascii() and match_id.isdecimal() and len(match_id)<=20 and seo.fixtures(data).get(match_id):
             from html import escape as _esc
             home,away,_=seo.match_names(data,seo.fixtures(data)[match_id],language)
@@ -1438,6 +1436,37 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
     page = re.sub(r'(<header class="top".*?</header>)',
                   lambda m: m.group(1) + site_nav.nav(language, "" if match_id else "home", label), page, count=1, flags=re.S)
     return Response(page, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+def _fan_shell(language, active, title, inner):
+    import site_nav
+    if language == "ckb":
+        language = "ku"
+    if language not in seo.LANGUAGES or not community.release_enabled():
+        raise HTTPException(404)
+    path = site_nav.prefix(language) + "/" + active
+    return analysis_release.page(language, title, PUBLIC_URL + path, inner, active=active,
+                                 body_attrs=' data-fan-enabled="1"',
+                                 tail='<script defer src="/assets/fan.js"></script>')
+
+
+@app.get("/leaderboard")
+@app.get("/lang/{language}/leaderboard")
+def leaderboard_page(language: str = "en"):
+    import site_nav
+    lang = "ku" if language == "ckb" else language
+    return _fan_shell(language, "leaderboard", site_nav.LEADER.get(lang, "Leaderboard"),
+                      '<div id="fan-leaderboard-page"></div>')
+
+
+@app.get("/profile")
+@app.get("/lang/{language}/profile")
+def profile_page(language: str = "en"):
+    import site_nav
+    lang = "ku" if language == "ckb" else language
+    response = _fan_shell(language, "profile", site_nav.PROFILE.get(lang, "Profile"), '<div id="fan-profile-page"></div>')
+    response.headers["X-Robots-Tag"] = "noindex"
+    return response
 
 
 @app.get("/latest")

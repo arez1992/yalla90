@@ -1295,7 +1295,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         </script>""".replace("__LANG__",language).replace("__HOME__",seo.path(language,None)).replace(
             "__EMPTY__",seo.script_json(analysis_release.EMPTY[language]))
         response=analysis_release.page(language,"Premium · "+analysis_release.LABELS[language],
-                    "/member-analysis/"+language,markup)
+                    "/member-analysis/"+language,markup,active="analysis")
         response.headers.update(NO_STORE)
         return response
 
@@ -1526,7 +1526,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         result=analysis_release.page(lang,payload["username"],"/fan-profile/"+payload["username"],
                 f'<span aria-hidden="true" style="color:{avatar}">●</span>{country_label}<section id="fan-public" data-level="{payload["fan_level"]}" data-badges="{badges}">'
                 f'<p>XP · {payload["xp"]}</p><p>★ {counts.get("week",0)} · ★ {counts.get("month",0)}</p></section>'
-                '<script defer src="/assets/fan.js"></script>')
+                '<script defer src="/assets/fan.js"></script>',active="")
         result.headers.update(NO_STORE)
         return result
 

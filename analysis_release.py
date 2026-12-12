@@ -172,7 +172,8 @@ PERF = {
 }
 
 SHELL_CSS = """
-main.an{max-width:820px;padding-block:16px 40px}
+main.an{max-width:820px;margin-inline:auto;padding-block:16px 40px}
+main.an:has(#fan-profile-page),main.an:has(#fan-leaderboard-page){max-width:1000px}
 header.top .brand img{background:#081310;border-radius:5px}
 .an-crumbs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
 .an-crumbs a,.an-chips a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;background:var(--sf);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:14px;text-decoration:none}
@@ -206,7 +207,7 @@ def empty_state(text):
             f'<p>{escape(text)}</p></div>')
 
 
-def page(language, title, canonical, content, alternates=()):
+def page(language, title, canonical, content, alternates=(), active="analysis", body_attrs="", tail="", show_title=True):
     """Render inside the website shell: same fonts, colours, light/dark theme, header logo and legal footer."""
     rtl=language in ("ar","ku","fa")
     meta="".join(f'<link rel="alternate" hreflang="{seo.language_tag(lang)}" href="{escape(url,quote=True)}">'
@@ -224,9 +225,9 @@ def page(language, title, canonical, content, alternates=()):
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 {design}
 <style>{SHELL_CSS}</style></head>
-<body><header class="top"><div class="w"><a class="brand" href="{home}"><img src="/brand/yalla90.png" alt="YALLA90" width="103" height="30"></a></div></header>{site_nav.nav(language,"analysis",label)}
-<main class="w an">{crumbs}<h1>{escape(title)}</h1>{content}</main>
-<footer class="w an-foot"><nav class="legalLinks">{seo.legal_links(language)}</nav></footer></body></html>''', headers={"Cache-Control":"no-store"})
+<body{body_attrs}><header class="top"><div class="w"><a class="brand" href="{home}"><img src="/brand/yalla90.png" alt="YALLA90" width="103" height="30"></a></div></header>{site_nav.nav(language,active,label if enabled() else None)}
+<main class="w an">{"<h1>"+escape(title)+"</h1>" if show_title else ""}{content}</main>
+<footer class="w an-foot"><nav class="legalLinks">{seo.legal_links(language)}</nav></footer>{tail}</body></html>''', headers={"Cache-Control":"no-store"})
 
 
 def install(app, db, snapshot, clock, origin):

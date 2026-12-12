@@ -801,7 +801,7 @@ $('mdB').addEventListener('submit',async e=>{
   try{const r=await api(signup?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(signup?{email:em,password:pw,consent,country:country?.value}:{email:em,password:pw})});
     tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}
     if(ME.premium)await loadPremium();
-    if(ME.premium||mode==='login'||mode==='signup'){renderAll();mode='account';renderModal();return}
+    if(ME.premium||mode==='login'||mode==='signup'){renderAll();if(document.body.dataset.fanEnabled){location.href=profileHref();return}mode='account';renderModal();return}
     else{mode='plans';renderStatic();renderModal()}
   }catch(err){renderModal(policyError(err)||(err.status===401?L.errLogin:err.status===409?L.errExists:L.err))}
 });
@@ -810,7 +810,9 @@ $('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)closeModal()});
 $('premBtn').addEventListener('click',()=>openModal('plans'));
 if(location.hash==='#premium')setTimeout(()=>openModal('plans'),600);
-$('accBtn').addEventListener('click',()=>openModal(ME?'account':'login'));
+function profileHref(){const a=document.querySelector('.site-nav a');const h=a?a.getAttribute('href'):'/';return (h==='/'?'':h)+'/profile'}
+$('accBtn').addEventListener('click',()=>{if(ME&&document.body.dataset.fanEnabled){location.href=profileHref();return}openModal(ME?'account':'login')});
+if(location.hash==='#login')setTimeout(()=>{if(!ME)openModal('login');else if(document.body.dataset.fanEnabled)location.href=profileHref()},700);
 // premium turns on by itself: re-check the account when the visitor comes back to the tab, and every minute
 async function refreshMe(){if(!API||!tok)return;try{const was=!!ME?.premium;ME=await api('/api/me');if(ME.premium&&!was){await loadPremium();renderAll()}else renderStatic()}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMe()});
