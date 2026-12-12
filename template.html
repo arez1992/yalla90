@@ -229,9 +229,12 @@ a.mr{color:inherit;text-decoration:none}
 .sum p{margin:0;font-size:14px}
 .sum small{display:block;margin-top:6px;color:var(--mute);font-size:12px}
 .tps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lday{display:flex;gap:6px;margin:4px 0 12px}.lday button{min-height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--sf);font-weight:700;font-size:14px;color:var(--ink)}.lday button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .fanl{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--ink);background:var(--sf2);border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;white-space:nowrap}
 .fanl:hover,.fanl:focus-visible{border-color:var(--acc);color:var(--acc);outline:none}
 .fanl svg{width:14px;height:14px;color:var(--acc)}
+.chatl i{width:7px;height:7px;border-radius:50%;background:var(--line);display:none}.chatl.on i{display:inline-block;background:#1f9d55;animation:chatp 1.6s infinite}.chatl.on{border-color:#1f9d55;color:#1f9d55}
+@keyframes chatp{70%{box-shadow:0 0 0 6px #1f9d5500}0%{box-shadow:0 0 0 0 #1f9d5580}}
 .tp{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--acc);background:var(--accbg);border-radius:8px;padding:2px 8px;width:max-content;max-width:100%}
 .tp svg{width:11px;height:11px;flex:none}
 .tp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -426,6 +429,7 @@ const dShort=s=>{const p=dp(s);return L.monthsShort?`${nu(p.d)} ${L.monthsShort[
 const wdS=s=>{const p=dp(s);return L.weekdaysShort?L.weekdaysShort[p.w]:fmt(s,{weekday:'short'})};
 const monS=s=>{const p=dp(s);return L.monthsShort?L.monthsShort[p.m-1]:fmt(s,{month:'short'})};
 const today=dayKey(new Date().toISOString());
+let latestDay='all';
 const LC={'2':'#0e1e5b','3':'#f26b00','848':'#00b04f','39':'#3d195b','140':'#ee8707','135':'#008fd7','78':'#d20515','61':'#091c3e'};
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return `hsl(${h},50%,38%)`};
 const country=cc=>{if(L.countries&&L.countries[cc])return L.countries[cc];if(cc==='GB-ENG')return L.cEng;if(cc==='GB-SCT')return L.cSco;if(cc==='EU')return L.cEu;
@@ -605,9 +609,13 @@ function summary(Ls){
 }
 const fanOn=()=>document.body.dataset.fanEnabled==='1';
 function fanLink(m){
-  if(!fanOn()||!/^\d+$/.test(String(m.id))||Date.parse(m.kickoff)<=Date.now()+5*60000)return '';
-  const href=matchLink(m)+'#fan-matches-picks';
-  return `<span class="fanl" role="link" tabindex="0" data-fan="${esc(href)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14.5 14.5c3 0 6.5 1.5 6.5 5.5"/></svg>${esc(L.fanLink||'Fan prediction')}</span>`;
+  if(!fanOn()||!/^\d+$/.test(String(m.id)))return '';
+  const ko=Date.parse(m.kickoff),now=Date.now();let out='';
+  if(ko>now+5*60000)out+=`<span class="fanl" role="link" tabindex="0" data-fan="${esc(matchLink(m)+'#fan-matches-picks')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14.5 14.5c3 0 6.5 1.5 6.5 5.5"/></svg>${esc(L.fanLink||'Fan prediction')}</span>`;
+  if(m.done&&now>ko+4*3600e3)return out;
+  const open=now>=ko-3600e3&&now<=ko+3.5*3600e3;
+  out+=`<span class="fanl chatl${open?' on':''}" role="link" tabindex="0" data-fan="${esc(matchLink(m)+'#fan-matches-discussion')}"><i aria-hidden="true"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>${esc(L.chatLink||'Live discussion')}</span>`;
+  return out;
 }
 document.addEventListener('click',e=>{const f=e.target.closest&&e.target.closest('[data-fan]');if(!f)return;e.preventDefault();e.stopPropagation();location.href=f.dataset.fan},true);
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const f=e.target.closest&&e.target.closest('[data-fan]');if(f){e.preventDefault();e.stopPropagation();location.href=f.dataset.fan}},true);
@@ -643,7 +651,13 @@ function renderAcc(){
     .map(([n,v,c])=>`<div><span>${esc(n)}</span><b class="n">${pct(v)}</b><u style="--p:${v*100}%;${c?`--c:${c}`:''}"></u></div>`).join('');
   const lab={H:L.home,D:L.draw,A:L.away};
   const fin=ALL.filter(m=>m.done).sort((a,b)=>a.kickoff.localeCompare(b.kickoff));
-  const R=(fin.length>=5?fin:(bt.recent||[]).map(r=>({...r,tip:r.tip||{k:r.pick,p:r.p}}))).slice().reverse();
+  let R=(fin.length>=5?fin:(bt.recent||[]).map(r=>({...r,tip:r.tip||{k:r.pick,p:r.p}}))).slice().reverse();
+  if(window.__LATEST){const yd=dayKey(new Date(Date.now()-864e5).toISOString());
+    if(!$('lday')){const b=document.createElement('div');b.id='lday';b.className='lday';b.setAttribute('role','group');
+      b.innerHTML=[['today',L.today||'Today'],['yesterday',L.yesterday||'Yesterday'],['all',L.allTime||'All']].map(([k,t])=>`<button type="button" data-ld="${k}" aria-pressed="${k===latestDay}">${esc(t)}</button>`).join('');
+      $('recent').before(b);b.addEventListener('click',e=>{const x=e.target.closest('[data-ld]');if(!x)return;latestDay=x.dataset.ld;b.querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x));renderAcc()})}
+    if(latestDay!=='all')R=R.filter(r=>dayKey(r.kickoff)===(latestDay==='today'?today:yd));
+    if(!R.length){$('recent').innerHTML=`<p class="empty" style="padding:28px 12px">${esc(L.noRecent||'—')}</p>`;$('more').hidden=true;return}}
   $('recent').innerHTML=R.slice(0,shown).map(r=>{const t=tipOf(r),ok=!!tipHit(t.k,r.hg,r.ag);return `<div class="rc"><div><bdi>${nm(r.hk)}</bdi> – <bdi>${nm(r.ak)}</bdi><div class="p">${esc(L.prim)}: ${esc(tipLabel(r,t))} ${pct(t.p)}</div></div><span class="s n">${nu(r.hg)} - ${nu(r.ag)}</span><span class="ic ${ok?'y':'x'}" role="img" aria-label="${esc(ok?L.ok:L.bad)}">${ok?'✓':'✕'}</span></div>`}).join('');
   $('more').hidden=shown>=R.length;
 }
