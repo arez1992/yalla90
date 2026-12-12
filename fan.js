@@ -13,17 +13,18 @@ id:["Prediksimu","Prediksi tersimpan. Tidak dapat diubah.","Prediksi untuk perta
 hi:["आपका पूर्वानुमान","पूर्वानुमान सहेजा गया। इसे बदला नहीं जा सकता।","इस मैच के पूर्वानुमान बंद हैं।","आधिकारिक मैच समय की पुष्टि होने पर पूर्वानुमान खुलेंगे।","{n} पूर्वानुमान","चर्चा किक-ऑफ़ से 1 घंटा पहले खुलती है।","इस मैच की चर्चा बंद है।","आधिकारिक मैच समय की पुष्टि तक चर्चा उपलब्ध नहीं है।","भेजा गया। समीक्षा के बाद आपका संदेश दिखेगा।","अभी कोई संदेश नहीं।","रैंक","अंक","आप","अभी कोई रैंकिंग नहीं। मैच खत्म होने के बाद अंक जुड़ते हैं।","प्रोफ़ाइल","पसंदीदा","इतिहास","सूचनाएँ","क्लब","प्रतियोगिताएँ","खोजें","अभी कोई पूर्वानुमान नहीं।","अभी कोई सूचना नहीं।","अभी कोई चैंपियनशिप नहीं।","चैंपियनशिप निर्णय पर अपील करें","निर्णय","कारण","अपील के लिए कोई चैंपियनशिप निर्णय नहीं है।","अपील स्वतंत्र समीक्षा के लिए भेजी गई।","अपील की समीक्षा जारी है","सटीकता","देश","बैज","लोड हो रहा है…","कुछ गलत हुआ। फिर से कोशिश करें।","सार्वजनिक प्रोफ़ाइल","प्रशंसक","{n} चुने गए","3–24 अक्षर: a–z, 0–9 और _","साइट की शर्तें प्रकाशित होने पर भागीदारी खुलेगी।","आप इस मैच के लिए पहले ही पूर्वानुमान कर चुके हैं।"]
 };
 
+const fanProfileCopy={"en": ["Predictions", "Total points", "Accuracy", "Correct results", "Global rank", "Weekly rank", "Exact scores", "YALLA90 Member", "Fan"], "ar": ["التوقعات", "مجموع النقاط", "الدقة", "نتائج صحيحة", "الترتيب العالمي", "ترتيب الأسبوع", "نتائج دقيقة", "عضو YALLA90", "مشجع"], "ku": ["پێشبینییەکان", "کۆی خاڵەکان", "وردی", "ئەنجامی ڕاست", "پلەی گشتی", "پلەی هەفتانە", "ئەنجامی ورد", "ئەندامی YALLA90", "هاندەر"], "es": ["Pronósticos", "Puntos totales", "Precisión", "Resultados acertados", "Ranking global", "Ranking semanal", "Marcadores exactos", "Miembro de YALLA90", "Aficionado"], "pt": ["Palpites", "Pontos totais", "Precisão", "Resultados certos", "Ranking global", "Ranking semanal", "Placares exatos", "Membro YALLA90", "Torcedor"], "fr": ["Pronostics", "Points totaux", "Précision", "Bons résultats", "Classement mondial", "Classement hebdo", "Scores exacts", "Membre YALLA90", "Supporter"], "tr": ["Tahminler", "Toplam puan", "İsabet", "Doğru sonuçlar", "Genel sıra", "Haftalık sıra", "Tam skorlar", "YALLA90 Üyesi", "Taraftar"], "fa": ["پیش‌بینی‌ها", "مجموع امتیاز", "دقت", "نتایج درست", "رتبه کلی", "رتبه هفتگی", "نتایج دقیق", "عضو YALLA90", "هوادار"], "id": ["Prediksi", "Total poin", "Akurasi", "Hasil benar", "Peringkat global", "Peringkat mingguan", "Skor tepat", "Anggota YALLA90", "Penggemar"], "hi": ["पूर्वानुमान", "कुल अंक", "सटीकता", "सही परिणाम", "वैश्विक रैंक", "साप्ताहिक रैंक", "सटीक स्कोर", "YALLA90 सदस्य", "प्रशंसक"]};
 const fanPickCopy={
-en:["Result (1 · X · 2)","Exact score","{t} to win","Draw","Choose one: the match result or an exact score. One prediction per match.","Right result: 2 pts · Exact score: 5 pts · Right goal difference: 3 pts · Right winner only: 1 pt"],
-ar:["النتيجة (1 · X · 2)","النتيجة الدقيقة","فوز {t}","تعادل","اختر واحدًا: نتيجة المباراة أو النتيجة الدقيقة. توقع واحد لكل مباراة.","نتيجة صحيحة: 2 نقطة · نتيجة دقيقة: 5 نقاط · فارق أهداف صحيح: 3 نقاط · الفائز فقط: 1 نقطة"],
-ku:["ئەنجام (1 · X · 2)","ئەنجامی ورد (گۆڵ)","بردنەوەی {t}","یەکسان","یەکێک هەڵبژێرە: ئەنجامی یاری یان ئەنجامی وردی گۆڵەکان. بۆ هەر یارییەک تەنها یەک پێشبینی.","ئەنجامی ڕاست: ٢ خاڵ · ئەنجامی ورد: ٥ خاڵ · جیاوازیی گۆڵی ڕاست: ٣ خاڵ · تەنها براوەی ڕاست: ١ خاڵ"],
-es:["Resultado (1 · X · 2)","Marcador exacto","Gana {t}","Empate","Elige uno: el resultado o un marcador exacto. Un pronóstico por partido.","Resultado acertado: 2 pts · Marcador exacto: 5 pts · Diferencia de goles: 3 pts · Solo ganador: 1 pt"],
-pt:["Resultado (1 · X · 2)","Placar exato","Vitória do {t}","Empate","Escolha um: o resultado ou um placar exato. Um palpite por partida.","Resultado certo: 2 pts · Placar exato: 5 pts · Saldo de gols certo: 3 pts · Só o vencedor: 1 pt"],
-fr:["Résultat (1 · X · 2)","Score exact","Victoire de {t}","Match nul","Choisissez une option : le résultat ou un score exact. Un pronostic par match.","Bon résultat : 2 pts · Score exact : 5 pts · Bon écart de buts : 3 pts · Seul le vainqueur : 1 pt"],
-tr:["Sonuç (1 · X · 2)","Tam skor","{t} kazanır","Beraberlik","Birini seç: maç sonucu ya da tam skor. Her maç için tek tahmin.","Doğru sonuç: 2 puan · Tam skor: 5 puan · Doğru gol farkı: 3 puan · Sadece kazanan: 1 puan"],
-fa:["نتیجه (1 · X · 2)","نتیجه دقیق","برد {t}","مساوی","یکی را انتخاب کنید: نتیجه مسابقه یا نتیجه دقیق. برای هر مسابقه یک پیش‌بینی.","نتیجه درست: ۲ امتیاز · نتیجه دقیق: ۵ امتیاز · اختلاف گل درست: ۳ امتیاز · فقط برنده: ۱ امتیاز"],
-id:["Hasil (1 · X · 2)","Skor tepat","{t} menang","Seri","Pilih satu: hasil pertandingan atau skor tepat. Satu prediksi per pertandingan.","Hasil benar: 2 poin · Skor tepat: 5 poin · Selisih gol benar: 3 poin · Hanya pemenang: 1 poin"],
-hi:["परिणाम (1 · X · 2)","सटीक स्कोर","{t} की जीत","ड्रॉ","एक चुनें: मैच का परिणाम या सटीक स्कोर। हर मैच के लिए एक पूर्वानुमान।","सही परिणाम: 2 अंक · सटीक स्कोर: 5 अंक · सही गोल अंतर: 3 अंक · केवल विजेता: 1 अंक"]
+en:["Result (1 · X · 2)", "Exact score", "{t} to win", "Draw", "Choose one: the match result or an exact score. One prediction per match.", "Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed."],
+ar:["النتيجة (1 · X · 2)", "النتيجة الدقيقة", "فوز {t}", "تعادل", "اختر واحدًا: نتيجة المباراة أو النتيجة الدقيقة. توقع واحد لكل مباراة.", "نتيجة دقيقة: 5 نقاط · فارق أهداف صحيح: 3 نقاط · نتيجة صحيحة (فوز أو تعادل أو خسارة): 2 نقطة · خطأ: 0. تُحتسب أعلى قيمة فقط. يُغلق التوقع قبل 5 دقائق من البداية ولا يمكن تغييره."],
+ku:["ئەنجام (1 · X · 2)", "ئەنجامی ورد (گۆڵ)", "بردنەوەی {t}", "یەکسان", "یەکێک هەڵبژێرە: ئەنجامی یاری یان ئەنجامی وردی گۆڵەکان. بۆ هەر یارییەک تەنها یەک پێشبینی.", "ئەنجامی ورد: ٥ خاڵ · جیاوازیی گۆڵی ڕاست: ٣ خاڵ · ئەنجامی ڕاست (بردنەوە، یەکسان یان دۆڕان): ٢ خاڵ · هەڵە: ٠. تەنها بەرزترین خاڵ حیساب دەکرێت. پێشبینی ٥ خولەک پێش یاری دادەخرێت و ناگۆڕدرێت."],
+es:["Resultado (1 · X · 2)", "Marcador exacto", "Gana {t}", "Empate", "Elige uno: el resultado o un marcador exacto. Un pronóstico por partido.", "Marcador exacto: 5 pts · Diferencia de goles: 3 pts · Resultado acertado (victoria, empate o derrota): 2 pts · Fallo: 0. Solo cuenta la más alta. Se cierra 5 minutos antes del inicio y no se puede cambiar."],
+pt:["Resultado (1 · X · 2)", "Placar exato", "Vitória do {t}", "Empate", "Escolha um: o resultado ou um placar exato. Um palpite por partida.", "Placar exato: 5 pts · Saldo de gols certo: 3 pts · Resultado certo (vitória, empate ou derrota): 2 pts · Erro: 0. Só conta a maior. Fecha 5 minutos antes do início e não pode ser alterado."],
+fr:["Résultat (1 · X · 2)", "Score exact", "Victoire de {t}", "Match nul", "Choisissez une option : le résultat ou un score exact. Un pronostic par match.", "Score exact : 5 pts · Bon écart de buts : 3 pts · Bon résultat (victoire, nul ou défaite) : 2 pts · Faux : 0. Seule la plus haute compte. Fermeture 5 minutes avant le coup d'envoi, sans modification."],
+tr:["Sonuç (1 · X · 2)", "Tam skor", "{t} kazanır", "Beraberlik", "Birini seç: maç sonucu ya da tam skor. Her maç için tek tahmin.", "Tam skor: 5 puan · Doğru gol farkı: 3 puan · Doğru sonuç (galibiyet, beraberlik veya mağlubiyet): 2 puan · Yanlış: 0. Yalnızca en yüksek sayılır. Başlamadan 5 dakika önce kapanır, değiştirilemez."],
+fa:["نتیجه (1 · X · 2)", "نتیجه دقیق", "برد {t}", "مساوی", "یکی را انتخاب کنید: نتیجه مسابقه یا نتیجه دقیق. برای هر مسابقه یک پیش‌بینی.", "نتیجه دقیق: ۵ امتیاز · اختلاف گل درست: ۳ امتیاز · نتیجه درست (برد، مساوی یا باخت): ۲ امتیاز · اشتباه: ۰. فقط بیشترین امتیاز حساب می‌شود. ۵ دقیقه قبل از شروع بسته می‌شود و قابل تغییر نیست."],
+id:["Hasil (1 · X · 2)", "Skor tepat", "{t} menang", "Seri", "Pilih satu: hasil pertandingan atau skor tepat. Satu prediksi per pertandingan.", "Skor tepat: 5 poin · Selisih gol benar: 3 poin · Hasil benar (menang, seri atau kalah): 2 poin · Salah: 0. Hanya nilai tertinggi yang dihitung. Ditutup 5 menit sebelum kick-off dan tidak bisa diubah."],
+hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} की जीत", "ड्रॉ", "एक चुनें: मैच का परिणाम या सटीक स्कोर। हर मैच के लिए एक पूर्वानुमान।", "सटीक स्कोर: 5 अंक · सही गोल अंतर: 3 अंक · सही परिणाम (जीत, ड्रॉ या हार): 2 अंक · गलत: 0. केवल सबसे अधिक अंक गिने जाते हैं। किक-ऑफ से 5 मिनट पहले बंद, बदला नहीं जा सकता।"],
 };
 
 (() => {
@@ -47,6 +48,7 @@ hi:["परिणाम (1 · X · 2)","सटीक स्कोर","{t} क�
   const m = matchLabels[lang] || matchLabels.en;
   const x = fanExtra[lang] || fanExtra.en;
   const pk = fanPickCopy[lang] || fanPickCopy.en;
+  const pc = fanProfileCopy[lang] || fanProfileCopy.en;
   const appealWord={en:'Appeal',ar:'استئناف',ku:'سکاڵا',es:'Apelación',pt:'Recurso',fr:'Recours',tr:'İtiraz',fa:'اعتراض',id:'Banding',hi:'अपील'}[lang]||'Appeal';
   const num = n => { try { return new Intl.NumberFormat(lang==='ku'?'ckb':lang).format(n); } catch(e) { return String(n); } };
   const token = () => { try { return localStorage.getItem('kp_tok'); } catch(e) { return null; } };
@@ -131,6 +133,30 @@ hi:["परिणाम (1 · X · 2)","सटीक स्कोर","{t} क�
 .fan-tabs::-webkit-scrollbar{display:none}
 .fan-tabs button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .fan-tabs button[aria-selected="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
+.fan-hero{background:#111713;color:#f4f7f2;border-radius:20px;padding:18px;margin-bottom:12px;border:1px solid #223027}
+.fan-hero-top{display:flex;align-items:center;gap:12px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #26332a}
+.fan-ava{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;flex:none;background:#1f2b23;color:var(--ac,#c8f04a);font-weight:900;font-size:22px;box-shadow:inset 0 0 0 2px currentColor}
+.fan-hero-id{flex:1;min-width:0}.fan-hero-id b{display:block;font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fan-hero-id span{display:block;font-size:13px;color:#9aa89e;margin-top:2px}
+.fan-trophy{font-size:24px;color:#c8f04a;flex:none}
+.fan-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fan-tile{background:#1b241e;border-radius:14px;padding:12px 14px;min-width:0}
+.fan-tile span{display:block;font-size:12px;color:#9aa89e;font-weight:700}
+.fan-tile b{display:block;font-size:24px;color:#c8f04a;margin-top:4px;font-weight:900;letter-spacing:-.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fan-board{background:#111713;color:#f4f7f2;border-radius:20px;padding:16px;border:1px solid #223027}
+.fan-board .fan-seg{margin-bottom:12px;background:#1b241e}.fan-board .fan-seg button{color:#9aa89e}.fan-board .fan-seg button[aria-pressed="true"]{background:#2a3a2f;color:#c8f04a}.fan-hero h3{color:#f4f7f2;margin:16px 0 8px}
+.fan-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin:6px 0 14px}
+.fan-pod{text-align:center;min-width:0}
+.fan-pod .who{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}
+.fan-pod .pts{font-size:16px;font-weight:900;color:#c8f04a;margin:2px 0 6px}
+.fan-pod .step{background:#25322a;border-radius:10px 10px 4px 4px;display:grid;place-items:center;font-size:30px;font-weight:900}
+.fan-pod.p1 .step{height:96px;color:#e8c766}.fan-pod.p2 .step{height:74px;color:#c9d1cc}.fan-pod.p3 .step{height:58px;color:#c58d5a}
+.fan-pod .ico{font-size:22px}.fan-pod.p1 .ico{color:#e8c766}.fan-pod.p2 .ico{color:#c9d1cc}.fan-pod.p3 .ico{color:#c58d5a}
+.fan-board table{width:100%;border-collapse:collapse;font-size:14px}
+.fan-board th{color:#9aa89e;font-weight:700;font-size:12px;text-align:start;padding:6px 4px;border-bottom:1px solid #26332a}
+.fan-board td{padding:10px 4px;border-bottom:1px solid #1f2a23}
+.fan-board td.pt{color:#c8f04a;font-weight:800;text-align:end}.fan-board th.pt{text-align:end}
+.fan-board tr.me td{background:#1c2a20}.fan-board td.pos{color:#9aa89e;font-variant-numeric:tabular-nums;width:3.2em}
 .fan-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .fan-stat{padding:12px;border-radius:12px;background:var(--sf2);min-width:0}
 .fan-stat span{display:block;font-size:12px;color:var(--mute);font-weight:700}
@@ -224,22 +250,30 @@ hi:["परिणाम (1 · X · 2)","सटीक स्कोर","{t} क�
 
   // ---------- leaderboard
   function leaderboard(host, compact=false){
-    const card=h('section',{class:'fan-card',id:compact?null:'fan-rankings-card'});
+    const card=h('section',{class:'fan-card fan-board',id:compact?null:'fan-rankings-card'});
     const seg=h('div',{class:'fan-seg',role:'group','aria-label':m[17]});
     const body=h('div',{},h('p',{class:'fan-empty',text:x[33]}));
     const periods=['day','week','month','all'];
     const buttons=periods.map((period,i)=>h('button',{type:'button','aria-pressed':i===1?'true':'false',text:m[19+i],onclick:()=>load(period)}));
     seg.append(...buttons);
-    card.append(h('h2',{},m[17]),seg,body);
+    const title=h('h2',{},'🏆 '+m[17]);
+    card.append(title,seg,body);
     host.append(card);
+    const who=r=>r.is_me?(r.name?r.name+' ★':x[12]+' ★'):(r.name||pc[8]+' #'+num(r.position));
     async function load(period){
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',periods[i]===period?'true':'false'));
       body.replaceChildren(h('p',{class:'fan-empty',text:x[33]}));
       try{
         const result=await api('/fan-rank/'+period);
-        if(!result.rankings.length){ body.replaceChildren(h('p',{class:'fan-empty',text:x[13]})); return; }
-        const rows=result.rankings.map(r=>h('tr',{class:r.is_me?'me':null},h('td',{},'#'+num(r.position)),h('td',{},r.is_me?x[12]+' ★':x[36]),h('td',{},num(r.points))));
-        body.replaceChildren(h('table',{class:'fan-table'},h('thead',{},h('tr',{},h('th',{text:x[10]}),h('th',{text:x[36]}),h('th',{text:x[11]}))),h('tbody',{},rows)));
+        const list=result.rankings;
+        if(!list.length){ body.replaceChildren(h('p',{class:'fan-empty',text:x[13]})); return; }
+        const top=list.filter(r=>r.position<=3).slice(0,3);
+        const rest=list.filter(r=>!top.includes(r));
+        const pod=(r,i)=>r?h('div',{class:'fan-pod p'+(i+1)},h('div',{class:'ico',text:'👤'}),h('div',{class:'who',text:who(r)}),
+          h('div',{class:'pts',text:num(r.points)+' '+x[11]}),h('div',{class:'step',text:num(r.position)})):h('div');
+        const podium=h('div',{class:'fan-podium'},pod(top[1],1),pod(top[0],0),pod(top[2],2));
+        const rows=rest.map(r=>h('tr',{class:r.is_me?'me':null},h('td',{class:'pos'},String(r.position).padStart(2,'0')),h('td',{},who(r)),h('td',{class:'pt'},num(r.points))));
+        body.replaceChildren(podium,rows.length?h('table',{},h('thead',{},h('tr',{},h('th',{text:x[10]}),h('th',{text:x[36]}),h('th',{class:'pt',text:x[11]}))),h('tbody',{},rows)):h('div'));
       }catch(e){ body.replaceChildren(h('p',{class:'fan-note bad',text:e.message})); }
     }
     load('week');
@@ -411,12 +445,21 @@ hi:["परिणाम (1 · X · 2)","सटीक स्कोर","{t} क�
     const views={
       profile(){
         const card=h('section',{class:'fan-card'});
-        card.append(h('div',{class:'fan-stats'},
-          h('div',{class:'fan-stat'},h('span',{text:t[21]}),h('b',{text:num(stats.level)+' · '+(copy.levels[stats.level-1]||'')})),
-          h('div',{class:'fan-stat'},h('span',{text:x[11]}),h('b',{text:num(stats.xp)})),
-          h('div',{class:'fan-stat'},h('span',{text:t[22]}),h('b',{text:num(stats.settled)})),
-          h('div',{class:'fan-stat'},h('span',{text:x[30]}),h('b',{text:stats.accuracy===null?'—':num(stats.accuracy)+'%'})),
-          h('div',{class:'fan-stat',style:'grid-column:1/-1'},h('span',{text:x[31]}),h('b',{text:flag(stats.country)}))));
+        const colors={pitch:'#2fd08a',lime:'#c8f04a',gold:'#f2c14e',blue:'#5fa2ff'};
+        const nick=stats.identity?.username||x[12];
+        const tile=(label,value)=>h('div',{class:'fan-tile'},h('span',{text:label}),h('b',{text:value}));
+        const rk=v=>v?'#'+num(v):'—';
+        card.classList.add('fan-hero');
+        card.append(
+          h('div',{class:'fan-hero-top'},
+            h('div',{class:'fan-ava',style:'--ac:'+(colors[stats.identity?.avatar]||'#c8f04a'),text:(nick[0]||'?').toUpperCase()}),
+            h('div',{class:'fan-hero-id'},h('b',{text:nick}),h('span',{text:pc[7]+' · '+(copy.levels[stats.level-1]||'')+(stats.country?' · '+flag(stats.country):'')})),
+            h('div',{class:'fan-trophy','aria-hidden':'true',text:'🏆'})),
+          h('div',{class:'fan-tiles'},
+            tile(pc[0],num(stats.total)),tile(pc[1],num(stats.points??stats.xp)),
+            tile(pc[2],stats.accuracy===null?'—':num(Math.round(stats.accuracy))+'%'),tile(pc[3],num(stats.correct)),
+            tile(pc[4],rk(stats.ranks?.global)),tile(pc[5],rk(stats.ranks?.weekly)),
+            tile(pc[6],num(stats.exact)),tile(t[21],num(stats.level))));
         const badges=stats.badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean);
         card.append(h('h3',{text:x[32]}),badges.length?h('div',{class:'fan-badges'},badges.map(b=>h('span',{text:b}))):h('p',{class:'fan-empty',style:'text-align:start;padding:0 0 8px',text:t[23]}));
         const form=h('section',{class:'fan-card'});

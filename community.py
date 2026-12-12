@@ -185,15 +185,16 @@ class Analysis(BaseModel):
 
 
 def points(home, away, actual_home, actual_away):
-    """Exact-score pick: exact 5, right goal difference 3, right winner only 1, otherwise 0.
+    """Exact-score pick, highest matching rule only: exact score 5, right goal difference
+    (and so the right result) 3, right result only (home win, draw or away win) 2, otherwise 0.
     (A result pick, 1 / X / 2, earns OUTCOME_POINTS when right; see settle.)"""
     margin, actual = home-away, actual_home-actual_away
     if (home,away)==(actual_home,actual_away):
         return 5
     if margin==actual:
         return 3
-    if (margin>0 and actual>0) or (margin<0 and actual<0):
-        return 1
+    if (margin>0)-(margin<0)==(actual>0)-(actual<0):
+        return OUTCOME_POINTS
     return 0
 
 
@@ -362,10 +363,33 @@ def period_start(now, period, zone):
 
 
 def rankings(c, cutoff, user, period=None):
-    return [{"position":place,"points":row[2],
-             "is_me":row[:2]==(user["id"],user["created"])}
-            for place,row in championships.standings(c,cutoff,period=period)
-            if place<=100 or row[:2]==(user["id"],user["created"])][:101]
+    rows=[(place,row) for place,row in championships.standings(c,cutoff,period=period)
+          if place<=100 or row[:2]==(user["id"],user["created"])][:101]
+    names={}
+    if rows:
+        keys=[row[:2] for _,row in rows]
+        for uid,created,name,avatar in c.execute(
+                f"""SELECT user_id,account_created,username,avatar FROM fan_profile_identity
+                    WHERE public=1 AND (user_id,account_created) IN (VALUES {",".join("(?,?)" for _ in keys)})""",
+                [x for key in keys for x in key]):
+            names[(uid,created)]=(name,avatar)
+    out=[]
+    for place,row in rows:
+        mine=row[:2]==(user["id"],user["created"])
+        name,avatar=names.get(row[:2],(None,None))
+        out.append({"position":place,"points":row[2],"exact":row[3],
+                    "accuracy":round(float(row[4])*100),"is_me":mine,
+                    "name":name,"avatar":avatar})
+    return out
+
+
+def my_rank(c, user, period, now):
+    cutoff=championships.window_start(now,period) if period!="all" else None
+    for place,row in championships.standings(c,cutoff,period=None if period=="all" else period):
+        if row[:2]==(user["id"],user["created"]):
+            return place
+    return None
+
 
 
 AD_REVIEW_LANGUAGES=frozenset(("en","ar","tr","fr","es","pt","id","hi"))
@@ -680,8 +704,9 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                                   WHERE p.user_id=? AND p.account_created=?""",params).fetchone()
             notices=c.execute("""SELECT fixture,points,created FROM fan_notifications
                        WHERE user_id=? AND account_created=? ORDER BY created DESC,dedup DESC LIMIT 50""",params).fetchall()
+            ranks={"global":my_rank(c,user,"all",clock()),"weekly":my_rank(c,user,"week",clock())}
         metrics=fan_metrics(total,results,championships,user["created"],clock())
-        return JSONResponse({**metrics,
+        return JSONResponse({**metrics,"ranks":ranks,"points":metrics["xp"],
                              "identity":dict(identity) if identity else None,
                              "country":user["account_country"] if "account_country" in user.keys() else None,
                              "notifications":[dict(x) for x in notices] if not identity or identity["notify"] else []},headers=NO_STORE)

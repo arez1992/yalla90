@@ -153,4 +153,14 @@ class PickKinds(unittest.TestCase):
         with closing(connect()) as c, c:
             community.settle(c, match, 0, seen, lambda m, n: (row, seen, now + timedelta(hours=1)))
             got = dict(c.execute("SELECT user_id, points FROM fan_points"))
-        self.assertEqual(got, {1: 2, 2: 0, 3: 5, 4: 3, 5: 1})
+        self.assertEqual(got, {1: 2, 2: 0, 3: 5, 4: 3, 5: 2})
+        self.assertEqual([community.points(1, 1, 0, 0), community.points(2, 2, 0, 0), community.points(1, 1, 2, 1)], [3, 3, 0])
+        with closing(connect()) as c, c:
+            c.executemany("INSERT INTO users VALUES (?,?)", [(u, "2026-01-01") for u in picks])
+            c.execute("INSERT INTO fan_profile_identity VALUES (3,'2026-01-01','ace_fan','gold',1,1)")
+            c.execute("INSERT INTO fan_profile_identity VALUES (4,'2026-01-01','hidden_fan','gold',0,1)")
+            board = community.rankings(c, None, {"id": 4, "created": "2026-01-01"})
+            mine = community.my_rank(c, {"id": 4, "created": "2026-01-01"}, "all", seen)
+        self.assertEqual(board[0]["name"], "ace_fan")          # public profile shows its name
+        self.assertEqual(board[1]["name"], None)               # private profile stays anonymous
+        self.assertTrue(board[1]["is_me"]); self.assertEqual(mine, 2)

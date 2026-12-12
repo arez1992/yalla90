@@ -82,9 +82,9 @@ class PrivateV3Tests(TestCase):
         with closing(self.connect()) as c:
             self.assertEqual([tuple(r) for r in c.execute("SELECT points,delta FROM fan_points ORDER BY revision")],[(5,5),(0,-5)])
             self.assertEqual(c.execute("SELECT COUNT(*) FROM fan_notifications").fetchone()[0],2)
-            self.assertEqual(community.rankings(c,None,self.user),[{"position":1,"points":0,"is_me":True}])
+            self.assertEqual(community.rankings(c,None,self.user),[{"position":1,"points":0,"exact":0,"accuracy":0,"is_me":True,"name":None,"avatar":None}])
         self.assertEqual(community.period_start(self.now,"week","Asia/Baghdad").isoformat(),"2026-12-06T21:00:00+00:00")
-        self.assertEqual([community.points(*scores,2,0) for scores in ((2,0),(3,1),(1,0),(0,1))],[5,3,1,0])
+        self.assertEqual([community.points(*scores,2,0) for scores in ((2,0),(3,1),(1,0),(0,1))],[5,3,2,0])
 
     def test_chat_language_isolation_global_throttle_policy_and_cleanup(self):
         policy=self.root/"policy.json"
