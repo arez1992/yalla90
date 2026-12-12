@@ -104,6 +104,18 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
         except (sqlite3.Error,OSError):
             raise HTTPException(503,"Corporate store temporarily unavailable") from None
 
+    @routes.get("/api/admin/corporate/v3-readiness")
+    def v3_readiness(authorization:str=Header(None)):
+        owner(authorization)
+        if os.environ.get("YALLA90_V3_PRIVATE_TEST")!="1":
+            raise HTTPException(404)
+        observations=metrics()
+        with store().open() as db:
+            scorecard=data.executive_scorecard(db)
+        return JSONResponse({"scorecard":scorecard,"media_kit_evidence":{
+            key:observations.get(key) for key in ("traffic","payments","football")},
+            "outreach_enabled":False},headers={"Cache-Control":"private, no-store"})
+
     @routes.get("/api/admin/corporate/creative-preview/{plan_id}")
     def creative_preview(plan_id:str, layout:str="vertical", side:str="home", candidate:bool=False,
                          authorization:str=Header(None)):
@@ -432,6 +444,10 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                            (key,title,due,cents,category,reference,actor))
                 core.audit(db,actor,"expense-recorded",key)
                 return {"id":key}
+            if operation=="v3-commercial-research":
+                if os.environ.get("YALLA90_V3_PRIVATE_TEST")!="1":
+                    raise core.Issue("Private staging unavailable",404)
+                return {"id":data.commercial_revision(db,p,actor)}
             if operation=="memory":
                 return {"id":core.memory(db,p,actor)}
             raise core.Issue("Unknown operation",404)

@@ -479,9 +479,20 @@ async def lifespan(_app):
     if os.environ.get("CORPORATE_SCHEDULER") == "1":
         corporate_thread = threading.Thread(target=corporate_worker, args=(corporate_stop,),daemon=True)
         corporate_thread.start()
+    v3_stop = threading.Event()
+    v3_thread = None
+    if (os.environ.get("YALLA90_V3_PRIVATE_TEST")=="1"
+            and os.environ.get("YALLA90_V3_TEST_BACKGROUND")=="1"
+            and os.environ.get("DISABLE_SCHEDULER")!="1"):
+        v3_thread=threading.Thread(target=community.run_maintenance,
+                                   args=(v3_stop,db,public_snapshot,now_utc),daemon=True)
+        v3_thread.start()
     try:
         yield
     finally:
+        v3_stop.set()
+        if v3_thread:
+            v3_thread.join(timeout=1)
         corporate_stop.set()
         if corporate_thread:
             corporate_thread.join(timeout=1)

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="__LANG__" dir="__DIR__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>YALLA90 · Private preview</title>
+<style>
+:root{color-scheme:dark;--base:#081310;--panel:#11231d;--border:#29483b;--ink:#eaf4ee;--muted:#a9beaf;--accent:#aaff3e}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+header{border-bottom:1px solid var(--border);background:#0d1d16}header div,main{max-width:1080px;margin:auto;padding:24px}
+.brand{font-size:25px;font-weight:900;font-style:italic;color:var(--accent);letter-spacing:1px}.badge{color:var(--muted);margin-inline-start:12px;font-size:13px}
+h1,h2,h3{line-height:1.2;margin-block:0 14px}h1{font-size:clamp(27px,5vw,39px)}h2{font-size:21px}p{margin:6px 0 12px}
+nav,.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px}
+section,article{padding:19px;border:1px solid var(--border);border-radius:14px;background:var(--panel);overflow-wrap:anywhere}
+input,select,textarea,button{font:inherit;color:inherit;background:#081a13;border:1px solid #3c5d4e;border-radius:7px;padding:8px}
+button{cursor:pointer}button:hover,button[aria-selected=true]{color:#081310;background:var(--accent);border-color:var(--accent)}
+label{display:block;margin-block:9px}input:not([type=checkbox]),textarea,select{width:100%}input[type=number]{max-width:94px}
+.score{display:flex;gap:12px}.muted,#state{color:var(--muted)}.body{white-space:pre-wrap}ol{padding-inline-start:24px}li+li{margin-block-start:7px}
+@media(max-width:500px){header div,main{padding:15px}button{padding:7px 9px}}
+</style>
+</head>
+<body>
+<header><div><span class="brand">YALLA90</span><span class="badge" id="badge">Private staging</span><nav id="nav" aria-label="Sections"></nav></div></header>
+<main><h1 id="title">Fan experience</h1><p id="state" role="status"></p><div id="content" class="grid"></div></main>
+<script>
+'use strict';
+const strings={
+ en:['Private staging','Analysis','Predictions','Rankings','Profile','Discussion','Fan experience'],
+ ar:['معاينة خاصة','التحليل','التوقعات','الترتيب','الملف الشخصي','النقاش','تجربة المشجعين'],
+ ku:['پێشبینینی تایبەت','شیکردنەوە','پێشبینییەکان','پلەبەندی','پرۆفایل','گفتوگۆ','ئەزموونی هاندەران'],
+ fa:['پیش‌نمایش خصوصی','تحلیل','پیش‌بینی‌ها','رتبه‌بندی','نمایه','گفت‌وگو','تجربه هواداران'],
+ tr:['Özel önizleme','Analiz','Tahminler','Sıralama','Profil','Tartışma','Taraftar deneyimi'],
+ fr:['Aperçu privé','Analyses','Pronostics','Classement','Profil','Discussion','Espace supporters'],
+ es:['Vista privada','Análisis','Pronósticos','Clasificación','Perfil','Debate','Zona de aficionados'],
+ pt:['Prévia privada','Análises','Palpites','Classificação','Perfil','Discussão','Área dos torcedores'],
+ id:['Pratinjau pribadi','Analisis','Prediksi','Peringkat','Profil','Diskusi','Ruang penggemar'],
+ hi:['निजी पूर्वावलोकन','विश्लेषण','पूर्वानुमान','रैंकिंग','प्रोफ़ाइल','चर्चा','प्रशंसक अनुभव']
+};
+const lang=document.documentElement.lang;
+const labels=strings[lang]||strings.en;
+const nav=document.querySelector('#nav'), content=document.querySelector('#content'), state=document.querySelector('#state');
+document.querySelector('#badge').textContent=labels[0];
+document.querySelector('#title').textContent=labels[6];
+const token=localStorage.getItem('kp_tok');
+let generation=0, selectedFixture=new URLSearchParams(location.search).get('fixture')||'', muted=new Set();
+function node(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
+async function api(path,method='GET',payload){
+ if(!token)throw Error('Sign in on the YALLA90 homepage first.');
+ const res=await fetch('/api/private-v3'+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+token,...(payload!==undefined?{'Content-Type':'application/json'}:{})},body:payload===undefined?undefined:JSON.stringify(payload)});
+ const data=await res.json();
+ if(!res.ok) throw Error(typeof data.detail==='string'?data.detail:'Request could not be completed.');
+ return data;
+}
+function task(fn){return async()=>{state.textContent='';try{await fn();}catch(err){state.textContent=err.message;}};}
+function button(text,fn){const el=node('button',text);el.type='button';el.addEventListener('click',task(fn));return el;}
+function card(title,...children){const out=node('section');out.append(node('h2',title),...children);return out;}
+function labeled(title,input){const label=node('label',title);label.append(input);return label;}
+function message(text){state.textContent=text;}
+const asText=value=>value===null||value===undefined?'—':String(value);
+function brief(row){return (row.label||[row.hk,row.ak].filter(Boolean).join(' — '))+' · '+asText(row.kickoff);}
+async function fixtures(){
+ const rows=await api('/fixtures?language='+encodeURIComponent(lang));
+ return rows;
+}
+function picker(rows){
+ const select=node('select');
+ for(const row of rows){const option=node('option',brief(row));option.value=row.id;select.append(option);}
+ if(rows.some(row=>String(row.id)===selectedFixture))select.value=selectedFixture;
+ select.addEventListener('change',()=>{selectedFixture=select.value;});
+ return select;
+}
+async function analysis(){
+ const items=await api('/analysis/'+lang);
+ return items.length?items.map(row=>card(row.title,node('p',row.access+' · '+row.phase,'muted'),
+ button('Read',async()=>{const item=await api('/analysis/'+lang+'/'+encodeURIComponent(row.slug));content.replaceChildren(card(item.title,node('p',item.body,'body')));})))
+ :[card(labels[1],node('p','No analysis is available in this language.','muted'))];
+}
+async function predictions(){
+ const select=picker(await fixtures());
+ const home=node('input'),away=node('input'),confirm=node('input'),stats=node('p','','muted');
+ for(const input of [home,away]){input.type='number';input.min=0;input.max=30;input.value=0;}
+ confirm.type='checkbox';
+ const score=node('div',undefined,'score');score.append(labeled('Home score',home),labeled('Away score',away));
+ return [card(labels[2],labeled('Fixture',select),score,labeled('I confirm this prediction cannot be changed. ',confirm),
+ button('Submit prediction',async()=>{if(!select.value||!confirm.checked)throw Error('Choose a fixture and confirm your prediction.');
+ await api('/fan/'+encodeURIComponent(select.value),'POST',{home:Number(home.value),away:Number(away.value),confirmed:true});message('Prediction submitted.');})),
+ card('Community predictions',button('Load statistics',async()=>{
+ const row=await api('/fan/'+encodeURIComponent(select.value)+'/community');stats.textContent=row.total+' entries · Home '+asText(row.percent.home)+'% · Draw '+asText(row.percent.draw)+'% · Away '+asText(row.percent.away)+'%';}),stats)];
+}
+async function rankings(){
+ const period=node('select'),list=node('ol');
+ for(const key of ['day','week','month','all']){const o=node('option',key);o.value=key;period.append(o);}
+ async function load(){const result=await api('/fan-rank/'+period.value);list.replaceChildren(...result.rankings.map(x=>node('li','#'+x.position+' · '+x.points+' points'+(x.is_me?' · You':''))));}
+ return [card(labels[3],labeled('Period',period),button('Load rankings',load),list)];
+}
+async function downloadCard(id){
+ const response=await fetch('/api/private-v3/shared-profile/'+encodeURIComponent(id)+'?card=true',{
+ headers:{Authorization:'Bearer '+token},cache:'no-store'});
+ if(!response.ok)throw Error('Achievement card is unavailable.');
+ const url=URL.createObjectURL(await response.blob()), link=node('a');
+ link.href=url;link.download='yalla90-fan-achievement.png';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function profile(){
+ const [stats,dash]=await Promise.all([api('/fan-profile'),api('/dashboard')]);
+ const clubs=node('input'),leagues=node('input'),share=node('input');
+ clubs.value=dash.clubs.join(', ');leagues.value=dash.competitions.join(', ');share.type='checkbox';share.checked=Boolean(dash.share_id);
+ const values=el=>el.value.split(',').map(s=>s.trim()).filter(Boolean);
+ return [card(labels[4],node('p','Level '+stats.level+' · '+stats.level_title+' · '+stats.xp+' XP · '+stats.settled+' settled'),
+ node('p',stats.badges.join(' · ')||'No badges yet.','muted')),
+ card('Favorites',labeled('Club IDs',clubs),labeled('Competition IDs',leagues),labeled('Share aggregate profile ',share),
+ button('Save preferences',async()=>{await api('/preferences','PUT',{clubs:values(clubs),competitions:values(leagues),share:share.checked});message('Preferences saved.');}),
+ node('p',dash.share_id?location.origin+'/private-v3/'+lang+'?profile='+dash.share_id:''),
+ ...(dash.share_id?[button('Download achievement card',()=>downloadCard(dash.share_id))]:[])),
+ card('Personalized fixtures',...dash.fixtures.map(r=>node('p',brief(r)))),
+ card('Notification Center',...stats.notifications.map(x=>node('p','Fixture '+x.fixture+' · '+x.points+' points')))];
+}
+async function discussion(){
+ const select=picker(await fixtures()),list=node('div'),body=node('textarea'),active=node('p','','muted');
+ let reply=null;body.maxLength=300;
+ const path=()=>'/discussion/'+encodeURIComponent(select.value)+'/'+lang;
+ async function load(){const rows=await api(path());const presence=await api(path()+'/presence','POST');active.textContent=presence.active_accounts+' recently active';list.replaceChildren(...rows.filter(r=>!muted.has(r.id)).map(row=>{
+  const out=node('article');out.append(node('p',row.body),node('p',row.sent+' · '+row.likes+' likes','muted'));
+  const actions=node('div',undefined,'actions');
+  actions.append(button('Reply',async()=>{reply=row.id;body.focus();message('Replying to message #'+row.id);}),
+   button('Like',async()=>{await api(path()+'/'+row.id+'/like','PUT');await load();}),
+   button('Unlike',async()=>{await api(path()+'/'+row.id+'/like','DELETE');await load();}),
+   button('Hide this message',async()=>{muted.add(row.id);out.remove();}),
+   button('Report',async()=>{await api(path()+'/'+row.id+'/report','POST',{category:'other'});message('Report recorded.');}));
+  out.append(actions);return out;
+ }));}
+ select.addEventListener('change',()=>{reply=null;list.replaceChildren();});
+ return [card(labels[5],labeled('Fixture',select),button('Load discussion',load),
+ button('Copy private room link',async()=>{await navigator.clipboard.writeText(location.origin+'/private-v3/'+lang+'?fixture='+encodeURIComponent(select.value)+'&view=discussion');message('Link copied.');}),
+ active,list,labeled('Message',body),button('Send for moderation',async()=>{await api(path(),'POST',{body:body.value,reply});body.value='';reply=null;message('Message submitted for moderation.');await load();}))];
+}
+async function moderation(){
+ const rows=await api('/moderation');
+ return rows.length?rows.map(r=>card('#'+r.id+' · '+r.language,node('p',r.body),
+  node('p',r.hidden?'Held':'Visible','muted'),
+  button('Approve',async()=>{await api('/moderation/'+r.id,'PUT',true);message('Message approved in private staging.');}),
+  button('Hide',async()=>{await api('/moderation/'+r.id,'PUT',false);message('Message hidden.');})))
+  :[card('Moderation',node('p','No messages in the review queue.','muted'))];
+}
+const pages=[analysis,predictions,rankings,profile,discussion];
+const controls=pages.map((page,i)=>button(labels[i+1],()=>show(i)));
+nav.append(...controls);
+if(token)api('/access').then(access=>{
+ if(access.moderator){pages.push(moderation);const item=button('Moderation',()=>show(5));controls.push(item);nav.append(item);}
+}).catch(()=>{});
+async function show(index){
+ const current=++generation;controls.forEach((x,i)=>x.setAttribute('aria-selected',String(i===index)));
+ state.textContent='';content.replaceChildren();
+ try{const children=await pages[index]();if(current===generation)content.replaceChildren(...children);}
+ catch(error){if(current===generation)message(error.message);}
+}
+const query=new URLSearchParams(location.search);
+if(query.has('profile'))task(async()=>{const data=await api('/shared-profile/'+encodeURIComponent(query.get('profile')));content.replaceChildren(card(labels[4],node('p',data.xp+' XP')));})();
+else show(query.get('view')==='discussion'?4:0);
+</script>
+</body>
+</html>

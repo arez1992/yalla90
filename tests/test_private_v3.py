@@ -180,3 +180,66 @@ class PrivateV3Tests(TestCase):
         self.assertFalse(community.advertising_review("fa","editorial-analysis",**facts)["eligible_for_owner_review"])
         self.assertFalse(community.advertising_review("en","match-chat",**facts)["eligible_for_owner_review"])
         self.assertFalse(community.advertising_review("en","editorial-analysis",**facts)["ads_enabled"])
+
+    def test_void_reverses_the_award_once_and_reinstatement_uses_new_evidence(self):
+        with closing(self.connect()) as c,c:
+            c.execute("INSERT INTO fan_picks VALUES('123',1,'2026-01-01',2,1,?)",(self.now.isoformat(),))
+        def apply(status, offset):
+            seen=self.now+timedelta(minutes=offset)
+            row={"fixture":{"status":{"short":status}},"score":{"fulltime":{"home":2,"away":1}}}
+            with closing(self.connect()) as c,c:
+                return community.settle(c,self.match,2,seen,lambda m,n:(row,seen,self.now-timedelta(hours=3)))
+        self.assertEqual(apply("FT",0)["revision"],1)
+        self.assertEqual(apply("CANC",1)["revision"],2)
+        self.assertTrue(apply("CANC",2)["duplicate"])
+        with closing(self.connect()) as c:
+            self.assertEqual(community.rankings(c,None,self.user)[0]["points"],0)
+        self.assertEqual(apply("FT",3)["revision"],3)
+        with closing(self.connect()) as c:
+            self.assertEqual([tuple(r) for r in c.execute("SELECT points,delta FROM fan_points ORDER BY revision")],
+                             [(5,5),(0,-5),(5,5)])
+
+    def test_local_backup_preserves_ledger_and_immutable_pick_trigger(self):
+        copy=self.root/"restored.sqlite"
+        with closing(self.connect()) as source,source:
+            source.execute("INSERT INTO fan_picks VALUES('123',1,'2026-01-01',2,1,?)",(self.now.isoformat(),))
+        with closing(self.connect()) as source,closing(sqlite3.connect(copy)) as destination:
+            source.backup(destination)
+            self.assertEqual(destination.execute("PRAGMA integrity_check").fetchone()[0],"ok")
+            self.assertEqual(destination.execute("SELECT fixture,home,away FROM fan_picks").fetchall(),[("123",2,1)])
+            with self.assertRaises(sqlite3.IntegrityError):
+                destination.execute("DELETE FROM fan_picks")
+
+    def test_private_discussion_holds_messages_until_independent_moderation(self):
+        from fastapi import FastAPI
+        app=FastAPI()
+        admin={"id":2,"created":"2026-01-01","is_admin":1}
+        def auth(token):
+            if token not in ("fan","moderator"):
+                raise HTTPException(401)
+            return admin if token=="moderator" else self.user
+        def moderator(token):
+            if not auth(token)["is_admin"]:
+                raise HTTPException(403)
+            return admin
+        community.install(app,self.connect,auth,moderator,lambda account:False,
+                          lambda:({"matches":[self.match]},None),lambda:self.now)
+        policy=self.root/"reviewed-fixture.json"
+        policy.write_text(json.dumps({"version":"test-only","reviewed":True,
+                                     "languages":{lang:["fake blocked term"] for lang in seo.LANGUAGES}}))
+        room="/api/private-v3/discussion/123/en"
+        client=TestClient(app)
+        with patch.dict(os.environ,{"YALLA90_V3_PRIVATE_TEST":"1","YALLA90_V3_TEST_DISCUSSION":"1",
+                                    "YALLA90_V3_TEST_CHAT_POLICY":str(policy)}),              patch.object(discussion,"room_status",return_value="open"):
+            fan={"Authorization":"fan"}
+            owner={"Authorization":"moderator"}
+            created=client.post(room,json={"body":"Pressing created space"},headers=fan)
+            self.assertEqual(created.json()["status"],"pending_review")
+            mid=created.json()["id"]
+            self.assertEqual(client.get(room,headers=fan).json(),[])
+            self.assertEqual(client.put(f"/api/private-v3/moderation/{mid}",json=True,headers=fan).status_code,403)
+            self.assertEqual(client.put(f"/api/private-v3/moderation/{mid}",json=True,headers=owner).status_code,200)
+            self.assertEqual(client.get(room,headers=fan).json()[0]["body"],"Pressing created space")
+            self.assertEqual(client.get(room.replace("/en","/ar"),headers=fan).json(),[])
+            self.assertEqual(client.post(room+"/presence",headers=fan).json()["active_accounts"],1)
+            self.assertEqual(client.post(room+"/presence",headers=fan).json()["active_accounts"],1)

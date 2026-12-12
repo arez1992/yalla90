@@ -553,3 +553,46 @@ def cached_marketing_metrics(db, now):
                 platform[key]=platform.get(key,0)+value
     return {"status":"available" if any(totals.values()) else "unavailable","verified_post_totals":totals,
             "conversion_attribution":"unavailable","measurement":"Latest verified observations within 24 hours. No cross-platform deduplication."}
+
+
+def executive_scorecard(db):
+    """Return evidence counters, with no composite rating or invented quality score."""
+    result={}
+    for role,state,count in db.execute("SELECT role,state,COUNT(*) FROM tasks GROUP BY role,state"):
+        result.setdefault(role,{"tasks":{},"settled_cost_micro_usd":0,"unsettled_reservations_micro_usd":0})["tasks"][state]=count
+    for role,actual,reserved in db.execute("""SELECT role,COALESCE(SUM(actual),0),
+                    COALESCE(SUM(CASE WHEN actual IS NULL THEN reserved ELSE 0 END),0)
+                    FROM usage GROUP BY role"""):
+        if role in result:
+            result[role].update(settled_cost_micro_usd=actual,unsettled_reservations_micro_usd=reserved)
+    return result
+
+
+def commercial_revision(db, payload, actor):
+    """Keep opportunity research in existing versioned memory; no outreach operation exists."""
+    from . import core
+    from urllib.parse import urlsplit
+
+    group=payload.get("category")
+    if group not in ("sponsorship","analysis-buyer","media-partnership"):
+        raise core.Issue("Unsupported research category")
+    status=payload.get("status")
+    if status not in ("research","due-diligence","owner-review","closed"):
+        raise core.Issue("Unknown research status")
+    title=core.short(payload.get("title"),135)
+    source=core.short(payload.get("source"),500)
+    url=urlsplit(source)
+    if url.scheme!="https" or not url.hostname or url.username or url.password:
+        raise core.Issue("An HTTPS public evidence source is required")
+    item={"kind":"proposal","role":"BD","title":f"V3 commercial research · {title}",
+          "body":core.encode({"category":group,"status":status,"source":source,
+                              "notes":core.short(payload.get("notes"),1000),"outreach":False})}
+    if payload.get("id") is not None:
+        ident=core.short(payload["id"],64)
+        row=db.execute("SELECT title FROM memory WHERE id=? ORDER BY version DESC LIMIT 1",(ident,)).fetchone()
+        if not row or not row["title"].startswith("V3 commercial research · "):
+            raise core.Issue("Commercial record not found",404)
+        item.update(id=ident,version=core.integer(payload.get("version")))
+    elif status!="research":
+        raise core.Issue("Start in research")
+    return core.memory(db,item,actor)
