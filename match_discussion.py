@@ -21,6 +21,22 @@ CREATE TABLE IF NOT EXISTS fan_messages (
 );
 CREATE INDEX IF NOT EXISTS fan_room ON fan_messages(fixture,language,id);
 CREATE INDEX IF NOT EXISTS fan_room_account ON fan_messages(user_id,account_created,sent);
+CREATE TABLE IF NOT EXISTS fan_account_mutes (
+ user_id INT NOT NULL, account_created TEXT NOT NULL, muted_id INT NOT NULL, muted_created TEXT NOT NULL,
+ PRIMARY KEY(user_id,account_created,muted_id,muted_created)
+);
+CREATE TABLE IF NOT EXISTS fan_chat_restrictions (
+ id INTEGER PRIMARY KEY, user_id INT NOT NULL, account_created TEXT NOT NULL, actor INT NOT NULL,
+ message_id INTEGER NOT NULL UNIQUE, evidence TEXT NOT NULL, created TEXT NOT NULL,
+ enforcement_until TEXT NOT NULL, evidence_until TEXT NOT NULL, reversed TEXT
+);
+CREATE TABLE IF NOT EXISTS fan_chat_appeals (
+ restriction INTEGER PRIMARY KEY, body TEXT NOT NULL, filed TEXT NOT NULL,
+ reviewed TEXT, reviewer INT, outcome TEXT
+);
+CREATE TABLE IF NOT EXISTS fan_report_events (
+ id INTEGER PRIMARY KEY, user_id INT NOT NULL, account_created TEXT NOT NULL, created TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS fan_message_likes (
  message INTEGER NOT NULL, user_id INT NOT NULL, account_created TEXT NOT NULL,
  PRIMARY KEY(message,user_id,account_created)
@@ -45,14 +61,18 @@ class Report(BaseModel):
 
 def normalize(text):
     text=unicodedata.normalize("NFKC",text).casefold()
-    text="".join(c for c in text if unicodedata.category(c)!="Cf")
+    text="".join(c for c in text if unicodedata.category(c) not in ("Cf","Cc") or c.isspace())
     return " ".join(text.split())
 
 
-def check_message(body):
-    clean=normalize(body)
-    if not clean or re.search(r"https?\s*:|www\s*\.|[\w-]+\.(?:com|net|org|app|io)\b|[\w.+-]+@[\w.-]+",clean):
-        raise HTTPException(400,"Text only; links and contact details are not accepted")
+def detection_key(text):
+    value=unicodedata.normalize("NFKD",normalize(text))
+    value="".join(c for c in value if unicodedata.category(c)!="Mn")
+    return value.translate(str.maketrans({"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t",
+                                         "а":"a","е":"e","о":"o","с":"c","р":"p","і":"i","ك":"ک","ي":"ی"}))
+
+
+def reviewed_policy():
     try:
         path=Path(os.environ["YALLA90_V3_TEST_CHAT_POLICY"])
         with path.open("rb") as source:
@@ -67,13 +87,44 @@ def check_message(body):
                    all(isinstance(term,str) and normalize(term) and len(term)<=100 for term in dictionaries[lang])
                    for lang in seo.LANGUAGES):
             raise ValueError
+        for field in ("exceptions","transliterations"):
+            values=policy.get(field,[])
+            if not isinstance(values,list) or any(not isinstance(word,str) or not normalize(word)
+                                                 or len(word)>100 for word in values):
+                raise ValueError
+        return policy
     except (OSError,KeyError,TypeError,ValueError):
         raise HTTPException(409,"Reviewed multilingual moderation policy is required") from None
-    for lang in seo.LANGUAGES:
-        for term in dictionaries[lang]:
-            if re.search(r"(?<!\w)"+re.escape(normalize(term))+r"(?!\w)",clean):
-                raise HTTPException(400,"Message does not meet the discussion policy")
-    return clean
+
+
+def moderation_decision(body, policy):
+    clean=normalize(body)
+    if not clean or re.search(r"https?\s*:|www\s*\.|[\w-]+\.(?:com|net|org|app|io)\b|[\w.+-]+@[\w.-]+",clean):
+        raise HTTPException(400,"Text only; links and contact details are not accepted")
+    def whole(value):
+        return r"(?<!\w)"+re.escape(value)+r"(?!\w)"
+    allowed=clean
+    for exception in policy.get("exceptions",[]):
+        allowed=re.sub(whole(normalize(exception))," ",allowed)
+    words=[term for lang in seo.LANGUAGES for term in policy["languages"][lang]]
+    for term in words:
+        if re.search(whole(normalize(term)),allowed):
+            raise HTTPException(400,"Message does not meet the discussion policy")
+    keyed=detection_key(allowed)
+    def compact(value):
+        return re.sub(r"(.)\1{2,}",r"\1",re.sub(r"[^\w]","",value))
+    for term in (*words,*policy.get("transliterations",[])):
+        target=detection_key(term)
+        if re.search(whole(target),keyed):
+            return clean,"hold"
+        target=compact(target)
+        if len(target)>=4 and target in compact(keyed):
+            return clean,"hold"
+    return clean,"safe"
+
+
+def check_message(body):
+    return moderation_decision(body,reviewed_policy())[0]
 
 
 def room_status(match, now):
@@ -113,8 +164,9 @@ def room_message(c, fixture, language, ident):
     return record
 
 
-def post_message(c, fixture, language, user, sent, message):
-    clean=check_message(message.body)
+def post_message(c, fixture, language, user, sent, message, clean=None):
+    if clean is None:
+        clean=check_message(message.body)
     if message.reply:
         room_message(c,fixture,language,message.reply)
     recent=c.execute("SELECT sent,normalized FROM fan_messages WHERE user_id=? AND account_created=? "

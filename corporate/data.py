@@ -557,9 +557,15 @@ def cached_marketing_metrics(db, now):
 
 def executive_scorecard(db):
     """Return evidence counters, with no composite rating or invented quality score."""
-    result={}
+    result={role:{"tasks":{},"settled_cost_micro_usd":0,"unsettled_reservations_micro_usd":0,
+                  "completed_on_time":0,"completed_after_deadline":0} for role in ROLE}
     for role,state,count in db.execute("SELECT role,state,COUNT(*) FROM tasks GROUP BY role,state"):
-        result.setdefault(role,{"tasks":{},"settled_cost_micro_usd":0,"unsettled_reservations_micro_usd":0})["tasks"][state]=count
+        if role in result:
+            result[role]["tasks"][state]=count
+    for role,on_time,late in db.execute("""SELECT role,SUM(updated<=deadline),SUM(updated>deadline)
+        FROM tasks WHERE state='completed' AND deadline IS NOT NULL GROUP BY role"""):
+        if role in result:
+            result[role].update(completed_on_time=on_time,completed_after_deadline=late)
     for role,actual,reserved in db.execute("""SELECT role,COALESCE(SUM(actual),0),
                     COALESCE(SUM(CASE WHEN actual IS NULL THEN reserved ELSE 0 END),0)
                     FROM usage GROUP BY role"""):
@@ -589,9 +595,16 @@ def commercial_revision(db, payload, actor):
                               "notes":core.short(payload.get("notes"),1000),"outreach":False})}
     if payload.get("id") is not None:
         ident=core.short(payload["id"],64)
-        row=db.execute("SELECT title FROM memory WHERE id=? ORDER BY version DESC LIMIT 1",(ident,)).fetchone()
+        row=db.execute("SELECT title,body FROM memory WHERE id=? ORDER BY version DESC LIMIT 1",(ident,)).fetchone()
         if not row or not row["title"].startswith("V3 commercial research · "):
             raise core.Issue("Commercial record not found",404)
+        prior=core.decode(row["body"])
+        transitions={"research":{"research","due-diligence","closed"},
+                     "due-diligence":{"due-diligence","owner-review","closed"},
+                     "owner-review":{"owner-review","due-diligence","closed"},
+                     "closed":set()}
+        if prior.get("category")!=group or status not in transitions.get(prior.get("status"),set()):
+            raise core.Issue("Research stage transition is not allowed",409)
         item.update(id=ident,version=core.integer(payload.get("version")))
     elif status!="research":
         raise core.Issue("Start in research")

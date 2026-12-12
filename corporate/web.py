@@ -112,8 +112,10 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
         observations=metrics()
         with store().open() as db:
             scorecard=data.executive_scorecard(db)
-        return JSONResponse({"scorecard":scorecard,"media_kit_evidence":{
-            key:observations.get(key) for key in ("traffic","payments","football")},
+            social_metrics=data.cached_marketing_metrics(db,core.clock())
+        evidence={key:observations.get(key) for key in ("traffic","payments","football")}
+        evidence["social"]=social_metrics
+        return JSONResponse({"scorecard":scorecard,"media_kit_evidence":evidence,
             "outreach_enabled":False},headers={"Cache-Control":"private, no-store"})
 
     @routes.get("/api/admin/corporate/creative-preview/{plan_id}")
@@ -406,6 +408,13 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                     plan=data.create_creative_plan(db,params,actor,health_root(),approved_editorial=params)
                     core.audit(db,actor,"approval-applied",ident)
                     return plan
+                elif action==creative_photos.INSTAGRAM_MAPPING_ACTION:
+                    if os.environ.get("YALLA90_V3_PRIVATE_TEST")!="1":
+                        raise core.Issue("Private staging unavailable",404)
+                    if not core.consume(db,ident,action,params,core.clock()):
+                        raise core.Issue("Mapping approval expired or changed",409)
+                    for entry in params["entries"]:
+                        core.audit(db,actor,action,core.encode(entry))
                 elif action==router.GEMINI_MIGRATION:
                     router.apply_gemini_migration(db,ident,actor,core.clock())
                 elif action=="proposal":
@@ -444,6 +453,12 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                            (key,title,due,cents,category,reference,actor))
                 core.audit(db,actor,"expense-recorded",key)
                 return {"id":key}
+            if operation=="v3-instagram-mapping":
+                if os.environ.get("YALLA90_V3_PRIVATE_TEST")!="1":
+                    raise core.Issue("Private staging unavailable",404)
+                params=creative_photos.review_instagram_mapping(p)
+                action=creative_photos.INSTAGRAM_MAPPING_ACTION
+                return {"approval":core.request_approval(db,None,action,params,actor)}
             if operation=="v3-commercial-research":
                 if os.environ.get("YALLA90_V3_PRIVATE_TEST")!="1":
                     raise core.Issue("Private staging unavailable",404)

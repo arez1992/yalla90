@@ -22,6 +22,7 @@ import league_seo
 import legal
 import geo
 import community
+import analysis_release
 
 HERE_ = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("PUBLIC_DIR", os.path.join(HERE_, "private", "public"))   # built pages live on the volume
@@ -88,7 +89,8 @@ def init_db():
           accepted_at TEXT NOT NULL, language TEXT NOT NULL,
           PRIMARY KEY(user_id, account_created, publication_id));
         """)
-        if os.environ.get("YALLA90_V3_PRIVATE_TEST") == "1":
+        if (os.environ.get("YALLA90_V3_PRIVATE_TEST") == "1" or analysis_release.enabled()
+                or os.environ.get("YALLA90_V3_PUBLIC_PROFILE_RELEASE")=="1"):
             c.executescript(community.SCHEMA)
         # Serialize additive migrations so concurrent startups cannot add the same column.
         c.execute("BEGIN IMMEDIATE")
@@ -1337,7 +1339,8 @@ def seo_sitemap():
     _, raw = public_snapshot()
     with closing(db()) as c:
         published = legal.publication(c) is not None
-    return Response(seo.sitemap(PUBLIC_URL, raw, published), media_type="application/xml",
+        analysis_groups=analysis_release.sitemap_groups(c)
+    return Response(seo.sitemap(PUBLIC_URL, raw, published, analysis_groups), media_type="application/xml",
                     headers={"Cache-Control": "no-cache"})
 
 
@@ -1371,6 +1374,9 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
     if page is None:
         raise HTTPException(404)
     count_visit(request)
+    if analysis_release.enabled():
+        link=f'<a href="{analysis_release.path(language)}">{analysis_release.LABELS[language]}</a>'
+        page=page.replace('<nav class="legalLinks">','<nav class="legalLinks">'+link,1)
     return Response(page, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
@@ -1444,6 +1450,7 @@ corporate_worker = install_corporate(
     account_path=lambda:DB_PATH, origin=lambda:PUBLIC_URL, health_root=lambda:Path(DB_PATH).parent,
 )
 
+analysis_release.install(app, db, public_snapshot, now_utc, lambda:PUBLIC_URL)
 community.install(app, db, user_from, admin_from, lambda user: me(user)["premium"], public_snapshot, now_utc)
 app.mount("/", StaticFiles(directory=DOCS), name="static")
 

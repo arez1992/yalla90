@@ -103,12 +103,23 @@ async function downloadCard(id){
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function profile(){
- const [stats,dash]=await Promise.all([api('/fan-profile'),api('/dashboard')]);
+ const [stats,dash,history]=await Promise.all([api('/fan-profile'),api('/dashboard'),api('/prediction-history')]);
+ const username=node('input'),avatar=node('select'),publicProfile=node('input'),notify=node('input');
+ for(const color of ['pitch','lime','gold','blue']){const choice=node('option',color);choice.value=color;avatar.append(choice);}
+ username.value=stats.identity?.username||'';avatar.value=stats.identity?.avatar||'pitch';
+ publicProfile.type='checkbox';publicProfile.checked=Boolean(stats.identity?.public);
+ notify.type='checkbox';notify.checked=stats.identity?.notify!==0;
  const clubs=node('input'),leagues=node('input'),share=node('input');
  clubs.value=dash.clubs.join(', ');leagues.value=dash.competitions.join(', ');share.type='checkbox';share.checked=Boolean(dash.share_id);
  const values=el=>el.value.split(',').map(s=>s.trim()).filter(Boolean);
  return [card(labels[4],node('p','Level '+stats.level+' · '+stats.level_title+' · '+stats.xp+' XP · '+stats.settled+' settled'),
  node('p',stats.badges.join(' · ')||'No badges yet.','muted')),
+ card('Profile settings',labeled('Username',username),labeled('Avatar color',avatar),
+ labeled('Opt in when public profiles are released ',publicProfile),labeled('Show notifications ',notify),
+ button('Save profile',async()=>{await api('/profile-identity','PUT',{username:username.value,avatar:avatar.value,
+ public:publicProfile.checked,notify:notify.checked});message('Profile saved.');})),
+ card('Prediction history',...history.history.map(row=>node('p',row.fixture+' · '+row.home+'–'+row.away+
+ (row.points===null?' · Pending':' · '+row.points+' points')))),
  card('Favorites',labeled('Club IDs',clubs),labeled('Competition IDs',leagues),labeled('Share aggregate profile ',share),
  button('Save preferences',async()=>{await api('/preferences','PUT',{clubs:values(clubs),competitions:values(leagues),share:share.checked});message('Preferences saved.');}),
  node('p',dash.share_id?location.origin+'/private-v3/'+lang+'?profile='+dash.share_id:''),
@@ -126,7 +137,7 @@ async function discussion(){
   actions.append(button('Reply',async()=>{reply=row.id;body.focus();message('Replying to message #'+row.id);}),
    button('Like',async()=>{await api(path()+'/'+row.id+'/like','PUT');await load();}),
    button('Unlike',async()=>{await api(path()+'/'+row.id+'/like','DELETE');await load();}),
-   button('Hide this message',async()=>{muted.add(row.id);out.remove();}),
+   button('Mute account',async()=>{await api(path()+'/'+row.id+'/mute','PUT');await load();}),
    button('Report',async()=>{await api(path()+'/'+row.id+'/report','POST',{category:'other'});message('Report recorded.');}));
   out.append(actions);return out;
  }));}
@@ -143,11 +154,36 @@ async function moderation(){
   button('Hide',async()=>{await api('/moderation/'+r.id,'PUT',false);message('Message hidden.');})))
   :[card('Moderation',node('p','No messages in the review queue.','muted'))];
 }
+async function editorial(){
+ const [items,queue]=await Promise.all([api('/analysis/'+lang),api('/analysis-editorial-queue/'+lang)]);
+ const select=picker(await fixtures()),title=node('input'),body=node('textarea'),source=node('input');
+ const access=node('select'),phase=node('select'),group=node('input');
+ for(const [element,options] of [[access,['free','premium']],[phase,['pre','post']]]){
+  for(const option of options){const item=node('option',option);item.value=option;element.append(item);}
+ }
+ body.rows=8;source.type='url';group.placeholder='translation-group';
+ return [card('Editorial queue',node('p',queue.approved+' / '+queue.target+' reviewed Free releases today'),
+  labeled('Fixture',select),labeled('Title',title),labeled('Draft',body),labeled('Evidence URL',source),
+  labeled('Access',access),labeled('Match phase',phase),
+  button('Save draft',async()=>{await api('/analysis/'+lang,'POST',{fixture:select.value,title:title.value,body:body.value,
+   sources:[source.value],phase:phase.value,access:access.value});await show(controls.length-1);})),
+  card('Review and release decisions',labeled('Translation group',group),...items.map(row=>{
+   const actions=node('div',undefined,'actions'),path='/analysis/'+lang+'/'+encodeURIComponent(row.slug);
+   actions.append(button(row.reviewed?'Withdraw staging visibility':'Approve staging visibility',async()=>{
+    await api(path+'/review','PUT',!row.reviewed);await show(controls.length-1);
+   }));
+   if(row.access==='free'&&row.reviewed)actions.append(button('Record release approval',async()=>{
+    const result=await api(path+'/approve-release','PUT',{article_key:group.value});
+    message(result.public_surface_enabled?'Release surface enabled.':'Approval recorded. Public release remains disabled.');
+   }));
+   return card(row.title,actions);
+  }))];
+}
 const pages=[analysis,predictions,rankings,profile,discussion];
 const controls=pages.map((page,i)=>button(labels[i+1],()=>show(i)));
 nav.append(...controls);
 if(token)api('/access').then(access=>{
- if(access.moderator){pages.push(moderation);const item=button('Moderation',()=>show(5));controls.push(item);nav.append(item);}
+ if(access.moderator){pages.push(moderation,editorial);const review=button('Moderation',()=>show(5)), edit=button('Editorial',()=>show(6));controls.push(review,edit);nav.append(review,edit);}
 }).catch(()=>{});
 async function show(index){
  const current=++generation;controls.forEach((x,i)=>x.setAttribute('aria-selected',String(i===index)));

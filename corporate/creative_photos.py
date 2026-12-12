@@ -180,7 +180,32 @@ def staged_photo(player, club, fixture, now, fixture_start=None, context=None):
         return None
 
 
-def instagram_accounts(target):
+INSTAGRAM_MAPPING_ACTION="creative-instagram-mapping"
+
+
+def review_instagram_mapping(payload):
+    entries=payload.get("entries")
+    if not isinstance(entries,list) or not 1<=len(entries)<=40 or payload.get("owner_verified") is not True:
+        raise core.Issue("Provide a small batch of independently verified mappings")
+    result={}
+    for row in entries:
+        if not isinstance(row,dict):
+            raise core.Issue("Invalid mapping")
+        kind=row.get("kind")
+        ident=identity(row.get("id"))
+        name=row.get("username")
+        evidence=row.get("evidence")
+        enabled=row.get("enabled",True)
+        if (kind not in ("clubs","players","competitions") or not ident or type(enabled) is not bool
+                or not isinstance(name,str) or not re.fullmatch(r"[a-z0-9._]{1,30}",name)
+                or row.get("profile")!=f"https://www.instagram.com/{name}/"
+                or not preferred_source(evidence) or (kind,ident) in result):
+            raise core.Issue("Verify a unique provider ID, exact Instagram profile, and permitted official evidence")
+        result[kind,ident]={"kind":kind,"id":ident,"username":name,"evidence":evidence,"verified":enabled}
+    return {"entries":list(result.values())}
+
+
+def instagram_accounts(target, db=None):
     """Read owner-verified mappings from a private file. IDs are API-Football IDs."""
     from urllib.parse import urlsplit
 
@@ -188,12 +213,18 @@ def instagram_accounts(target):
         with Path(os.environ["CORPORATE_INSTAGRAM_FOOTBALL_MAP"]).open("rb") as source:
             maps = json.loads(source.read(131073))
     except (KeyError, OSError, ValueError):
-        return []
+        maps={}
     names = []
     for kind, field in (("clubs","club_id"),("players","player_id"),("competitions","competition_id")):
         ident = identity(target.get(field))
         category = maps.get(kind,{}) if isinstance(maps,dict) else {}
         entry = category.get(ident) if ident and isinstance(category,dict) else None
+        if db is not None and ident:
+            reviewed=db.execute("""SELECT subject FROM audit WHERE action=?
+                AND json_extract(subject,'$.kind')=? AND json_extract(subject,'$.id')=?
+                ORDER BY id DESC LIMIT 1""",(INSTAGRAM_MAPPING_ACTION,kind,ident)).fetchone()
+            if reviewed:
+                entry=core.decode(reviewed[0])
         if not isinstance(entry,dict) or entry.get("verified") is not True:
             continue
         username = entry.get("username")
@@ -259,7 +290,8 @@ def discover_instagram(store, target, actor, *, transport=None, now=None):
     now = now or core.clock()
     if os.environ.get("CORPORATE_INSTAGRAM_DISCOVERY")!="1":
         raise core.Issue("Instagram photo discovery is disabled",409)
-    accounts = instagram_accounts(target)
+    with store.open() as db:
+        accounts=instagram_accounts(target,db)
     if not accounts:
         raise core.Issue("No verified official Instagram account is mapped to this brief",409)
     transport = transport or social_provider.instagram_discovery

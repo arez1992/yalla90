@@ -278,7 +278,7 @@ def render(origin, language, data, match_id=None, verification="", published=Non
 
 
 @lru_cache(maxsize=4)
-def sitemap(origin, raw, published=False):
+def sitemap(origin, raw, published=False, analysis_groups=()):
     data = json.loads(raw) if raw else None
     root = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9", attrib={"xmlns:xhtml": XHTML})
     groups = [alternates(match_id) for match_id in (None, *fixtures(data))]
@@ -287,6 +287,7 @@ def sitemap(origin, raw, published=False):
     groups.extend(league_seo.alternates(lid) for lid in league_seo.grouped(data))
     if published:
         groups.extend(alternates(legal_page=key) for key in legal.PAGES)
+    groups.extend(analysis_groups)
     for links in groups:
         for _, url in links[:-1]:
             entry = SubElement(root, "url")

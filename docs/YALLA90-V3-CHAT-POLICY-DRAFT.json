@@ -1,0 +1,19 @@
+{
+  "version": "candidate-v1",
+  "reviewed": false,
+  "allow_auto_publish": false,
+  "languages": {
+    "en": ["send your password", "post your home address", "buy fixed matches"],
+    "ar": ["أرسل كلمة المرور", "انشر عنوان منزلك", "شراء مباريات ثابتة"],
+    "ku": ["تێپەڕەوشەکەت بنێرە", "ناونیشانی ماڵەکەت بڵاو بکەرەوە"],
+    "fa": ["رمز عبور خود را بفرست", "آدرس خانه‌ات را منتشر کن"],
+    "tr": ["şifreni gönder", "ev adresini paylaş", "şike maç satın al"],
+    "es": ["envía tu contraseña", "publica tu domicilio", "compra partidos amañados"],
+    "pt": ["envie sua senha", "publique seu endereço", "compre jogos manipulados"],
+    "fr": ["envoie ton mot de passe", "publie ton adresse", "achète des matchs truqués"],
+    "id": ["kirim kata sandimu", "sebarkan alamat rumahmu", "beli pertandingan yang diatur"],
+    "hi": ["अपना पासवर्ड भेजो", "अपने घर का पता प्रकाशित करो", "फिक्स मैच खरीदो"]
+  },
+  "exceptions": [],
+  "transliterations": ["arsil kalimat almurur", "ramze oboor khod ra beferest"]
+}
