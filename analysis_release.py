@@ -40,6 +40,9 @@ EMPTY = dict(zip(LABELS, (
 )))
 
 
+AUTO_INDEX=None
+
+
 def enabled():
     return os.environ.get("YALLA90_V31_COMMUNITY_RELEASE")=="1" or os.environ.get("YALLA90_V3_ANALYSIS_RELEASE")=="1"
 
@@ -238,10 +241,11 @@ def install(app, db, snapshot, clock, origin):
         words=PERF[language]
         links="".join(f'<li><a href="{path(language,row["slug"])}">{escape(row["title"])}'
                       f'<small>{escape(str(row["public_at"])[:10])}</small></a></li>' for row in rows)
+        auto=AUTO_INDEX(language) if AUTO_INDEX else ""
         return page(language,LABELS[language],origin()+path(language),
-                    f'<div class="an-chips"><a href="{path(language)}/daily-model-performance">{escape(words[0])}</a>'
+                    auto+f'<div class="an-chips"><a href="{path(language)}/daily-model-performance">{escape(words[0])}</a>'
                     f'<a href="{member_path}">★ {escape(words[8])}</a></div>'
-                    + (f'<ul class="an-list">{links}</ul>' if links else empty_state(EMPTY[language])))
+                    + (f'<ul class="an-list">{links}</ul>' if links else ("" if auto else empty_state(EMPTY[language]))))
 
     @app.get("/analysis/{slug}")
     @app.get("/lang/{language}/analysis/{slug}")

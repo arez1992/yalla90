@@ -1550,6 +1550,19 @@ corporate_worker = install_corporate(
 )
 
 analysis_release.install(app, db, public_snapshot, now_utc, lambda:PUBLIC_URL)
+
+
+def _analysis_premium(authorization):
+    try:
+        return bool(authorization) and me(user_from(authorization))["premium"]
+    except HTTPException:
+        return False
+
+
+import auto_analysis, site_nav as _site_nav
+analysis_release.AUTO_INDEX = auto_analysis.install(
+    app, analysis_release.page, _site_nav.prefix, public_snapshot, auto_analysis.premium_loader(PREMIUM_FILE),
+    _analysis_premium, lambda: PUBLIC_URL, analysis_release.enabled, now_utc)
 community.install(app, db, user_from, admin_from, lambda user: me(user)["premium"], public_snapshot, now_utc)
 @app.get("/brand/yalla90.png", include_in_schema=False)
 def original_brand():

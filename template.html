@@ -809,6 +809,7 @@ $('mdX').addEventListener('click',closeModal);
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)closeModal()});
 $('premBtn').addEventListener('click',()=>openModal('plans'));
+if(location.hash==='#premium')setTimeout(()=>openModal('plans'),600);
 $('accBtn').addEventListener('click',()=>openModal(ME?'account':'login'));
 // premium turns on by itself: re-check the account when the visitor comes back to the tab, and every minute
 async function refreshMe(){if(!API||!tok)return;try{const was=!!ME?.premium;ME=await api('/api/me');if(ME.premium&&!was){await loadPremium();renderAll()}else renderStatic()}catch(e){}}
