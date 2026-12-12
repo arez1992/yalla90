@@ -102,10 +102,12 @@ async function downloadCard(id){
  link.href=url;link.download='yalla90-fan-achievement.png';link.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+const profileCopy={"en": {"labels": ["Profile settings", "Username", "Avatar color", "Share public profile", "Show notifications", "Share country on public profile", "Save profile", "Profile saved", "Prediction history", "Pending", "Points", "Favorites", "Club IDs", "Competition IDs", "Share aggregate profile", "Save preferences", "Preferences saved", "Download achievement card", "Personalized fixtures", "Notification Center", "Fixture", "Level", "Settled", "No badges yet", "Pitch green", "Lime", "Gold", "Blue"], "levels": ["Beginner", "Bronze Fan", "Silver Fan", "Gold Fan", "Platinum Fan", "Elite Analyst", "Football Legend"], "badges": ["First Prediction", "Exact Master", "Century Club", "Hat-Trick", "Football Expert", "Legend", "Veteran", "Weekly King", "Monthly King"]}, "ar": {"labels": ["إعدادات الملف", "اسم المستخدم", "لون الصورة الرمزية", "مشاركة الملف العام", "عرض الإشعارات", "عرض البلد في الملف العام", "حفظ الملف", "تم حفظ الملف", "سجل التوقعات", "قيد الانتظار", "نقاط", "المفضلة", "معرّفات الأندية", "معرّفات البطولات", "مشاركة الإحصاءات المجمّعة", "حفظ التفضيلات", "تم حفظ التفضيلات", "تنزيل بطاقة الإنجاز", "مباريات مخصصة", "مركز الإشعارات", "المباراة", "المستوى", "تمت تسويتها", "لا توجد شارات بعد", "أخضر الملعب", "ليموني", "ذهبي", "أزرق"], "levels": ["مبتدئ", "مشجع برونزي", "مشجع فضي", "مشجع ذهبي", "مشجع بلاتيني", "محلل نخبة", "أسطورة كرة القدم"], "badges": ["أول توقع", "خبير النتائج الدقيقة", "نادي المئة", "ثلاثية", "خبير كرة القدم", "أسطورة", "مخضرم", "بطل الأسبوع", "بطل الشهر"]}, "ku": {"labels": ["ڕێکخستنەکانی پرۆفایل", "ناوی بەکارهێنەر", "ڕەنگی وێنۆچکە", "هاوبەشکردنی پرۆفایلی گشتی", "پیشاندانی ئاگادارکردنەوەکان", "پیشاندانی وڵات لە پرۆفایلی گشتی", "پاشەکەوتکردنی پرۆفایل", "پرۆفایل پاشەکەوت کرا", "مێژووی پێشبینییەکان", "چاوەڕوان", "خاڵ", "دڵخوازەکان", "ناسێنەری یانەکان", "ناسێنەری پاڵەوانێتییەکان", "هاوبەشکردنی ئاماری گشتی", "پاشەکەوتکردنی هەڵبژاردەکان", "هەڵبژاردەکان پاشەکەوت کران", "داگرتنی کارتی دەستکەوت", "یارییە تایبەتەکان", "ناوەندی ئاگادارکردنەوە", "یاری", "ئاست", "یەکلایی کراوە", "هێشتا هیچ نیشانێک نییە", "سەوزی یاریگا", "سەوزی ڕوون", "زێڕی", "شین"], "levels": ["دەستپێکەر", "هاندەری برۆنزی", "هاندەری زیوی", "هاندەری زێڕی", "هاندەری پلاتینی", "شیکەرەوەی نایاب", "ئەفسانەی تۆپی پێ"], "badges": ["یەکەم پێشبینی", "مامۆستای ئەنجامی ورد", "یانەی سەد", "هاتریک", "شارەزای تۆپی پێ", "ئەفسانە", "کۆنەکار", "پاڵەوانی هەفتە", "پاڵەوانی مانگ"]}, "fa": {"labels": ["تنظیمات نمایه", "نام کاربری", "رنگ آواتار", "اشتراک نمایه عمومی", "نمایش اعلان‌ها", "نمایش کشور در نمایه عمومی", "ذخیره نمایه", "نمایه ذخیره شد", "تاریخچه پیش‌بینی", "در انتظار", "امتیاز", "علاقه‌مندی‌ها", "شناسه باشگاه‌ها", "شناسه رقابت‌ها", "اشتراک آمار کلی", "ذخیره ترجیحات", "ترجیحات ذخیره شد", "دانلود کارت دستاورد", "مسابقات شخصی‌سازی‌شده", "مرکز اعلان‌ها", "مسابقه", "سطح", "تسویه‌شده", "هنوز نشانی ندارید", "سبز زمین", "سبز لیمویی", "طلایی", "آبی"], "levels": ["تازه‌کار", "هوادار برنزی", "هوادار نقره‌ای", "هوادار طلایی", "هوادار پلاتینی", "تحلیلگر نخبه", "اسطوره فوتبال"], "badges": ["اولین پیش‌بینی", "استاد نتیجه دقیق", "باشگاه صدتایی", "هت‌تریک", "کارشناس فوتبال", "اسطوره", "باتجربه", "قهرمان هفته", "قهرمان ماه"]}, "tr": {"labels": ["Profil ayarları", "Kullanıcı adı", "Avatar rengi", "Herkese açık profili paylaş", "Bildirimleri göster", "Profilde ülkeyi göster", "Profili kaydet", "Profil kaydedildi", "Tahmin geçmişi", "Bekliyor", "puan", "Favoriler", "Kulüp kimlikleri", "Turnuva kimlikleri", "Özet profili paylaş", "Tercihleri kaydet", "Tercihler kaydedildi", "Başarı kartını indir", "Kişiselleştirilmiş maçlar", "Bildirim merkezi", "Maç", "Seviye", "sonuçlandı", "Henüz rozet yok", "Saha yeşili", "Limon yeşili", "Altın", "Mavi"], "levels": ["Başlangıç", "Bronz Taraftar", "Gümüş Taraftar", "Altın Taraftar", "Platin Taraftar", "Seçkin Analist", "Futbol Efsanesi"], "badges": ["İlk Tahmin", "Tam Skor Ustası", "Yüzler Kulübü", "Hat-trick", "Futbol Uzmanı", "Efsane", "Kıdemli", "Haftanın Şampiyonu", "Ayın Şampiyonu"]}, "fr": {"labels": ["Paramètres du profil", "Nom d’utilisateur", "Couleur de l’avatar", "Partager le profil public", "Afficher les notifications", "Afficher le pays sur le profil public", "Enregistrer le profil", "Profil enregistré", "Historique des pronostics", "En attente", "points", "Favoris", "Identifiants de clubs", "Identifiants de compétitions", "Partager les statistiques agrégées", "Enregistrer les préférences", "Préférences enregistrées", "Télécharger la carte de réussite", "Matchs personnalisés", "Centre de notifications", "Match", "Niveau", "réglés", "Aucun badge pour le moment", "Vert pelouse", "Vert citron", "Or", "Bleu"], "levels": ["Débutant", "Supporter bronze", "Supporter argent", "Supporter or", "Supporter platine", "Analyste d’élite", "Légende du football"], "badges": ["Premier pronostic", "Maître du score exact", "Club des cent", "Triplé", "Expert du football", "Légende", "Vétéran", "Champion de la semaine", "Champion du mois"]}, "es": {"labels": ["Ajustes del perfil", "Nombre de usuario", "Color del avatar", "Compartir perfil público", "Mostrar notificaciones", "Mostrar país en el perfil público", "Guardar perfil", "Perfil guardado", "Historial de pronósticos", "Pendiente", "puntos", "Favoritos", "Identificadores de clubes", "Identificadores de competiciones", "Compartir estadísticas agregadas", "Guardar preferencias", "Preferencias guardadas", "Descargar tarjeta de logro", "Partidos personalizados", "Centro de notificaciones", "Partido", "Nivel", "resueltos", "Aún no hay insignias", "Verde césped", "Verde lima", "Oro", "Azul"], "levels": ["Principiante", "Aficionado de bronce", "Aficionado de plata", "Aficionado de oro", "Aficionado de platino", "Analista de élite", "Leyenda del fútbol"], "badges": ["Primer pronóstico", "Maestro del marcador exacto", "Club de los cien", "Triplete", "Experto en fútbol", "Leyenda", "Veterano", "Campeón semanal", "Campeón mensual"]}, "pt": {"labels": ["Configurações do perfil", "Nome de usuário", "Cor do avatar", "Compartilhar perfil público", "Mostrar notificações", "Mostrar país no perfil público", "Salvar perfil", "Perfil salvo", "Histórico de palpites", "Pendente", "pontos", "Favoritos", "Identificadores dos clubes", "Identificadores das competições", "Compartilhar estatísticas agregadas", "Salvar preferências", "Preferências salvas", "Baixar cartão de conquista", "Jogos personalizados", "Central de notificações", "Partida", "Nível", "concluídos", "Ainda sem distintivos", "Verde gramado", "Verde-limão", "Dourado", "Azul"], "levels": ["Iniciante", "Torcedor bronze", "Torcedor prata", "Torcedor ouro", "Torcedor platina", "Analista de elite", "Lenda do futebol"], "badges": ["Primeiro palpite", "Mestre do placar exato", "Clube dos cem", "Três acertos seguidos", "Especialista em futebol", "Lenda", "Veterano", "Campeão da semana", "Campeão do mês"]}, "id": {"labels": ["Pengaturan profil", "Nama pengguna", "Warna avatar", "Bagikan profil publik", "Tampilkan notifikasi", "Tampilkan negara di profil publik", "Simpan profil", "Profil tersimpan", "Riwayat prediksi", "Menunggu", "poin", "Favorit", "ID klub", "ID kompetisi", "Bagikan statistik agregat", "Simpan preferensi", "Preferensi tersimpan", "Unduh kartu pencapaian", "Pertandingan pilihan", "Pusat notifikasi", "Pertandingan", "Level", "selesai", "Belum ada lencana", "Hijau lapangan", "Hijau limau", "Emas", "Biru"], "levels": ["Pemula", "Penggemar Perunggu", "Penggemar Perak", "Penggemar Emas", "Penggemar Platinum", "Analis Elit", "Legenda Sepak Bola"], "badges": ["Prediksi Pertama", "Ahli Skor Tepat", "Klub Seratus", "Trigol", "Pakar Sepak Bola", "Legenda", "Veteran", "Juara Mingguan", "Juara Bulanan"]}, "hi": {"labels": ["प्रोफ़ाइल सेटिंग", "उपयोगकर्ता नाम", "अवतार का रंग", "सार्वजनिक प्रोफ़ाइल साझा करें", "सूचनाएँ दिखाएँ", "सार्वजनिक प्रोफ़ाइल में देश दिखाएँ", "प्रोफ़ाइल सहेजें", "प्रोफ़ाइल सहेजी गई", "पूर्वानुमान इतिहास", "लंबित", "अंक", "पसंदीदा", "क्लब आईडी", "प्रतियोगिता आईडी", "समेकित आँकड़े साझा करें", "प्राथमिकताएँ सहेजें", "प्राथमिकताएँ सहेजी गईं", "उपलब्धि कार्ड डाउनलोड करें", "चुने हुए मैच", "सूचना केंद्र", "मैच", "स्तर", "निपटाए गए", "अभी कोई बैज नहीं", "मैदान जैसा हरा", "नींबू जैसा हरा", "सुनहरा", "नीला"], "levels": ["शुरुआती", "कांस्य प्रशंसक", "रजत प्रशंसक", "स्वर्ण प्रशंसक", "प्लैटिनम प्रशंसक", "विशिष्ट विश्लेषक", "फ़ुटबॉल दिग्गज"], "badges": ["पहला पूर्वानुमान", "सटीक स्कोर विशेषज्ञ", "शतक क्लब", "हैट्रिक", "फ़ुटबॉल विशेषज्ञ", "दिग्गज", "अनुभवी", "साप्ताहिक विजेता", "मासिक विजेता"]}};
 async function profile(){
+ const copy=profileCopy[lang], t=copy.labels;
  const [stats,dash,history,countries]=await Promise.all([api('/fan-profile'),api('/dashboard'),api('/prediction-history'),fetch('/api/account/countries').then(r=>r.json()).catch(()=>({}))]);
  const username=node('input'),avatar=node('select'),publicProfile=node('input'),notify=node('input'),shareCountry=node('input');
- for(const color of ['pitch','lime','gold','blue']){const choice=node('option',color);choice.value=color;avatar.append(choice);}
+ for(const [index,color] of ['pitch','lime','gold','blue'].entries()){const choice=node('option',t[24+index]);choice.value=color;avatar.append(choice);}
  username.value=stats.identity?.username||'';avatar.value=stats.identity?.avatar||'pitch';
  publicProfile.type='checkbox';publicProfile.checked=Boolean(stats.identity?.public);
  shareCountry.type='checkbox';shareCountry.checked=Boolean(stats.identity?.share_country);
@@ -114,20 +116,20 @@ async function profile(){
  const clubs=node('input'),leagues=node('input'),share=node('input');
  clubs.value=dash.clubs.join(', ');leagues.value=dash.competitions.join(', ');share.type='checkbox';share.checked=Boolean(dash.share_id);
  const values=el=>el.value.split(',').map(s=>s.trim()).filter(Boolean);
- return [card(labels[4],node('p','Level '+stats.level+' · '+stats.level_title+' · '+stats.xp+' XP · '+stats.settled+' settled'),
- node('p',stats.badges.join(' · ')||'No badges yet.','muted')),
- card('Profile settings',labeled('Username',username),labeled('Avatar color',avatar),
- labeled('Opt in when public profiles are released ',publicProfile),labeled('Show notifications ',notify),node('p',country),labeled(({ar:'عرض البلد في الملف العام ',ku:'پیشاندانی وڵات لە پرۆفایلی گشتی '})[lang]||'Share country on public profile ',shareCountry),
- button('Save profile',async()=>{await api('/profile-identity','PUT',{username:username.value,avatar:avatar.value,
- public:publicProfile.checked,notify:notify.checked,share_country:shareCountry.checked});message('Profile saved.');})),
- card('Prediction history',...history.history.map(row=>node('p',row.fixture+' · '+row.home+'–'+row.away+
- (row.points===null?' · Pending':' · '+row.points+' points')))),
- card('Favorites',labeled('Club IDs',clubs),labeled('Competition IDs',leagues),labeled('Share aggregate profile ',share),
- button('Save preferences',async()=>{await api('/preferences','PUT',{clubs:values(clubs),competitions:values(leagues),share:share.checked});message('Preferences saved.');}),
+ return [card(labels[4],node('p',t[21]+' '+stats.level+' · '+copy.levels[stats.level-1]+' · '+stats.xp+' '+t[10]+' · '+stats.settled+' '+t[22]),
+ node('p',stats.badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean).join(' · ')||t[23],'muted')),
+ card(t[0],labeled(t[1],username),labeled(t[2],avatar),
+ labeled(t[3],publicProfile),labeled(t[4],notify),node('p',country),labeled(t[5],shareCountry),
+ button(t[6],async()=>{await api('/profile-identity','PUT',{username:username.value,avatar:avatar.value,
+ public:publicProfile.checked,notify:notify.checked,share_country:shareCountry.checked});message(t[7]);})),
+ card(t[8],...history.history.map(row=>node('p',row.fixture+' · '+row.home+'–'+row.away+
+ (row.points===null?' · '+t[9]:' · '+row.points+' '+t[10])))),
+ card(t[11],labeled(t[12],clubs),labeled(t[13],leagues),labeled(t[14],share),
+ button(t[15],async()=>{await api('/preferences','PUT',{clubs:values(clubs),competitions:values(leagues),share:share.checked});message(t[16]);}),
  node('p',dash.share_id?location.origin+'/private-v3/'+lang+'?profile='+dash.share_id:''),
- ...(dash.share_id?[button('Download achievement card',()=>downloadCard(dash.share_id))]:[])),
- card('Personalized fixtures',...dash.fixtures.map(r=>node('p',brief(r)))),
- card('Notification Center',...stats.notifications.map(x=>node('p','Fixture '+x.fixture+' · '+x.points+' points')))];
+ ...(dash.share_id?[button(t[17],()=>downloadCard(dash.share_id))]:[])),
+ card(t[18],...dash.fixtures.map(r=>node('p',brief(r)))),
+ card(t[19],...stats.notifications.map(x=>node('p',t[20]+' '+x.fixture+' · '+x.points+' '+t[10])))];
 }
 async function discussion(){
  const select=picker(await fixtures()),list=node('div'),body=node('textarea'),active=node('p','','muted');
@@ -136,7 +138,7 @@ async function discussion(){
   const words={en:'Chat restricted',ar:'الدردشة مقيّدة',ku:'گفتوگۆ سنووردارە',es:'Chat restringido',pt:'Chat restrito',fr:'Discussion restreinte',tr:'Sohbet kısıtlı',fa:'گفت‌وگو محدود است',id:'Obrolan dibatasi',hi:'चैट प्रतिबंधित है'};
   const locale=lang==='ku'?'ckb':lang;
   const minutes=Math.ceil(restriction.remaining_seconds/60);
-  notice.textContent=words[lang]+ ' · '+new Intl.NumberFormat(locale,{style:'unit',unit:'minute'}).format(minutes);
+  notice.textContent=words[lang]+(restriction.permanent?'':' · '+new Intl.NumberFormat(locale,{style:'unit',unit:'minute'}).format(minutes));
   body.disabled=true;
  }
  let reply=null;body.maxLength=300;
@@ -172,7 +174,7 @@ async function editorial(){
   for(const option of options){const item=node('option',option);item.value=option;element.append(item);}
  }
  body.rows=8;source.type='url';group.placeholder='translation-group';
- return [card('Editorial queue',node('p',queue.approved+' / '+queue.target+' reviewed Free releases today'),
+ return [card('Editorial queue',node('p',queue.approved+' / '+queue.target+' reviewed Free releases today · '+queue.premium_reviewed+' reviewed Premium drafts (target up to '+queue.premium_target_max+')'),
   labeled('Fixture',select),labeled('Title',title),labeled('Draft',body),labeled('Evidence URL',source),
   labeled('Access',access),labeled('Match phase',phase),
   button('Save draft',async()=>{await api('/analysis/'+lang,'POST',{fixture:select.value,title:title.value,body:body.value,
@@ -181,6 +183,9 @@ async function editorial(){
    const actions=node('div',undefined,'actions'),path='/analysis/'+lang+'/'+encodeURIComponent(row.slug);
    actions.append(button(row.reviewed?'Withdraw staging visibility':'Approve staging visibility',async()=>{
     await api(path+'/review','PUT',!row.reviewed);await show(controls.length-1);
+   }));
+   if(row.access==='premium'&&row.reviewed)actions.append(button('Approve Premium release',async()=>{
+    await api(path+'/approve-premium','PUT');message('Premium release recorded.');
    }));
    if(row.access==='free'&&row.reviewed)actions.append(button('Record release approval',async()=>{
     const result=await api(path+'/approve-release','PUT',{article_key:group.value});
@@ -202,7 +207,7 @@ async function show(index){
  catch(error){if(current===generation)message(error.message);}
 }
 const query=new URLSearchParams(location.search);
-if(query.has('profile'))task(async()=>{const data=await api('/shared-profile/'+encodeURIComponent(query.get('profile')));content.replaceChildren(card(labels[4],node('p',data.xp+' XP')));})();
+if(query.has('profile'))task(async()=>{const data=await api('/shared-profile/'+encodeURIComponent(query.get('profile')));content.replaceChildren(card(labels[4],node('p',data.xp+' '+profileCopy[lang].labels[10])));})();
 else show(query.get('view')==='discussion'?4:0);
 </script>
 </body>

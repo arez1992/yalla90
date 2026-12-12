@@ -1491,6 +1491,11 @@ corporate_worker = install_corporate(
 
 analysis_release.install(app, db, public_snapshot, now_utc, lambda:PUBLIC_URL)
 community.install(app, db, user_from, admin_from, lambda user: me(user)["premium"], public_snapshot, now_utc)
+@app.get("/brand/yalla90.png", include_in_schema=False)
+def original_brand():
+    return FileResponse(Path(HERE)/"corporate"/"creative_assets"/"yalla90-logo.png",media_type="image/png")
+
+
 app.mount("/", StaticFiles(directory=DOCS), name="static")
 
 

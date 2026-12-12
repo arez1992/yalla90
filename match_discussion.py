@@ -34,6 +34,16 @@ CREATE TABLE IF NOT EXISTS fan_chat_appeals (
  restriction INTEGER PRIMARY KEY, body TEXT NOT NULL, filed TEXT NOT NULL,
  reviewed TEXT, reviewer INT, outcome TEXT
 );
+CREATE TABLE IF NOT EXISTS fan_malicious_reports (
+ message INTEGER NOT NULL, reporter INTEGER NOT NULL, account_created TEXT NOT NULL,
+ first_reviewer INTEGER NOT NULL, confirmed_by INTEGER, restriction INTEGER,
+ evidence TEXT NOT NULL, recorded TEXT NOT NULL,
+ PRIMARY KEY(message,reporter,account_created)
+);
+CREATE TABLE IF NOT EXISTS fan_chat_hold_events (
+ id INTEGER PRIMARY KEY, restriction INTEGER NOT NULL, actor INTEGER NOT NULL,
+ active INTEGER NOT NULL, reason_ref TEXT NOT NULL, recorded TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS fan_report_events (
  id INTEGER PRIMARY KEY, user_id INT NOT NULL, account_created TEXT NOT NULL, created TEXT NOT NULL
 );
@@ -46,6 +56,22 @@ CREATE TABLE IF NOT EXISTS fan_message_reports (
  PRIMARY KEY(message,user_id,account_created)
 );
 """
+
+PERMANENT = "9999-12-31T23:59:59+00:00"
+
+
+def purge_evidence(c, now):
+    expired="""SELECT r.id FROM fan_chat_restrictions r WHERE r.evidence_until<=?
+        AND NOT EXISTS(SELECT 1 FROM fan_chat_appeals a WHERE a.restriction=r.id AND a.reviewed IS NULL)
+        AND NOT EXISTS(SELECT 1 FROM fan_chat_hold_events h WHERE h.restriction=r.id
+            AND h.id=(SELECT MAX(id) FROM fan_chat_hold_events WHERE restriction=r.id) AND h.active=1)"""
+    c.execute(f"UPDATE fan_chat_appeals SET body='' WHERE restriction IN ({expired})",(now,))
+    c.execute(f"UPDATE fan_malicious_reports SET evidence='' WHERE restriction IN ({expired})",(now,))
+    c.execute(f"UPDATE fan_chat_restrictions SET evidence='' WHERE id IN ({expired})",(now,))
+    c.execute("""UPDATE fan_malicious_reports SET evidence='' WHERE restriction IS NULL
+                 AND recorded<=? AND evidence<>''""",
+              ((archive_policy.instant(now)-timedelta(days=30)).isoformat(),))
+
 
 REPORT_CATEGORIES = frozenset(("abuse","hate","harassment","spam","inappropriate","gambling","threat","other"))
 

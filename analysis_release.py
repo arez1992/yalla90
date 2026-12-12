@@ -17,6 +17,10 @@ CREATE TABLE IF NOT EXISTS football_analysis_publication (
  approved_by INTEGER NOT NULL, approved_at TEXT NOT NULL, public_at TEXT NOT NULL,
  PRIMARY KEY(language,slug), UNIQUE(article_key,language)
 );
+CREATE TABLE IF NOT EXISTS football_premium_release (
+ language TEXT NOT NULL, slug TEXT NOT NULL, approver INT NOT NULL, released_at TEXT NOT NULL,
+ PRIMARY KEY(language,slug)
+);
 CREATE TABLE IF NOT EXISTS football_analysis_decisions (
  id INTEGER PRIMARY KEY, language TEXT NOT NULL, slug TEXT NOT NULL,
  actor INTEGER NOT NULL, decision TEXT NOT NULL, recorded_at TEXT NOT NULL
@@ -74,6 +78,23 @@ def approve(db, language, slug, article_key, actor, now):
         return
     db.execute("INSERT INTO football_analysis_decisions(language,slug,actor,decision,recorded_at) VALUES(?,?,?,?,?)",
                (language,slug,actor,"approve-release",stamp))
+
+
+def approve_premium(db, language, slug, actor, now):
+    row=db.execute("""SELECT a.author,r.reviewer,r.visible FROM football_analysis a
+        JOIN football_analysis_reviews r USING(language,slug)
+        WHERE a.language=? AND a.slug=? AND a.access='premium'""",(language,slug)).fetchone()
+    if not row or not row["visible"] or len({row["author"],row["reviewer"],actor})<3:
+        raise HTTPException(409,"Separate author, reviewer and release approver required")
+    if db.execute("SELECT 1 FROM football_premium_release WHERE language=? AND slug=?",(language,slug)).fetchone():
+        return
+    day=now.date().isoformat()
+    if db.execute("SELECT COUNT(*) FROM football_analysis_decisions WHERE decision='approve-premium' AND language=? AND substr(recorded_at,1,10)=?",
+                  (language,day)).fetchone()[0]>=5:
+        raise HTTPException(409,"Five Premium releases already recorded for this language and UTC day")
+    db.execute("INSERT INTO football_premium_release VALUES(?,?,?,?)",(language,slug,actor,now.isoformat()))
+    db.execute("INSERT INTO football_analysis_decisions(language,slug,actor,decision,recorded_at) VALUES(?,?,?,?,?)",
+               (language,slug,actor,"approve-premium",now.isoformat()))
 
 
 def daily_queue(db, day, language):
@@ -137,9 +158,10 @@ def install(app, db, snapshot, clock, origin):
             raise HTTPException(404)
         with closing(db()) as c:
             rows=[row for row in articles(c) if row["language"]==language]
+        member_path=f"/member-analysis/{language}"
         links="".join(f'<li><a href="{path(language,row["slug"])}">{escape(row["title"])}</a></li>' for row in rows)
         return page(language,LABELS[language],origin()+path(language),
-                    f'<p><a href="{path(language)}/daily-model-performance">Daily Model Performance</a></p><ul>{links}</ul>')
+                    f'<p><a href="{path(language)}/daily-model-performance">Daily Model Performance</a> · <a href="{member_path}">Premium</a></p><ul>{links}</ul>')
 
     @app.get("/analysis/{slug}")
     @app.get("/lang/{language}/analysis/{slug}")

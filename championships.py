@@ -90,6 +90,16 @@ CREATE TABLE IF NOT EXISTS fan_competition_disqualifications (
  reviewer INT NOT NULL, evidence_ref TEXT NOT NULL, recorded TEXT NOT NULL,
  PRIMARY KEY(period,starts,user_id,account_created)
 );
+CREATE TABLE IF NOT EXISTS fan_competition_evidence (
+ period TEXT NOT NULL, starts TEXT NOT NULL, user_id INT NOT NULL, account_created TEXT NOT NULL,
+ kind TEXT NOT NULL, actor INT NOT NULL, evidence_ref TEXT NOT NULL, created TEXT NOT NULL,
+ PRIMARY KEY(period,starts,user_id,account_created,kind,actor)
+);
+CREATE TABLE IF NOT EXISTS fan_competition_appeals (
+ period TEXT NOT NULL, starts TEXT NOT NULL, user_id INT NOT NULL, account_created TEXT NOT NULL,
+ evidence_ref TEXT NOT NULL, filed TEXT NOT NULL, resolved_by INT, reversed INT, resolved TEXT,
+ PRIMARY KEY(period,starts,user_id,account_created)
+);
 CREATE TABLE IF NOT EXISTS fan_reward_ledger (
  period TEXT NOT NULL, starts TEXT NOT NULL, ends TEXT NOT NULL, user_id INT NOT NULL,
  account_created TEXT NOT NULL, days INT NOT NULL, prior_until TEXT, new_until TEXT NOT NULL,
@@ -134,7 +144,9 @@ def standings(c, starts=None, ends=None, period=None):
                   WHERE r.kickoff>=? AND r.kickoff<?
                     AND r.revision=(SELECT MAX(rr.revision) FROM fan_results rr WHERE rr.fixture=r.fixture)
                     AND NOT EXISTS(SELECT 1 FROM fan_competition_disqualifications d
-                         WHERE d.period=? AND d.starts=? AND d.user_id=p.user_id AND d.account_created=p.account_created)
+                         WHERE d.period=? AND d.starts=? AND d.user_id=p.user_id AND d.account_created=p.account_created AND NOT EXISTS(
+                          SELECT 1 FROM fan_competition_appeals a WHERE a.period=d.period AND a.starts=d.starts
+                          AND a.user_id=d.user_id AND a.account_created=d.account_created AND a.reversed=1))
                   GROUP BY p.user_id,p.account_created ORDER BY p.user_id,p.account_created""",(a,b,period,a))
     ranked=sorted(((uid,created,pts,exact,Fraction(correct,total or 1))
                    for uid,created,pts,exact,correct,total in rows),key=lambda row:row[2:],reverse=True)
@@ -159,24 +171,54 @@ def reward_evidence(c, period, starts, ends, now):
         raise HTTPException(409,"No qualifying winner")
     revision_rows=[tuple(row) for row in c.execute("""SELECT fixture,revision,kickoff,rule FROM fan_results
        WHERE kickoff>=? AND kickoff<? ORDER BY fixture,revision""",(starts.isoformat(),ends.isoformat()))]
-    current=hashlib.sha256(json.dumps([winners,revision_rows],separators=(",",":")).encode()).hexdigest()
+    adjudication=[tuple(row) for row in c.execute("""SELECT user_id,account_created,kind,actor,evidence_ref,created
+        FROM fan_competition_evidence WHERE period=? AND starts=? AND kind IN ('fraud','appeal-decision')
+        ORDER BY user_id,account_created,kind,actor""",(period,starts.isoformat()))]
+    payload=[winners,revision_rows]
+    if adjudication:
+        payload.append(adjudication)
+    current=hashlib.sha256(json.dumps(payload,separators=(",",":")).encode()).hexdigest()
     return winners,current,days
 
 
-def review_reward(c, period, starts, ends, now, reviewer, fingerprint, eligibility_checked, fraud_checked):
+def require_eligibility(c, period, starts, winners, reviewer):
+    if c.execute("""SELECT 1 FROM fan_competition_appeals WHERE period=? AND starts=? AND resolved IS NULL""",
+                 (period,starts.isoformat())).fetchone():
+        raise HTTPException(409,"Resolve competition appeals before finalizing rewards")
+    for user,created in winners:
+        if not c.execute("""SELECT 1 FROM fan_competition_evidence e JOIN users u ON u.id=e.actor
+                           WHERE e.period=? AND e.starts=? AND e.user_id=? AND e.account_created=?
+                           AND e.kind='eligibility' AND e.actor=? AND u.is_admin=1""",
+                         (period,starts.isoformat(),user,created,reviewer)).fetchone():
+            raise HTTPException(409,"Reviewer must record eligibility evidence for each winner")
+
+
+def review_reward(c, period, starts, ends, now, reviewer, fingerprint, eligibility_checked, fraud_checked, *, require_evidence=False):
     winners,current,days=reward_evidence(c,period,starts,ends,now)
     if fingerprint is None:
         return {"winners":[uid for uid,_ in winners],"days":days,"fingerprint":current,"granted":False}
     if (fingerprint!=current or not eligibility_checked or not fraud_checked
             or reviewer in {uid for uid,_ in winners}):
         raise HTTPException(409,"Current results and independent eligibility and fraud review required")
+    if require_evidence:
+        require_eligibility(c,period,starts,winners,reviewer)
     latest=c.execute("""SELECT revision,fingerprint FROM fan_championship_review
                    WHERE period=? AND starts=? ORDER BY revision DESC LIMIT 1""",(period,starts.isoformat())).fetchone()
     revision=1 if not latest else latest[0]+int(latest[1]!=current)
     c.execute("INSERT OR IGNORE INTO fan_championship_review VALUES(?,?,?,?,?,1,1,?)",
               (period,starts.isoformat(),revision,current,reviewer,now.isoformat()))
-    count=c.execute("SELECT COUNT(*) FROM fan_championship_review WHERE period=? AND starts=? AND revision=?",
-                    (period,starts.isoformat(),revision)).fetchone()[0]
+    reviewers=[row[0] for row in c.execute("""SELECT r.reviewer FROM fan_championship_review r
+                    WHERE period=? AND starts=? AND revision=?""",(period,starts.isoformat(),revision))]
+    if require_evidence:
+        eligible=[]
+        for reviewer_id in reviewers:
+            try:
+                require_eligibility(c,period,starts,winners,reviewer_id)
+            except HTTPException:
+                continue
+            eligible.append(reviewer_id)
+        reviewers=eligible
+    count=len(reviewers)
     if count>=2:
         c.execute("""UPDATE fan_championship_titles SET correction_pending=1
                      WHERE period=? AND starts=? AND fingerprint<>?""",(period,starts.isoformat(),current))
@@ -193,6 +235,15 @@ def grant_reviewed(c, period, starts, ends, now, fingerprint, *, isolated_test=F
     """Write membership and ledger together. No production activation path exists."""
     if not isolated_test or any(row[2] for row in c.execute("PRAGMA database_list")):
         raise HTTPException(409,"Reward grants are disabled outside isolated test databases")
+    return _commit_grant(c,period,starts,ends,now,fingerprint,require_evidence=False)
+
+
+def grant_persistent(c, period, starts, ends, now, fingerprint):
+    # This release deliberately has no environment switch or network route to authorize real grants.
+    raise HTTPException(409,"Persistent reward grants require a separately approved release")
+
+
+def _commit_grant(c, period, starts, ends, now, fingerprint, *, require_evidence=True):
     if c.in_transaction:
         raise RuntimeError("Reward grant must own its transaction")
     with c:
@@ -208,7 +259,17 @@ def grant_reviewed(c, period, starts, ends, now, fingerprint, *, isolated_test=F
            JOIN users u ON u.id=r.reviewer AND u.is_admin=1
            WHERE r.period=? AND r.starts=? AND r.fingerprint=? AND r.fraud_checked=1
            AND r.eligibility_checked=1""",(period,starts.isoformat(),current))}
-        if len(reviewers-{uid for uid,_ in winners})<2:
+        reviewers-={uid for uid,_ in winners}
+        if require_evidence:
+            verified=set()
+            for reviewer in reviewers:
+                try:
+                    require_eligibility(c,period,starts,winners,reviewer)
+                except HTTPException:
+                    continue
+                verified.add(reviewer)
+            reviewers=verified
+        if len(reviewers)<2:
             raise HTTPException(409,"Two independent eligibility and fraud reviewers required")
         for user,created in winners:
             prior=c.execute("SELECT premium_until FROM users WHERE id=? AND created=?",(user,created)).fetchone()[0]

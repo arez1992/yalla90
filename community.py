@@ -113,6 +113,17 @@ class ProfileIdentity(BaseModel):
 class Restriction(BaseModel):
     evidence: str = Field(min_length=8,max_length=500)
     policy_confirmed: StrictBool = False
+    permanent: StrictBool = False
+
+
+class FalseReportReview(BaseModel):
+    reporter: StrictInt
+    evidence_ref: str = Field(pattern=r"^[a-zA-Z0-9/_-]{8,120}$")
+
+
+class EvidenceHold(BaseModel):
+    active: StrictBool
+    reason_ref: str = Field(pattern=r"^[a-zA-Z0-9/_-]{8,120}$")
 
 
 class Appeal(BaseModel):
@@ -251,10 +262,7 @@ def run_maintenance(stop, db, snapshot, clock, interval=60):
             fixtures=seo.fixtures(snapshot()[0])
             with closing(db()) as c,c:
                 moment=clock()
-                c.execute("UPDATE fan_chat_restrictions SET evidence='' WHERE evidence_until<? AND evidence<>''",
-                          (moment.isoformat(),))
-                c.execute("""UPDATE fan_chat_appeals SET body='' WHERE body<>'' AND restriction IN
-                             (SELECT id FROM fan_chat_restrictions WHERE evidence_until<?)""",(moment.isoformat(),))
+                discussion.purge_evidence(c,moment.isoformat())
                 c.execute("DELETE FROM fan_report_events WHERE created<?",( (moment-timedelta(days=1)).isoformat(),))
                 batch=[row[0] for row in c.execute("""SELECT fixture FROM (
                         SELECT fixture FROM fan_picks UNION SELECT fixture FROM fan_messages)
@@ -481,7 +489,6 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             draw.rounded_rectangle((22,22,878,458),18,outline=creative.LIME,width=4)
             creative.place(image,creative.logo_layer(330),(450,115))
             creative.fitted_text(draw,f"{xp:,} XP",(60,208,840,301),size=78,minimum=32,fill=creative.WHITE)
-            creative.fitted_text(draw,"PRIVATE STAGING · FAN ACHIEVEMENT",(60,350,840,414),size=30,minimum=18,fill=creative.LIME)
             data=BytesIO()
             image.save(data,"PNG")
             return Response(data.getvalue(),media_type="image/png",headers=NO_STORE)
@@ -575,8 +582,68 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         with closing(db()) as c,c:
             c.execute("BEGIN IMMEDIATE")
             result=championships.review_reward(c,window.period,window.starts,window.ends,clock(),reviewer["id"],
-                        window.fingerprint,window.eligibility_checked,window.fraud_checked)
+                        window.fingerprint,window.eligibility_checked,window.fraud_checked,require_evidence=True)
         return JSONResponse(result,headers=NO_STORE)
+
+    @api.post("/championship-eligibility")
+    def record_eligibility(decision:Disqualification, authorization:str=Header(None)):
+        return competition_review(decision,authorization,"eligibility")
+
+    @api.post("/championship-appeal")
+    def appeal_competition(decision:Disqualification, authorization:str=Header(None)):
+        return competition_review(decision,authorization,"appeal")
+
+    @api.put("/championship-appeal")
+    def decide_competition_appeal(decision:Disqualification, authorization:str=Header(None)):
+        return competition_review(decision,authorization,"appeal-decision")
+
+    def competition_review(decision, authorization, kind):
+        gate()
+        if os.environ.get("YALLA90_V3_TEST_CHAMPIONSHIPS")!="1":
+            raise HTTPException(404)
+        actor=(user_from if kind=="appeal" else admin_from)(authorization)["id"]
+        start=decision.starts
+        if start.utcoffset()!=timedelta(0) or start!=championships.window_start(start,decision.period) or start>clock():
+            raise HTTPException(400,"A valid Baghdad competition window is required")
+        uid=decision.user_id
+        if (kind=="appeal")!=(uid==actor):
+            raise HTTPException(403,"An independent reviewer or the affected user is required")
+        now=clock().isoformat()
+        with closing(db()) as c,c:
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT created FROM users WHERE id=?",(uid,)).fetchone()
+            if not row:
+                raise HTTPException(404)
+            key=(decision.period,start.isoformat(),uid,row[0])
+            if kind=="eligibility":
+                if not decision.confirmed:
+                    raise HTTPException(400,"Reviewed age and jurisdiction evidence required")
+                c.execute("INSERT OR IGNORE INTO fan_competition_evidence VALUES(?,?,?,?,?,?,?,?)",
+                          (*key,kind,actor,decision.evidence_ref,now))
+            else:
+                fraud=c.execute("""SELECT reviewer,evidence_ref FROM fan_competition_disqualifications
+                   WHERE period=? AND starts=? AND user_id=? AND account_created=?""",key).fetchone()
+                if not fraud:
+                    raise HTTPException(404)
+                if kind=="appeal":
+                    c.execute("""INSERT OR IGNORE INTO fan_competition_appeals
+                                VALUES(?,?,?,?,?,?,NULL,NULL,NULL)""",(*key,decision.evidence_ref,now))
+                else:
+                    involved=c.execute("""SELECT 1 FROM fan_competition_evidence WHERE
+                          period=? AND starts=? AND user_id=? AND account_created=? AND kind='fraud' AND actor=?""",
+                          (*key,actor)).fetchone()
+                    if actor==fraud[0] or involved:
+                        raise HTTPException(403,"A separate appeal reviewer is required")
+                    changed=c.execute("""UPDATE fan_competition_appeals SET resolved_by=?,reversed=?,resolved=?
+                      WHERE period=? AND starts=? AND user_id=? AND account_created=? AND resolved IS NULL""",
+                        (actor,decision.confirmed,now,*key)).rowcount
+                    if not changed:
+                        raise HTTPException(409,"No pending appeal")
+                    c.execute("INSERT INTO fan_competition_evidence VALUES(?,?,?,?,?,?,?,?)",
+                         (*key,kind,actor,decision.evidence_ref,now))
+                    for table in ("fan_reward_ledger","fan_championship_titles"):
+                        c.execute(f"UPDATE {table} SET correction_pending=1 WHERE period=? AND starts=?",key[:2])
+        return JSONResponse({"recorded":True},headers=NO_STORE)
 
     @api.post("/championship-disqualification")
     def disqualify_competitor(decision:Disqualification, authorization:str=Header(None)):
@@ -593,6 +660,14 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             account=c.execute("SELECT created FROM users WHERE id=?",(decision.user_id,)).fetchone()
             if not account:
                 raise HTTPException(404)
+            key=(decision.period,starts.isoformat(),decision.user_id,account[0])
+            c.execute("INSERT OR IGNORE INTO fan_competition_evidence VALUES(?,?,?,?,?,?,?,?)",
+                      (*key,"fraud",admin["id"],decision.evidence_ref,clock().isoformat()))
+            count=c.execute("""SELECT COUNT(*) FROM fan_competition_evidence e JOIN users u ON u.id=e.actor
+                          WHERE e.period=? AND e.starts=? AND e.user_id=? AND e.account_created=?
+                          AND e.kind='fraud' AND e.evidence_ref=? AND u.is_admin=1""",(*key,decision.evidence_ref)).fetchone()[0]
+            if count<2:
+                return JSONResponse({"recorded":True,"status":"awaiting_independent_review"},headers=NO_STORE)
             recorded=c.execute("""INSERT OR IGNORE INTO fan_competition_disqualifications VALUES(?,?,?,?,?,?,?)""",
                 (decision.period,starts.isoformat(),decision.user_id,account[0],admin["id"],
                  decision.evidence_ref,clock().isoformat())).rowcount
@@ -675,19 +750,23 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                             (ident,language,cutoff)).fetchone()[0]
         return JSONResponse({"active_accounts":count,"seconds":120},headers=NO_STORE)
 
+    def active_restriction(c,user,now):
+        if os.environ.get("YALLA90_V3_TEST_CHAT_PENALTIES")!="1":
+            return None
+        return c.execute("""SELECT id,enforcement_until FROM fan_chat_restrictions
+                  WHERE user_id=? AND account_created=? AND reversed IS NULL AND enforcement_until>?
+                  ORDER BY enforcement_until DESC LIMIT 1""",(user["id"],user["created"],now.isoformat())).fetchone()
+
     @api.get("/discussion-restriction")
     def own_restriction(authorization:str=Header(None)):
         gate()
         user=user_from(authorization)
         now=clock()
-        row=None
-        if os.environ.get("YALLA90_V3_TEST_CHAT_PENALTIES")=="1":
-            with closing(db()) as c:
-                row=c.execute("""SELECT id,enforcement_until FROM fan_chat_restrictions
-                     WHERE user_id=? AND account_created=? AND reversed IS NULL AND enforcement_until>?
-                     ORDER BY enforcement_until DESC LIMIT 1""",(user["id"],user["created"],now.isoformat())).fetchone()
+        with closing(db()) as c:
+            row=active_restriction(c,user,now)
         return JSONResponse({"active":bool(row),"restriction":row[0] if row else None,
-                             "remaining_seconds":max(0,int((archive_policy.instant(row[1])-now).total_seconds())) if row else 0},
+                             "permanent":bool(row and row[1]==discussion.PERMANENT),
+                             "remaining_seconds":max(0,int((archive_policy.instant(row[1])-now).total_seconds())) if row and row[1]!=discussion.PERMANENT else 0},
                             headers=NO_STORE)
 
     @api.post("/discussion/{ident}/{language}")
@@ -698,10 +777,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             c.execute("BEGIN IMMEDIATE")
             discussion_room(c,ident,language)
             now=clock()
-            if os.environ.get("YALLA90_V3_TEST_CHAT_PENALTIES")=="1" and c.execute(
-                """SELECT 1 FROM fan_chat_restrictions WHERE user_id=? AND account_created=?
-                   AND reversed IS NULL AND enforcement_until>?""",(user["id"],user["created"],now.isoformat())
-            ).fetchone():
+            if active_restriction(c,user,now):
                 raise HTTPException(403,"Discussion access is restricted in staging")
             if message.reply:
                 reviewed_message(c,ident,language,message.reply)
@@ -742,6 +818,8 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         with closing(db()) as c, c:
             c.execute("BEGIN IMMEDIATE")
             discussion_room(c,ident,language)
+            if active_restriction(c,user,clock()):
+                raise HTTPException(403,"Discussion access is restricted in staging")
             row=reviewed_message(c,ident,language,message)
             if row["user_id"]==user["id"] and row["account_created"]==user["created"]:
                 raise HTTPException(400,"Cannot report your own message")
@@ -797,19 +875,82 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         with closing(db()) as c,c:
             c.execute("BEGIN IMMEDIATE")
             row=c.execute("SELECT user_id,account_created,hidden FROM fan_messages WHERE id=?",(message,)).fetchone()
-            reviewed=c.execute("SELECT visible FROM fan_moderation_audit WHERE message=? ORDER BY id DESC LIMIT 1",
+            reviewed=c.execute("SELECT visible,reviewer FROM fan_moderation_audit WHERE message=? ORDER BY id DESC LIMIT 1",
                                (message,)).fetchone()
             if not row or not row["hidden"] or row["user_id"]==admin["id"] or not reviewed or reviewed[0]:
                 raise HTTPException(409,"Independently reviewed hidden message required")
             prior=c.execute("""SELECT COUNT(*) FROM fan_chat_restrictions
                                WHERE user_id=? AND account_created=? AND reversed IS NULL""",
                             (row["user_id"],row["account_created"])).fetchone()[0]
+            if decision.permanent and (prior<4 or reviewed[1] in (admin["id"],row["user_id"],0)):
+                raise HTTPException(409,"Permanent restrictions require repeated confirmed violations and a separate reviewer")
+            end=discussion.PERMANENT if decision.permanent else (now+timedelta(days=days[min(prior,len(days)-1)])).isoformat()
             cursor=c.execute("""INSERT OR IGNORE INTO fan_chat_restrictions
                 (user_id,account_created,actor,message_id,evidence,created,enforcement_until,evidence_until)
                 VALUES(?,?,?,?,?,?,?,?)""",(row["user_id"],row["account_created"],admin["id"],message,
-                decision.evidence,now.isoformat(),(now+timedelta(days=days[min(prior,len(days)-1)])).isoformat(),
+                decision.evidence,now.isoformat(),end,
                 (now+timedelta(days=retention)).isoformat()))
         return JSONResponse({"recorded":bool(cursor.rowcount),"staging_only":True},headers=NO_STORE)
+
+    @api.put("/moderation/{message}/malicious-report")
+    def adjudicate_report(message:int, decision:FalseReportReview, authorization:str=Header(None)):
+        gate()
+        actor=admin_from(authorization)["id"]
+        if os.environ.get("YALLA90_V3_TEST_CHAT_PENALTIES")!="1":
+            raise HTTPException(404)
+        discussion.reviewed_policy()
+        now=clock()
+        with closing(db()) as c,c:
+            c.execute("BEGIN IMMEDIATE")
+            report=c.execute("""SELECT r.rowid,r.account_created,m.user_id FROM fan_message_reports r
+                 JOIN users u ON u.id=r.user_id AND u.created=r.account_created JOIN fan_messages m ON m.id=r.message
+                 WHERE r.message=? AND r.user_id=?""",(message,decision.reporter)).fetchone()
+            if not report or actor in (decision.reporter,report[2]):
+                raise HTTPException(409,"Independent review of an existing report required")
+            review=c.execute("SELECT visible,reviewer FROM fan_moderation_audit WHERE message=? ORDER BY id DESC LIMIT 1",
+                             (message,)).fetchone()
+            if not review or not review[0] or not review[1]:
+                raise HTTPException(409,"A human reviewer must first clear the reported message")
+            key=(message,decision.reporter,report[1])
+            case=c.execute("""SELECT first_reviewer,confirmed_by,evidence FROM fan_malicious_reports
+                         WHERE message=? AND reporter=? AND account_created=?""",key).fetchone()
+            if not case or not case[2]:
+                c.execute("""INSERT INTO fan_malicious_reports VALUES(?,?,?,?,NULL,NULL,?,?)
+                            ON CONFLICT(message,reporter,account_created) DO UPDATE SET
+                            first_reviewer=excluded.first_reviewer,evidence=excluded.evidence,recorded=excluded.recorded
+                            WHERE confirmed_by IS NULL""",(*key,actor,decision.evidence_ref,now.isoformat()))
+                return JSONResponse({"status":"pending"},headers=NO_STORE)
+            if case[1]:
+                return JSONResponse({"status":"confirmed"},headers=NO_STORE)
+            if case[0]==actor or case[2]!=decision.evidence_ref:
+                raise HTTPException(409,"A second reviewer must confirm the same evidence")
+            count=c.execute("""SELECT COUNT(*) FROM fan_chat_restrictions WHERE user_id=? AND account_created=?
+                              AND reversed IS NULL""",(decision.reporter,report[1])).fetchone()[0]
+            # A negative, monotonically allocated source ID keeps this sanction distinct from message violations.
+            source=c.execute("SELECT COALESCE(MIN(message_id),0) FROM fan_chat_restrictions WHERE message_id<0").fetchone()[0]-1
+            restriction=c.execute("""INSERT INTO fan_chat_restrictions
+                         (user_id,account_created,actor,message_id,evidence,created,enforcement_until,evidence_until)
+                         VALUES(?,?,?,?,?,?,?,?)""",(decision.reporter,report[1],actor,source,decision.evidence_ref,now.isoformat(),
+                         (now+timedelta(days=(1,3,7,30)[min(count,3)])).isoformat(),(now+timedelta(days=30)).isoformat())).lastrowid
+            c.execute("""UPDATE fan_malicious_reports SET confirmed_by=?,restriction=?
+                         WHERE message=? AND reporter=? AND account_created=?""",(actor,restriction,*key))
+        return JSONResponse({"status":"confirmed"},headers=NO_STORE)
+
+    @api.put("/moderation/restrictions/{ident}/evidence-hold")
+    def record_evidence_hold(ident:int, hold:EvidenceHold, authorization:str=Header(None)):
+        gate()
+        admin=admin_from(authorization)
+        now=clock().isoformat()
+        with closing(db()) as c,c:
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT evidence FROM fan_chat_restrictions WHERE id=?",(ident,)).fetchone()
+            if not row or hold.active and not row[0]:
+                raise HTTPException(404)
+            c.execute("INSERT INTO fan_chat_hold_events(restriction,actor,active,reason_ref,recorded) VALUES(?,?,?,?,?)",
+                      (ident,admin["id"],hold.active,hold.reason_ref,now))
+            if not hold.active:
+                discussion.purge_evidence(c,now)
+        return JSONResponse({"active":hold.active},headers=NO_STORE)
 
     @api.post("/moderation/restrictions/{ident}/appeal")
     def file_appeal(ident:int,appeal:Appeal,authorization:str=Header(None)):
@@ -831,8 +972,9 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         now=clock().isoformat()
         with closing(db()) as c,c:
             c.execute("BEGIN IMMEDIATE")
-            row=c.execute("SELECT actor FROM fan_chat_restrictions WHERE id=?",(ident,)).fetchone()
-            if not row or row["actor"]==admin["id"]:
+            row=c.execute("""SELECT r.actor,r.user_id,f.first_reviewer FROM fan_chat_restrictions r
+                             LEFT JOIN fan_malicious_reports f ON f.restriction=r.id WHERE r.id=?""",(ident,)).fetchone()
+            if not row or admin["id"] in (row["actor"],row["user_id"],row["first_reviewer"]):
                 raise HTTPException(409,"An independent appeal reviewer is required")
             result=c.execute("""UPDATE fan_chat_appeals SET reviewed=?,reviewer=?,outcome=?
                                 WHERE restriction=? AND reviewed IS NULL""",
@@ -917,6 +1059,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                 raise HTTPException(404)
             if visible and article["author"]==reviewer["id"]:
                 raise HTTPException(409,"A different editor must review the article")
+            c.execute("DELETE FROM football_premium_release WHERE language=? AND slug=?",(language,slug))
             c.execute("""INSERT INTO football_analysis_reviews VALUES(?,?,?,?,?) ON CONFLICT(language,slug)
                          DO UPDATE SET reviewer=excluded.reviewer,reviewed=excluded.reviewed,visible=excluded.visible""",
                       (language,slug,reviewer["id"],clock().isoformat(),visible))
@@ -941,6 +1084,58 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             c.execute("BEGIN IMMEDIATE")
             analysis_release.approve(c,language,slug,decision.article_key,reviewer["id"],clock())
         return JSONResponse({"approved":True,"public_surface_enabled":analysis_release.enabled()},headers=NO_STORE)
+
+    @api.put("/analysis/{language}/{slug}/approve-premium")
+    def approve_premium(language:str,slug:str,authorization:str=Header(None)):
+        gate()
+        reviewer=admin_from(authorization)
+        with closing(db()) as c,c:
+            c.execute("BEGIN IMMEDIATE")
+            analysis_release.approve_premium(c,language,slug,reviewer["id"],clock())
+        return JSONResponse({"approved":True},headers=NO_STORE)
+
+    @app.get("/member-analysis/{language}",include_in_schema=False)
+    def member_analysis_page(language:str):
+        if not analysis_release.enabled() or language not in seo.LANGUAGES:
+            raise HTTPException(404)
+        markup="""<a href="__HOME__">YALLA90</a><ul id="member-articles"></ul><article id="member-body"></article>
+        <script>
+        (()=>{const token=localStorage.getItem('kp_tok'), list=document.querySelector('#member-articles');
+          const body=document.querySelector('#member-body'), root='/api/member-analysis/__LANG__';
+          const request=async path=>{const r=await fetch(path,{headers:{Authorization:'Bearer '+token}});
+            if(!r.ok)throw Error();return r.json();};
+          const unavailable=()=>{body.textContent='🔒 Premium';};
+          if(!token){unavailable();return;}
+          request(root).then(rows=>{for(const row of rows){
+            const item=document.createElement('li'), button=document.createElement('button');
+            button.textContent=row.title;item.append(button);list.append(item);
+            button.onclick=()=>request(root+'/'+encodeURIComponent(row.slug))
+              .then(article=>{body.replaceChildren();const p=document.createElement('p');
+                p.textContent=article.body;body.append(p);}).catch(unavailable);
+          }}).catch(unavailable);
+        })();
+        </script>""".replace("__LANG__",language).replace("__HOME__",seo.path(language,None))
+        response=analysis_release.page(language,"Premium · "+analysis_release.LABELS[language],
+                    "/member-analysis/"+language,markup)
+        response.headers.update(NO_STORE)
+        return response
+
+    @app.get("/api/member-analysis/{language}")
+    @app.get("/api/member-analysis/{language}/{slug}")
+    def member_analysis(language:str,slug:str|None=None,authorization:str=Header(None)):
+        if not analysis_release.enabled() or language not in seo.LANGUAGES:
+            raise HTTPException(404)
+        if not premium(user_from(authorization)):
+            raise HTTPException(404)
+        with closing(db()) as c:
+            rows=c.execute("""SELECT a.slug,a.title,CASE WHEN ? IS NOT NULL THEN a.body END body
+                 FROM football_analysis a JOIN football_analysis_reviews r USING(language,slug)
+                 JOIN football_premium_release p USING(language,slug)
+                 WHERE a.language=? AND a.access='premium' AND r.visible=1 AND (? IS NULL OR a.slug=?)
+                 ORDER BY p.released_at DESC LIMIT 100""",(slug,language,slug,slug)).fetchall()
+        if slug and not rows:
+            raise HTTPException(404)
+        return JSONResponse(dict(rows[0]) if slug else [dict(row) for row in rows],headers=NO_STORE)
 
     @api.get("/analysis/{language}/{slug}")
     def read_analysis(language:str,slug:str,authorization:str=Header(None)):
