@@ -562,13 +562,11 @@ CEO_DECISIONS = {"social-publish","proposal","generate"}
 def _result_media(acct,row,root,docs):
     """Generated graphic for a verified result: JPEG for Instagram, uploaded MP4 asset for Buffer/TikTok."""
     from . import social_media_maker
-    if acct["platform"]=="facebook":
-        return None
     evidence=social.verified_event(root,str(row["id"]))
     folder=Path(docs)/"social"
     folder.mkdir(parents=True,exist_ok=True)
     slug="result-"+re.sub(r"[^a-z0-9]","",str(row["id"]).lower())[:30]
-    if acct["platform"]=="instagram":
+    if acct["platform"] in ("instagram","facebook"):      # same original YALLA90 result card on both
         social_media_maker.card(evidence,folder/(slug+".jpg"))
         return {"path":"social/"+slug+".jpg","authorized":True}
     clip=folder/(slug+".mp4")

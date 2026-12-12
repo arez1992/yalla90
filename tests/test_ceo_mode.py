@@ -67,4 +67,5 @@ class ResultMedia(unittest.TestCase):
                 clip = web._result_media({"platform": "buffer", "credential": "x", "organization": "org"}, {"id": "123"}, docs, docs)
             self.assertEqual(clip["buffer_asset"], "asset9")
             self.assertEqual(social.media_check("buffer", clip, docs)["buffer_asset"], "asset9")
-            self.assertIsNone(web._result_media({"platform": "facebook"}, {"id": "123"}, docs, docs))
+            fb = web._result_media({"platform": "facebook"}, {"id": "123"}, docs, docs)
+            self.assertEqual(social.media_check("facebook", fb, docs)["path"], "social/result-123.jpg")
