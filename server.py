@@ -109,7 +109,7 @@ def init_db():
           PRIMARY KEY(user_id, account_created, publication_id));
         """)
         if (os.environ.get("YALLA90_V3_PRIVATE_TEST") == "1" or analysis_release.enabled()
-                or os.environ.get("YALLA90_V3_PUBLIC_PROFILE_RELEASE")=="1"):
+                or os.environ.get("YALLA90_V3_PUBLIC_PROFILE_RELEASE")=="1" or community.release_enabled()):
             c.executescript(community.SCHEMA)
         # Serialize additive migrations so concurrent startups cannot add the same column.
         c.execute("BEGIN IMMEDIATE")
@@ -477,7 +477,6 @@ def scheduler():
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.staticfiles import StaticFiles
 
 from contextlib import asynccontextmanager
 
@@ -502,7 +501,7 @@ async def lifespan(_app):
         corporate_thread.start()
     v3_stop = threading.Event()
     v3_thread = None
-    if (os.environ.get("YALLA90_V3_PRIVATE_TEST")=="1"
+    if ((os.environ.get("YALLA90_V3_PRIVATE_TEST")=="1" or community.release_enabled())
             and os.environ.get("YALLA90_V3_TEST_BACKGROUND")=="1"
             and os.environ.get("DISABLE_SCHEDULER")!="1"):
         v3_thread=threading.Thread(target=community.run_maintenance,
@@ -1277,6 +1276,10 @@ def admin_users_csv(authorization: str = Header(None)):
 
 @app.get("/admin")
 def admin_page():
+    if community.release_enabled():
+        page=Path(HERE,"admin.html").read_text().replace('</body>',
+                                     '<script defer src="/assets/moderation.js"></script></body>',1)
+        return Response(page,media_type="text/html",headers={"Cache-Control":"no-store"})
     return FileResponse(os.path.join(HERE, "admin.html"), media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
@@ -1413,6 +1416,11 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
     if page is None:
         raise HTTPException(404)
     count_visit(request)
+    if community.release_enabled() and published:
+        page=page.replace('<body', '<body data-fan-enabled="1"',1)
+        page=page.replace('</body>', '<script defer src="/assets/fan.js"></script></body>',1)
+        if match_id and match_id.isascii() and match_id.isdecimal() and len(match_id)<=20:
+            page=page.replace('<footer>',f'<div class="w" id="fan-match" data-fixture="{match_id}"></div><footer>',1)
     if analysis_release.enabled():
         link=f'<a href="{analysis_release.path(language)}">{analysis_release.LABELS[language]}</a>'
         page=page.replace('<nav class="legalLinks">','<nav class="legalLinks">'+link,1)
@@ -1496,7 +1504,21 @@ def original_brand():
     return FileResponse(Path(HERE)/"corporate"/"creative_assets"/"yalla90-logo.png",media_type="image/png")
 
 
-app.mount("/", StaticFiles(directory=DOCS), name="static")
+@app.get("/og-image.png", include_in_schema=False)
+def public_og_image():
+    return FileResponse(Path(DOCS)/"og-image.png",media_type="image/png")
+
+
+@app.get("/assets/moderation.js", include_in_schema=False)
+def moderation_asset():
+    if not community.release_enabled():
+        raise HTTPException(404)
+    return FileResponse(Path(HERE)/"moderation.js",media_type="text/javascript")
+
+
+@app.get("/assets/fan.js", include_in_schema=False)
+def fan_asset():
+    return FileResponse(Path(HERE)/"fan.js",media_type="text/javascript")
 
 
 # --------------------------------------------------------------- admin commands

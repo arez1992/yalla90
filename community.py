@@ -1,5 +1,6 @@
 """Private V3 football analysis and fan competition foundations."""
 from contextlib import closing
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -8,7 +9,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Body, Header, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from html import escape
 from io import BytesIO
@@ -78,7 +79,9 @@ CREATE TABLE IF NOT EXISTS football_analysis_reviews (
 CREATE INDEX IF NOT EXISTS fan_points_by_account ON fan_points(user_id,account_created);
 """
 
-SCHEMA += """CREATE TABLE IF NOT EXISTS fan_country_privacy (
+SCHEMA += """CREATE TABLE IF NOT EXISTS fan_chat_emergency_audit (
+ id INTEGER PRIMARY KEY, actor INTEGER NOT NULL, stopped INTEGER NOT NULL, recorded TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS fan_country_privacy (
  user_id INT NOT NULL, account_created TEXT NOT NULL, visible INT NOT NULL,
  PRIMARY KEY(user_id,account_created));
 """
@@ -143,7 +146,7 @@ class ChampionshipWindow(BaseModel):
 class Disqualification(BaseModel):
     period: str = Field(pattern=r"^(day|week|month)$")
     starts: datetime
-    user_id: StrictInt
+    user_id: StrictInt|None = None
     evidence_ref: str = Field(min_length=8,max_length=120,pattern=r"^[a-zA-Z0-9/_-]+$")
     confirmed: StrictBool = False
 
@@ -248,19 +251,24 @@ def settle(c, match, actor, now, observe=observed):
 
 
 def run_maintenance(stop, db, snapshot, clock, interval=60):
-    """Run bounded staging-only batches, reusing the verified fixture cache."""
+    """Run bounded, explicitly enabled batches using the verified fixture cache."""
     from logging import getLogger
     import sqlite3
 
     cursor=""
     while not stop.is_set():
-        if (os.environ.get("YALLA90_V3_PRIVATE_TEST")!="1"
+        staging=os.environ.get("YALLA90_V3_PRIVATE_TEST")=="1"
+        if (not (staging or release_enabled())
                 or os.environ.get("YALLA90_V3_TEST_BACKGROUND")!="1"
                 or os.environ.get("DISABLE_SCHEDULER")=="1"):
             return
         try:
             fixtures=seo.fixtures(snapshot()[0])
             with closing(db()) as c,c:
+                import legal
+
+                if not staging and legal.publication(c) is None:
+                    return
                 moment=clock()
                 discussion.purge_evidence(c,moment.isoformat())
                 c.execute("DELETE FROM fan_report_events WHERE created<?",( (moment-timedelta(days=1)).isoformat(),))
@@ -352,11 +360,62 @@ def quality(c, body, sources, language):
             raise HTTPException(409,"Analysis is too similar to an existing draft")
 
 
+def fan_metrics(total, results, championships, created, now):
+    xp=sum(row[0] for row in results)
+    exact=sum(row[0]==5 for row in results)
+    correct=sum(row[0]>0 for row in results)
+    level=sum(xp>=start for start in (0,100,500,1000,2500,5000,10000))
+    streak=max((len(run) for run in "".join("1" if row[0]==5 else "0" for row in results).split("0")),default=0)
+    joined=archive_policy.instant(created)
+    today=now.date()
+    veteran=False
+    if joined:
+        try:
+            veteran=today>=joined.date().replace(year=joined.year+1)
+        except ValueError:
+            veteran=today>=joined.date().replace(year=joined.year+1,month=3,day=1)
+    badges=[name for earned,name in ((total>0,"First Prediction"),(exact>=10,"Exact Master"),
+            (correct>=100,"Century Club"),(streak>=3,"Hat-Trick"),(correct>=500,"Football Expert"),
+            (xp>=10000,"Legend"),(veteran,"Veteran"),(championships.get("week",0)>0,"Weekly King"),
+            (championships.get("month",0)>0,"Monthly King")) if earned]
+    return {"total":total,"settled":len(results),"exact":exact,"correct":correct,"xp":xp,
+            "accuracy":round(correct*100/len(results),2) if results else None,
+            "level":level,"level_title":LEVEL_TITLES[level-1],"badges":badges,"championships":championships}
+
+
+def fan_results(c, account):
+    return c.execute("""SELECT p.points FROM fan_points p JOIN fan_results r
+        ON r.fixture=p.fixture AND r.revision=p.revision
+        WHERE p.user_id=? AND p.account_created=? AND r.rule!='void-regulation-v1' AND p.revision=(
+        SELECT MAX(revision) FROM fan_results WHERE fixture=p.fixture)
+        ORDER BY r.kickoff,r.fixture""",account).fetchall()
+
+
+def release_enabled():
+    return os.environ.get("YALLA90_V31_COMMUNITY_RELEASE") == "1"
+
+
 def install(app, db, user_from, admin_from, premium, snapshot, clock):
     api=APIRouter(prefix="/api/private-v3")
 
+    public_request = ContextVar("unified_community", default=False)
+
+    async def release_context():
+        import legal
+
+        if not release_enabled():
+            raise HTTPException(404)
+        with closing(db()) as c:
+            if legal.publication(c) is None:
+                raise HTTPException(404)
+        token=public_request.set(True)
+        try:
+            yield
+        finally:
+            public_request.reset(token)
+
     def gate():
-        if os.environ.get("YALLA90_V3_PRIVATE_TEST")!="1":
+        if not public_request.get() and os.environ.get("YALLA90_V3_PRIVATE_TEST")!="1":
             raise HTTPException(404)
 
     def fixture(ident):
@@ -470,7 +529,8 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     @api.get("/shared-profile/{share_id}")
     def shared_profile(share_id:str,authorization:str=Header(None),card:bool=False):
         gate()
-        user_from(authorization)
+        if not public_request.get() or authorization:
+            user_from(authorization)
         with closing(db()) as c:
             user=c.execute("""SELECT p.user_id,p.account_created FROM fan_preferences p JOIN users u
                               ON u.id=p.user_id AND u.created=p.account_created WHERE p.share_id=? AND p.share=1""",
@@ -506,7 +566,8 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     @api.get("/fan/{ident}/community")
     def community(ident:str, authorization:str=Header(None)):
         gate()
-        user_from(authorization)
+        if not public_request.get() or authorization:
+            user_from(authorization)
         fixture(ident)
         with closing(db()) as c:
             row=c.execute("""SELECT COUNT(*) total,SUM(home>away) home,SUM(home=away) draw,SUM(home<away) away
@@ -535,11 +596,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         params=(user["id"],user["created"])
         with closing(db()) as c:
             total=c.execute("SELECT COUNT(*) FROM fan_picks WHERE user_id=? AND account_created=?",params).fetchone()[0]
-            results=c.execute("""SELECT p.points FROM fan_points p JOIN fan_results r
-                ON r.fixture=p.fixture AND r.revision=p.revision
-                WHERE p.user_id=? AND p.account_created=? AND r.rule!='void-regulation-v1' AND p.revision=(
-                SELECT MAX(revision) FROM fan_results WHERE fixture=p.fixture)
-                ORDER BY r.kickoff,r.fixture""",params).fetchall()
+            results=fan_results(c,params)
             championships=dict(c.execute("""SELECT period,COUNT(*) FROM fan_championship_history
                                                WHERE user_id=? AND account_created=? GROUP BY period""",params))
             identity=c.execute("""SELECT p.username,p.avatar,p.public,p.notify,COALESCE(v.visible,0) share_country
@@ -547,26 +604,8 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                                   WHERE p.user_id=? AND p.account_created=?""",params).fetchone()
             notices=c.execute("""SELECT fixture,points,created FROM fan_notifications
                        WHERE user_id=? AND account_created=? ORDER BY created DESC,dedup DESC LIMIT 50""",params).fetchall()
-        xp=sum(row[0] for row in results)
-        exact=sum(row[0]==5 for row in results)
-        correct=sum(row[0]>0 for row in results)
-        level=sum(xp>=start for start in (0,100,500,1000,2500,5000,10000))
-        streak=max((len(run) for run in "".join("1" if row[0]==5 else "0" for row in results).split("0")),default=0)
-        joined=archive_policy.instant(user["created"])
-        today=clock().date()
-        veteran=False
-        if joined:
-            try:
-                veteran=today>=joined.date().replace(year=joined.year+1)
-            except ValueError:
-                veteran=today>=joined.date().replace(year=joined.year+1,month=3,day=1)
-        badges=[name for earned,name in ((total>0,"First Prediction"),(exact>=10,"Exact Master"),
-                (correct>=100,"Century Club"),(streak>=3,"Hat-Trick"),(correct>=500,"Football Expert"),
-                (xp>=10000,"Legend"),(veteran,"Veteran"),(championships.get("week",0)>0,"Weekly King"),
-                (championships.get("month",0)>0,"Monthly King")) if earned]
-        return JSONResponse({"total":total,"settled":len(results),"exact":exact,"correct":correct,"xp":xp,
-                             "accuracy":round(correct*100/len(results),2) if results else None,
-                             "level":level,"level_title":LEVEL_TITLES[level-1],"badges":badges,"championships":championships,
+        metrics=fan_metrics(total,results,championships,user["created"],clock())
+        return JSONResponse({**metrics,
                              "identity":dict(identity) if identity else None,
                              "country":user["account_country"] if "account_country" in user.keys() else None,
                              "notifications":[dict(x) for x in notices] if not identity or identity["notify"] else []},headers=NO_STORE)
@@ -605,8 +644,8 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         start=decision.starts
         if start.utcoffset()!=timedelta(0) or start!=championships.window_start(start,decision.period) or start>clock():
             raise HTTPException(400,"A valid Baghdad competition window is required")
-        uid=decision.user_id
-        if (kind=="appeal")!=(uid==actor):
+        uid=actor if kind=="appeal" and decision.user_id is None else decision.user_id
+        if uid is None or (kind=="appeal")!=(uid==actor):
             raise HTTPException(403,"An independent reviewer or the affected user is required")
         now=clock().isoformat()
         with closing(db()) as c,c:
@@ -698,9 +737,14 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             rows=rankings(c,cutoff,user,period)
         return JSONResponse({"rankings":rows,"period":period,"policy":"test only"},headers=NO_STORE)
 
+    def emergency_stop(c):
+        row=c.execute("SELECT value FROM settings WHERE key='v31_chat_emergency_stop'").fetchone()
+        return os.environ.get("YALLA90_V3_CHAT_EMERGENCY_STOP")=="1" or bool(row and row[0]=="1")
+
     def discussion_room(c, ident, language):
         if (os.environ.get("YALLA90_V3_TEST_DISCUSSION")!="1"
-                or os.environ.get("YALLA90_V3_CHAT_EMERGENCY_STOP")=="1" or language not in seo.LANGUAGES):
+                or (emergency_stop(c) if public_request.get() else os.environ.get("YALLA90_V3_CHAT_EMERGENCY_STOP")=="1")
+                or language not in seo.LANGUAGES):
             raise HTTPException(404)
         status=discussion.room_status(fixture(ident),clock())
         if status=="expired":
@@ -720,17 +764,23 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
     @api.get("/discussion/{ident}/{language}")
     def room(ident:str,language:str,after:int=0,authorization:str=Header(None)):
         gate()
-        user=user_from(authorization)
+        user=user_from(authorization) if authorization or not public_request.get() else None
+        if public_request.get():
+            discussion.reviewed_policy()
         with closing(db()) as c, c:
             discussion_room(c,ident,language)
             rows=c.execute("""SELECT m.id,m.sent,m.body,m.reply,
+                                CASE WHEN p.public=1 THEN p.username END AS username,
                                 (SELECT COUNT(*) FROM fan_message_likes l WHERE l.message=m.id) likes
-                                FROM fan_messages m WHERE fixture=? AND language=? AND id>? AND hidden=0
-                                AND EXISTS(SELECT 1 FROM fan_moderation_audit a WHERE a.message=m.id AND a.visible=1)
+                                FROM fan_messages m LEFT JOIN fan_profile_identity p USING(user_id,account_created)
+                                WHERE fixture=? AND language=? AND id>? AND hidden=0
+                                AND 1=(SELECT a.visible FROM fan_moderation_audit a WHERE a.message=m.id ORDER BY a.id DESC LIMIT 1)
                                 AND NOT EXISTS(SELECT 1 FROM fan_account_mutes mu WHERE mu.user_id=?
                                     AND mu.account_created=? AND mu.muted_id=m.user_id AND mu.muted_created=m.account_created)
-                                ORDER BY id LIMIT 50""",(ident,language,max(after,0),user["id"],user["created"])).fetchall()
-        return JSONResponse([dict(row) for row in rows],headers=NO_STORE)
+                                ORDER BY id LIMIT 50""",(ident,language,max(after,0),user["id"] if user else None,user["created"] if user else None)).fetchall()
+        members=os.environ.get("YALLA90_V3_PUBLIC_PROFILE_RELEASE")=="1"
+        return JSONResponse([{key:value for key,value in dict(row).items() if key!="username" or members}
+                             for row in rows],headers=NO_STORE)
 
     @api.post("/discussion/{ident}/{language}/presence")
     def presence(ident:str,language:str,authorization:str=Header(None)):
@@ -1153,6 +1203,76 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         record["state"]="private draft"
         return JSONResponse(record,headers=NO_STORE)
 
+    @api.get("/moderation/cases")
+    def moderation_cases(authorization:str=Header(None)):
+        gate()
+        admin_from(authorization)
+        with closing(db()) as c:
+            restrictions=c.execute("""SELECT r.id,r.enforcement_until,r.reversed,a.outcome,CASE WHEN a.reviewed IS NULL THEN a.body END AS appeal,
+                         a.filed IS NOT NULL AND a.reviewed IS NULL AS pending_appeal
+                         FROM fan_chat_restrictions r LEFT JOIN fan_chat_appeals a ON a.restriction=r.id
+                         ORDER BY r.id DESC LIMIT 100""").fetchall()
+            reports=c.execute("""SELECT r.message,r.user_id FROM fan_message_reports r
+                              JOIN fan_messages m ON m.id=r.message ORDER BY r.rowid DESC LIMIT 100""").fetchall()
+            counts={
+                "retained_messages":c.execute("SELECT COUNT(*) FROM fan_messages").fetchone()[0],
+                "hidden_messages":c.execute("SELECT COUNT(*) FROM fan_messages WHERE hidden=1").fetchone()[0],
+                "retained_reports":c.execute("SELECT COUNT(*) FROM fan_message_reports").fetchone()[0],
+                "confirmed_malicious_reports":c.execute("SELECT COUNT(*) FROM fan_malicious_reports WHERE confirmed_by IS NOT NULL").fetchone()[0],
+                "active_restrictions":c.execute("SELECT COUNT(*) FROM fan_chat_restrictions WHERE reversed IS NULL AND enforcement_until>?",(clock().isoformat(),)).fetchone()[0],
+            }
+            stopped=emergency_stop(c) if public_request.get() else os.environ.get("YALLA90_V3_CHAT_EMERGENCY_STOP")=="1"
+        try:
+            policy_version=discussion.reviewed_policy()["version"]
+        except HTTPException:
+            policy_version=None
+        return JSONResponse({"counts":counts,"restrictions":[dict(r) for r in restrictions],
+                             "reports":[dict(r) for r in reports],
+                             "emergency_stop":stopped,"policy_version":policy_version},headers=NO_STORE)
+
+    @app.put("/api/community/moderation/emergency-stop",dependencies=[Depends(release_context)],include_in_schema=False)
+    def emergency_control(stopped:StrictBool=Body(...),authorization:str=Header(None)):
+        actor=admin_from(authorization)
+        with closing(db()) as c,c:
+            c.execute("BEGIN IMMEDIATE")
+            if not stopped:
+                discussion.reviewed_policy()
+            c.execute("INSERT OR REPLACE INTO settings VALUES('v31_chat_emergency_stop',?)",("1" if stopped else "0",))
+            c.execute("INSERT INTO fan_chat_emergency_audit(actor,stopped,recorded) VALUES(?,?,?)",
+                      (actor["id"],stopped,clock().isoformat()))
+            effective=emergency_stop(c)
+        return JSONResponse({"emergency_stop":effective},headers=NO_STORE)
+
+    # Reuse the existing policy handlers. Editorial and operational settlement remain on their existing paths.
+    release_paths={
+        "/preferences","/profile-identity","/prediction-history","/dashboard","/shared-profile/{share_id}",
+        "/fan/{ident}","/fan/{ident}/community","/fan-profile","/championships","/fan-rank/{period}",
+        "/discussion/{ident}/{language}","/discussion/{ident}/{language}/presence","/discussion-restriction",
+        "/discussion/{ident}/{language}/{message}/like","/discussion/{ident}/{language}/{message}/report",
+        "/discussion/{ident}/{language}/{message}/mute","/moderation/restrictions/{ident}/appeal",
+        "/moderation","/moderation/cases","/moderation/{message}","/moderation/{message}/restriction",
+        "/moderation/{message}/malicious-report","/moderation/restrictions/{ident}/evidence-hold",
+    }
+    async def editorial_context(authorization:str=Header(None)):
+        admin_from(authorization)
+
+    editorial_paths={"/fixtures","/analysis/{language}","/analysis/{language}/{slug}",
+                     "/analysis-editorial-queue/{language}","/analysis/{language}/{slug}/review",
+                     "/analysis/{language}/{slug}/approve-release","/analysis/{language}/{slug}/approve-premium"}
+    competition_paths={"/championship-review","/championship-eligibility","/championship-appeal",
+                       "/championship-disqualification"}
+    for route in api.routes:
+        path=route.path.removeprefix("/api/private-v3")
+        if path in release_paths:
+            app.add_api_route("/api/community"+path,route.endpoint,methods=sorted(route.methods),
+                              dependencies=[Depends(release_context)],include_in_schema=False)
+        if path in editorial_paths:
+            app.add_api_route("/api/community/editorial"+path,route.endpoint,methods=sorted(route.methods),
+                              dependencies=[Depends(release_context),Depends(editorial_context)],include_in_schema=False)
+        if path in competition_paths:
+            app.add_api_route("/api/community"+path,route.endpoint,methods=sorted(route.methods),
+                              dependencies=[Depends(release_context)],include_in_schema=False)
+
     app.include_router(api)
 
     @app.get("/fans/{username}",include_in_schema=False)
@@ -1161,20 +1281,52 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             raise HTTPException(404)
         with closing(db()) as c:
             row=c.execute("""SELECT p.username,p.avatar,p.user_id,p.account_created,
-                       CASE WHEN v.visible=1 THEN u.account_country END country,COALESCE((
-                       SELECT SUM(delta) FROM fan_points f WHERE f.user_id=u.id AND f.account_created=u.created),0) AS xp
+                       CASE WHEN v.visible=1 THEN u.account_country END country
                        FROM fan_profile_identity p JOIN users u ON u.id=p.user_id AND u.created=p.account_created
                        LEFT JOIN fan_country_privacy v USING(user_id,account_created)
                        WHERE p.username=? AND p.public=1""",(username,)).fetchone()
             if not row:
                 raise HTTPException(404)
+            account=(row["user_id"],row["account_created"])
             counts=dict(c.execute("""SELECT period,COUNT(*) FROM fan_championship_history
-                 WHERE user_id=? AND account_created=? GROUP BY period""",(row["user_id"],row["account_created"])))
-        # No account id, email, voting history or notification data is public.
-        return JSONResponse({"username":row["username"],"avatar":row["avatar"],"xp":row["xp"],
-                             "fan_level":sum(row["xp"]>=start for start in (0,100,500,1000,2500,5000,10000)),
-                             "championships":counts,**({"country":row["country"]} if row["country"] else {})},
-                            headers=NO_STORE)
+                 WHERE user_id=? AND account_created=? GROUP BY period""",account))
+            total=c.execute("SELECT COUNT(*) FROM fan_picks WHERE user_id=? AND account_created=?",account).fetchone()[0]
+            metrics=fan_metrics(total,fan_results(c,account),counts,row["account_created"],clock())
+        return JSONResponse({"username":row["username"],"avatar":row["avatar"],"xp":metrics["xp"],
+                             "fan_level":metrics["level"],"badges":metrics["badges"],"championships":counts,
+                             **({"country":row["country"]} if row["country"] else {})},headers=NO_STORE)
+
+    @app.get("/fan-profile/{username}",include_in_schema=False)
+    def public_fan_page(username:str,lang:str="en"):
+        if lang not in seo.LANGUAGES:
+            raise HTTPException(404)
+        payload=json.loads(public_fan(username).body)
+        country=payload.get("country")
+        country_label=""
+        if country:
+            names=json.loads(Path(__file__).with_name("country-names.json").read_text())
+            flag="".join(chr(127397+ord(char)) for char in country)
+            country_label=f"<p>{escape(flag+' '+names[lang].get(country,country))}</p>"
+        counts=payload["championships"]
+        avatar={"pitch":"#00875a","lime":"#aaff3e","gold":"#f2c14e","blue":"#317ee7"}.get(payload["avatar"],"#00875a")
+        badges=escape(json.dumps(payload["badges"]),quote=True)
+        result=analysis_release.page(lang,payload["username"],"/fan-profile/"+payload["username"],
+                f'<span aria-hidden="true" style="color:{avatar}">●</span>{country_label}<section id="fan-public" data-level="{payload["fan_level"]}" data-badges="{badges}">'
+                f'<p>XP · {payload["xp"]}</p><p>★ {counts.get("week",0)} · ★ {counts.get("month",0)}</p></section>'
+                '<script defer src="/assets/fan.js"></script>')
+        result.headers.update(NO_STORE)
+        return result
+
+    @app.get("/fan-achievements/{share_id}",dependencies=[Depends(release_context)],include_in_schema=False)
+    def public_achievement(share_id:str,lang:str="en"):
+        if lang not in seo.LANGUAGES:
+            raise HTTPException(404)
+        payload=json.loads(shared_profile(share_id).body)
+        result=analysis_release.page(lang,"YALLA90",f"/fan-achievements/{share_id}",
+                f'<img width="450" style="max-width:100%;height:auto" alt="XP · {payload["xp"]}" '
+                f'src="/api/community/shared-profile/{escape(share_id,quote=True)}?card=true">')
+        result.headers.update(NO_STORE)
+        return result
 
     @app.get("/private-v3/{language}",include_in_schema=False)
     def preview(language:str):

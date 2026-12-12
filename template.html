@@ -711,6 +711,7 @@ function renderModal(msg,okMsg){
   if(acct){
     h+=`<div class="stt ${ME.premium?'pm':''}"><b>${esc(ME.premium?`${L.premium||'Premium'}${ME.plan&&L.plan[ME.plan]?' · '+L.plan[ME.plan]:''}`:L.freeAcc)}</b>${ME.premium?`<span>${esc(L.active(dFull(ME.until)))}</span>`:''}<span>${esc(ME.email)}</span></div>`;
     h+=countryControl(true);
+    if(document.body.dataset.fanEnabled)h+='<div id="fan-account"></div>';
     if(ME.legal_renewal&&policies?.version){
       h+=renewalControl()+`<button class="go" type="button" id="out">${esc(L.logout)}</button>`;
       if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
