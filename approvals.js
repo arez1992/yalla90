@@ -30,13 +30,52 @@
   const fmt = s => (s || '').replace('T', ' ').slice(0, 16);
 
   const tabs = el('div', undefined, 'tabs'); tabs.setAttribute('role', 'tablist');
-  const t1 = el('button', '📣 پۆستەکانی سۆشیال میدیا پێش بڵاوکردنەوە'), t2 = el('button', '✅ ئەو بڕیارانەی ڕەزامەندیی تۆیان دەوێت');
-  for (const b of [t1, t2]) { b.type = 'button'; b.setAttribute('role', 'tab'); tabs.append(b); }
-  const p1 = el('div'), p2 = el('div'), status = el('p', '', 'res'); status.hidden = true;
-  root.append(tabs, status, p1, p2);
+  const t1 = el('button', '📣 پۆستەکانی سۆشیال میدیا پێش بڵاوکردنەوە'), t2 = el('button', '✅ ئەو بڕیارانەی ڕەزامەندیی تۆیان دەوێت'), t3 = el('button', '📊 ژمارەکانی کۆمپانیا');
+  for (const b of [t1, t2, t3]) { b.type = 'button'; b.setAttribute('role', 'tab'); tabs.append(b); }
+  const p1 = el('div'), p2 = el('div'), p3 = el('div'), status = el('p', '', 'res'); status.hidden = true;
+  root.append(tabs, status, p1, p2, p3);
   const say = (m, ok) => { status.hidden = !m; status.textContent = m || ''; status.className = 'res ' + (ok ? 'ok' : 'bad'); };
-  const pick = n => { [t1, t2].forEach((b, i) => b.setAttribute('aria-selected', i === n)); p1.hidden = n !== 0; p2.hidden = n !== 1; };
-  t1.onclick = () => pick(0); t2.onclick = () => pick(1);
+  const pick = n => { [t1, t2, t3].forEach((b, i) => b.setAttribute('aria-selected', i === n)); p1.hidden = n !== 0; p2.hidden = n !== 1; p3.hidden = n !== 2; if (n === 2) loadMetrics(); };
+  t1.onclick = () => pick(0); t2.onclick = () => pick(1); t3.onclick = () => pick(2);
+
+  const SRC = { direct: 'ڕاستەوخۆ', google: 'Google', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp',
+    telegram: 'Telegram', youtube: 'YouTube', x: 'X', bing: 'Bing', yandex: 'Yandex', campaign: 'کەمپەین', other: 'تر' };
+  const ROLE = { CEO: 'CEO', CMO: 'بازاڕگەری', CFO: 'دارایی', CPO: 'بەرهەم', CTO: 'تەکنیکی', COO: 'کارگێڕی', EDITOR: 'نووسەران', CDO: 'داتا' };
+  async function loadMetrics() {
+    p3.replaceChildren(el('p', '…', 'empty'));
+    try {
+      const s = await get('/api/admin/company-metrics');
+      const tile = (label, v, sub) => { const d = el('div'); d.style.cssText = 'background:var(--sf2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center';
+        const b = el('b', String(v ?? '—')); b.style.cssText = 'display:block;font-size:22px'; d.append(b, el('span', label, 'hint')); if (sub) d.append(el('div', sub, 'hint')); return d; };
+      const grid = items => { const g = el('div'); g.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px'; g.append(...items); return g; };
+      const list = [];
+      const head = card(); head.append(el('h3', '📊 ژمارە ڕاستەقینەکانی سایت'), el('p', 'تەنها ژمارەی کۆکراوە؛ هیچ IP، ئیمەیڵ یان شوێنپێیەکی کەسی هەڵناگیرێت. بەڕێوەبەرەکانی ناوەندی کۆمپانیا هەمان ئەم ژمارانە وەردەگرن.', 'hint'));
+      list.push(head);
+      for (const [label, key] of [['ئەمڕۆ', 'today'], ['دوێنێ', 'yesterday'], ['٧ ڕۆژی کۆتایی', 'last_7_days']]) {
+        const b = s[key], c = card(); c.append(el('h3', label));
+        c.append(grid([tile('سەردانکەر', b.visitors), tile('پەڕە بینراو', b.pageviews), tile('تۆماربوونی نوێ', b.registrations),
+          tile('Premium کرایەوە', b.funnel.premium_opened), tile('پارەدان دەستی پێکرد', b.funnel.payment_started), tile('پارەیان دا', b.funnel.paid,
+            b.funnel.open_to_paid_pct != null ? b.funnel.open_to_paid_pct + '%' : ''), tile('داهات (USDT)', b.revenue_usdt),
+          tile('نامەی چات', b.community.chat_messages), tile('پێشبینیی هاندەران', b.community.fan_predictions),
+          tile('کارتی شەیرکراو', b.community.share_cards), tile('هاتوو بە بانگهێشت', b.community.referral_signups)]));
+        const src = Object.entries(b.sources || {});
+        if (src.length) { const p = el('p', 'سەرچاوە: ' + src.map(([k, v]) => (SRC[k] || k) + ' ' + v).join(' · '), 'hint'); p.style.marginTop = '10px'; c.append(p); }
+        const cc = Object.entries(b.countries || {});
+        if (cc.length) c.append(el('p', 'وڵات: ' + cc.map(([k, v]) => k + ' ' + v).join(' · '), 'hint'));
+        list.push(c);
+      }
+      if ((s.top_matches_7d || []).length) {
+        const c = card(); c.append(el('h3', '🔥 زۆرترین یاری بینراو (٧ ڕۆژ)'));
+        const ol = el('ol'); for (const m of s.top_matches_7d) ol.append(el('li', (m.match || '#' + m.fixture) + ' — ' + m.views));
+        c.append(ol); list.push(c);
+      }
+      const sg = card(); sg.append(el('h3', '💡 دۆزینەوەکانی بەڕێوەبەرەکان'));
+      if (!(s.signals || []).length) sg.append(el('p', 'هێشتا داتای پێویست کۆ نەبووەتەوە؛ دوای چەند ڕۆژێک دۆزینەوەکان دەردەکەون.', 'hint'));
+      for (const x of s.signals || []) { const p = el('p', (x.level === 'high' ? '🔴 ' : '🟢 ') + (x.ku || x.text)); const r = el('div', 'بەشەکان: ' + x.roles.map(r => ROLE[r] || r).join('، '), 'hint'); sg.append(p, r); }
+      list.push(sg);
+      p3.replaceChildren(...list);
+    } catch (e) { p3.replaceChildren(el('p', e.message, 'res bad')); }
+  }
 
   function copyBtn(text, label) {
     const b = el('button', label || 'کۆپی'); b.type = 'button'; b.className = 'btn ghost';

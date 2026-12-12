@@ -674,7 +674,7 @@ function renderAcc(){
 }
 
 // ---- premium window
-function openModal(m){mode=m||'plans';$('ov').hidden=false;renderModal();setTimeout(()=>($('em')||$('mdX')).focus(),0)}
+function openModal(m){mode=m||'plans';if(mode==='plans')try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({k:'premium_open'})],{type:'application/json'}))}catch(e){};$('ov').hidden=false;renderModal();setTimeout(()=>($('em')||$('mdX')).focus(),0)}
 function closeModal(){$('ov').hidden=true}
 function policyLink(key){
   const [url,title]=policies.links[key];

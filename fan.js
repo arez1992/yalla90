@@ -855,7 +855,7 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
         const rc=fanRefCopy[lang]||fanRefCopy.en, f=(t,v)=>t.replace(/\{(\w)\}/g,(_,k)=>num(v[k]));
         const v={n:r.per_reward,p:r.min_picks,d:r.days,a:r.progress};
         const copy=h('button',{class:'fan-btn',type:'button'},rc[2]);
-        copy.addEventListener('click',async()=>{ try{await navigator.clipboard.writeText(r.link);copy.textContent=rc[3];}catch(e){} });
+        copy.addEventListener('click',async()=>{ try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({k:'referral_copy'})],{type:'application/json'}))}catch(e){} try{await navigator.clipboard.writeText(r.link);copy.textContent=rc[3];}catch(e){} });
         const msg=encodeURIComponent('YALLA90 ⚽ '+r.link);
         refBox.append(h('h2',{text:'🎁 '+rc[0]}),h('p',{class:'fan-lead',text:f(rc[1],v)}),
           h('div',{class:'fan-ref-link'},h('input',{readonly:'',value:r.link,dir:'ltr','aria-label':rc[2],onfocus:e=>e.target.select()}),copy),

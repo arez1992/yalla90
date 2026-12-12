@@ -11,7 +11,7 @@ CLI:        python server.py create-admin someone@example.com
 Environment (see .env.example): SECRET_KEY, PUBLIC_URL, ADMIN_EMAIL. API keys and prices can be set in .env
 or later on the admin page (admin page values win).
 """
-import base64, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.request
+import base64, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from contextlib import closing
 from pathlib import Path
 
@@ -77,6 +77,9 @@ def init_db():
         CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, h TEXT NOT NULL, lang TEXT, PRIMARY KEY(day, h));
         CREATE TABLE IF NOT EXISTS pageviews(day TEXT PRIMARY KEY, n INTEGER NOT NULL);
         """)
+        import metrics, referral
+        metrics.ensure(c)
+        referral.ensure(c)
         cols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
         if "is_admin" not in cols:
             c.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
@@ -695,6 +698,50 @@ async def login(request: Request):
     if not u or not check_pw(pw, u["pw"]):
         raise HTTPException(401, "wrong email or password")
     return {"token": make_token(u["id"]), "me": me(u)}
+
+
+@app.post("/api/m")
+async def metric_event(request: Request):
+    """Aggregate client counters (Premium opened, card shared). No identity is stored."""
+    import metrics
+    try:
+        kind = str((await request.json()).get("k", ""))
+    except Exception:
+        kind = ""
+    ua = request.headers.get("user-agent", "")
+    if kind in metrics.CLIENT_KINDS and ua and not BOT.search(ua) and not limited("m:" + client_ip(request) + kind, 20, 3600):
+        try:
+            with closing(db()) as c, c:
+                metrics.bump(c, kind)
+        except sqlite3.Error:
+            pass
+    return Response(status_code=204)
+
+
+@app.get("/api/admin/company-metrics")
+def company_metrics(authorization: str = Header(None)):
+    import metrics
+    admin_from(authorization)
+    with closing(db()) as c:
+        summary = metrics.summary(c, now_utc())
+    data, _ = public_snapshot()
+    return JSONResponse(metrics.name_matches(summary, data), headers={"Cache-Control": "no-store"})
+
+
+@app.middleware("http")
+async def analysis_counter(request: Request, call_next):
+    response = await call_next(request)
+    try:
+        import metrics
+        ua = request.headers.get("user-agent", "")
+        if (request.method == "GET" and response.status_code == 200 and metrics.ANALYSIS.match(request.url.path)
+                and ua and not BOT.search(ua)):
+            with closing(db()) as c, c:
+                metrics.page(c, request.url.path, request.headers.get("referer", ""), request.url.query,
+                             urllib.parse.urlsplit(PUBLIC_URL).hostname or "", now_utc().strftime("%Y-%m-%d"))
+    except Exception:
+        pass
+    return response
 
 
 @app.get("/api/referral")
@@ -1377,6 +1424,9 @@ def count_visit(request):
         with closing(db()) as c, c:
             c.execute("INSERT OR IGNORE INTO visits(day,h,lang,country) VALUES(?,?,?,?)", (day, h, lang, cc))
             c.execute("INSERT INTO pageviews(day,n) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET n=n+1", (day,))
+            import metrics
+            metrics.page(c, request.url.path, request.headers.get("referer", ""), request.url.query,
+                         urllib.parse.urlsplit(PUBLIC_URL).hostname or "", day)
     except sqlite3.Error:
         pass
 

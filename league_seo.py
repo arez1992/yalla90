@@ -291,6 +291,8 @@ def share_button(language, match):
             '<script>(()=>{const b=document.currentScript.previousElementSibling.previousElementSibling.querySelector("[data-share-card]");'
             'if(!b||b.dataset.ready)return;b.dataset.ready=1;b.addEventListener("click",async()=>{'
             'const id=b.dataset.shareCard,url=location.origin+location.pathname,name="yalla90-"+id+".png";b.setAttribute("aria-busy","true");'
+            'try{navigator.sendBeacon("/api/m",new Blob([JSON.stringify({k:"share_card"})],{type:"application/json"}))}catch(e){}'
+            ''
             'try{const r=await fetch("/share/"+encodeURIComponent(id)+".png?lang="+b.dataset.lang);if(!r.ok)throw 0;'
             'const blob=await r.blob(),file=new File([blob],name,{type:"image/png"}),text=document.title+" "+url;'
             'if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text}).catch(()=>{})}'

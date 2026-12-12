@@ -184,7 +184,8 @@ class SocialTests(unittest.TestCase):
 
     def test_tiktok_daily_limit_uses_baghdad_day_and_counts_ambiguous(self):
         from datetime import datetime, timezone
-        now=datetime(2026,12,11,21,2,tzinfo=timezone.utc)
+        # 21:02 UTC is already the next day in Baghdad; tied to today so the setUp fixture stays settled.
+        now=datetime.now(timezone.utc).replace(hour=21,minute=2,second=0,microsecond=0)
         with patch.object(core,"clock",return_value=now):
             self.connect("buffer")
             spec=VERTICAL_VIDEO

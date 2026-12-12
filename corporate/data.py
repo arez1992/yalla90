@@ -57,6 +57,12 @@ def read(db_path, root, now=None):
             result["traffic"]={"status":"available" if views[0] else "insufficient","pageviews_30d":views[1],"days_observed":views[0]}
     except (OSError, sqlite3.Error, InvalidOperation, ValueError):
         pass
+    try:   # company metrics: traffic sources, sales funnel, content and community (aggregate counts only)
+        import metrics as company_metrics
+        with closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro",uri=True,timeout=2)) as connection:
+            result["company"]=company_metrics.summary(connection, now)
+    except Exception:
+        result["company"]=None
     root=Path(root)
     try:
         free=shutil.disk_usage(root).free
@@ -115,6 +121,11 @@ def read(db_path, root, now=None):
         except Exception:
             pass
         result["football"]=scores
+        try:
+            import metrics as company_metrics
+            company_metrics.name_matches(result.get("company"), data)
+        except Exception:
+            pass
     except (OSError,ValueError,TypeError,KeyError):
         pass
     return result
@@ -167,6 +178,7 @@ def collaboration(db, role, now, hours=36):
 
 def workflow(db, role, metrics, now=None):
     now=now or clock()
+    metrics_all=metrics
     evidence={key:metrics[key] for key in INPUTS[role]}
     if role=="CMO":
         evidence["social"]=cached_marketing_metrics(db,now)
@@ -229,6 +241,13 @@ def workflow(db, role, metrics, now=None):
             "SELECT state,COUNT(*) FROM social_posts GROUP BY state")},
             "confirmed_metric_observations":db.execute("SELECT COUNT(*) FROM social_metrics WHERE status='verified' AND measured>?",
                                                        (stamp(now-timedelta(days=1)),)).fetchone()[0]}
+    try:
+        import metrics as company_metrics
+        view=company_metrics.for_role(role, metrics_all.get("company"))
+        if view:
+            department["company_metrics"]=view
+    except Exception:
+        pass
     if role in ("CEO","CMO","CFO","CCO","BD"):
         department["commercial_readiness"]={
             "channels":["Premium membership","advertising","direct sponsorship","media partnerships",
