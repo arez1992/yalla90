@@ -448,9 +448,13 @@ def live_loop():
 def instagram_embeds(data):
     """Every two hours: attach the clubs' own Instagram posts (official embed) to the daily analyses.
     Turn off with setting analysis_instagram_auto=0."""
-    if setting("analysis_instagram_auto") == "0":
+    def stored(key):
+        with closing(db()) as c:
+            row = c.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row[0] if row else ""
+    if stored("analysis_instagram_auto") == "0":
         return
-    last = setting("analysis_instagram_last") or ""
+    last = stored("analysis_instagram_last")
     now = now_utc()
     if last and last > iso(now - dt.timedelta(hours=2)):
         return
