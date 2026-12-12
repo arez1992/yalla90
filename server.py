@@ -1554,7 +1554,8 @@ def _fan_shell(language, active, title, inner):
     if language not in seo.LANGUAGES or not community.release_enabled():
         raise HTTPException(404)
     path = site_nav.prefix(language) + "/" + active
-    return analysis_release.page(language, title, PUBLIC_URL + path, inner, active=active,
+    return analysis_release.page(language, title, PUBLIC_URL + path, inner, active=active, auto_alternates=True,
+                                 description=f"{title} · YALLA90 — football predictions, fan rankings and weekly champions.",
                                  body_attrs=' data-fan-enabled="1"',
                                  tail='<script defer src="/assets/fan.js?v='+ASSET_VERSION+'"></script>')
 

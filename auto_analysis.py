@@ -6,6 +6,8 @@ Images are only the club crests already licensed through API-Football.
 """
 from datetime import datetime, timedelta, timezone
 from html import escape
+import seo
+import analysis_release as analysis_ex
 import json
 import os
 import re
@@ -397,6 +399,18 @@ def post_body(data, m, lang):
     return "".join(out)
 
 
+LINK = {"en": "Match page: predictions, line-ups and stats", "ku": "پەڕەی یاری: پێشبینی، لاین‌ئەپ و ئامار",
+        "ar": "صفحة المباراة: التوقعات والتشكيلات والإحصاءات", "es": "Página del partido: pronósticos, alineaciones y estadísticas",
+        "pt": "Página da partida: palpites, escalações e estatísticas", "fr": "Page du match : pronostics, compositions et stats",
+        "tr": "Maç sayfası: tahminler, kadrolar ve istatistikler", "fa": "صفحه بازی: پیش‌بینی، ترکیب و آمار",
+        "id": "Halaman laga: prediksi, susunan pemain dan statistik", "hi": "मैच पेज: भविष्यवाणी, लाइन-अप और आँकड़े"}
+
+
+LINK_BACK = {"en": "Read the full match analysis", "ku": "شیکاری تەواوی یارییەکە بخوێنەوە", "ar": "اقرأ التحليل الكامل للمباراة",
+             "es": "Lee el análisis completo del partido", "pt": "Leia a análise completa da partida", "fr": "Lire l'analyse complète du match",
+             "tr": "Maçın tam analizini oku", "fa": "تحلیل کامل بازی را بخوانید", "id": "Baca analisis lengkap laga", "hi": "मैच का पूरा विश्लेषण पढ़ें"}
+
+
 def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, enabled, clock):
     """page(language,title,canonical,content) renders the site shell."""
 
@@ -441,6 +455,35 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
                 f'<h2>{escape(t(lang, 0))}</h2>' + (f'<ul class="aa-list">{items}</ul>' if items else empty) +
                 f'<h2>{escape(t(lang, 1))}</h2>' + (f'<ul class="aa-list">{reviews}</ul>' if reviews else empty))
 
+    def match_link(language, m):
+        """Internal link back to the full match page (predictions, line-ups, stats)."""
+        href = seo.path(language, str(m["id"]).lstrip("p"))
+        return (f'<p style="text-align:center;margin:18px 0"><a class="btn" href="{escape(href, quote=True)}">'
+                f'⚽ {escape(LINK.get(language, LINK["en"]))}</a></p>')
+
+    def seo_extras(data, m, language, title, url, h, a, done):
+        league = ((data.get("leagues") or {}).get(m["league"]) or {}).get("name", "")
+        when = m["kickoff"][:10]
+        site = origin()
+        image = f'{site}/share/{str(m["id"]).lstrip("p")}.png?lang={language}'
+        desc = f"{title} · {league} · {when}. " + analysis_ex.INDEX_DESC.get(language, analysis_ex.INDEX_DESC["en"])
+        event = {"@type": "SportsEvent", "name": f"{h} vs {a}", "startDate": m["kickoff"], "sport": "Soccer",
+                 "eventStatus": "https://schema.org/EventScheduled",
+                 "homeTeam": {"@type": "SportsTeam", "name": h}, "awayTeam": {"@type": "SportsTeam", "name": a},
+                 "location": {"@type": "Place", "name": league or "Football"},
+                 "url": site + seo.path(language, str(m["id"]).lstrip("p"))}
+        graph = [{"@type": "Article", "headline": title[:110], "inLanguage": seo.language_tag(language), "url": url,
+                  "mainEntityOfPage": url, "image": [image], "datePublished": (m["kickoff"][:10] if done else clock().strftime("%Y-%m-%d")),
+                  "author": {"@type": "Organization", "name": "YALLA90", "url": site + "/"},
+                  "publisher": {"@type": "Organization", "name": "YALLA90", "logo": {"@type": "ImageObject", "url": site + "/brand/yalla90.png"}},
+                  "about": event, "isAccessibleForFree": str(m["id"]).lstrip("p") in free_ids(data) or done},
+                 {"@type": "BreadcrumbList", "itemListElement": [
+                     {"@type": "ListItem", "position": 1, "name": "YALLA90", "item": site + (prefix(language) or "/")},
+                     {"@type": "ListItem", "position": 2, "name": analysis_ex.LABELS.get(language, "Analysis"), "item": site + base(language)},
+                     {"@type": "ListItem", "position": 3, "name": title[:110], "item": url}]}]
+        head = f'<script type="application/ld+json">{seo.script_json({"@context": "https://schema.org", "@graph": graph})}</script>'
+        return {"auto_alternates": True, "description": desc, "image": image, "head": head}
+
     def find(data, ident):
         return next((m for m in data.get("matches", []) if str(m["id"]) == ident), None)
 
@@ -469,7 +512,9 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
                     "<script>(async()=>{const b=document.getElementById('aa-premium');let tok=null;try{tok=localStorage.getItem('kp_tok')}catch(e){}"
                     "if(!tok)return;try{const r=await fetch(b.dataset.src,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});"
                     "if(r.ok){const j=await r.json();b.outerHTML=j.html;}}catch(e){}})()</script>")
-        return page(language, title, origin() + f"{base(language)}/match/{ident}", f"<style>{CSS}</style>{top}{instagram(ident)}{body}")
+        url = origin() + f"{base(language)}/match/{ident}"
+        return page(language, title, url, f"<style>{CSS}</style>{top}{instagram(ident)}{body}{match_link(language, m)}",
+                    **seo_extras(data, m, language, title, url, h, a, False))
 
     @app.get("/analysis/review/{ident}")
     @app.get("/lang/{language}/analysis/review/{ident}")
@@ -484,7 +529,9 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         a, _, _ = team(data, m["ak"])
         title = t(language, 3, h=h, a=a, s=f'{m["hg"]}-{m["ag"]}')
         top = hero(data, m, language, f'<span style="display:flex;gap:8px;justify-content:center"><span>{m["hg"]}</span><span>–</span><span>{m["ag"]}</span></span><small>{escape(kickoff_text(m["kickoff"]))}</small>')
-        return page(language, title, origin() + f"{base(language)}/review/{ident}", f"<style>{CSS}</style>{top}{instagram(ident)}{post_body(data, m, language)}")
+        url = origin() + f"{base(language)}/review/{ident}"
+        return page(language, title, url, f"<style>{CSS}</style>{top}{instagram(ident)}{post_body(data, m, language)}{match_link(language, m)}",
+                    **seo_extras(data, m, language, title, url, h, a, True))
 
     @app.get("/api/analysis/match/{ident}")
     def premium_part(ident: str, lang: str = "en", authorization: str = Header(None)):

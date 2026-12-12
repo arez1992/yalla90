@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import date
 from html import escape
+from urllib.parse import urlsplit
 import os
 import re
 
@@ -207,11 +208,43 @@ def empty_state(text):
             f'<p>{escape(text)}</p></div>')
 
 
-def page(language, title, canonical, content, alternates=(), active="analysis", body_attrs="", tail="", show_title=True):
+INDEX_DESC={"en":"Daily football analysis: the 5 strongest fixtures with key players, absences, line-ups, form and model probabilities.",
+ "ku":"شیکاری ڕۆژانەی تۆپی پێ: ٥ بەهێزترین یاری بە یاریزانە کاریگەرەکان، غائیبەکان، لاین‌ئەپ، فۆڕم و ئەگەرەکانی مۆدێل.",
+ "ar":"تحليل كرة القدم اليومي: أقوى 5 مباريات مع اللاعبين المؤثرين والغيابات والتشكيلات والمستوى واحتمالات النموذج.",
+ "es":"Análisis diario de fútbol: los 5 partidos más fuertes con jugadores clave, bajas, alineaciones, forma y probabilidades.",
+ "pt":"Análise diária de futebol: os 5 jogos mais fortes com jogadores-chave, desfalques, escalações, forma e probabilidades.",
+ "fr":"Analyse football quotidienne : les 5 plus grands matchs avec joueurs clés, absences, compositions, forme et probabilités.",
+ "tr":"Günlük futbol analizi: kilit oyuncular, eksikler, kadrolar, form ve olasılıklarla günün en güçlü 5 maçı.",
+ "fa":"تحلیل روزانه فوتبال: ۵ بازی مهم با بازیکنان کلیدی، غایبان، ترکیب‌ها، فرم و احتمالات مدل.",
+ "id":"Analisis sepak bola harian: 5 laga terkuat dengan pemain kunci, absen, susunan pemain, performa dan probabilitas.",
+ "hi":"रोज़ाना फ़ुटबॉल विश्लेषण: मुख्य खिलाड़ी, अनुपस्थिति, लाइन-अप, फ़ॉर्म और संभावनाओं के साथ 5 बड़े मैच।"}
+
+
+def same_page_alternates(canonical):
+    """hreflang links for a page whose address only differs by the /lang/xx prefix."""
+    parts=urlsplit(canonical)
+    rest=re.sub(r"^/lang/[a-z]{2,3}(?=/|$)","",parts.path) or "/"
+    origin=f"{parts.scheme}://{parts.netloc}" if parts.netloc else ""
+    links=[(lang,origin+("" if lang=="en" else f"/lang/{lang}")+rest) for lang in seo.LANGUAGES]
+    return links+[("x-default",origin+rest)]
+
+
+def page(language, title, canonical, content, alternates=(), active="analysis", body_attrs="", tail="", show_title=True,
+         description="", head="", image="", auto_alternates=False):
     """Render inside the website shell: same fonts, colours, light/dark theme, header logo and legal footer."""
     rtl=language in ("ar","ku","fa")
+    if auto_alternates and not alternates:
+        alternates=same_page_alternates(canonical)
     meta="".join(f'<link rel="alternate" hreflang="{seo.language_tag(lang)}" href="{escape(url,quote=True)}">'
                  for lang,url in alternates)
+    if description:
+        image=image or (canonical.split("/",3)[0]+"//"+canonical.split("/",3)[2]+"/og-image.png" if canonical.startswith("http") else "")
+        meta+=(f'<meta name="description" content="{escape(description[:300],quote=True)}">'
+               f'<meta property="og:type" content="article"><meta property="og:site_name" content="YALLA90">'
+               f'<meta property="og:title" content="{escape(title,quote=True)}"><meta property="og:description" content="{escape(description[:300],quote=True)}">'
+               f'<meta property="og:url" content="{escape(canonical,quote=True)}">'
+               + (f'<meta property="og:image" content="{escape(image,quote=True)}"><meta name="twitter:card" content="summary_large_image">' if image else ""))
+    meta+=head
     robots='<meta name="robots" content="noindex,nofollow">' if os.environ.get("SEO_NOINDEX")=="1" else ""
     design=seo.TEMPLATE[seo.TEMPLATE.index('<link rel="preconnect"'):seo.TEMPLATE.index("</head>")]
     home=seo.path(language,None)
@@ -243,7 +276,8 @@ def install(app, db, snapshot, clock, origin):
         links="".join(f'<li><a href="{path(language,row["slug"])}">{escape(row["title"])}'
                       f'<small>{escape(str(row["public_at"])[:10])}</small></a></li>' for row in rows)
         auto=AUTO_INDEX(language) if AUTO_INDEX else ""
-        return page(language,LABELS[language],origin()+path(language),
+        return page(language,LABELS[language],origin()+path(language),auto_alternates=True,
+                    description=INDEX_DESC.get(language,INDEX_DESC["en"]),content=
                     auto+f'<div class="an-chips"><a href="{path(language)}/daily-model-performance">{escape(words[0])}</a>'
                     f'<a href="{member_path}">★ {escape(words[8])}</a></div>'
                     + (f'<ul class="an-list">{links}</ul>' if links else ("" if auto else empty_state(EMPTY[language]))))

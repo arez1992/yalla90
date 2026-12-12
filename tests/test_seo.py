@@ -263,7 +263,8 @@ class IntegrationTests(unittest.TestCase):
     def test_sitemap_and_site_endpoints(self):
         xml = ElementTree.fromstring(self.client.get("/sitemap.xml").content)
         locations = {node[0].text: node for node in xml}
-        self.assertEqual(len(locations), 10 * (1 + len(seo.fixtures(self.data)) + len(legal.PAGES) + len(league_seo.grouped(self.data))))
+        extra = len(seo.extra_groups(self.data))   # Latest, Leaderboard and daily analysis pages
+        self.assertEqual(len(locations), 10 * (1 + len(seo.fixtures(self.data)) + len(legal.PAGES) + len(league_seo.grouped(self.data)) + extra))
         for url, node in locations.items():
             self.assertEqual(len(node), 12)
             self.assertIn(url, [link.get("href") for link in node])

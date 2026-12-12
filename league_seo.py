@@ -289,6 +289,29 @@ SHARE = {"en": ("Share card", "Image saved — share it in your group"), "ku": (
          "id": ("Bagikan kartu", "Gambar tersimpan — bagikan di grupmu"), "hi": ("कार्ड शेयर करें", "इमेज सेव हुई — अपने ग्रुप में शेयर करें")}
 
 
+def analysis_link(data, language, match):
+    """Link to the daily analysis when this fixture is one of the 5 analysed matches (internal linking)."""
+    try:
+        import auto_analysis, analysis_release
+        if not analysis_release.enabled():
+            return ""
+        ident = str(match["id"])
+        if match.get("hg") is not None or str(match.get("id", "")).startswith("p"):
+            if not match.get("tip"):
+                return ""
+            kind = "review"
+        elif ident in auto_analysis.picked_ids(data):
+            kind = "match"
+        else:
+            return ""
+        href = analysis_release.path(language) + f"/{kind}/{ident.lstrip('p')}"
+        label = auto_analysis.LINK_BACK.get(language, auto_analysis.LINK_BACK["en"])
+        return (f'<p style="text-align:center;margin:10px 0 0"><a href="{escape(href, quote=True)}" '
+                f'style="font-weight:700;color:var(--acc)">📊 {escape(label)}</a></p>')
+    except Exception:
+        return ""
+
+
 def share_button(language, match):
     label, saved = SHARE.get(language, SHARE["en"])
     mid = escape(str(match["id"]), quote=True)
@@ -384,7 +407,7 @@ def match_panel(origin, data, language, match, live=None):
              f'{badge}<h1 class="intel-match-name"><bdi>{escape(name)}</bdi></h1>'
              f'<div class="intel-versus">{sides[0]}<div class="intel-score">'
              f'<span class="intel-status" data-mc-status data-phase="{escape(state or "")}">{escape(status + live_minute)}</span><div data-mc-score>{score}</div>{kickoff}{updated}</div>{sides[1]}</div>'
-             f'{share_button(language, match)}</div></article>')
+             f'{share_button(language, match)}{analysis_link(data, language, match)}</div></article>')
     return panel, f'<div class="intel"><div class="intel-grid">{"".join(sections)}</div></div>', breadcrumb(origin, items)
 
 

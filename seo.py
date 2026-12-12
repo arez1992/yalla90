@@ -280,6 +280,30 @@ def render(origin, language, data, match_id=None, verification="", published=Non
     return SLOTS.sub(lambda hit: values[hit[0]], template)
 
 
+def extra_groups(data):
+    """Community and daily-analysis pages: Latest, Leaderboard, the analysis hub and the 5 daily analyses + reviews."""
+    if not data:
+        return []
+    out = []
+    try:
+        import analysis_release, auto_analysis, community
+        same = lambda rest: [(lang, ("" if lang == "en" else f"/lang/{lang}") + rest) for lang in LANGUAGES] + [("x-default", rest)]
+        out.append(same("/latest"))
+        if community.release_enabled():
+            out.append(same("/leaderboard"))
+        if analysis_release.enabled():
+            out.append(same("/analysis"))
+            for ident in sorted(auto_analysis.picked_ids(data)):
+                out.append(same(f"/analysis/match/{ident}"))
+            past = sorted((m for m in data.get("past", []) if m.get("hg") is not None and m.get("tip")),
+                          key=lambda m: m["kickoff"], reverse=True)[:60]
+            for m in past:
+                out.append(same(f'/analysis/review/{str(m["id"]).lstrip("p")}'))
+    except Exception:
+        pass
+    return out
+
+
 @lru_cache(maxsize=4)
 def sitemap(origin, raw, published=False, analysis_groups=()):
     data = json.loads(raw) if raw else None
@@ -291,6 +315,7 @@ def sitemap(origin, raw, published=False, analysis_groups=()):
     if published:
         groups.extend(alternates(legal_page=key) for key in legal.PAGES)
     groups.extend(analysis_groups)
+    groups.extend(extra_groups(data))
     for links in groups:
         for _, url in links[:-1]:
             entry = SubElement(root, "url")
