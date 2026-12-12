@@ -125,10 +125,21 @@ FORM_LABEL = dict(zip(LABELS, (
 )))
 
 
+LOGO = re.compile(r"^https://media\.api-sports\.io/football/(teams|leagues)/(\d{1,9})\.png$")
+
+
+def small(url):
+    """Our cached small WebP copy of an API-Football crest (see /logo/ in server.py)."""
+    m = LOGO.match(url or "")
+    return f"/logo/{m.group(1)}/{m.group(2)}.webp" if m else url
+
+
 def image(url, size):
     if not isinstance(url, str) or urlsplit(url).scheme != "https":
         return ""
-    return f'<img src="{escape(url)}" alt="" width="{size}" height="{size}" referrerpolicy="no-referrer" onerror="this.hidden=true">'
+    lazy = ' loading="lazy"' if size < 40 else ""
+    return (f'<img src="{escape(small(url))}" alt="" width="{size}" height="{size}" decoding="async"{lazy} '
+            f'referrerpolicy="no-referrer" onerror="this.hidden=true">')
 
 
 def team_image(data, key, size):

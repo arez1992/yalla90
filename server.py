@@ -1529,7 +1529,7 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
     count_visit(request)
     if community.release_enabled():
         page=page.replace('<body', '<body data-fan-enabled="1"',1)
-        page=page.replace('</body>', '<script defer src="/assets/fan.js"></script></body>',1)
+        page=page.replace('</body>', '<script defer src="/assets/fan.js?v='+ASSET_VERSION+'"></script></body>',1)
         if not match_id:   # home: top-3 fans instead of the model accuracy card
             page=page.replace('<section class="card" id="acc"','<section class="card" id="fan-top3" aria-live="polite"></section>'
                               '<section class="card" id="acc" style="display:none!important"',1)
@@ -1554,7 +1554,7 @@ def _fan_shell(language, active, title, inner):
     path = site_nav.prefix(language) + "/" + active
     return analysis_release.page(language, title, PUBLIC_URL + path, inner, active=active,
                                  body_attrs=' data-fan-enabled="1"',
-                                 tail='<script defer src="/assets/fan.js"></script>')
+                                 tail='<script defer src="/assets/fan.js?v='+ASSET_VERSION+'"></script>')
 
 
 @app.get("/leaderboard")
@@ -1651,7 +1651,7 @@ def league_page(request: Request, league_id: str, language: str = "en"):
     page = league_seo.render(PUBLIC_URL, data, language, league_id, matches)
     label = analysis_release.LABELS[language] if analysis_release.enabled() else None
     home = seo.path(language, None)
-    bar = (f'<header class="top"><div class="w"><a class="brand" href="{home}"><img src="/brand/yalla90.png" alt="YALLA90" '
+    bar = (f'<header class="top"><div class="w"><a class="brand" href="{home}"><img src="/brand/yalla90-sm.webp" alt="YALLA90" '
            f'width="103" height="30"></a></div></header>' + site_nav.nav(language, "", label))
     page = re.sub(r'(<body[^>]*>)', lambda m: m.group(1) + bar, page, count=1)
     return Response(page, media_type="text/html", headers={"Cache-Control": "no-cache"})
@@ -1718,6 +1718,10 @@ analysis_release.AUTO_INDEX = auto_analysis.install(
     app, analysis_release.page, _site_nav.prefix, public_snapshot, auto_analysis.premium_loader(PREMIUM_FILE),
     _analysis_premium, lambda: PUBLIC_URL, analysis_release.enabled, now_utc)
 community.install(app, db, user_from, admin_from, lambda user: me(user)["premium"], public_snapshot, now_utc)
+import hashlib as _hashlib
+ASSET_VERSION = _hashlib.sha256(Path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fan.js")).read_bytes()).hexdigest()[:10]
+
+
 @app.get("/brand/yalla90.png", include_in_schema=False)
 def original_brand():
     return FileResponse(Path(HERE)/"corporate"/"creative_assets"/"yalla90-logo.png",media_type="image/png")
@@ -1752,6 +1756,50 @@ def social_media_file(name: str):
         raise HTTPException(404)
     return FileResponse(item, media_type="image/jpeg" if name.endswith(".jpg") else "video/mp4",
                         headers={"Cache-Control": "public, max-age=86400"})
+
+
+LOGO_CACHE = Path(DB_PATH).parent / "logo-cache"
+ASSET_MAX_AGE = "public, max-age=31536000, immutable"
+
+
+@app.get("/logo/{kind}/{ident}.webp", include_in_schema=False)
+def small_logo(kind: str, ident: str):
+    """API-Football crests re-encoded once as small WebP (128 px) and cached for a year.
+
+    The originals are 150 px PNGs with a short CDN cache; on a phone this was most of the page weight."""
+    if kind not in ("teams", "leagues") or not ident.isdecimal() or len(ident) > 9:
+        raise HTTPException(404)
+    target = LOGO_CACHE / kind / f"{ident}.webp"
+    if not target.is_file():
+        source = f"https://media.api-sports.io/football/{kind}/{ident}.png"
+        try:
+            from PIL import Image
+            import io as _io
+            req = urllib.request.Request(source, headers={"User-Agent": "YALLA90/1.0"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                raw = r.read(2_000_000)
+            img = Image.open(_io.BytesIO(raw)).convert("RGBA")
+            img.thumbnail((128, 128), Image.LANCZOS)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_suffix(".tmp")
+            img.save(tmp, "WEBP", quality=82, method=6)
+            tmp.replace(target)
+        except Exception:
+            return RedirectResponse(source, status_code=302, headers={"Cache-Control": "public, max-age=3600"})
+    return FileResponse(target, media_type="image/webp", headers={"Cache-Control": ASSET_MAX_AGE})
+
+
+@app.get("/brand/yalla90-sm.webp", include_in_schema=False)
+def small_brand():
+    """Header logo at 2x its display size (206x60) instead of the 800 px original."""
+    target = LOGO_CACHE / "brand-206.webp"
+    if not target.is_file():
+        from PIL import Image
+        img = Image.open(Path(HERE)/"corporate"/"creative_assets"/"yalla90-logo.png").convert("RGBA")
+        img.thumbnail((206, 60), Image.LANCZOS)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        img.save(target, "WEBP", quality=90, method=6)
+    return FileResponse(target, media_type="image/webp", headers={"Cache-Control": "public, max-age=604800"})
 
 
 @app.get("/assets/approvals.js", include_in_schema=False)
@@ -1817,8 +1865,9 @@ def moderation_asset():
 
 
 @app.get("/assets/fan.js", include_in_schema=False)
-def fan_asset():
-    return FileResponse(Path(HERE)/"fan.js",media_type="text/javascript")
+def fan_asset(v: str = ""):
+    return FileResponse(Path(HERE)/"fan.js",media_type="text/javascript",
+                        headers={"Cache-Control": ASSET_MAX_AGE if v == ASSET_VERSION else "no-cache"})
 
 
 # --------------------------------------------------------------- admin commands
