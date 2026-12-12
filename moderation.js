@@ -18,6 +18,8 @@
   function install(){
     if(root.hidden||!root.firstElementChild||root.querySelector('#match-moderation'))return;
     const l=labels[root.querySelector('.cc-shell')?.lang==='ckb'?'ku':root.querySelector('.cc-shell')?.lang]||labels.en;
+    const locale=root.querySelector('.cc-shell')?.lang;
+    const tr=(en,ku,ar)=>locale==='ckb'?ku:locale==='ar'?ar:en;
     const box=elem('details');box.id='match-moderation';box.className='card';
     const body=elem('div'),status=elem('p');status.setAttribute('role','status');
     function button(name,work){
@@ -32,6 +34,8 @@
       const metrics=elem('dl');
       for(const [key,value] of Object.entries(cases.counts))metrics.append(elem('dt',key.replaceAll('_',' ')),elem('dd',value));
       body.append(metrics,elem('p',cases.policy_version||'—'),
+        elem('p',tr('Last maintenance pass','دوایین پشکنین','آخر فحص للصيانة')+' · '+(cases.cleanup_last_run||'—')),
+        elem('p',tr('Last room cleanup','دوایین پاککردنەوە','آخر تنظيف للغرف')+' · '+(cases.room_cleanup_last_run||'—')),
         button(cases.emergency_stop?'Resume discussion':'Stop discussion',async()=>{
           await request('/emergency-stop','PUT',!cases.emergency_stop);await load();
         }));
@@ -40,6 +44,12 @@
         article.append(elem('p',row.fixture+' · '+row.language+' · #'+row.id),elem('p',row.body),evidence);
         article.append(button(l[2],async()=>{await request('/'+row.id,'PUT',true);await load();}),
           button(l[3],async()=>{await request('/'+row.id,'PUT',false);await load();}),
+          button(tr('Remove message','لابردنی پەیام','إزالة الرسالة'),async()=>{
+            if(!evidence.value)throw Error(l[11]);
+            if(!window.confirm(tr('Remove this message? It cannot be restored.',
+              'پەیامەکە بسڕدرێتەوە؟ ناگەڕێتەوە.','إزالة هذه الرسالة؟ لا يمكن استعادتها.')))return;
+            await request('/'+row.id+'/remove','POST',{active:true,reason_ref:evidence.value});await load();
+          }),
           ...[false,true].map(permanent=>button(l[permanent?5:4],async()=>{
             await request('/'+row.id+'/restriction','POST',{evidence:evidence.value,policy_confirmed:true,permanent});await load();
           })));
@@ -64,7 +74,33 @@
         body.append(article);
       }
     }
-    box.append(elem('summary',l[0]),button(l[1],load),status,body);
+    const dictionary=elem('div');
+    async function loadDictionary(){
+      const data=await request('/dictionary');
+      dictionary.replaceChildren();
+      const editor=elem('textarea');editor.rows=12;editor.cols=36;
+      editor.value=JSON.stringify(data.policy,null,2);
+      editor.setAttribute('aria-label',tr('Dictionary JSON','فەرهەنگی JSON','قاموس JSON'));
+      dictionary.append(elem('p',data.base_version+' · #'+data.active),editor,
+        button(tr('Propose dictionary change','پێشنیاری گۆڕینی فەرهەنگ','اقتراح تعديل القاموس'),async()=>{
+          await request('/dictionary','POST',JSON.parse(editor.value));await loadDictionary();
+        }));
+      for(const proposal of data.pending){
+        const details=elem('details'),ref=elem('input');ref.placeholder=l[11];
+        const review=elem('pre',JSON.stringify(proposal.policy,null,2));
+        review.style.whiteSpace='pre-wrap';review.style.overflowWrap='anywhere';
+        details.append(elem('summary','#'+proposal.id+' · #'+proposal.author+' · '+proposal.created),review,ref);
+        for(const approved of [true,false])details.append(button(approved?
+          tr('Approve after qualified review','پەسەندکردن دوای پشکنین','اعتماد بعد مراجعة مؤهلة'):
+          tr('Reject draft','ڕەتکردنەوەی ڕەشنووس','رفض المسودة'),async()=>{
+            await request('/dictionary/'+proposal.id,'PUT',{active:approved,reason_ref:ref.value});await loadDictionary();
+          }));
+        dictionary.append(details);
+      }
+      for(const item of data.history)dictionary.append(elem('p','#'+item.id+' · '+item.decision+' · #'+item.reviewer+' · '+item.reviewed_at+' · '+item.evidence_ref));
+    }
+    box.append(elem('summary',l[0]),button(l[1],load),
+      button(tr('Moderation dictionary','فەرهەنگی چاودێری','قاموس الإشراف'),loadDictionary),status,body,dictionary);
     root.append(box);
   }
   document.addEventListener('corporate:section',install);

@@ -102,3 +102,62 @@ class UnifiedReleaseTests(TestCase):
             self.assertNotIn("reader@example.test",result.text)
             self.assertEqual(self.client.put("/api/community/profile-identity",json=identity,headers=headers).status_code,200)
             self.assertEqual(self.client.get("/fan-profile/synthetic_fan").status_code,404)
+
+    def test_dictionary_review_removal_metrics_and_retention(self):
+        import json
+        from datetime import timedelta
+        import seo
+
+        self.publish()
+        with closing(server.db()) as db,db:
+            reviewer=db.execute("INSERT INTO users(email,pw,created,is_admin) VALUES('review@example.test','unused','2026-01-01',1)").lastrowid
+            member=db.execute("INSERT INTO users(email,pw,created,is_admin) VALUES('fan@example.test','unused','2026-01-01',0)").lastrowid
+        reviewer_auth={"Authorization":"Bearer "+server.make_token(reviewer)}
+        member_auth={"Authorization":"Bearer "+server.make_token(member)}
+        base={"version":"synthetic-policy","reviewed":True,"languages":{lang:["old blocked term"] for lang in seo.LANGUAGES}}
+        edited={"languages":{lang:["new blocked term"] for lang in seo.LANGUAGES},"exceptions":[],"transliterations":[]}
+        policy=Path(server.DB_PATH).with_name("policy.json")
+        policy.write_text(json.dumps(base))
+        prefix="/api/community/moderation"
+        dictionary=prefix+"/dictionary"
+        route="/api/community/discussion/123/en"
+        snap={"matches":[{"id":"123","hk":"1","ak":"2","league":"10","kickoff":server.iso(server.now_utc())}]}
+        decision={"active":True,"reason_ref":"qualified/local-test"}
+        with patch.dict(os.environ,{"YALLA90_V3_TEST_CHAT_POLICY":str(policy)}), \
+                patch("seo.public_snapshot",return_value=(snap,None)), \
+                patch.object(match_discussion,"room_status",return_value="open"):
+            self.assertEqual(self.client.get(dictionary,headers=member_auth).status_code,403)
+            self.assertEqual(self.client.post(dictionary,headers=self.admin,json={**edited,"reviewed":True}).status_code,400)
+            first=self.client.post(dictionary,headers=self.admin,json=edited).json()["revision"]
+            second=self.client.post(dictionary,headers=self.admin,json=edited).json()["revision"]
+            self.assertEqual(self.client.get(dictionary,headers=self.admin).json()["active"],0)
+            self.assertEqual(self.client.put(f"{dictionary}/{first}",headers=self.admin,json=decision).status_code,409)
+            self.assertEqual(self.client.put(f"{dictionary}/{first}",headers=reviewer_auth,json=decision).status_code,200)
+            self.assertEqual(self.client.put(f"{dictionary}/{second}",headers=reviewer_auth,json=decision).status_code,409)
+            self.assertEqual(self.client.post(route,headers=member_auth,json={"body":"new blocked term"}).status_code,400)
+            message=self.client.post(route,headers=member_auth,json={"body":"old blocked term"})
+            self.assertEqual(message.status_code,200,message.text)
+            ident=message.json()["id"]
+            expires=server.iso(server.now_utc()+timedelta(days=2))
+            now=server.iso(server.now_utc())
+            with closing(server.db()) as db,db:
+                db.execute("""INSERT INTO fan_chat_restrictions(user_id,account_created,actor,message_id,
+                           evidence,created,enforcement_until,evidence_until) VALUES(?,?,?,?,?,?,?,?)""",
+                           (member,"2026-01-01",reviewer,ident,"reviewed evidence",now,now,expires))
+            self.assertEqual(self.client.post(f"{prefix}/{ident}/remove",headers=member_auth,json=decision).status_code,403)
+            self.assertEqual(self.client.post(f"{prefix}/{ident}/remove",headers=reviewer_auth,json=decision).status_code,200)
+            self.assertEqual(self.client.post(f"{prefix}/{ident}/remove",headers=reviewer_auth,json=decision).status_code,200)
+            self.assertEqual(self.client.get(route).json(),[])
+            self.assertEqual(self.client.put(f"{prefix}/{ident}",headers=self.admin,json=True).status_code,409)
+            self.assertEqual(self.client.get(prefix,headers=self.admin).json(),[])
+            with closing(server.db()) as db,db:
+                self.assertEqual(db.execute("SELECT body FROM fan_messages WHERE id=?",(ident,)).fetchone()[0],"old blocked term")
+                match_discussion.remove_room_messages(db,"123",now)
+                future=server.iso(server.now_utc()+timedelta(days=3))
+                match_discussion.purge_evidence(db,future)
+                self.assertEqual(db.execute("SELECT body FROM fan_messages WHERE id=?",(ident,)).fetchone()[0],"")
+                self.assertEqual(db.execute("SELECT reason_ref FROM fan_message_removals").fetchone()[0],"qualified/local-test")
+            counts=self.client.get(prefix+"/cases",headers=self.admin).json()["counts"]
+            self.assertEqual([counts[k] for k in ("messages_submitted","messages_blocked","messages_removed","removed_bodies_redacted")],[2,1,1,1])
+            policy.write_text(json.dumps({**base,"version":"new-reviewed-base"}))
+            self.assertEqual(self.client.get(dictionary,headers=self.admin).json()["active"],0)

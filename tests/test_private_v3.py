@@ -100,7 +100,7 @@ class PrivateV3Tests(TestCase):
                 discussion.post_message(c,"123","ar",self.user,self.now,discussion.Message(body="Second"))
             self.assertEqual(throttle.exception.status_code,429)
             c.execute("INSERT INTO fan_message_likes VALUES(?,1,'2026-01-01')",(ident,))
-            discussion.remove_room_messages(c,"123")
+            discussion.remove_room_messages(c,"123",self.now.isoformat())
             self.assertEqual(c.execute("SELECT COUNT(*) FROM fan_message_likes").fetchone()[0],0)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM fan_messages").fetchone()[0],0)
 

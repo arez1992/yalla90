@@ -1,5 +1,6 @@
 """Private match-language discussion foundation. Policy and end-time evidence fail closed."""
 from datetime import timedelta
+from hashlib import sha256
 import json
 from pathlib import Path
 import os
@@ -14,6 +15,17 @@ import match_state
 import seo
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS fan_dictionary_revisions (
+ id INTEGER PRIMARY KEY, base_digest TEXT NOT NULL, parent INTEGER NOT NULL,
+ author INTEGER NOT NULL, policy TEXT NOT NULL, created TEXT NOT NULL,
+ reviewer INTEGER, reviewed_at TEXT, decision TEXT CHECK(decision IN ('approved','rejected')), evidence_ref TEXT
+);
+CREATE TABLE IF NOT EXISTS fan_message_removals (
+ message INTEGER PRIMARY KEY, actor INTEGER NOT NULL, reason_ref TEXT NOT NULL, recorded TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS fan_chat_metrics (
+ key TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS fan_messages (
  id INTEGER PRIMARY KEY AUTOINCREMENT, fixture TEXT NOT NULL, language TEXT NOT NULL,
  user_id INT NOT NULL, account_created TEXT NOT NULL, sent TEXT NOT NULL,
@@ -57,6 +69,64 @@ CREATE TABLE IF NOT EXISTS fan_message_reports (
 );
 """
 
+def metric(c,key,now,count=1):
+    c.execute("""INSERT INTO fan_chat_metrics VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET
+                 count=count+excluded.count,updated=excluded.updated""",(key,count,now))
+
+
+def encode_policy(policy):
+    return json.dumps(policy,sort_keys=True,separators=(",",":"),ensure_ascii=False)
+
+
+def active_revision(c,digest):
+    return c.execute("""SELECT * FROM fan_dictionary_revisions WHERE base_digest=? AND decision='approved'
+                      ORDER BY id DESC LIMIT 1""",(digest,)).fetchone()
+
+
+def policy_state(c):
+    base=reviewed_policy()
+    digest=sha256(encode_policy(base).encode()).hexdigest()
+    revision=active_revision(c,digest)
+    return base,digest,revision
+
+
+def effective_policy(c):
+    base,_,revision=policy_state(c)
+    if not revision:
+        return base
+    return {**base,**json.loads(revision["policy"]),"version":f'{base["version"]} / {revision["id"]}'}
+
+
+def validate_edits(edits):
+    if set(edits)!= {"languages","exceptions","transliterations"}:
+        raise HTTPException(400,"Only dictionary content can be edited")
+    dictionaries=edits["languages"]
+    if not isinstance(dictionaries,dict) or set(dictionaries)!=set(seo.LANGUAGES):
+        raise HTTPException(400,"Supply all ten language dictionaries")
+    for key,terms in (*dictionaries.items(),("exceptions",edits["exceptions"]),("transliterations",edits["transliterations"])):
+        if (not isinstance(terms,list) or len(terms)>400 or key in dictionaries and not terms
+                or any(not isinstance(term,str) or not normalize(term) or len(term)>100 for term in terms)):
+            raise HTTPException(400,"Invalid dictionary entries")
+    encoded=encode_policy(edits)
+    if len(encoded.encode())>262144:
+        raise HTTPException(400,"Dictionary edit is too large")
+    return encoded
+
+
+# Keep only bodies still required by an active restriction retention window, appeal or evidence hold.
+RETAINED_BODY = """EXISTS(SELECT 1 FROM fan_chat_restrictions r WHERE r.message_id=fan_messages.id AND (
+    r.evidence_until>? OR EXISTS(SELECT 1 FROM fan_chat_appeals a WHERE a.restriction=r.id AND a.reviewed IS NULL)
+    OR 1=(SELECT active FROM fan_chat_hold_events h WHERE h.restriction=r.id ORDER BY id DESC LIMIT 1)))"""
+
+
+def redact_removed(c, now, message=None):
+    redacted=c.execute(f"""UPDATE fan_messages SET body='',normalized='',reply=NULL
+        WHERE EXISTS(SELECT 1 FROM fan_message_removals v WHERE v.message=fan_messages.id)
+        AND (? IS NULL OR id=?) AND body<>'' AND NOT {RETAINED_BODY}""",(message,message,now)).rowcount
+    if redacted:
+        metric(c,"removed_bodies_redacted",now,redacted)
+
+
 PERMANENT = "9999-12-31T23:59:59+00:00"
 
 
@@ -65,12 +135,22 @@ def purge_evidence(c, now):
         AND NOT EXISTS(SELECT 1 FROM fan_chat_appeals a WHERE a.restriction=r.id AND a.reviewed IS NULL)
         AND NOT EXISTS(SELECT 1 FROM fan_chat_hold_events h WHERE h.restriction=r.id
             AND h.id=(SELECT MAX(id) FROM fan_chat_hold_events WHERE restriction=r.id) AND h.active=1)"""
-    c.execute(f"UPDATE fan_chat_appeals SET body='' WHERE restriction IN ({expired})",(now,))
-    c.execute(f"UPDATE fan_malicious_reports SET evidence='' WHERE restriction IN ({expired})",(now,))
-    c.execute(f"UPDATE fan_chat_restrictions SET evidence='' WHERE id IN ({expired})",(now,))
-    c.execute("""UPDATE fan_malicious_reports SET evidence='' WHERE restriction IS NULL
+    redacted=0
+    redacted+=c.execute(f"UPDATE fan_chat_appeals SET body='' WHERE body<>'' AND restriction IN ({expired})",(now,)).rowcount
+    redacted+=c.execute(f"UPDATE fan_malicious_reports SET evidence='' WHERE evidence<>'' AND restriction IN ({expired})",(now,)).rowcount
+    redacted+=c.execute(f"UPDATE fan_chat_restrictions SET evidence='' WHERE evidence<>'' AND id IN ({expired})",(now,)).rowcount
+    redacted+=c.execute("""UPDATE fan_malicious_reports SET evidence='' WHERE restriction IS NULL
                  AND recorded<=? AND evidence<>''""",
-              ((archive_policy.instant(now)-timedelta(days=30)).isoformat(),))
+              ((archive_policy.instant(now)-timedelta(days=30)).isoformat(),)).rowcount
+    expired_messages=c.execute(f"""DELETE FROM fan_messages WHERE EXISTS(
+                    SELECT 1 FROM fan_message_removals v WHERE v.message=fan_messages.id AND v.actor=0)
+                    AND NOT {RETAINED_BODY}""",(now,)).rowcount
+    if expired_messages:
+        metric(c,"expired_messages_deleted",now,expired_messages)
+    redact_removed(c,now)
+    if redacted:
+        metric(c,"case_evidence_redacted",now,redacted)
+
 
 
 REPORT_CATEGORIES = frozenset(("abuse","hate","harassment","spam","inappropriate","gambling","threat","other"))
@@ -176,10 +256,25 @@ def room_status(match, now):
     return "unknown"
 
 
-def remove_room_messages(c, fixture):
-    for table in ("fan_message_likes","fan_message_reports"):
-        c.execute(f"DELETE FROM {table} WHERE message IN (SELECT id FROM fan_messages WHERE fixture=?)",(fixture,))
-    c.execute("DELETE FROM fan_messages WHERE fixture=?",(fixture,))
+def remove_room_messages(c, fixture, now):
+    # Remove room interactions even when case evidence must survive the room.
+    changed=0
+    for table,key in (("fan_message_likes","expired_likes"),("fan_message_reports","expired_reports")):
+        count=c.execute(f"DELETE FROM {table} WHERE message IN (SELECT id FROM fan_messages WHERE fixture=?)",(fixture,)).rowcount
+        if count:
+            metric(c,key,now,count)
+            changed+=count
+    deleted=c.execute(f"DELETE FROM fan_messages WHERE fixture=? AND NOT {RETAINED_BODY}",(fixture,now)).rowcount
+    retained=c.execute("""INSERT OR IGNORE INTO fan_message_removals(message,actor,reason_ref,recorded)
+                          SELECT id,0,'room/expiry',? FROM fan_messages WHERE fixture=?""",(now,fixture)).rowcount
+    c.execute("UPDATE fan_messages SET hidden=1,reply=NULL WHERE fixture=? AND (hidden=0 OR reply IS NOT NULL)",(fixture,))
+    presence=c.execute("DELETE FROM fan_room_presence WHERE fixture=?",(fixture,)).rowcount
+    if deleted:
+        metric(c,"expired_messages_deleted",now,deleted)
+    if presence:
+        metric(c,"expired_presence_deleted",now,presence)
+    if changed or deleted or retained or presence:
+        metric(c,"room_cleanup_batches",now)
 
 
 def room_message(c, fixture, language, ident):

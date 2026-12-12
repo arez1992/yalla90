@@ -272,6 +272,7 @@ def run_maintenance(stop, db, snapshot, clock, interval=60):
                 moment=clock()
                 discussion.purge_evidence(c,moment.isoformat())
                 c.execute("DELETE FROM fan_report_events WHERE created<?",( (moment-timedelta(days=1)).isoformat(),))
+                discussion.metric(c,"maintenance_batches",moment.isoformat())
                 batch=[row[0] for row in c.execute("""SELECT fixture FROM (
                         SELECT fixture FROM fan_picks UNION SELECT fixture FROM fan_messages)
                         WHERE fixture>? ORDER BY fixture LIMIT 32""",(cursor,))]
@@ -280,15 +281,15 @@ def run_maintenance(stop, db, snapshot, clock, interval=60):
                 if stop.is_set():
                     return
                 match=fixtures.get(ident)
-                if not match:
-                    continue
                 try:
                     with closing(db()) as c,c:
                         now=clock()
-                        if discussion.room_status(match,now)=="expired":
-                            discussion.remove_room_messages(c,ident)
-                            c.execute("DELETE FROM fan_room_presence WHERE fixture=?",(ident,))
-                    if os.environ.get("YALLA90_V3_TEST_SETTLEMENT_RULE")==SCORING_RULE:
+                        status=discussion.room_status(match,now) if match else "unknown"
+                        if status=="expired":
+                            discussion.remove_room_messages(c,ident,now.isoformat())
+                        elif status=="unknown" and c.execute("SELECT 1 FROM fan_messages WHERE fixture=? LIMIT 1",(ident,)).fetchone():
+                            discussion.metric(c,"cleanup_checks_missing_fixture_evidence",now.isoformat())
+                    if match and os.environ.get("YALLA90_V3_TEST_SETTLEMENT_RULE")==SCORING_RULE:
                         with closing(db()) as c,c:
                             c.create_function("fan_score",4,points,deterministic=True)
                             settle(c,match,0,clock())
@@ -746,10 +747,10 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                 or (emergency_stop(c) if public_request.get() else os.environ.get("YALLA90_V3_CHAT_EMERGENCY_STOP")=="1")
                 or language not in seo.LANGUAGES):
             raise HTTPException(404)
-        status=discussion.room_status(fixture(ident),clock())
+        now=clock()
+        status=discussion.room_status(fixture(ident),now)
         if status=="expired":
-            discussion.remove_room_messages(c,ident)
-            c.execute("DELETE FROM fan_room_presence WHERE fixture=?",(ident,))
+            discussion.remove_room_messages(c,ident,now.isoformat())
             c.commit()
         if status!="open":
             raise HTTPException(409,"Verified match discussion is unavailable")
@@ -831,15 +832,23 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                 raise HTTPException(403,"Discussion access is restricted in staging")
             if message.reply:
                 reviewed_message(c,ident,language,message.reply)
-            policy=discussion.reviewed_policy()
-            clean,decision=discussion.moderation_decision(message.body,policy)
-            ident_message=discussion.post_message(c,ident,language,user,now,message,clean)
+            policy=discussion.effective_policy(c) if public_request.get() else discussion.reviewed_policy()
+            stamp=now.isoformat()
+            discussion.metric(c,"messages_submitted",stamp)
+            try:
+                clean,decision=discussion.moderation_decision(message.body,policy)
+                ident_message=discussion.post_message(c,ident,language,user,now,message,clean)
+            except HTTPException:
+                discussion.metric(c,"messages_blocked",stamp)
+                c.commit()
+                raise
             visible=(decision=="safe" and policy.get("allow_auto_publish") is True
                      and os.environ.get("YALLA90_V3_TEST_CHAT_AUTOPUBLISH")=="1")
             if visible:
                 c.execute("INSERT INTO fan_moderation_audit(message,reviewer,visible,decided) VALUES(?,0,1,?)",
                           (ident_message,now.isoformat()))
             else:
+                discussion.metric(c,"messages_held",stamp)
                 c.execute("UPDATE fan_messages SET hidden=1 WHERE id=?",(ident_message,))
         return JSONResponse({"id":ident_message,"status":"visible" if visible else "pending_review"},headers=NO_STORE)
 
@@ -881,6 +890,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             changed=c.execute("INSERT OR IGNORE INTO fan_message_reports VALUES(?,?,?,?)",
                               (message,user["id"],user["created"],report.category)).rowcount
             if changed:
+                discussion.metric(c,"reports_received",clock().isoformat())
                 c.execute("INSERT INTO fan_report_events(user_id,account_created,created) VALUES(?,?,?)",
                           (user["id"],user["created"],now))
             reports=c.execute("""SELECT COUNT(DISTINCT r.user_id) FROM fan_message_reports r
@@ -1042,9 +1052,10 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         with closing(db()) as c:
             rows=c.execute("""SELECT m.id,m.fixture,m.language,m.sent,m.body,m.hidden,
                               (SELECT COUNT(*) FROM fan_message_reports r WHERE r.message=m.id) AS reports
-                              FROM fan_messages m WHERE m.hidden=1 OR NOT EXISTS(
+                              FROM fan_messages m WHERE NOT EXISTS(SELECT 1 FROM fan_message_removals x WHERE x.message=m.id)
+                              AND (m.hidden=1 OR NOT EXISTS(
                               SELECT 1 FROM fan_moderation_audit a WHERE a.message=m.id AND a.visible=1) OR EXISTS(
-                              SELECT 1 FROM fan_message_reports r WHERE r.message=m.id)
+                              SELECT 1 FROM fan_message_reports r WHERE r.message=m.id))
                               ORDER BY (reports>=2) DESC,m.id DESC LIMIT 100""").fetchall()
         return JSONResponse([dict(row) for row in rows],headers=NO_STORE)
 
@@ -1057,11 +1068,16 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             row=c.execute("SELECT fixture,language,body,user_id FROM fan_messages WHERE id=?",(message,)).fetchone()
             if not row:
                 raise HTTPException(404)
+            if c.execute("SELECT 1 FROM fan_message_removals WHERE message=?",(message,)).fetchone():
+                raise HTTPException(409,"A removed message cannot be restored")
             if visible:
                 if row["user_id"]==admin["id"]:
                     raise HTTPException(409,"A different moderator must review the message")
                 discussion_room(c,row["fixture"],row["language"])
-                discussion.check_message(row["body"])
+                if public_request.get():
+                    discussion.moderation_decision(row["body"],discussion.effective_policy(c))
+                else:
+                    discussion.check_message(row["body"])
             c.execute("UPDATE fan_messages SET hidden=? WHERE id=?",(not visible,message))
             c.execute("INSERT INTO fan_moderation_audit(message,reviewer,visible,decided) VALUES(?,?,?,?)",
                       (message,admin["id"],visible,clock().isoformat()))
@@ -1221,14 +1237,98 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                 "confirmed_malicious_reports":c.execute("SELECT COUNT(*) FROM fan_malicious_reports WHERE confirmed_by IS NOT NULL").fetchone()[0],
                 "active_restrictions":c.execute("SELECT COUNT(*) FROM fan_chat_restrictions WHERE reversed IS NULL AND enforcement_until>?",(clock().isoformat(),)).fetchone()[0],
             }
+            events={r["key"]:dict(r) for r in c.execute("SELECT key,count,updated FROM fan_chat_metrics")}
+            for key in ("messages_submitted","messages_blocked","messages_held","reports_received","messages_removed",
+                        "removed_bodies_redacted","case_evidence_redacted","expired_messages_deleted","expired_likes",
+                        "expired_reports","expired_presence_deleted","room_cleanup_batches","maintenance_batches",
+                        "cleanup_checks_missing_fixture_evidence"):
+                counts[key]=events.get(key,{}).get("count",0)
+            counts["confirmed_violations"]=c.execute("SELECT COUNT(*) FROM fan_chat_restrictions").fetchone()[0]
+            counts["appeals_filed"]=c.execute("SELECT COUNT(*) FROM fan_chat_appeals").fetchone()[0]
+            counts["appeals_pending"]=c.execute("SELECT COUNT(*) FROM fan_chat_appeals WHERE reviewed IS NULL").fetchone()[0]
+            cutoff=(clock()-timedelta(minutes=2)).isoformat()
+            rooms=c.execute("SELECT DISTINCT fixture,language FROM fan_room_presence WHERE heartbeat>=?",(cutoff,)).fetchall()
             stopped=emergency_stop(c) if public_request.get() else os.environ.get("YALLA90_V3_CHAT_EMERGENCY_STOP")=="1"
+        fixtures=seo.fixtures(snapshot()[0])
+        now=clock()
+        counts["active_rooms_with_recent_presence"]=sum(not stopped and os.environ.get("YALLA90_V3_TEST_DISCUSSION")=="1"
+          and row["fixture"] in fixtures and discussion.room_status(fixtures[row["fixture"]],now)=="open" for row in rooms)
         try:
-            policy_version=discussion.reviewed_policy()["version"]
+            with closing(db()) as c:
+                policy_version=(discussion.effective_policy(c) if public_request.get() else discussion.reviewed_policy())["version"]
         except HTTPException:
             policy_version=None
         return JSONResponse({"counts":counts,"restrictions":[dict(r) for r in restrictions],
                              "reports":[dict(r) for r in reports],
-                             "emergency_stop":stopped,"policy_version":policy_version},headers=NO_STORE)
+                             "emergency_stop":stopped,"policy_version":policy_version,
+                             "cleanup_last_run":events.get("maintenance_batches",{}).get("updated"),
+                             "room_cleanup_last_run":events.get("room_cleanup_batches",{}).get("updated")},headers=NO_STORE)
+
+    @app.get("/api/community/moderation/dictionary",dependencies=[Depends(release_context)],include_in_schema=False)
+    def dictionary(authorization:str=Header(None)):
+        admin_from(authorization)
+        with closing(db()) as c:
+            base,digest,active=discussion.policy_state(c)
+            pending=c.execute("""SELECT id,author,parent,policy,created FROM fan_dictionary_revisions
+                       WHERE base_digest=? AND decision IS NULL ORDER BY id LIMIT 25""",(digest,)).fetchall()
+            history=c.execute("""SELECT id,parent,author,created,reviewer,reviewed_at,decision,evidence_ref
+                       FROM fan_dictionary_revisions WHERE base_digest=? AND decision IS NOT NULL
+                       ORDER BY id DESC LIMIT 25""",(digest,)).fetchall()
+        keys=("languages","exceptions","transliterations")
+        return JSONResponse({"base_version":base["version"],"active":active["id"] if active else 0,
+            "policy":json.loads(active["policy"]) if active else {key:base.get(key,[]) for key in keys},
+            "pending":[{**dict(row),"policy":json.loads(row["policy"])} for row in pending],
+            "history":[dict(row) for row in history]},headers=NO_STORE)
+
+    @app.post("/api/community/moderation/dictionary",dependencies=[Depends(release_context)],include_in_schema=False)
+    def propose_dictionary(edits:dict=Body(...),authorization:str=Header(None)):
+        author=admin_from(authorization)
+        encoded=discussion.validate_edits(edits)
+        with closing(db()) as c,c:
+            c.execute("BEGIN IMMEDIATE")
+            _,digest,active=discussion.policy_state(c)
+            if c.execute("SELECT COUNT(*) FROM fan_dictionary_revisions WHERE base_digest=? AND decision IS NULL",
+                         (digest,)).fetchone()[0]>=25:
+                raise HTTPException(409,"Review outstanding changes before proposing more")
+            ident=c.execute("""INSERT INTO fan_dictionary_revisions(base_digest,parent,author,policy,created)
+                         VALUES(?,?,?,?,?)""",(digest,active["id"] if active else 0,author["id"],encoded,clock().isoformat())).lastrowid
+        return JSONResponse({"revision":ident},headers=NO_STORE)
+
+    @app.put("/api/community/moderation/dictionary/{revision}",dependencies=[Depends(release_context)],include_in_schema=False)
+    def review_dictionary(revision:int,decision:EvidenceHold,authorization:str=Header(None)):
+        reviewer=admin_from(authorization)
+        with closing(db()) as c,c:
+            c.execute("BEGIN IMMEDIATE")
+            _,digest,active=discussion.policy_state(c)
+            row=c.execute("SELECT * FROM fan_dictionary_revisions WHERE id=?",(revision,)).fetchone()
+            if (not row or row["base_digest"]!=digest or row["decision"] is not None or row["author"]==reviewer["id"]
+                    or decision.active and row["parent"]!=(active["id"] if active else 0)):
+                raise HTTPException(409,"Independent review of a current pending revision is required")
+            c.execute("""UPDATE fan_dictionary_revisions SET reviewer=?,reviewed_at=?,decision=?,evidence_ref=?
+                         WHERE id=?""",(reviewer["id"],clock().isoformat(),"approved" if decision.active else "rejected",decision.reason_ref,revision))
+        return JSONResponse({"approved":decision.active},headers=NO_STORE)
+
+    @app.post("/api/community/moderation/{message}/remove",dependencies=[Depends(release_context)],include_in_schema=False)
+    def remove_message(message:int,decision:EvidenceHold,authorization:str=Header(None)):
+        reviewer=admin_from(authorization)
+        if not decision.active:
+            raise HTTPException(400,"Explicit removal confirmation is required")
+        with closing(db()) as c,c:
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT user_id FROM fan_messages WHERE id=?",(message,)).fetchone()
+            if not row:
+                raise HTTPException(404)
+            if row["user_id"]==reviewer["id"]:
+                raise HTTPException(409,"A different moderator must remove the message")
+            now=clock().isoformat()
+            inserted=c.execute("INSERT OR IGNORE INTO fan_message_removals VALUES(?,?,?,?)",
+                               (message,reviewer["id"],decision.reason_ref,now)).rowcount
+            if inserted:
+                c.execute("UPDATE fan_messages SET hidden=1 WHERE id=?",(message,))
+                c.execute("INSERT INTO fan_moderation_audit(message,reviewer,visible,decided) VALUES(?,?,0,?)",(message,reviewer["id"],now))
+                discussion.metric(c,"messages_removed",now)
+                discussion.redact_removed(c,now,message)
+        return JSONResponse({"removed":True},headers=NO_STORE)
 
     @app.put("/api/community/moderation/emergency-stop",dependencies=[Depends(release_context)],include_in_schema=False)
     def emergency_control(stopped:StrictBool=Body(...),authorization:str=Header(None)):
