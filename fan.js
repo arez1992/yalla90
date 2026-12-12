@@ -236,6 +236,7 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
 .fan-live-tab .fan-dot{background:#1f9d55;box-shadow:0 0 0 0 #1f9d5580;animation:fanpulse 1.6s infinite}
 @keyframes fanpulse{70%{box-shadow:0 0 0 7px #1f9d5500}100%{box-shadow:0 0 0 0 #1f9d5500}}
 .fan-sys.goal span{background:#1f9d55;color:#fff;font-size:14px}
+.fan-msg.pending .fan-bubble{opacity:.75;border:1px dashed var(--acc)!important}.fan-pending{font-size:11px;color:var(--mute);font-weight:700}
 .fan-lead{font-size:16px;color:var(--mute);margin:0 0 14px;line-height:1.6}
 .fan-two{display:grid;gap:12px;margin-top:12px}@media(min-width:720px){.fan-two{grid-template-columns:1fr 1fr}}
 .fan-rules-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -591,7 +592,8 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
           h('button',{class:'fan-act',type:'button',onclick:async()=>{try{await api(room+'/'+row.id+'/mute','PUT');refresh();}catch(err){say(chatNote,err.message,'bad');}},title:m[15],'aria-label':m[15]},'🔇'));
       }
       const quoted=row.reply?h('div',{class:'fan-quote',text:'↪ #'+row.reply}):null;
-      return h('article',{class:'fan-msg'+(row.mine?' mine':'')},
+      if(row.pending){ acts.replaceChildren(h('span',{class:'fan-pending',text:'🕐 '+x[8]})); }
+      return h('article',{class:'fan-msg'+(row.mine?' mine':'')+(row.pending?' pending':'')},
         row.mine?null:h('span',{class:'fan-ava',style:'--ac:'+color,text:(name[0]||'?').toUpperCase()}),
         h('div',{class:'fan-bubble'},h('header',{},h('span',{class:'fan-who'},who,...titles),h('time',{text:timeOf(row.sent)})),quoted,h('p',{text:row.body}),acts));
     }

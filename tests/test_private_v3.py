@@ -241,10 +241,13 @@ class PrivateV3Tests(TestCase):
             created=client.post(room,json={"body":"Pressing created space"},headers=fan)
             self.assertEqual(created.json()["status"],"pending_review")
             mid=created.json()["id"]
-            self.assertEqual(client.get(room,headers=fan).json(),[])
+            held=client.get(room,headers=fan).json()                  # the sender sees it, marked pending
+            self.assertEqual([(m["id"],m["pending"]) for m in held],[(mid,1)])
+            self.assertEqual(client.get(room,headers=owner).json(),[])  # nobody else does until approved
             self.assertEqual(client.put(f"/api/private-v3/moderation/{mid}",json=True,headers=fan).status_code,403)
             self.assertEqual(client.put(f"/api/private-v3/moderation/{mid}",json=True,headers=owner).status_code,200)
             self.assertEqual(client.get(room,headers=fan).json()[0]["body"],"Pressing created space")
+            self.assertEqual(client.get(room,headers=fan).json()[0]["pending"],0)
             self.assertEqual(client.get(room.replace("/en","/ar"),headers=fan).json(),[])
             self.assertEqual(client.post(room+"/presence",headers=fan).json()["active_accounts"],1)
             self.assertEqual(client.post(room+"/presence",headers=fan).json()["active_accounts"],1)
