@@ -1666,6 +1666,18 @@ def social_drafts(lang: str = "ku", authorization: str = Header(None)):
     return {"drafts": auto_analysis.social_drafts(data or {}, PUBLIC_URL, lang if lang in ("ku", "en", "ar") else "ku", premium)}
 
 
+@app.get("/social/{name}", include_in_schema=False)
+def social_media_file(name: str):
+    """Generated YALLA90 result graphics fetched by Instagram/Facebook when publishing."""
+    if not re.fullmatch(r"[a-z0-9-]{1,60}\.(jpg|mp4)", name):
+        raise HTTPException(404)
+    item = Path(DOCS) / "social" / name
+    if not item.is_file():
+        raise HTTPException(404)
+    return FileResponse(item, media_type="image/jpeg" if name.endswith(".jpg") else "video/mp4",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/assets/approvals.js", include_in_schema=False)
 def approvals_asset():
     return FileResponse(Path(HERE)/"approvals.js",media_type="text/javascript")

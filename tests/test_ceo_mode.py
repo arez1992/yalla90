@@ -49,3 +49,22 @@ class PolicyApproval(unittest.TestCase):
         web._apply_policies(store, lambda: Path(folder), Path(folder))      # no second click needed
         with store.open() as db:
             self.assertEqual(db.execute("SELECT mode FROM social_accounts WHERE platform='facebook'").fetchone()[0], "automatic")
+
+
+class ResultMedia(unittest.TestCase):
+    def test_instagram_card_and_tiktok_clip(self):
+        from unittest.mock import patch
+        from corporate import social
+        docs = Path(tempfile.mkdtemp(dir="/dev/shm"))
+        evidence = {"home": "Real Madrid", "away": "Barcelona", "score": [3, 2]}
+        with patch.object(social, "verified_event", return_value=evidence):
+            media = web._result_media({"platform": "instagram"}, {"id": "123"}, docs, docs)
+            self.assertEqual(media["path"], "social/result-123.jpg")
+            checked = social.media_check("instagram", media, docs)
+            self.assertEqual(checked["path"], "social/result-123.jpg")
+            with patch.object(web.social_provider, "upload_buffer_video", return_value="asset9") as up, \
+                 patch.object(web.providers, "decrypt", return_value="tok"):
+                clip = web._result_media({"platform": "buffer", "credential": "x", "organization": "org"}, {"id": "123"}, docs, docs)
+            self.assertEqual(clip["buffer_asset"], "asset9")
+            self.assertEqual(social.media_check("buffer", clip, docs)["buffer_asset"], "asset9")
+            self.assertIsNone(web._result_media({"platform": "facebook"}, {"id": "123"}, docs, docs))

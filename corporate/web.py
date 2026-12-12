@@ -7,6 +7,8 @@ import hashlib
 import hmac
 from io import BytesIO
 import json
+import re
+import subprocess
 import os
 from pathlib import Path
 import sqlite3
@@ -16,7 +18,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from . import core, creative, creative_photos, data, headquarters, providers, router, social
+from . import core, creative, creative_photos, data, headquarters, providers, router, social, social_provider
 
 ASSETS = Path(__file__).parent
 
@@ -557,6 +559,25 @@ def _autostart(store):
 CEO_DECISIONS = {"social-publish","proposal","generate"}
 
 
+def _result_media(acct,row,root,docs):
+    """Generated graphic for a verified result: JPEG for Instagram, uploaded MP4 asset for Buffer/TikTok."""
+    from . import social_media_maker
+    if acct["platform"]=="facebook":
+        return None
+    evidence=social.verified_event(root,str(row["id"]))
+    folder=Path(docs)/"social"
+    folder.mkdir(parents=True,exist_ok=True)
+    slug="result-"+re.sub(r"[^a-z0-9]","",str(row["id"]).lower())[:30]
+    if acct["platform"]=="instagram":
+        social_media_maker.card(evidence,folder/(slug+".jpg"))
+        return {"path":"social/"+slug+".jpg","authorized":True}
+    clip=folder/(slug+".mp4")
+    if not clip.exists():
+        social_media_maker.video(evidence,clip)
+    asset=social_provider.upload_buffer_video(providers.decrypt(acct["credential"]),acct["organization"],clip.name,clip.read_bytes())
+    return {"path":"social/"+clip.name,"buffer_asset":asset,"authorized":True}
+
+
 def _ceo_prepare(backend,health_root,docs):
     """CEO delegation for posts: keep account checks fresh and draft verified-result posts for elite clubs."""
     now=core.clock()
@@ -568,8 +589,10 @@ def _ceo_prepare(backend,health_root,docs):
         if row["credential"] and (not row["checked"] or row["checked"]<core.stamp(now-timedelta(hours=20))):
             with suppress(core.Issue,sqlite3.Error,OSError):
                 social.connection(backend,{"platform":row["platform"]},actor)
-    # Facebook accepts text posts; Instagram needs an image, so result posts go to Facebook only.
-    ready=[r["platform"] for r in accounts if r["platform"]=="facebook" and r["mode"] in ("manual","automatic")
+    # Facebook takes text; Instagram gets a generated result card; TikTok (Buffer) a generated vertical clip.
+    with backend.open() as db:
+        accounts=[dict(r) for r in db.execute("SELECT platform,credential,organization,mode,categories FROM social_accounts")]
+    ready=[r for r in accounts if r["platform"] in ("facebook","instagram","buffer") and r["mode"] in ("manual","automatic")
            and social.CATEGORY in (core.decode(r["categories"]) or [])]
     if not ready:
         return
@@ -587,12 +610,21 @@ def _ceo_prepare(backend,health_root,docs):
             break
         if row.get("kickoff","")<since or tiers.match(data,row)!=1:
             continue
-        for platform in ready:
-            with suppress(core.Issue,sqlite3.Error,OSError):
+        for acct in ready:
+            platform=acct["platform"]
+            with suppress(core.Issue,sqlite3.Error,OSError,ValueError,subprocess.SubprocessError,social_provider.DeliveryError):
+                with backend.open() as db:
+                    if db.execute("SELECT 1 FROM social_posts p JOIN social_events e ON e.id=p.event WHERE p.platform=? "
+                                  "AND e.evidence LIKE ?",(platform,'%"'+str(row["id"])+'"%')).fetchone():
+                        continue
+                media=_result_media(acct,row,health_root(),docs)
+                body={"platform":platform,"language":"ku","fixture":str(row["id"]),
+                      "due":core.stamp(now+timedelta(minutes=10)),"hashtags":["#yalla90","#football","#matchresult"],
+                      "campaign":"Elite results"}
+                if media:
+                    body["media"]=media
                 with backend.open() as db, core.atomic(db):
-                    social.transition(db,"draft",{"platform":platform,"language":"ku","fixture":str(row["id"]),
-                        "due":core.stamp(now+timedelta(minutes=10)),"hashtags":["#yalla90","#football","#matchresult"],
-                        "campaign":"Elite results"},actor,health_root(),docs)
+                    social.transition(db,"draft",body,actor,health_root(),docs)
                 today+=1
 
 
