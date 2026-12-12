@@ -1426,6 +1426,9 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
     if community.release_enabled():
         page=page.replace('<body', '<body data-fan-enabled="1"',1)
         page=page.replace('</body>', '<script defer src="/assets/fan.js"></script></body>',1)
+        if not match_id:   # home: top-3 fans instead of the model accuracy card
+            page=page.replace('<section class="card" id="acc"','<section class="card" id="fan-top3" aria-live="polite"></section>'
+                              '<section class="card" id="acc" style="display:none!important"',1)
         if match_id and match_id.isascii() and match_id.isdecimal() and len(match_id)<=20 and seo.fixtures(data).get(match_id):
             from html import escape as _esc
             home,away,_=seo.match_names(data,seo.fixtures(data)[match_id],language)
