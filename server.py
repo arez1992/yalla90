@@ -526,6 +526,8 @@ async def lifespan(_app):
         threading.Thread(target=live_loop, daemon=True).start()
     if os.environ.get("ENABLE_MATCH_DATA") == "1":
         threading.Thread(target=match_collection_loop, daemon=True).start()
+    if os.environ.get("DISABLE_SCHEDULER") != "1":
+        threading.Thread(target=_warm_logos, daemon=True).start()
     corporate_stop = threading.Event()
     corporate_thread = None
     if os.environ.get("CORPORATE_SCHEDULER") == "1":
@@ -1769,6 +1771,14 @@ def small_logo(kind: str, ident: str):
     The originals are 150 px PNGs with a short CDN cache; on a phone this was most of the page weight."""
     if kind not in ("teams", "leagues") or not ident.isdecimal() or len(ident) > 9:
         raise HTTPException(404)
+    target = _make_logo(kind, ident)
+    if target is None:
+        return RedirectResponse(f"https://media.api-sports.io/football/{kind}/{ident}.png", status_code=302,
+                                headers={"Cache-Control": "public, max-age=3600"})
+    return FileResponse(target, media_type="image/webp", headers={"Cache-Control": ASSET_MAX_AGE})
+
+
+def _make_logo(kind, ident):
     target = LOGO_CACHE / kind / f"{ident}.webp"
     if not target.is_file():
         source = f"https://media.api-sports.io/football/{kind}/{ident}.png"
@@ -1785,8 +1795,24 @@ def small_logo(kind: str, ident: str):
             img.save(tmp, "WEBP", quality=82, method=6)
             tmp.replace(target)
         except Exception:
-            return RedirectResponse(source, status_code=302, headers={"Cache-Control": "public, max-age=3600"})
-    return FileResponse(target, media_type="image/webp", headers={"Cache-Control": ASSET_MAX_AGE})
+            return None
+    return target
+
+
+def _warm_logos():
+    """Prepare every crest shown on the site once, slowly, so first visitors never wait for the conversion."""
+    time.sleep(60)
+    try:
+        data, _ = public_snapshot()
+        urls = [v[4] for v in (data or {}).get("teams", {}).values() if isinstance(v, list) and len(v) > 4 and v[4]]
+        urls += [v.get("logo") for v in (data or {}).get("leagues", {}).values() if isinstance(v, dict) and v.get("logo")]
+        for url in urls:
+            m = league_seo.LOGO.match(str(url))
+            if m and not (LOGO_CACHE / m.group(1) / f"{m.group(2)}.webp").is_file():
+                _make_logo(m.group(1), m.group(2))
+                time.sleep(0.3)
+    except Exception:
+        pass
 
 
 @app.get("/brand/yalla90-sm.webp", include_in_schema=False)
