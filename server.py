@@ -452,6 +452,11 @@ def match_collection_loop():
         try:
             data, _ = public_snapshot()
             if data:
+                try:
+                    import auto_analysis
+                    match_data.PLAYER_FIXTURES = auto_analysis.picked_ids(data)
+                except Exception:
+                    match_data.PLAYER_FIXTURES = set()
                 match_data.collect(setting("api_football_key"), seo.fixtures(data).values())
                 if forecast_evidence.enabled():
                     forecast_evidence.reconcile(forecast_evidence.default_path(), match_data.path())

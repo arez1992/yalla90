@@ -15,6 +15,7 @@ import zlib
 import config
 
 RESERVE = 1700
+PLAYER_FIXTURES = set()   # the day's analysed fixtures; set by the server from auto_analysis.picked_ids
 CAP = 120
 MAX_DB = 32 * 1024 * 1024
 MIN_DISK = 256 * 1024 * 1024
@@ -136,8 +137,7 @@ def jobs(matches, now):
         if len(leagues) == 1 and str(leagues[0].get("id")) == lid and type(leagues[0].get("season")) is int:
             yield "standings", {"league": lid, "season": leagues[0]["season"]}, 6*3600
             # Season player statistics for analysis (key players, absence impact): major leagues, next 26 hours.
-            import tiers
-            if age < 0 and lid in tiers.DEEP:
+            if age < 0 and mid in PLAYER_FIXTURES:
                 for team in (row["hk"], row["ak"]):
                     if str(team).isdecimal():
                         for page in (1, 2):

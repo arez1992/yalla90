@@ -45,3 +45,21 @@ class PlayerAnalysis(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DailySelection(unittest.TestCase):
+    def test_five_per_day_two_free_elite_first(self):
+        import auto_analysis
+        teams = {str(i): [n] for i, n in enumerate(["Real Madrid", "Barcelona", "Liverpool", "Arsenal", "Getafe", "Preston",
+                                                     "Bolton", "Wrexham", "Bayern", "Leeds", "Hull", "Stoke"])}
+        pairs = [(0, 1, "140"), (2, 3, "39"), (4, 5, "40"), (6, 7, "40"), (8, 9, "78"), (10, 11, "40"), (2, 9, "39")]
+        data = {"teams": teams, "matches": [{"id": str(100 + i), "hk": str(h), "ak": str(a), "league": l,
+                                             "kickoff": f"2026-12-13T{10+i:02d}:00:00Z", "free": i == 6}
+                                            for i, (h, a, l) in enumerate(pairs)]}
+        picks = auto_analysis.daily_picks(data)["2026-12-13"]
+        self.assertEqual(len(picks), 5)
+        self.assertEqual(picks[:2], ["100", "101"])          # elite v elite first
+        self.assertNotIn("105", picks)                         # Hull v Stoke left out
+        free = auto_analysis.free_ids(data)
+        self.assertEqual(len(free), 2)
+        self.assertIn("106", free)                              # the public free pick is one of the free two
