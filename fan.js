@@ -14,7 +14,7 @@ hi:["आपका पूर्वानुमान","पूर्वानु�
 };
 
 const fanProfileCopy={"en": ["Predictions", "Total points", "Accuracy", "Correct results", "Global rank", "Weekly rank", "Exact scores", "YALLA90 Member", "Fan"], "ar": ["التوقعات", "مجموع النقاط", "الدقة", "نتائج صحيحة", "الترتيب العالمي", "ترتيب الأسبوع", "نتائج دقيقة", "عضو YALLA90", "مشجع"], "ku": ["پێشبینییەکان", "کۆی خاڵەکان", "وردی", "ئەنجامی ڕاست", "پلەی گشتی", "پلەی هەفتانە", "ئەنجامی ورد", "ئەندامی YALLA90", "هاندەر"], "es": ["Pronósticos", "Puntos totales", "Precisión", "Resultados acertados", "Ranking global", "Ranking semanal", "Marcadores exactos", "Miembro de YALLA90", "Aficionado"], "pt": ["Palpites", "Pontos totais", "Precisão", "Resultados certos", "Ranking global", "Ranking semanal", "Placares exatos", "Membro YALLA90", "Torcedor"], "fr": ["Pronostics", "Points totaux", "Précision", "Bons résultats", "Classement mondial", "Classement hebdo", "Scores exacts", "Membre YALLA90", "Supporter"], "tr": ["Tahminler", "Toplam puan", "İsabet", "Doğru sonuçlar", "Genel sıra", "Haftalık sıra", "Tam skorlar", "YALLA90 Üyesi", "Taraftar"], "fa": ["پیش‌بینی‌ها", "مجموع امتیاز", "دقت", "نتایج درست", "رتبه کلی", "رتبه هفتگی", "نتایج دقیق", "عضو YALLA90", "هوادار"], "id": ["Prediksi", "Total poin", "Akurasi", "Hasil benar", "Peringkat global", "Peringkat mingguan", "Skor tepat", "Anggota YALLA90", "Penggemar"], "hi": ["पूर्वानुमान", "कुल अंक", "सटीकता", "सही परिणाम", "वैश्विक रैंक", "साप्ताहिक रैंक", "सटीक स्कोर", "YALLA90 सदस्य", "प्रशंसक"]};
-const fanChatCopy={"en": ["Live discussion", "online", "Write your message…", "Chat opens 1 hour before kick-off and closes 60 minutes after full time.", "Up to 300 characters · no links · one message every 5 seconds · respect all fans", "Share match discussion", "Copy link", "Link copied", "Weekly champion", "Monthly champion", "LIVE", "FT", "You", "View profile"], "ar": ["النقاش المباشر", "متصل", "اكتب رسالتك…", "تُفتح الدردشة قبل ساعة من البداية وتُغلق بعد 60 دقيقة من نهاية المباراة.", "حتى 300 حرف · بدون روابط · رسالة كل 5 ثوانٍ · احترم جميع المشجعين", "شارك نقاش المباراة", "نسخ الرابط", "تم نسخ الرابط", "بطل الأسبوع", "بطل الشهر", "مباشر", "انتهت", "أنت", "عرض الملف"], "ku": ["گفتوگۆی ڕاستەوخۆ", "ئۆنلاین", "نامەکەت بنووسە…", "چات یەک کاتژمێر پێش یاری دەکرێتەوە و ٦٠ خولەک دوای تەواوبوونی یاری دادەخرێت.", "تا ٣٠٠ پیت · بێ لینک · هەر ٥ چرکە یەک نامە · ڕێز لە هەموو هاندەران بگرە", "هاوبەشکردنی گفتوگۆی یاری", "کۆپیکردنی لینک", "لینک کۆپی کرا", "پاڵەوانی هەفتە", "پاڵەوانی مانگ", "ڕاستەوخۆ", "کۆتایی", "تۆ", "بینینی پرۆفایل"], "es": ["Debate en directo", "en línea", "Escribe tu mensaje…", "El chat abre 1 hora antes del inicio y cierra 60 minutos después del final.", "Hasta 300 caracteres · sin enlaces · un mensaje cada 5 segundos · respeta a todos", "Compartir el debate", "Copiar enlace", "Enlace copiado", "Campeón semanal", "Campeón mensual", "EN VIVO", "FIN", "Tú", "Ver perfil"], "pt": ["Discussão ao vivo", "online", "Escreva sua mensagem…", "O chat abre 1 hora antes do início e fecha 60 minutos após o fim.", "Até 300 caracteres · sem links · uma mensagem a cada 5 segundos · respeite todos", "Compartilhar a discussão", "Copiar link", "Link copiado", "Campeão da semana", "Campeão do mês", "AO VIVO", "FIM", "Você", "Ver perfil"], "fr": ["Discussion en direct", "en ligne", "Écrivez votre message…", "Le chat ouvre 1 heure avant le coup d’envoi et ferme 60 minutes après la fin.", "300 caractères max · pas de liens · un message toutes les 5 secondes · respectez tous les fans", "Partager la discussion", "Copier le lien", "Lien copié", "Champion de la semaine", "Champion du mois", "EN DIRECT", "FIN", "Vous", "Voir le profil"], "tr": ["Canlı sohbet", "çevrimiçi", "Mesajını yaz…", "Sohbet maçtan 1 saat önce açılır, bitişten 60 dakika sonra kapanır.", "En fazla 300 karakter · bağlantı yok · 5 saniyede bir mesaj · herkese saygı", "Maç sohbetini paylaş", "Bağlantıyı kopyala", "Bağlantı kopyalandı", "Haftanın şampiyonu", "Ayın şampiyonu", "CANLI", "MS", "Sen", "Profili gör"], "fa": ["گفت‌وگوی زنده", "آنلاین", "پیام خود را بنویسید…", "گفت‌وگو ۱ ساعت قبل از شروع باز و ۶۰ دقیقه پس از پایان بسته می‌شود.", "حداکثر ۳۰۰ نویسه · بدون لینک · هر ۵ ثانیه یک پیام · به همه احترام بگذارید", "اشتراک گفت‌وگوی مسابقه", "کپی لینک", "لینک کپی شد", "قهرمان هفته", "قهرمان ماه", "زنده", "پایان", "شما", "دیدن نمایه"], "id": ["Diskusi langsung", "online", "Tulis pesanmu…", "Obrolan dibuka 1 jam sebelum kick-off dan ditutup 60 menit setelah laga selesai.", "Maks. 300 karakter · tanpa tautan · satu pesan tiap 5 detik · hormati semua fans", "Bagikan diskusi", "Salin tautan", "Tautan disalin", "Juara mingguan", "Juara bulanan", "LIVE", "FT", "Kamu", "Lihat profil"], "hi": ["लाइव चर्चा", "ऑनलाइन", "अपना संदेश लिखें…", "चैट किक-ऑफ से 1 घंटा पहले खुलती है और मैच खत्म होने के 60 मिनट बाद बंद होती है।", "अधिकतम 300 अक्षर · कोई लिंक नहीं · हर 5 सेकंड में एक संदेश · सभी का सम्मान करें", "मैच चर्चा साझा करें", "लिंक कॉपी करें", "लिंक कॉपी हुआ", "साप्ताहिक विजेता", "मासिक विजेता", "लाइव", "समाप्त", "आप", "प्रोफ़ाइल देखें"]};
+const fanChatCopy={"en": ["Live discussion", "online", "Write your message…", "Chat opens 1 hour before kick-off and closes 60 minutes after full time.", "Up to 300 characters · no links · one message every 5 seconds · respect all fans", "Share match discussion", "Copy link", "Link copied", "Weekly champion", "Monthly champion", "LIVE", "FT", "You", "View profile", "Open · write now", "Closed", "GOAL", "Kick-off", "Half-time", "Second half", "Full time"], "ar": ["النقاش المباشر", "متصل", "اكتب رسالتك…", "تُفتح الدردشة قبل ساعة من البداية وتُغلق بعد 60 دقيقة من نهاية المباراة.", "حتى 300 حرف · بدون روابط · رسالة كل 5 ثوانٍ · احترم جميع المشجعين", "شارك نقاش المباراة", "نسخ الرابط", "تم نسخ الرابط", "بطل الأسبوع", "بطل الشهر", "مباشر", "انتهت", "أنت", "عرض الملف", "مفتوحة · اكتب الآن", "مغلقة", "هدف", "انطلاق المباراة", "استراحة", "الشوط الثاني", "نهاية المباراة"], "ku": ["گفتوگۆی ڕاستەوخۆ", "ئۆنلاین", "نامەکەت بنووسە…", "چات یەک کاتژمێر پێش یاری دەکرێتەوە و ٦٠ خولەک دوای تەواوبوونی یاری دادەخرێت.", "تا ٣٠٠ پیت · بێ لینک · هەر ٥ چرکە یەک نامە · ڕێز لە هەموو هاندەران بگرە", "هاوبەشکردنی گفتوگۆی یاری", "کۆپیکردنی لینک", "لینک کۆپی کرا", "پاڵەوانی هەفتە", "پاڵەوانی مانگ", "ڕاستەوخۆ", "کۆتایی", "تۆ", "بینینی پرۆفایل", "کراوەیە · ئێستا بنووسە", "داخراوە", "گۆڵ", "دەستپێکردنی یاری", "پشووی نێوان دوو نیوە", "نیوەی دووەم", "کۆتایی یاری"], "es": ["Debate en directo", "en línea", "Escribe tu mensaje…", "El chat abre 1 hora antes del inicio y cierra 60 minutos después del final.", "Hasta 300 caracteres · sin enlaces · un mensaje cada 5 segundos · respeta a todos", "Compartir el debate", "Copiar enlace", "Enlace copiado", "Campeón semanal", "Campeón mensual", "EN VIVO", "FIN", "Tú", "Ver perfil", "Abierto · escribe ya", "Cerrado", "GOL", "Inicio del partido", "Descanso", "Segunda parte", "Final del partido"], "pt": ["Discussão ao vivo", "online", "Escreva sua mensagem…", "O chat abre 1 hora antes do início e fecha 60 minutos após o fim.", "Até 300 caracteres · sem links · uma mensagem a cada 5 segundos · respeite todos", "Compartilhar a discussão", "Copiar link", "Link copiado", "Campeão da semana", "Campeão do mês", "AO VIVO", "FIM", "Você", "Ver perfil", "Aberto · escreva agora", "Fechado", "GOL", "Início do jogo", "Intervalo", "Segundo tempo", "Fim de jogo"], "fr": ["Discussion en direct", "en ligne", "Écrivez votre message…", "Le chat ouvre 1 heure avant le coup d’envoi et ferme 60 minutes après la fin.", "300 caractères max · pas de liens · un message toutes les 5 secondes · respectez tous les fans", "Partager la discussion", "Copier le lien", "Lien copié", "Champion de la semaine", "Champion du mois", "EN DIRECT", "FIN", "Vous", "Voir le profil", "Ouvert · écrivez", "Fermé", "BUT", "Coup d’envoi", "Mi-temps", "Seconde période", "Fin du match"], "tr": ["Canlı sohbet", "çevrimiçi", "Mesajını yaz…", "Sohbet maçtan 1 saat önce açılır, bitişten 60 dakika sonra kapanır.", "En fazla 300 karakter · bağlantı yok · 5 saniyede bir mesaj · herkese saygı", "Maç sohbetini paylaş", "Bağlantıyı kopyala", "Bağlantı kopyalandı", "Haftanın şampiyonu", "Ayın şampiyonu", "CANLI", "MS", "Sen", "Profili gör", "Açık · şimdi yaz", "Kapalı", "GOL", "Maç başladı", "Devre arası", "İkinci yarı", "Maç sonu"], "fa": ["گفت‌وگوی زنده", "آنلاین", "پیام خود را بنویسید…", "گفت‌وگو ۱ ساعت قبل از شروع باز و ۶۰ دقیقه پس از پایان بسته می‌شود.", "حداکثر ۳۰۰ نویسه · بدون لینک · هر ۵ ثانیه یک پیام · به همه احترام بگذارید", "اشتراک گفت‌وگوی مسابقه", "کپی لینک", "لینک کپی شد", "قهرمان هفته", "قهرمان ماه", "زنده", "پایان", "شما", "دیدن نمایه", "باز · همین حالا بنویسید", "بسته", "گل", "شروع بازی", "بین دو نیمه", "نیمه دوم", "پایان بازی"], "id": ["Diskusi langsung", "online", "Tulis pesanmu…", "Obrolan dibuka 1 jam sebelum kick-off dan ditutup 60 menit setelah laga selesai.", "Maks. 300 karakter · tanpa tautan · satu pesan tiap 5 detik · hormati semua fans", "Bagikan diskusi", "Salin tautan", "Tautan disalin", "Juara mingguan", "Juara bulanan", "LIVE", "FT", "Kamu", "Lihat profil", "Terbuka · tulis sekarang", "Tutup", "GOL", "Kick-off", "Turun minum", "Babak kedua", "Laga selesai"], "hi": ["लाइव चर्चा", "ऑनलाइन", "अपना संदेश लिखें…", "चैट किक-ऑफ से 1 घंटा पहले खुलती है और मैच खत्म होने के 60 मिनट बाद बंद होती है।", "अधिकतम 300 अक्षर · कोई लिंक नहीं · हर 5 सेकंड में एक संदेश · सभी का सम्मान करें", "मैच चर्चा साझा करें", "लिंक कॉपी करें", "लिंक कॉपी हुआ", "साप्ताहिक विजेता", "मासिक विजेता", "लाइव", "समाप्त", "आप", "प्रोफ़ाइल देखें", "खुला · अभी लिखें", "बंद", "गोल", "किक-ऑफ़", "हाफ़-टाइम", "दूसरा हाफ़", "फुल टाइम"]};
 const fanPageCopy={"en": ["Every correct prediction earns points. Climb the table and win free Premium.", "How points work", "Exact score", "Right goal difference", "Right result (win, draw or loss)", "Wrong", "Rewards", "Weekly champion: 7 days of Premium", "Monthly champion: 30 days of Premium", "Your position", "Log in to see your rank", "Log out", "Log in to see your profile"], "ar": ["كل توقع صحيح يمنحك نقاطًا. تصدّر الترتيب واربح بريميوم مجانًا.", "كيف تُحتسب النقاط", "نتيجة دقيقة", "فارق أهداف صحيح", "نتيجة صحيحة (فوز أو تعادل أو خسارة)", "خطأ", "الجوائز", "بطل الأسبوع: 7 أيام بريميوم", "بطل الشهر: 30 يوم بريميوم", "ترتيبك", "سجّل الدخول لترى ترتيبك", "تسجيل الخروج", "سجّل الدخول لرؤية ملفك"], "ku": ["هەر پێشبینییەکی ڕاست خاڵت پێ دەدات. بڕۆ سەرەوەی ڕیزبەندی و Premium ی بەخۆڕایی ببە.", "خاڵەکان چۆن حیساب دەکرێن", "ئەنجامی ورد", "جیاوازیی گۆڵی ڕاست", "ئەنجامی ڕاست (بردنەوە، یەکسان یان دۆڕان)", "هەڵە", "خەڵاتەکان", "پاڵەوانی هەفتە: ٧ ڕۆژ Premium", "پاڵەوانی مانگ: ٣٠ ڕۆژ Premium", "پلەی تۆ", "بچۆ ژوورەوە بۆ بینینی پلەکەت", "چوونەدەرەوە", "بچۆ ژوورەوە بۆ بینینی پرۆفایلەکەت"], "es": ["Cada acierto suma puntos. Sube en la tabla y gana Premium gratis.", "Cómo se suman los puntos", "Marcador exacto", "Diferencia de goles", "Resultado (victoria, empate o derrota)", "Fallo", "Premios", "Campeón semanal: 7 días de Premium", "Campeón mensual: 30 días de Premium", "Tu posición", "Inicia sesión para ver tu posición", "Cerrar sesión", "Inicia sesión para ver tu perfil"], "pt": ["Cada acerto vale pontos. Suba na tabela e ganhe Premium grátis.", "Como os pontos funcionam", "Placar exato", "Saldo de gols certo", "Resultado certo (vitória, empate ou derrota)", "Erro", "Prêmios", "Campeão da semana: 7 dias de Premium", "Campeão do mês: 30 dias de Premium", "Sua posição", "Entre para ver sua posição", "Sair", "Entre para ver seu perfil"], "fr": ["Chaque bon pronostic rapporte des points. Grimpez au classement et gagnez Premium.", "Comment marquer des points", "Score exact", "Bon écart de buts", "Bon résultat (victoire, nul ou défaite)", "Faux", "Récompenses", "Champion de la semaine : 7 jours de Premium", "Champion du mois : 30 jours de Premium", "Votre position", "Connectez-vous pour voir votre rang", "Déconnexion", "Connectez-vous pour voir votre profil"], "tr": ["Her doğru tahmin puan kazandırır. Sıralamada yüksel, ücretsiz Premium kazan.", "Puanlar nasıl hesaplanır", "Tam skor", "Doğru gol farkı", "Doğru sonuç (galibiyet, beraberlik veya mağlubiyet)", "Yanlış", "Ödüller", "Haftanın şampiyonu: 7 gün Premium", "Ayın şampiyonu: 30 gün Premium", "Sıran", "Sıranı görmek için giriş yap", "Çıkış yap", "Profilini görmek için giriş yap"], "fa": ["هر پیش‌بینی درست امتیاز دارد. در رده‌بندی بالا بروید و پریمیوم رایگان ببرید.", "امتیازها چگونه حساب می‌شوند", "نتیجه دقیق", "اختلاف گل درست", "نتیجه درست (برد، مساوی یا باخت)", "اشتباه", "جوایز", "قهرمان هفته: ۷ روز پریمیوم", "قهرمان ماه: ۳۰ روز پریمیوم", "رتبه شما", "برای دیدن رتبه وارد شوید", "خروج", "برای دیدن نمایه وارد شوید"], "id": ["Setiap prediksi benar memberi poin. Naik peringkat dan menangkan Premium gratis.", "Cara menghitung poin", "Skor tepat", "Selisih gol benar", "Hasil benar (menang, seri atau kalah)", "Salah", "Hadiah", "Juara mingguan: 7 hari Premium", "Juara bulanan: 30 hari Premium", "Posisimu", "Masuk untuk melihat peringkatmu", "Keluar", "Masuk untuk melihat profilmu"], "hi": ["हर सही पूर्वानुमान पर अंक मिलते हैं। रैंकिंग में ऊपर जाएँ और मुफ़्त प्रीमियम जीतें।", "अंक कैसे मिलते हैं", "सटीक स्कोर", "सही गोल अंतर", "सही परिणाम (जीत, ड्रॉ या हार)", "गलत", "इनाम", "साप्ताहिक विजेता: 7 दिन प्रीमियम", "मासिक विजेता: 30 दिन प्रीमियम", "आपकी रैंक", "अपनी रैंक देखने के लिए लॉग इन करें", "लॉग आउट", "प्रोफ़ाइल देखने के लिए लॉग इन करें"]};
 const fanPickCopy={
 en:["Result (1 · X · 2)", "Exact score", "{t} to win", "Draw", "Choose one: the match result or an exact score. One prediction per match.", "Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed."],
@@ -228,6 +228,14 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
 .fan-chat .fan-compose .fan-note{margin:0 4px 6px}
 .fan-chat .fan-count{display:none}
 .fan-chat-foot{padding:4px 16px 0}
+.mc-body[hidden],.fan-card[hidden]{display:none!important}
+.fan-open{display:inline-block;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--sf2);color:var(--mute);margin-top:4px}
+.fan-open.on{background:#1f9d551a;color:#1f9d55}
+.fan-dot{width:8px;height:8px;border-radius:50%;background:var(--line);display:inline-block;margin-inline-end:6px}
+.mc-nav a[data-fan-tab]{display:inline-flex!important;align-items:center}
+.fan-live-tab .fan-dot{background:#1f9d55;box-shadow:0 0 0 0 #1f9d5580;animation:fanpulse 1.6s infinite}
+@keyframes fanpulse{70%{box-shadow:0 0 0 7px #1f9d5500}100%{box-shadow:0 0 0 0 #1f9d5500}}
+.fan-sys.goal span{background:#1f9d55;color:#fff;font-size:14px}
 .fan-lead{font-size:16px;color:var(--mute);margin:0 0 14px;line-height:1.6}
 .fan-two{display:grid;gap:12px;margin-top:12px}@media(min-width:720px){.fan-two{grid-template-columns:1fr 1fr}}
 .fan-rules-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -344,7 +352,6 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
   const siteNav=document.querySelector('.site-nav');
   const nav=siteNav||h('nav',{class:'w fan-nav','aria-label':m[17]});
   const navItems=[];
-  if(document.querySelector('#fan-match')) navItems.push(['#fan-matches-picks',m[0],'pick'],['#fan-matches-discussion',m[2],'chat']);
   for(const [href,label,ic] of navItems) nav.append(h('a',{href},icon(ICON[ic]),label));
   if(navItems.length && !siteNav) document.querySelector('header.top')?.after(nav);
   document.querySelectorAll('footer .legalLinks').forEach(n=>{ n.innerHTML=n.innerHTML.replace(/^\s*(·\s*)+/,''); });
@@ -473,17 +480,38 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
     const compose=h('div',{class:'fan-compose'},replyNote,h('div',{class:'fan-inputrow'},text,send),count);
     const scoreBox=h('div',{class:'fan-live'});
     const share=h('div',{class:'fan-share'});
+    const openPill=h('span',{class:'fan-open'});
+    const events=[];
     const expand=h('button',{class:'fan-expand',type:'button','aria-label':'⤢'},'⤢');
     const box=h('div',{class:'fan-chatbox'},
-      h('div',{class:'fan-chat-h'},h('h2',{},icon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),cc[0]),h('span',{class:'fan-chat-tools'},presence,expand)),
+      h('div',{class:'fan-chat-h'},h('div',{},h('h2',{},icon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),cc[0]),openPill),h('span',{class:'fan-chat-tools'},presence,expand)),
       scoreBox,list,chatNote,compose);
     expand.addEventListener('click',()=>{ const on=!box.classList.contains('full'); box.classList.toggle('full',on); document.documentElement.classList.toggle('fan-lock',on); expand.textContent=on?'✕':'⤢'; list.scrollTop=list.scrollHeight; });
     addEventListener('keydown',e=>{ if(e.key==='Escape'&&box.classList.contains('full')) expand.click(); });
     chatCard.append(box,h('div',{class:'fan-chat-foot'},h('p',{class:'fan-rules',text:cc[3]}),h('p',{class:'fan-rules',text:cc[4]}),share));
     match.append(chatCard);
+
+    // the two fan sections live in the match tab row
+    const mcNav=document.querySelector('.mc-nav'), mcBody=document.querySelector('.mc-body');
+    if(mcNav&&mcBody){
+      const tabs={picks:[pickCard,h('a',{href:'#fan-matches-picks','data-fan-tab':'picks'},m[0])],
+                  chat:[chatCard,h('a',{href:'#fan-matches-discussion','data-fan-tab':'chat'},h('i',{class:'fan-dot','aria-hidden':'true'}),cc[0])]};
+      mcNav.append(tabs.picks[1],tabs.chat[1]);
+      const serverTab=mcNav.querySelector('a[aria-current]');
+      const activate=key=>{
+        for(const [k,[card,link]] of Object.entries(tabs)){ card.hidden=k!==key; if(k===key) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current'); }
+        mcBody.hidden=!!key;
+        if(serverTab){ if(key) serverTab.removeAttribute('aria-current'); else serverTab.setAttribute('aria-current','page'); }
+        if(key==='chat') list.scrollTop=list.scrollHeight;
+      };
+      for(const [k,[,link]] of Object.entries(tabs)) link.addEventListener('click',e=>{ e.preventDefault(); history.replaceState(null,'',link.getAttribute('href')); activate(k); link.scrollIntoView({block:'nearest',inline:'center'}); });
+      activate(location.hash==='#fan-matches-picks'?'picks':location.hash==='#fan-matches-discussion'?'chat':null);
+    }
     const room='/discussion/'+id+'/'+lang;
     let reply=null, available=false, lastIds='';
-    const setComposer=(on)=>{ available=on; text.disabled=send.disabled=!on||!token(); compose.hidden=!on; };
+    const setComposer=(on)=>{ available=on; text.disabled=send.disabled=!on||!token(); compose.hidden=!on;
+      openPill.textContent=on?'● '+cc[14]:'● '+cc[15]; openPill.className='fan-open'+(on?' on':'');
+      document.querySelectorAll('.mc-nav a[data-fan-tab="chat"]').forEach(a=>a.classList.toggle('fan-live-tab',on)); };
     text.addEventListener('input',()=>{count.textContent=num(text.value.length)+'/'+num(300);});
     text.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); send.click(); } });
 
@@ -505,11 +533,31 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
         minute.textContent=live&&el?num(el)+'′':(has?'':fmtDay(r.kickoff));
       };
       paint(r.done?'FT':null,null,r.done?r.hg:null,r.done?r.ag:null);
-      const poll=async()=>{ try{ const j=await (await fetch('/api/live',{cache:'no-store'})).json();
+      let prev=null;
+      const note_=(txt,cls)=>{ events.push({at:new Date().toISOString(),txt,cls}); lastIds=''; if(available) refresh(); };
+      const track=(st,el,hg,ag)=>{
+        if(prev){
+          const mn=el?' ('+num(el)+'′)':'';
+          if(hg!=null&&prev.hg!=null&&(hg>prev.hg||ag>prev.ag)){
+            const who=hg>prev.hg?teamName(d,r.hk):teamName(d,r.ak);
+            note_('⚽ '+cc[16]+'! '+who+' · '+num(hg)+' – '+num(ag)+mn,'goal');
+          }
+          if(st!==prev.st){
+            if(prev.st==='NS'&&st==='1H') note_('🟢 '+cc[17]);
+            else if(st==='HT') note_('⏸ '+cc[18]+' · '+num(hg)+' – '+num(ag));
+            else if(st==='2H'&&prev.st==='HT') note_('▶ '+cc[19]);
+            else if(['FT','AET','PEN'].includes(st)) note_('🏁 '+cc[20]+' · '+num(hg)+' – '+num(ag));
+          }
+        }
+        prev={st,hg,ag};
+      };
+      const poll=async()=>{ let next=0; try{ const j=await (await fetch('/api/live',{cache:'no-store'})).json();
         const v=j.live&&j.live[id]; const f=(j.done||[]).find(x=>String(x.id)===String(id));
-        if(v) paint(v.st,v.el,v.hg,v.ag); else if(f) paint('FT',null,f.hg,f.ag);
-        if(v) setTimeout(poll,45000);
-      }catch(e){} };
+        if(v){ paint(v.st,v.el,v.hg,v.ag); track(v.st,v.el,v.hg,v.ag); next=30000; }
+        else if(f){ paint('FT',null,f.hg,f.ag); track('FT',null,f.hg,f.ag); }
+        else{ const k=Date.parse(r.kickoff)-Date.now(); if(k<3600e3&&k>-3*3600e3){ if(!prev) prev={st:'NS',hg:0,ag:0}; next=60000; } }
+      }catch(e){ next=60000; }
+      if(next) setTimeout(poll,next); };
       poll();
     })();
 
@@ -552,10 +600,12 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
         const rows=await api(room);
         setComposer(true);
         say(chatNote,token()?'':m[8]);
-        const ids=rows.map(r=>r.id+':'+r.likes).join(',');
+        const ids=rows.map(r=>r.id+':'+r.likes).join(',')+'|'+events.length;
         if(ids!==lastIds){
           const atEnd=list.scrollHeight-list.scrollTop-list.clientHeight<60;
-          list.replaceChildren(...(rows.length?rows.map(messageEl):[h('p',{class:'fan-empty',text:x[9]})]));
+          const items=[...rows.map(r=>({at:r.sent,el:messageEl(r)})),...events.map(e=>({at:e.at,el:h('div',{class:'fan-sys '+(e.cls||'')},h('span',{text:e.txt}))}))]
+            .sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+          list.replaceChildren(...(items.length?items.map(i=>i.el):[h('p',{class:'fan-empty',text:x[9]})]));
           if(atEnd||!lastIds) list.scrollTop=list.scrollHeight;
           lastIds=ids;
         }
