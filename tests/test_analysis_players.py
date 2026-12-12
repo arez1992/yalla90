@@ -76,3 +76,38 @@ class InstagramEmbed(unittest.TestCase):
         with patch.object(auto_analysis, "MEDIA", lambda f: "https://www.instagram.com/p/DAbc123_x/" if f == "7" else None):
             self.assertIn('data-instgrm-permalink="https://www.instagram.com/p/DAbc123_x/"', auto_analysis.instagram("7"))
             self.assertEqual(auto_analysis.instagram("8"), "")
+
+
+class InstagramAuto(unittest.TestCase):
+    def test_official_account_newest_relevant_post_and_manual_link_kept(self):
+        import sqlite3
+        from datetime import datetime, timezone
+        import instagram_auto
+        now = datetime(2026, 12, 13, 9, 0, tzinfo=timezone.utc)
+        calls = []
+
+        def graph(secret, path, params):
+            calls.append(params["fields"])
+            name = params["fields"].split("username(")[1].split(")")[0]
+            followers = 5_000_000 if name != "fcbarcelona" else 10      # look-alike check
+            return {"business_discovery": {"username": name, "followers_count": followers, "media": {"data": [
+                {"caption": "Training", "timestamp": "2026-12-13T08:00:00+0000", "permalink": "https://www.instagram.com/p/NEWEST1/"},
+                {"caption": "Matchday vs Barcelona", "timestamp": "2026-12-13T07:00:00+0000", "permalink": "https://www.instagram.com/reel/VSBARCA/?x=1"},
+                {"caption": "Old", "timestamp": "2026-12-01T07:00:00+0000", "permalink": "https://www.instagram.com/p/OLD1234/"}]}}}
+
+        self.assertEqual(instagram_auto.username("AC Milan"), "acmilan")
+        self.assertEqual(instagram_auto.username("Preston"), None)
+        url = instagram_auto.latest_post("1784", "tok", "realmadrid", "Barcelona", now, graph)
+        self.assertEqual(url, "https://www.instagram.com/reel/VSBARCA/")          # names the opponent
+        self.assertIsNone(instagram_auto.latest_post("1784", "tok", "fcbarcelona", "Real", now, graph))
+
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE TABLE analysis_media(fixture TEXT PRIMARY KEY, url TEXT NOT NULL, added_by INTEGER NOT NULL, added TEXT NOT NULL)")
+        db.execute("INSERT INTO analysis_media VALUES('2','https://www.instagram.com/p/MANUAL1/',1,'x')")
+        data = {"teams": {"1": ["Real Madrid"], "2": ["Barcelona"], "3": ["Getafe"]},
+                "matches": [{"id": "1", "hk": "1", "ak": "2", "kickoff": "2026-12-13T20:00:00Z"},
+                            {"id": "2", "hk": "3", "ak": "1", "kickoff": "2026-12-13T21:00:00Z"}]}
+        with patch.object(instagram_auto, "connection", return_value=("1784", "tok")):
+            self.assertEqual(instagram_auto.run(db, data, ["1", "2"], "/nowhere", now, graph), 1)
+        self.assertEqual(dict(db.execute("SELECT fixture,url FROM analysis_media")),
+                         {"1": "https://www.instagram.com/reel/VSBARCA/", "2": "https://www.instagram.com/p/MANUAL1/"})

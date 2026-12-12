@@ -445,6 +445,23 @@ def live_loop():
         time.sleep(max(every, 1) * 60)
 
 
+def instagram_embeds(data):
+    """Every two hours: attach the clubs' own Instagram posts (official embed) to the daily analyses.
+    Turn off with setting analysis_instagram_auto=0."""
+    if setting("analysis_instagram_auto") == "0":
+        return
+    last = setting("analysis_instagram_last") or ""
+    now = now_utc()
+    if last and last > iso(now - dt.timedelta(hours=2)):
+        return
+    import auto_analysis, instagram_auto
+    with closing(db()) as c, c:
+        c.execute("INSERT OR REPLACE INTO settings VALUES('analysis_instagram_last',?)", (iso(now),))
+        n = instagram_auto.run(c, data, auto_analysis.picked_ids(data), Path(DB_PATH).parent / "corporate-v1.sqlite", now)
+    if n:
+        print(f"analysis: {n} Instagram embeds attached", file=sys.stderr)
+
+
 def match_collection_loop():
     import forecast_evidence
     import match_data
@@ -461,6 +478,7 @@ def match_collection_loop():
                 match_data.collect(setting("api_football_key"), seo.fixtures(data).values())
                 if forecast_evidence.enabled():
                     forecast_evidence.reconcile(forecast_evidence.default_path(), match_data.path())
+                instagram_embeds(data)
         except Exception:
             # Never log credential or provider bodies.
             print("Match Center collection paused", file=sys.stderr)
