@@ -596,9 +596,24 @@ def _ceo_prepare(backend,health_root,docs):
                 today+=1
 
 
+def _apply_policies(backend,health_root,docs):
+    """An owner-approved publication policy is activated at once; no second click needed."""
+    with backend.open() as db:
+        rows=[dict(r) for r in db.execute("SELECT id,params FROM approvals WHERE action='social-policy' "
+                                          "AND status='approved' AND expires>?",(core.stamp(),))]
+    for row in rows:
+        params=core.decode(row["params"]) or {}
+        with suppress(core.Issue,sqlite3.Error,OSError,KeyError):
+            with backend.open() as db, core.atomic(db):
+                social.transition(db,"policy",{"platform":params["platform"],"mode":params["mode"],
+                    "categories":params["categories"],"confirm":True,"approval":row["id"]},
+                    "owner approval (applied automatically)",health_root(),docs)
+
+
 def _ceo_tick(store,metrics,health_root):
     backend=store()
     docs=ASSETS.parent/"docs"
+    _apply_policies(backend,health_root,docs)
     with backend.open() as db:
         settings=core.config(db)
     if settings.get("stop"):

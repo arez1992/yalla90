@@ -46,8 +46,6 @@ class PolicyApproval(unittest.TestCase):
         with store.open() as db, core.atomic(db):
             fp = db.execute("SELECT fingerprint FROM approvals WHERE id=?", (first["approval"],)).fetchone()[0]
             core.decide(db, first["approval"], "approve", "owner", fp)
-        with store.open() as db, core.atomic(db):
-            done = social.transition(db, "policy", dict(body), "owner", Path(folder), Path(folder))
-        self.assertEqual(done, {"mode": "automatic"})
+        web._apply_policies(store, lambda: Path(folder), Path(folder))      # no second click needed
         with store.open() as db:
             self.assertEqual(db.execute("SELECT mode FROM social_accounts WHERE platform='facebook'").fetchone()[0], "automatic")
