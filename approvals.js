@@ -45,6 +45,22 @@
   }
   function card() { const c = el('div', undefined, 'card'); c.style.marginBottom = '12px'; return c; }
 
+  let settings = {};
+  function ceoSwitch(name, title, hint) {
+    const box = card(); box.style.cssText += ';display:flex;align-items:center;gap:12px;border:2px solid ' + (settings[name] ? '#1f9d55' : 'var(--line)');
+    const text = el('div'); text.style.flex = '1';
+    text.append(el('b', '🤖 ' + title), el('p', hint, 'hint'));
+    const sw = el('button', settings[name] ? 'ON' : 'OFF'); sw.type = 'button';
+    sw.style.cssText = 'min-width:78px;min-height:40px;border-radius:999px;border:0;font-weight:900;cursor:pointer;color:#fff;background:' + (settings[name] ? '#1f9d55' : '#9aa1a8');
+    sw.setAttribute('aria-pressed', !!settings[name]);
+    sw.onclick = async () => { sw.disabled = true; try {
+        await act('ceo-mode', { [name]: !settings[name] }); settings[name] = !settings[name];
+        say(settings[name] ? '✓ CEO ئێستا ئەم کارانە لە جیاتی تۆ دەکات.' : '✓ ئەم کارانە دووبارە بۆ تۆ گەڕانەوە.', true);
+        await window.loadApprovals(true);
+      } catch (e) { say(e.message); } finally { sw.disabled = false; } };
+    box.append(text, sw); return box;
+  }
+
   async function loadPosts(lang = 'ku') {
     p1.replaceChildren(el('p', '…', 'empty'));
     const head = card();
@@ -52,7 +68,8 @@
     sel.onchange = () => loadPosts(sel.value);
     head.append(el('h3', 'پۆستە ئامادەکراوەکان بۆ ٥ شیکارییەکەی ڕۆژ'),
       el('p', 'CMO و سەرنووسەر ئەم دەقانە بە ئۆتۆماتیکی ئامادە دەکەن. لینکی شیکارییەکە بۆ یەکەم کۆمێنتە. هیچ شتێک بەبێ ڕەزامەندیی تۆ بڵاو نابێتەوە.', 'hint'), sel);
-    const blocks = [head];
+    const blocks = [ceoSwitch('ceo_posts', 'CEO پۆستەکان بەڕێوە دەبات',
+      'کاتێک ON بێت، CEO هەموو پۆستێکی ناو ڕێڕەوی بڵاوکردنەوە لە جیاتی تۆ دەپشکنێت، ڕەزامەندی دەدات و خشتەی دەکات. کاتێک OFF بێت، هەموو پۆستێک چاوەڕێی تۆ دەکات.'), head];
     try {
       const { drafts } = await get('/api/admin/social-drafts?lang=' + lang);
       if (!drafts.length) blocks.push(Object.assign(card(), { textContent: 'هیچ شیکارییەکی داهاتوو نییە.' }));
@@ -100,17 +117,18 @@
   async function loadDecisions() {
     p2.replaceChildren(el('p', '…', 'empty'));
     try {
-      const data = await get('/api/admin/corporate'); csrf = data.csrf || csrf;
+      const data = await get('/api/admin/corporate'); csrf = data.csrf || csrf; settings = data.settings || {};
       const now = new Date().toISOString();
       const pending = (data.approvals || []).filter(a => a.status === 'pending' && a.expires > now);
       const badge = document.getElementById('apBadge'); if (badge) { badge.hidden = !pending.length; badge.textContent = pending.length; }
       const list = [];
       const intro = card(); intro.append(el('h3', 'بڕیارەکانی چاوەڕێی تۆ'), el('p', 'بەڕێوەبەرەکان کاتێک کارێک خەرجی یان مەترسیی هەیە، لێرە ڕەزامەندیی تۆ وەردەگرن.', 'hint'));
-      list.push(intro);
+      list.push(ceoSwitch('ceo_decisions', 'CEO بڕیار دەدات',
+        'کاتێک ON بێت، CEO ئەم جۆرە بڕیارانە لە جیاتی تۆ پەسەند دەکات: پێشنیاری بەڕێوەبەرەکان و ئەرکی AI (لە ناو بودجەی دانراودا). گۆڕینی بودجە، مۆدێلی AI، بەشەکان و ڕێگەدان بە ئەکاونتی سۆشیال هەمیشە بۆ تۆ دەمێننەوە.'), intro);
       if (!pending.length) list.push(Object.assign(card(), { textContent: '✓ ئێستا هیچ بڕیارێک چاوەڕێی تۆ نییە.' }));
       for (const a of pending) {
         const c = card();
-        let params = a.params; try { params = JSON.stringify(JSON.parse(a.params), null, 1); } catch (e) {}
+        let params = a.params; if (typeof params !== 'string') params = JSON.stringify(params, null, 1); else { try { params = JSON.stringify(JSON.parse(params), null, 1); } catch (e) {} }
         const pre = el('pre', params); pre.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var(--sf2);border-radius:10px;padding:8px;max-height:220px;overflow:auto';
         c.append(el('h3', ACTIONS[a.action] || a.action), el('p', 'داواکراوە: ' + fmt(a.created) + ' · بەسەردەچێت: ' + fmt(a.expires), 'hint'), pre);
         const row = el('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
@@ -128,7 +146,7 @@
     } catch (e) { p2.replaceChildren(el('p', e.message, 'res bad')); }
   }
 
-  window.loadApprovals = async () => { say(''); pick(0); await loadDecisions(); await loadPosts(); };
+  window.loadApprovals = async (keep) => { if (!keep) { say(''); pick(0); } await loadDecisions(); await loadPosts(); };
   // keep the badge fresh on any admin view
   setTimeout(() => loadDecisions().catch(() => {}), 1500);
 })();

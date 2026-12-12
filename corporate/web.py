@@ -294,6 +294,15 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
         with store().open() as db, core.atomic(db):
             if operation=="settings":
                 return settings_action(db,p,actor)
+            if operation=="ceo-mode":
+                saved={}
+                for name in ("ceo_posts","ceo_decisions"):
+                    if name in p:
+                        value=core.flag(p[name])
+                        db.execute("INSERT OR REPLACE INTO settings VALUES(?,?)",(name,core.encode(value)))
+                        core.audit(db,actor,name+("-on" if value else "-off"))
+                        saved[name]=value
+                return {"saved":saved}
             if operation=="credentials":
                 provider=p.get("provider")
                 if provider not in core.PROVIDERS or p.get("confirm") is not True:
@@ -543,6 +552,50 @@ def _autostart(store):
             core.audit(db,"scheduler","company-autostart",None,now)
 
 
+# Owner delegation: what the CEO may approve on the owner's behalf. Spending limits, AI models,
+# department assignments and social account policies always stay with the owner.
+CEO_DECISIONS = {"social-publish","proposal","generate"}
+
+
+def _ceo_tick(store,metrics,health_root):
+    backend=store()
+    docs=ASSETS.parent/"docs"
+    with backend.open() as db:
+        settings=core.config(db)
+    if settings.get("stop"):
+        return
+    if settings.get("ceo_posts"):
+        with backend.open() as db:
+            posts=[(r["id"],r["state"]) for r in db.execute(
+                "SELECT id,state FROM social_posts WHERE state IN ('draft','validated','reviewed') ORDER BY due LIMIT 6")]
+        for ident,state in posts:
+            with suppress(core.Issue,sqlite3.Error,OSError):
+                with backend.open() as db, core.atomic(db):
+                    if state in ("draft","validated"):
+                        social.transition(db,"review",{"id":ident,"confirm":True},"CEO (owner delegation)",health_root(),docs)
+                        continue
+                    result=social.transition(db,"schedule",{"id":ident},"CEO (owner delegation)",health_root(),docs)
+                    request=result.get("approval")
+                if request:
+                    with backend.open() as db, core.atomic(db):
+                        row=db.execute("SELECT fingerprint FROM approvals WHERE id=? AND status='pending'",(request,)).fetchone()
+                        if row:
+                            core.decide(db,request,"approve","CEO (owner delegation)",row["fingerprint"])
+                        social.transition(db,"schedule",{"id":ident,"approval":request},"CEO (owner delegation)",health_root(),docs)
+    if settings.get("ceo_decisions"):
+        with backend.open() as db:
+            rows=[dict(r) for r in db.execute("SELECT id,task,action,fingerprint FROM approvals WHERE status='pending' "
+                                              "AND expires>? ORDER BY created LIMIT 6",(core.stamp(),))]
+        for row in rows:
+            if row["action"] not in CEO_DECISIONS or row["action"]=="social-publish":
+                continue      # social-publish approvals are consumed by the post schedule step above
+            with suppress(core.Issue,sqlite3.Error,OSError):
+                with backend.open() as db, core.atomic(db):
+                    core.decide(db,row["id"],"approve","CEO (owner delegation)",row["fingerprint"])
+                if row["action"]=="generate" and row["task"]:
+                    router.execute(backend,row["task"],metrics(),"CEO (owner delegation)",approval=row["id"])
+
+
 def _run_worker(stop,store,metrics,health_root,origin):
     _autostart(store)
     while not stop.is_set():
@@ -568,5 +621,7 @@ def _run_worker(stop,store,metrics,health_root,origin):
                     with suppress(core.Issue):
                         router.execute(backend,task,snapshot,"scheduler")
             if not stop.is_set():
+                with suppress(core.Issue,sqlite3.Error,OSError):
+                    _ceo_tick(store,metrics,health_root)
                 social.scheduler_tick(backend,health_root(),ASSETS.parent/"docs",origin())
         stop.wait(30)
