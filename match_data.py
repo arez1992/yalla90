@@ -13,12 +13,13 @@ from urllib.parse import urlencode
 import zlib
 
 import config
+import sys
 
 RESERVE = 1700
 URGENCY = {}   # fixture id -> 0 live/just finished, 1 near, 2 other
 PLAYER_FIXTURES = set()   # the day's analysed fixtures; set by the server from auto_analysis.picked_ids
 CAP = 2500     # daily attempts; RESERVE still protects the main prediction quota
-MAX_DB = 96 * 1024 * 1024
+MAX_DB = 512 * 1024 * 1024
 MIN_DISK = 256 * 1024 * 1024
 MAX_PAYLOAD = 4 * 1024 * 1024
 RECEIPT_PAGES_HEADROOM = 2 * 1024 * 1024
@@ -228,6 +229,7 @@ def collect_locked(db, key, matches, transport):
             break
         if (used_pages_bytes(db) > MAX_DB-RECEIPT_PAGES_HEADROOM
                 or shutil.disk_usage(path().parent).free < MIN_DISK):
+            print("Match Center store full: detail collection paused", file=sys.stderr)
             break
         attempts += 1
         budget(balance-1 if endpoint != "status" else -1, stamp()+600)
@@ -247,13 +249,16 @@ def collect_locked(db, key, matches, transport):
                 with db:
                     if used_pages_bytes(db) + 2*len(packed) > MAX_DB-RECEIPT_PAGES_HEADROOM:
                         raise ValueError("Receipt store near capacity")
-                    db.execute("INSERT OR IGNORE INTO receipts VALUES(?,?,?,?,?)",
-                               (identifier, cache_id, received, checksum, packed))
+                    # The evidence ledger only replays fixture receipts; detail payloads stay in the cache only.
+                    if endpoint == "fixtures":
+                        db.execute("INSERT OR IGNORE INTO receipts VALUES(?,?,?,?,?)",
+                                   (identifier, cache_id, received, checksum, packed))
                     db.execute("INSERT OR REPLACE INTO responses VALUES(?,?,?)",
                                (cache_id, stamp(), packed))
                 successes += 1
             budget(balance, 0)
         except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
             # The attempt was already persisted. A later pass retries only within the cap.
+            print(f"Match Center request failed: {endpoint}", file=sys.stderr)
             break
     return successes
