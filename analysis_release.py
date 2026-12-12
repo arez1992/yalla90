@@ -86,7 +86,11 @@ def daily_queue(db, day, language):
                             LEFT JOIN football_analysis_publication p USING(language,slug)
                             WHERE a.language=? AND a.access='free' AND r.visible=1 AND p.slug IS NULL
                             ORDER BY r.reviewed LIMIT 10""",(language,)).fetchall()
+    premium=db.execute("""SELECT COUNT(*) FROM football_analysis a JOIN football_analysis_reviews r USING(language,slug)
+                    WHERE a.language=? AND a.access='premium' AND r.visible=1 AND substr(r.reviewed,1,10)=?""",
+                    (language,day)).fetchone()[0]
     return {"day":day,"target":2,"approved":count,"remaining":max(0,2-count),
+            "premium_target_max":5,"premium_reviewed":premium,
             "reviewed_candidates":[dict(row) for row in candidates]}
 
 

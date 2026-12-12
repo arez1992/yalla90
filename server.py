@@ -47,6 +47,21 @@ def db():
     return c
 
 
+# ISO 3166-1 alpha-2, from the Debian iso-codes dataset. No inference from IP.
+ACCOUNT_COUNTRIES = frozenset(("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split())
+
+
+def country_selection_enabled():
+    return os.environ.get("YALLA90_V31_COUNTRY") == "1"
+
+
+def selected_country(body):
+    value = body.get("country") if isinstance(body, dict) else None
+    if not isinstance(value, str) or value not in ACCOUNT_COUNTRIES:
+        raise HTTPException(400, "country_required")
+    return value
+
+
 def init_db():
     with closing(db()) as c, c:
         c.executescript("""
@@ -68,6 +83,10 @@ def init_db():
             c.execute("ALTER TABLE users ADD COLUMN plan TEXT")        # week / month / year / custom / gift
         if "note" not in cols:
             c.execute("ALTER TABLE users ADD COLUMN note TEXT")
+        if "account_country" not in cols:
+            c.execute("ALTER TABLE users ADD COLUMN account_country TEXT")
+        if "account_country_at_registration" not in cols:
+            c.execute("ALTER TABLE users ADD COLUMN account_country_at_registration TEXT")
         if "country" not in cols:
             c.execute("ALTER TABLE users ADD COLUMN country TEXT")
         if "country" not in [r[1] for r in c.execute("PRAGMA table_info(visits)")]:
@@ -534,7 +553,7 @@ def me(u):
     until = parse(u["premium_until"])
     return {"email": u["email"], "premium": bool(until and until > now_utc()), "until": u["premium_until"],
             "plan": u["plan"] if until and until > now_utc() else None, "admin": bool(u["is_admin"]),
-            "legal_renewal": renewal}
+            "legal_renewal": renewal, "account_country": u["account_country"]}
 
 
 @app.middleware("http")
@@ -580,6 +599,25 @@ async def renew_legal(request: Request, authorization: str = Header(None)):
     return me(user)
 
 
+@app.get("/api/account/countries")
+def account_countries():
+    return {"enabled":country_selection_enabled(),
+            "codes":sorted(ACCOUNT_COUNTRIES) if country_selection_enabled() else [],
+            "names":json.loads(Path(HERE,"country-names.json").read_text()) if country_selection_enabled() else {}}
+
+
+@app.put("/api/account/country")
+async def update_account_country(request: Request, authorization: str = Header(None)):
+    if not country_selection_enabled():
+        raise HTTPException(404)
+    user=user_from(authorization)
+    country=selected_country(await request.json())
+    with closing(db()) as c,c:
+        c.execute("UPDATE users SET account_country=? WHERE id=? AND created=?",
+                  (country,user["id"],user["created"]))
+    return {"account_country":country}
+
+
 @app.post("/api/register")
 async def register(request: Request):
     if limited("reg:" + request.client.host, 5, 3600):
@@ -599,11 +637,12 @@ async def register(request: Request):
             c.execute("BEGIN IMMEDIATE")
             policy, language = require_policy(c, b)
             t = iso(now_utc())
+            country=selected_country(b) if country_selection_enabled() else None
             cur = c.execute(
-                "INSERT INTO users(email,pw,created,is_admin,country,consent_at,consent_version,consent_language) "
-                "VALUES(?,?,?,?,?,?,?,?)",
+                "INSERT INTO users(email,pw,created,is_admin,country,consent_at,consent_version,consent_language,account_country,account_country_at_registration) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (email, hash_pw(pw), t, 0,
-                 client_country(request), t, policy["version"], language),
+                 client_country(request), t, policy["version"], language,country,country),
             )
             uid = cur.lastrowid
             u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()

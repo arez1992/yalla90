@@ -214,7 +214,12 @@ class PrivateV3Tests(TestCase):
         from fastapi import FastAPI
         app=FastAPI()
         admin={"id":2,"created":"2026-01-01","is_admin":1}
+        reporters={f"reporter-{i}":{"id":i,"created":"2026-01-01","is_admin":0} for i in (3,4,5)}
+        with closing(self.connect()) as c,c:
+            c.executemany("INSERT INTO users VALUES(?,?)",[(x["id"],x["created"]) for x in reporters.values()])
         def auth(token):
+            if token in reporters:
+                return reporters[token]
             if token not in ("fan","moderator"):
                 raise HTTPException(401)
             return admin if token=="moderator" else self.user
@@ -243,3 +248,15 @@ class PrivateV3Tests(TestCase):
             self.assertEqual(client.get(room.replace("/en","/ar"),headers=fan).json(),[])
             self.assertEqual(client.post(room+"/presence",headers=fan).json()["active_accounts"],1)
             self.assertEqual(client.post(room+"/presence",headers=fan).json()["active_accounts"],1)
+            report_url=f"{room}/{mid}/report"
+            category=next(iter(discussion.REPORT_CATEGORIES))
+            def report(i):
+                return client.post(report_url,json={"category":category},
+                                   headers={"Authorization":f"reporter-{i}"}).json()
+            self.assertTrue(report(3)["recorded"])
+            self.assertFalse(report(3)["recorded"])
+            self.assertFalse(report(4)["pending_review"])
+            third=report(5)
+            self.assertTrue(third["pending_review"])
+            self.assertFalse(third["penalty_applied"])
+            self.assertEqual(client.get(room,headers=fan).json(),[])

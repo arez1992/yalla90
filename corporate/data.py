@@ -12,6 +12,20 @@ import sqlite3
 from .core import ROLE, clock, stamp
 
 
+def account_country_summary(connection, since, until):
+    """Owner-only aggregate. Suppress small current and signup cohorts independently."""
+    columns={row[1] for row in connection.execute("PRAGMA table_info(users)")}
+    if not {"account_country","account_country_at_registration","is_admin"} <= columns:
+        return {"status":"unavailable"}
+    registered=dict(connection.execute("""SELECT account_country,COUNT(*) FROM users
+           WHERE is_admin=0 AND account_country IS NOT NULL GROUP BY account_country HAVING COUNT(*)>=5"""))
+    new=dict(connection.execute("""SELECT account_country_at_registration,COUNT(*) FROM users
+           WHERE is_admin=0 AND account_country_at_registration IS NOT NULL AND created>=? AND created<=?
+           GROUP BY account_country_at_registration HAVING COUNT(*)>=5""",(since,until)))
+    return {"basis":"self-declared account country","minimum_group_size":5,
+            "registered":registered,"new_registrations_30d":new,"revenue_attribution":"unavailable"}
+
+
 def read(db_path, root, now=None):
     now = now or clock()
     start = stamp(now-timedelta(days=30))

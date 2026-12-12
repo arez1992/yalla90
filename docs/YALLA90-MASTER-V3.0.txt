@@ -1555,3 +1555,17 @@ Report honestly and explicitly distinguish implemented, tested, verified, blocke
 The final objective is a reliable, professional, secure, multilingual YALLA90 platform that grows genuine football audiences and supports sustainable revenue while protecting the existing production system.
 
 END OF MASTER IMPLEMENTATION SPECIFICATION V3.0
+
+V3.1 OWNER DECISIONS — takes precedence over section 34 where specified
+
+Brand: YALLA90 using the original logo. Free editorial target two per day, Premium up to five, quality first. Premium analysis is included in the existing $4.99 weekly plan. Daily Model Performance is website/SEO only.
+
+Fan scores: 5 exact, 3 correct signed goal difference, 2 correct outcome, otherwise 0. One confirmed immutable pick per eligible fixture, available equally to Free and Premium accounts. Close five minutes before kickoff or immediately upon verified early live status. Use regulation time and authoritative result revisions.
+
+Competition: Asia/Baghdad local calendar days, Monday weeks and calendar months. Attribute fixtures by verified kickoff. Rank by points, exact scores, then exact accuracy fractions; ties share the title. Document confirmed fraud before disqualification. Weekly 7 days, monthly 30 days, stack to 37 days. Extend active entitlement or start at grant time. Two independent reviewers and verified legal eligibility (18+ subject to review) required. Audit post-grant corrections and hold for review. No deposits, fees, stakes, purchased points or cash conversion.
+
+Chat: 1 report logged, 2 elevated, 3 independent reports temporarily hide pending review. Reports do not establish guilt. Confirmed violations progress through 1, 3, 7 and 30 days; permanent restriction requires authorized serious-violation review. Retain moderation evidence for a target of 30 days subject to legal and appeal holds. Remove ordinary room content 60 minutes after verified completion. Rooms remain scoped to fixture and language. Profiles are private by default with explicit field-level country sharing. Require self-declared ISO alpha-2 country from new registrations, allow legacy users to set it, and use only aggregate corporate data with no geolocation or eligibility inference.
+
+Ads remain off, excluded from chat, Premium sessions, unsupported languages and unresolved content. No incentivized or artificial traffic. Approved product rules do not grant legal approval or activation. Existing predictions, payments, pricing, logo, masters and Corporate roles are preserved.
+
+END OF V3.1 OWNER DECISIONS

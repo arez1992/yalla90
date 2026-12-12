@@ -77,7 +77,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   <div class="w">
     <div class="brand">
       <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--acc)"/><path d="M16 9l5 3.6-1.9 5.9h-6.2L11 12.6z" fill="#fff"/><path d="M16 9V4M21 12.6l4.6-1.7M19.1 18.5l3 4.1M12.9 18.5l-3 4.1M11 12.6l-4.6-1.7" stroke="#fff" stroke-width="1.6" fill="none"/></svg>
-      <span data-t="brand">Football Predictions</span>
+      <span>YALLA90</span>
     </div>
     <div class="tr">
       <button class="acc" id="accBtn" type="button"></button>
@@ -669,6 +669,37 @@ function policyError(err){
   }
   return null;
 }
+let accountCountries=[],accountCountryNames={};
+const countryLabels={en:['Country or territory','Search','Save'],ar:['البلد أو الإقليم','بحث','حفظ'],ku:['وڵات یان هەرێم','گەڕان','پاشەکەوت'],es:['País o territorio','Buscar','Guardar'],pt:['País ou território','Buscar','Salvar'],fr:['Pays ou territoire','Rechercher','Enregistrer'],tr:['Ülke veya bölge','Ara','Kaydet'],fa:['کشور یا قلمرو','جستجو','ذخیره'],id:['Negara atau wilayah','Cari','Simpan'],hi:['देश या क्षेत्र','खोजें','सहेजें']};
+function countryOptions(search='',chosen=''){
+  const lng=lang==='ku'?'ckb':lang;
+  const names=accountCountryNames[lang==='ckb'?'ku':lang]||accountCountryNames.en;
+  const q=search.trim().toLocaleLowerCase(lng);
+  return '<option value=""></option>'+accountCountries.map(code=>[code,names[code]])
+    .filter(([code,name])=>code===chosen||code.toLowerCase()===search.trim().toLowerCase()||name.toLocaleLowerCase(lng).includes(q))
+    .sort((a,b)=>a[1].localeCompare(b[1],lng))
+    .map(([code,name])=>`<option value="${code}" ${code===chosen?'selected':''}>${String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)))} ${esc(name)}</option>`).join('');
+}
+function countryControl(account=false){
+  if(!accountCountries.length)return '';
+  const [label,search,save]=countryLabels[lang==='ckb'?'ku':lang]||countryLabels.en;
+  return `<div class="fld"><label for="accountCountrySearch">${esc(search)} · ${esc(label)}</label>
+    <input id="accountCountrySearch" type="search" autocomplete="off">
+    <label for="accountCountry">${esc(label)}</label><select id="accountCountry" required style="min-height:44px;font:inherit;color:var(--ink);background:var(--sf2);border:1px solid var(--line);border-radius:10px;padding-inline:10px">${countryOptions('',account?ME.account_country:'')}</select>
+    ${account?`<button class="go" id="saveCountry" type="button">${esc(save)}</button>`:''}</div>`;
+}
+$('mdB').addEventListener('input',e=>{
+  if(e.target.id==='accountCountrySearch'){
+    const select=$('accountCountry');select.innerHTML=countryOptions(e.target.value,select.value);
+  }
+});
+async function loadAccountCountries(){
+  try{
+    const data=await api('/api/account/countries');
+    if(data.enabled){accountCountries=data.codes;accountCountryNames=data.names;if($('em')||mode==='account')renderModal()}
+  }catch(_){}
+}
+loadAccountCountries();
 function renderModal(msg,okMsg){
   const P=(API&&API.plans)||D.plans||{};
   const auth=mode==='login'||mode==='signup',acct=mode==='account'&&ME;
@@ -678,6 +709,7 @@ function renderModal(msg,okMsg){
   let h='';
   if(acct){
     h+=`<div class="stt ${ME.premium?'pm':''}"><b>${esc(ME.premium?`${L.premium||'Premium'}${ME.plan&&L.plan[ME.plan]?' · '+L.plan[ME.plan]:''}`:L.freeAcc)}</b>${ME.premium?`<span>${esc(L.active(dFull(ME.until)))}</span>`:''}<span>${esc(ME.email)}</span></div>`;
+    h+=countryControl(true);
     if(ME.legal_renewal&&policies?.version){
       h+=renewalControl()+`<button class="go" type="button" id="out">${esc(L.logout)}</button>`;
       if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
@@ -688,7 +720,7 @@ function renderModal(msg,okMsg){
   }else if(ME&&!auth)h+=`<div class="acct"><span>${esc(ME.email)}</span><button type="button" id="out">${esc(L.logout)}</button></div>`;
   if(auth){
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${mode==='signup'?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
-      ${mode==='signup'?consentControl('register'):''}<button class="go" type="submit" ${mode==='signup'&&policies&&!policies.version?'disabled':''}>${esc(mode==='login'?L.login:L.signup)}</button></form><button class="sw" type="button" id="swap">${esc(mode==='login'?L.toSignup:L.toLogin)}</button>`;
+      ${mode==='signup'?countryControl()+consentControl('register'):''}<button class="go" type="submit" ${mode==='signup'&&policies&&!policies.version?'disabled':''}>${esc(mode==='login'?L.login:L.signup)}</button></form><button class="sw" type="button" id="swap">${esc(mode==='login'?L.toSignup:L.toLogin)}</button>`;
     if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
     $('mdB').innerHTML=h;return;
   }
@@ -699,7 +731,7 @@ function renderModal(msg,okMsg){
   else if(!ME){
     const su=mode!=='plans-login';
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${su?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
-      ${su?consentControl('register'):''}<button class="go" type="submit" ${su&&policies&&!policies.version?'disabled':''}>${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
+      ${su?countryControl()+consentControl('register'):''}<button class="go" type="submit" ${su&&policies&&!policies.version?'disabled':''}>${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
   }else if(ME.legal_renewal&&policies?.version){
     h+=renewalControl();
   }else{
@@ -720,6 +752,12 @@ $('mdB').addEventListener('change',e=>{
 $('mdB').addEventListener('click',async e=>{
   if(e.target.id==='swap'){mode=mode==='login'?'signup':mode==='signup'?'login':(mode==='plans-login'?'plans':'plans-login');renderModal();return}
   if(e.target.id==='out'){tok=null;ME=null;try{localStorage.removeItem('kp_tok')}catch(_){}location.reload();return}
+  if(e.target.id==='saveCountry'){
+    const field=$('accountCountry');if(!field.reportValidity())return;
+    try{Object.assign(ME,await api('/api/account/country',{method:'PUT',body:JSON.stringify({country:field.value})}));renderModal()}
+    catch(_){renderModal(L.err)}
+    return;
+  }
   if(e.target.id==='renewLegal'){
     const consent=acceptedPolicy('register');if(!consent)return;
     e.target.disabled=true;
@@ -744,8 +782,9 @@ $('mdB').addEventListener('submit',async e=>{
   const signup=mode!=='login'&&mode!=='plans-login';
   const consent=signup?acceptedPolicy('register'):null;
   if(signup&&policies&&!consent)return;
+  const country=$('accountCountry');if(signup&&country&&!country.reportValidity())return;
   if(pw.length<8&&signup){renderModal(L.errPw);return}
-  try{const r=await api(signup?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(signup?{email:em,password:pw,consent}:{email:em,password:pw})});
+  try{const r=await api(signup?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(signup?{email:em,password:pw,consent,country:country?.value}:{email:em,password:pw})});
     tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}
     if(ME.premium){await loadPremium();closeModal();renderAll()}
     else if(mode==='login'||mode==='signup'){closeModal();renderAll()}

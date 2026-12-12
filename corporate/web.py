@@ -1,6 +1,6 @@
 """Admin-only corporate API and opt-in deterministic scheduler."""
 from base64 import b64encode
-from contextlib import suppress
+from contextlib import closing, suppress
 from datetime import date, timedelta
 import fcntl
 import hashlib
@@ -115,6 +115,13 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
             social_metrics=data.cached_marketing_metrics(db,core.clock())
         evidence={key:observations.get(key) for key in ("traffic","payments","football")}
         evidence["social"]=social_metrics
+        moment=core.clock()
+        try:
+            with closing(sqlite3.connect(Path(account_path()).resolve().as_uri()+"?mode=ro",uri=True)) as site:
+                evidence["account_country"]=data.account_country_summary(
+                    site,core.stamp(moment-timedelta(days=30)),core.stamp(moment))
+        except (sqlite3.Error,OSError):
+            evidence["account_country"]={"status":"unavailable"}
         return JSONResponse({"scorecard":scorecard,"media_kit_evidence":evidence,
             "outreach_enabled":False},headers={"Cache-Control":"private, no-store"})
 

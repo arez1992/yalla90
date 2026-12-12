@@ -21,3 +21,7 @@ Before publication, the owner must supply and verify the controller identity and
 ### Items for legal review before V3 release
 
 Review the opt-in public alias, avatar and aggregate profile separately from private prediction history and notification preferences. Decide how users can withdraw public visibility and how requests for account access or deletion affect retained audit and moderation records. Define moderation evidence retention, reviewer access, appeal and reversals before enabling any enforcement policy. Approve competition eligibility, region and age rules, reward duration, stacking and treatment of corrected results before any entitlement grant. Review advertising consent and placement for each supported region and language before activation. Operator details and platform approval remain pending.
+
+### V3.1 owner decisions for draft review
+
+New account country is self-declared and used for account display and aggregated internal audience reporting. Optional public profile country needs separate user consent. Country is not nationality, geolocation, or eligibility evidence. Participation is free and equal; approved reward durations are seven weekly and thirty monthly days, stackable, with no cash value. Competition age floor is 18 subject to jurisdiction and eligibility review. Document chat report thresholds, appeals, 30-day evidence target and exceptions before publication. Review ad consent, cookies, placements and Premium suppression. No production legal publication was made.

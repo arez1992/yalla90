@@ -103,11 +103,13 @@ async function downloadCard(id){
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function profile(){
- const [stats,dash,history]=await Promise.all([api('/fan-profile'),api('/dashboard'),api('/prediction-history')]);
- const username=node('input'),avatar=node('select'),publicProfile=node('input'),notify=node('input');
+ const [stats,dash,history,countries]=await Promise.all([api('/fan-profile'),api('/dashboard'),api('/prediction-history'),fetch('/api/account/countries').then(r=>r.json()).catch(()=>({}))]);
+ const username=node('input'),avatar=node('select'),publicProfile=node('input'),notify=node('input'),shareCountry=node('input');
  for(const color of ['pitch','lime','gold','blue']){const choice=node('option',color);choice.value=color;avatar.append(choice);}
  username.value=stats.identity?.username||'';avatar.value=stats.identity?.avatar||'pitch';
  publicProfile.type='checkbox';publicProfile.checked=Boolean(stats.identity?.public);
+ shareCountry.type='checkbox';shareCountry.checked=Boolean(stats.identity?.share_country);
+ const country=stats.country?String.fromCodePoint(...[...stats.country].map(c=>127397+c.charCodeAt(0)))+' '+(countries.names?.[lang]?.[stats.country]||new Intl.DisplayNames([lang==='ku'?'ckb':lang,'en'],{type:'region'}).of(stats.country)):'';
  notify.type='checkbox';notify.checked=stats.identity?.notify!==0;
  const clubs=node('input'),leagues=node('input'),share=node('input');
  clubs.value=dash.clubs.join(', ');leagues.value=dash.competitions.join(', ');share.type='checkbox';share.checked=Boolean(dash.share_id);
@@ -115,9 +117,9 @@ async function profile(){
  return [card(labels[4],node('p','Level '+stats.level+' · '+stats.level_title+' · '+stats.xp+' XP · '+stats.settled+' settled'),
  node('p',stats.badges.join(' · ')||'No badges yet.','muted')),
  card('Profile settings',labeled('Username',username),labeled('Avatar color',avatar),
- labeled('Opt in when public profiles are released ',publicProfile),labeled('Show notifications ',notify),
+ labeled('Opt in when public profiles are released ',publicProfile),labeled('Show notifications ',notify),node('p',country),labeled(({ar:'عرض البلد في الملف العام ',ku:'پیشاندانی وڵات لە پرۆفایلی گشتی '})[lang]||'Share country on public profile ',shareCountry),
  button('Save profile',async()=>{await api('/profile-identity','PUT',{username:username.value,avatar:avatar.value,
- public:publicProfile.checked,notify:notify.checked});message('Profile saved.');})),
+ public:publicProfile.checked,notify:notify.checked,share_country:shareCountry.checked});message('Profile saved.');})),
  card('Prediction history',...history.history.map(row=>node('p',row.fixture+' · '+row.home+'–'+row.away+
  (row.points===null?' · Pending':' · '+row.points+' points')))),
  card('Favorites',labeled('Club IDs',clubs),labeled('Competition IDs',leagues),labeled('Share aggregate profile ',share),
@@ -129,6 +131,14 @@ async function profile(){
 }
 async function discussion(){
  const select=picker(await fixtures()),list=node('div'),body=node('textarea'),active=node('p','','muted');
+ const restriction=await api('/discussion-restriction'),notice=node('p','','muted');
+ if(restriction.active){
+  const words={en:'Chat restricted',ar:'الدردشة مقيّدة',ku:'گفتوگۆ سنووردارە',es:'Chat restringido',pt:'Chat restrito',fr:'Discussion restreinte',tr:'Sohbet kısıtlı',fa:'گفت‌وگو محدود است',id:'Obrolan dibatasi',hi:'चैट प्रतिबंधित है'};
+  const locale=lang==='ku'?'ckb':lang;
+  const minutes=Math.ceil(restriction.remaining_seconds/60);
+  notice.textContent=words[lang]+ ' · '+new Intl.NumberFormat(locale,{style:'unit',unit:'minute'}).format(minutes);
+  body.disabled=true;
+ }
  let reply=null;body.maxLength=300;
  const path=()=>'/discussion/'+encodeURIComponent(select.value)+'/'+lang;
  async function load(){const rows=await api(path());const presence=await api(path()+'/presence','POST');active.textContent=presence.active_accounts+' recently active';list.replaceChildren(...rows.filter(r=>!muted.has(r.id)).map(row=>{
@@ -144,7 +154,7 @@ async function discussion(){
  select.addEventListener('change',()=>{reply=null;list.replaceChildren();});
  return [card(labels[5],labeled('Fixture',select),button('Load discussion',load),
  button('Copy private room link',async()=>{await navigator.clipboard.writeText(location.origin+'/private-v3/'+lang+'?fixture='+encodeURIComponent(select.value)+'&view=discussion');message('Link copied.');}),
- active,list,labeled('Message',body),button('Send for moderation',async()=>{await api(path(),'POST',{body:body.value,reply});body.value='';reply=null;message('Message submitted for moderation.');await load();}))];
+ notice,active,list,labeled('Message',body),...(restriction.active?[]:[button('Send for moderation',async()=>{await api(path(),'POST',{body:body.value,reply});body.value='';reply=null;message('Message submitted for moderation.');await load();})]))];
 }
 async function moderation(){
  const rows=await api('/moderation');

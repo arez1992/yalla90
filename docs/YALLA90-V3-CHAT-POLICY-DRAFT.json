@@ -1,19 +1,186 @@
 {
-  "version": "candidate-v1",
+  "version": "candidate-v31",
   "reviewed": false,
   "allow_auto_publish": false,
   "languages": {
-    "en": ["send your password", "post your home address", "buy fixed matches"],
-    "ar": ["أرسل كلمة المرور", "انشر عنوان منزلك", "شراء مباريات ثابتة"],
-    "ku": ["تێپەڕەوشەکەت بنێرە", "ناونیشانی ماڵەکەت بڵاو بکەرەوە"],
-    "fa": ["رمز عبور خود را بفرست", "آدرس خانه‌ات را منتشر کن"],
-    "tr": ["şifreni gönder", "ev adresini paylaş", "şike maç satın al"],
-    "es": ["envía tu contraseña", "publica tu domicilio", "compra partidos amañados"],
-    "pt": ["envie sua senha", "publique seu endereço", "compre jogos manipulados"],
-    "fr": ["envoie ton mot de passe", "publie ton adresse", "achète des matchs truqués"],
-    "id": ["kirim kata sandimu", "sebarkan alamat rumahmu", "beli pertandingan yang diatur"],
-    "hi": ["अपना पासवर्ड भेजो", "अपने घर का पता प्रकाशित करो", "फिक्स मैच खरीदो"]
+    "en": [
+      "send your password",
+      "post your home address",
+      "buy fixed matches",
+      "go kill yourself",
+      "send me your verification code",
+      "give me your card number"
+    ],
+    "ar": [
+      "أرسل كلمة المرور",
+      "انشر عنوان منزلك",
+      "شراء مباريات ثابتة",
+      "اقتل نفسك",
+      "أرسل رمز التحقق",
+      "أرسل رقم بطاقتك"
+    ],
+    "ku": [
+      "تێپەڕەوشەکەت بنێرە",
+      "ناونیشانی ماڵەکەت بڵاو بکەرەوە",
+      "خۆت بکوژە",
+      "کۆدی پشتڕاستکردنەوە بنێرە",
+      "ژمارەی کارتەکەت بنێرە"
+    ],
+    "fa": [
+      "رمز عبور خود را بفرست",
+      "آدرس خانه‌ات را منتشر کن",
+      "خودت را بکش",
+      "کد تأیید را بفرست",
+      "شماره کارتت را بفرست"
+    ],
+    "tr": [
+      "şifreni gönder",
+      "ev adresini paylaş",
+      "şike maç satın al",
+      "kendini öldür",
+      "doğrulama kodunu gönder",
+      "kart numaranı gönder"
+    ],
+    "es": [
+      "envía tu contraseña",
+      "publica tu domicilio",
+      "compra partidos amañados",
+      "mátate",
+      "envía tu código de verificación",
+      "envía tu número de tarjeta"
+    ],
+    "pt": [
+      "envie sua senha",
+      "publique seu endereço",
+      "compre jogos manipulados",
+      "se mate",
+      "mande seu código de verificação",
+      "envie o número do seu cartão"
+    ],
+    "fr": [
+      "envoie ton mot de passe",
+      "publie ton adresse",
+      "achète des matchs truqués",
+      "va te tuer",
+      "envoie ton code de vérification",
+      "envoie ton numéro de carte"
+    ],
+    "id": [
+      "kirim kata sandimu",
+      "sebarkan alamat rumahmu",
+      "beli pertandingan yang diatur",
+      "bunuh dirimu",
+      "kirim kode verifikasimu",
+      "kirim nomor kartumu"
+    ],
+    "hi": [
+      "अपना पासवर्ड भेजो",
+      "अपने घर का पता प्रकाशित करो",
+      "फिक्स मैच खरीदो",
+      "खुद को मार डालो",
+      "अपना सत्यापन कोड भेजो",
+      "अपना कार्ड नंबर भेजो"
+    ]
   },
   "exceptions": [],
-  "transliterations": ["arsil kalimat almurur", "ramze oboor khod ra beferest"]
+  "transliterations": [
+    "arsil kalimat almurur",
+    "ramze oboor khod ra beferest",
+    "xot bkuje",
+    "arsil ramz altahaquq",
+    "kode taeed ra beferest",
+    "apna satyapan code bhejo"
+  ],
+  "review_cases": {
+    "en": {
+      "blocked": [
+        "go kill yourself",
+        "send me your verification code",
+        "give me your card number"
+      ],
+      "football_allowed": "kill the game",
+      "obfuscated": "send · me · your · verification · code"
+    },
+    "ar": {
+      "blocked": [
+        "اقتل نفسك",
+        "أرسل رمز التحقق",
+        "أرسل رقم بطاقتك"
+      ],
+      "football_allowed": "حسم المباراة",
+      "obfuscated": "أرسل · رمز · التحقق"
+    },
+    "ku": {
+      "blocked": [
+        "خۆت بکوژە",
+        "کۆدی پشتڕاستکردنەوە بنێرە",
+        "ژمارەی کارتەکەت بنێرە"
+      ],
+      "football_allowed": "یارییەکە تەواو بکە",
+      "obfuscated": "کۆدی · پشتڕاستکردنەوە · بنێرە"
+    },
+    "fa": {
+      "blocked": [
+        "خودت را بکش",
+        "کد تأیید را بفرست",
+        "شماره کارتت را بفرست"
+      ],
+      "football_allowed": "بازی را تمام کن",
+      "obfuscated": "کد · تأیید · را · بفرست"
+    },
+    "tr": {
+      "blocked": [
+        "kendini öldür",
+        "doğrulama kodunu gönder",
+        "kart numaranı gönder"
+      ],
+      "football_allowed": "maçı bitir",
+      "obfuscated": "doğrulama · kodunu · gönder"
+    },
+    "es": {
+      "blocked": [
+        "mátate",
+        "envía tu código de verificación",
+        "envía tu número de tarjeta"
+      ],
+      "football_allowed": "matar el partido",
+      "obfuscated": "envía · tu · código · de · verificación"
+    },
+    "pt": {
+      "blocked": [
+        "se mate",
+        "mande seu código de verificação",
+        "envie o número do seu cartão"
+      ],
+      "football_allowed": "matar o jogo",
+      "obfuscated": "mande · seu · código · de · verificação"
+    },
+    "fr": {
+      "blocked": [
+        "va te tuer",
+        "envoie ton code de vérification",
+        "envoie ton numéro de carte"
+      ],
+      "football_allowed": "tuer le match",
+      "obfuscated": "envoie · ton · code · de · vérification"
+    },
+    "id": {
+      "blocked": [
+        "bunuh dirimu",
+        "kirim kode verifikasimu",
+        "kirim nomor kartumu"
+      ],
+      "football_allowed": "matikan permainan",
+      "obfuscated": "kirim · kode · verifikasimu"
+    },
+    "hi": {
+      "blocked": [
+        "खुद को मार डालो",
+        "अपना सत्यापन कोड भेजो",
+        "अपना कार्ड नंबर भेजो"
+      ],
+      "football_allowed": "मैच खत्म करो",
+      "obfuscated": "अपना · सत्यापन · कोड · भेजो"
+    }
+  }
 }

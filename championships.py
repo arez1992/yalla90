@@ -81,3 +81,139 @@ def finalize(c, period, starts, ends, now, reviewer, fingerprint, *, fraud_check
     c.execute("INSERT OR IGNORE INTO fan_championships VALUES(?,?,?,?,?,?,?)",
               (period,start,ends.isoformat(),user,created,now.isoformat(),days))
     return {"status":"staged","revision":revision,"granted":False}
+
+
+BAGHDAD = "Asia/Baghdad"
+V31_SCHEMA = """
+CREATE TABLE IF NOT EXISTS fan_competition_disqualifications (
+ period TEXT NOT NULL, starts TEXT NOT NULL, user_id INT NOT NULL, account_created TEXT NOT NULL,
+ reviewer INT NOT NULL, evidence_ref TEXT NOT NULL, recorded TEXT NOT NULL,
+ PRIMARY KEY(period,starts,user_id,account_created)
+);
+CREATE TABLE IF NOT EXISTS fan_reward_ledger (
+ period TEXT NOT NULL, starts TEXT NOT NULL, ends TEXT NOT NULL, user_id INT NOT NULL,
+ account_created TEXT NOT NULL, days INT NOT NULL, prior_until TEXT, new_until TEXT NOT NULL,
+ fingerprint TEXT NOT NULL, granted_at TEXT NOT NULL, correction_pending INT NOT NULL DEFAULT 0,
+ PRIMARY KEY(period,starts,user_id,account_created)
+);
+CREATE TABLE IF NOT EXISTS fan_championship_titles (
+ period TEXT NOT NULL, starts TEXT NOT NULL, ends TEXT NOT NULL, user_id INT NOT NULL,
+ account_created TEXT NOT NULL, confirmed TEXT NOT NULL, reward_days INT NOT NULL,
+ fingerprint TEXT NOT NULL, correction_pending INT NOT NULL DEFAULT 0,
+ PRIMARY KEY(period,starts,user_id,account_created)
+);
+CREATE VIEW IF NOT EXISTS fan_championship_history AS
+ SELECT period,starts,ends,user_id,account_created,confirmed,reward_days FROM fan_championship_titles WHERE correction_pending=0
+ UNION ALL
+ SELECT period,starts,ends,user_id,account_created,confirmed,reward_days FROM fan_championships legacy
+ WHERE NOT EXISTS(SELECT 1 FROM fan_championship_titles v31 WHERE v31.period=legacy.period AND v31.starts=legacy.starts);
+"""
+
+
+def window_start(now, period):
+    from zoneinfo import ZoneInfo
+    from datetime import timezone
+
+    local=now.astimezone(ZoneInfo(BAGHDAD)).replace(hour=0,minute=0,second=0,microsecond=0)
+    if period=="week":
+        local-=timedelta(days=local.weekday())
+    elif period=="month":
+        local=local.replace(day=1)
+    elif period!="day":
+        raise HTTPException(404)
+    return local.astimezone(timezone.utc)
+
+
+def standings(c, starts=None, ends=None, period=None):
+    from fractions import Fraction
+    a=starts.isoformat() if starts else ""
+    b=ends.isoformat() if ends else "9999"
+    rows=c.execute("""SELECT p.user_id,p.account_created,SUM(p.points),SUM(p.points=5),
+                  SUM(p.points>0),SUM(r.rule NOT LIKE 'void-%') FROM fan_points p JOIN fan_results r USING(fixture,revision)
+                  JOIN users u ON u.id=p.user_id AND u.created=p.account_created
+                  WHERE r.kickoff>=? AND r.kickoff<?
+                    AND r.revision=(SELECT MAX(rr.revision) FROM fan_results rr WHERE rr.fixture=r.fixture)
+                    AND NOT EXISTS(SELECT 1 FROM fan_competition_disqualifications d
+                         WHERE d.period=? AND d.starts=? AND d.user_id=p.user_id AND d.account_created=p.account_created)
+                  GROUP BY p.user_id,p.account_created ORDER BY p.user_id,p.account_created""",(a,b,period,a))
+    ranked=sorted(((uid,created,pts,exact,Fraction(correct,total or 1))
+                   for uid,created,pts,exact,correct,total in rows),key=lambda row:row[2:],reverse=True)
+    last=None
+    place=0
+    for index,row in enumerate(ranked,1):
+        if row[2:]!=last:
+            place=index
+            last=row[2:]
+        yield place,row
+
+
+def reward_evidence(c, period, starts, ends, now):
+    days={"week":7,"month":30}.get(period)
+    if not days or starts!=window_start(starts,period) or ends>now:
+        raise HTTPException(400,"A closed Baghdad competition window is required")
+    expected_end=starts+timedelta(days=7) if period=="week" else window_start(starts+timedelta(days=33),period)
+    if ends!=expected_end:
+        raise HTTPException(400,"Invalid competition window end")
+    winners=[row[:2] for place,row in standings(c,starts,ends,period) if place==1 and row[2]>0]
+    if not winners:
+        raise HTTPException(409,"No qualifying winner")
+    revision_rows=[tuple(row) for row in c.execute("""SELECT fixture,revision,kickoff,rule FROM fan_results
+       WHERE kickoff>=? AND kickoff<? ORDER BY fixture,revision""",(starts.isoformat(),ends.isoformat()))]
+    current=hashlib.sha256(json.dumps([winners,revision_rows],separators=(",",":")).encode()).hexdigest()
+    return winners,current,days
+
+
+def review_reward(c, period, starts, ends, now, reviewer, fingerprint, eligibility_checked, fraud_checked):
+    winners,current,days=reward_evidence(c,period,starts,ends,now)
+    if fingerprint is None:
+        return {"winners":[uid for uid,_ in winners],"days":days,"fingerprint":current,"granted":False}
+    if (fingerprint!=current or not eligibility_checked or not fraud_checked
+            or reviewer in {uid for uid,_ in winners}):
+        raise HTTPException(409,"Current results and independent eligibility and fraud review required")
+    latest=c.execute("""SELECT revision,fingerprint FROM fan_championship_review
+                   WHERE period=? AND starts=? ORDER BY revision DESC LIMIT 1""",(period,starts.isoformat())).fetchone()
+    revision=1 if not latest else latest[0]+int(latest[1]!=current)
+    c.execute("INSERT OR IGNORE INTO fan_championship_review VALUES(?,?,?,?,?,1,1,?)",
+              (period,starts.isoformat(),revision,current,reviewer,now.isoformat()))
+    count=c.execute("SELECT COUNT(*) FROM fan_championship_review WHERE period=? AND starts=? AND revision=?",
+                    (period,starts.isoformat(),revision)).fetchone()[0]
+    if count>=2:
+        c.execute("""UPDATE fan_championship_titles SET correction_pending=1
+                     WHERE period=? AND starts=? AND fingerprint<>?""",(period,starts.isoformat(),current))
+        c.executemany("""INSERT INTO fan_championship_titles VALUES(?,?,?,?,?,?,?,?,0)
+            ON CONFLICT(period,starts,user_id,account_created) DO UPDATE SET
+            confirmed=excluded.confirmed,fingerprint=excluded.fingerprint,correction_pending=0""",
+            [(period,starts.isoformat(),ends.isoformat(),uid,created,now.isoformat(),days,current)
+             for uid,created in winners])
+    return {"status":"reviewed" if count>=2 else "awaiting_independent_review",
+            "days":days,"granted":False}
+
+
+def grant_reviewed(c, period, starts, ends, now, fingerprint, *, isolated_test=False):
+    """Write membership and ledger together. No production activation path exists."""
+    if not isolated_test or any(row[2] for row in c.execute("PRAGMA database_list")):
+        raise HTTPException(409,"Reward grants are disabled outside isolated test databases")
+    if c.in_transaction:
+        raise RuntimeError("Reward grant must own its transaction")
+    with c:
+        c.execute("BEGIN IMMEDIATE")
+        winners,current,days=reward_evidence(c,period,starts,ends,now)
+        if fingerprint!=current:
+            raise HTTPException(409,"Competition evidence changed")
+        existing=c.execute("SELECT 1 FROM fan_reward_ledger WHERE period=? AND starts=?",
+                           (period,starts.isoformat())).fetchone()
+        if existing:
+            return 0
+        reviewers={row[0] for row in c.execute("""SELECT r.reviewer FROM fan_championship_review r
+           JOIN users u ON u.id=r.reviewer AND u.is_admin=1
+           WHERE r.period=? AND r.starts=? AND r.fingerprint=? AND r.fraud_checked=1
+           AND r.eligibility_checked=1""",(period,starts.isoformat(),current))}
+        if len(reviewers-{uid for uid,_ in winners})<2:
+            raise HTTPException(409,"Two independent eligibility and fraud reviewers required")
+        for user,created in winners:
+            prior=c.execute("SELECT premium_until FROM users WHERE id=? AND created=?",(user,created)).fetchone()[0]
+            until=(max(now,archive_policy.instant(prior) or now)+timedelta(days=days)).isoformat()
+            c.execute("UPDATE users SET premium_until=? WHERE id=? AND created=?",(until,user,created))
+            c.execute("INSERT INTO fan_reward_ledger VALUES(?,?,?,?,?,?,?,?,?,?,0)",
+                      (period,starts.isoformat(),ends.isoformat(),user,created,days,prior,until,current,now.isoformat()))
+    return len(winners)
