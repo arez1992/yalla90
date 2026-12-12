@@ -21,6 +21,7 @@ import seo
 import league_seo
 import legal
 import geo
+import community
 
 HERE_ = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("PUBLIC_DIR", os.path.join(HERE_, "private", "public"))   # built pages live on the volume
@@ -87,6 +88,8 @@ def init_db():
           accepted_at TEXT NOT NULL, language TEXT NOT NULL,
           PRIMARY KEY(user_id, account_created, publication_id));
         """)
+        if os.environ.get("YALLA90_V3_PRIVATE_TEST") == "1":
+            c.executescript(community.SCHEMA)
         # Serialize additive migrations so concurrent startups cannot add the same column.
         c.execute("BEGIN IMMEDIATE")
         for table in ("users", "payments"):
@@ -1430,6 +1433,7 @@ corporate_worker = install_corporate(
     account_path=lambda:DB_PATH, origin=lambda:PUBLIC_URL, health_root=lambda:Path(DB_PATH).parent,
 )
 
+community.install(app, db, user_from, admin_from, lambda user: me(user)["premium"], public_snapshot, now_utc)
 app.mount("/", StaticFiles(directory=DOCS), name="static")
 
 
