@@ -107,6 +107,11 @@ def read(db_path, root, now=None):
                                       "tier_2_count":sum(r["tier"]==2 for r in ranked),
                                       "tier_3_count":sum(r["tier"]==3 for r in ranked),
                                       "rule":"Social posts and premium analysis: tier 1 first; tier 2 only for major fixtures; tier 3 site-only."}
+            try:
+                import analysis_v2
+                scores["analysis_v2"]=analysis_v2.desk(data, now)
+            except Exception:
+                scores["analysis_v2"]=[]
         except Exception:
             pass
         result["football"]=scores
@@ -131,12 +136,12 @@ ACTIONS={
     "CFO":"Reconcile credited revenue and review recorded expenses. Request verified costs for profitability.",
     "CTO":"Review storage and freshness. Keep deployment and maintenance as owner proposals.",
     "CMO":"Prepare private brand and campaign proposals from available audience evidence.",
-    "CDO":"Review missing or stale evidence. Escalate verification gaps without changing forecasts.",
+    "CDO":"Check Analysis v2 data completeness for each analysed fixture (last 5 matches: player stats, team stats, line-ups). Escalate gaps without changing forecasts.",
     "CCO":"Check platform, advertising, media-rights and privacy compliance before anything is published.",
     "CPO":"Review membership value, expirations and purchase experience; propose priorities from verified cohorts.",
     "CRO":"Review missing evidence and escalate privacy, legal and cost decisions to the owner.",
-    "EDITOR":"Prepare a private editorial plan. Source-check facts before writing match narratives.",
-    "QA":"Check source availability, report schema and unresolved validation before approval.",
+    "EDITOR":"Own Analysis v2: for each of the day's 5 analysed fixtures choose the headline story from the scouting data (most dangerous player, key battle, absences) and plan the editorial order. Source-check every number.",
+    "QA":"Hold any Analysis v2 report whose data pack is incomplete or whose claims lack data. Check source availability and report schema before approval.",
     "BD":"Record private partnership and market proposals for owner review.",
 }
 
@@ -203,11 +208,22 @@ def workflow(db, role, metrics, now=None):
     elif role=="EDITOR":
         department={"verified_results":evidence["football"].get("verified_settled_results"),
                     "analysis_focus":evidence["football"].get("analysis_focus"),
+                    "analysis_v2_desk":evidence["football"].get("analysis_v2"),
+                    "report_structure":["Top players by role","Most dangerous player","Recent formations and XI stability",
+                                        "Team numbers vs opponent","Observations and key battles","Absence impact"],
                     "draft_outline":["Competition context","Verified result or fixture","Sourced discussion","Owner review"],
                     "publication":"private"}
     elif role=="CDO":
         department={"league_counts":evidence["football"].get("verified_settled_by_league",{}),
-                    "calibration":"insufficient","forecast_engine":"read only"}
+                    "calibration":"insufficient","forecast_engine":"read only",
+                    "analysis_v2_data":[{"match":r["match"],"complete":r["complete"],"data_ready":r["data_ready"]}
+                                        for r in evidence["football"].get("analysis_v2") or []],
+                    "data_rule":"Each club needs at least 3 of its last 5 matches with player stats, team stats and 2 line-ups. Report gaps; swap incomplete fixtures."}
+    elif role=="QA":
+        department={"analysis_v2_checks":[{"match":r["match"],"ready_to_publish":r["complete"]}
+                                          for r in evidence["football"].get("analysis_v2") or []],
+                    "checklist":["Every number traces to an API-Football payload","Players named exist in the club's recent line-ups",
+                                 "No claim without data behind it","Premium/free split respected (2 free of 5)"]}
     if role in ("CEO","COO","CMO","CDO","CCO","CFO","QA","CRO","EDITOR"):
         department["social"]={"publication_states":{r[0]:r[1] for r in db.execute(
             "SELECT state,COUNT(*) FROM social_posts GROUP BY state")},

@@ -356,6 +356,11 @@ def pre_body(data, m, p, lang):
         out.append(f'<div class="aa-card"><h2>{escape(t(lang, 22))}</h2><div class="aa-grid">'
                    f'<div class="aa-kv"><span>{escape(h)}</span>{lst(inj[0])}</div><div class="aa-kv"><span>{escape(a)}</span>{lst(inj[1])}</div></div></div>')
     try:
+        import analysis_v2
+        out.append(analysis_v2.section(lang, m, (h, a)))
+    except Exception:
+        pass
+    try:
         import analysis_players
         out.append(analysis_players.pre_section(lang, m["id"], (m["hk"], h), (m["ak"], a)))
     except Exception:

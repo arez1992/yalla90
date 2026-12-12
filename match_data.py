@@ -142,6 +142,16 @@ def jobs(matches, now):
         if len(leagues) == 1 and str(leagues[0].get("id")) == lid and type(leagues[0].get("season")) is int:
             yield "standings", {"league": lid, "season": leagues[0]["season"]}, 6*3600
             # Season player statistics for analysis (key players, absence impact): major leagues, next 26 hours.
+            # Analysis v2: each club's last five competition matches (players, line-ups, statistics).
+            if age < 0 and mid in PLAYER_FIXTURES:
+                try:
+                    import analysis_v2
+                    for past in analysis_v2.needed(row):
+                        URGENCY.setdefault(past, 1)
+                        for endpoint in ("fixtures/players", "fixtures/lineups", "fixtures/statistics"):
+                            yield endpoint, {"fixture": past}, RETENTION
+                except Exception:
+                    pass
             if age < 0 and mid in PLAYER_FIXTURES:
                 for team in (row["hk"], row["ak"]):
                     if str(team).isdecimal():
