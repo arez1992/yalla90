@@ -39,6 +39,7 @@ const strings={
 };
 const lang=document.documentElement.lang;
 const labels=strings[lang]||strings.en;
+const adminNav=lang==='ku'?['چاودێری','دەستەی نووسەران']:['Moderation','Editorial'];
 const nav=document.querySelector('#nav'), content=document.querySelector('#content'), state=document.querySelector('#state');
 document.querySelector('#badge').textContent=labels[0];
 document.querySelector('#title').textContent=labels[6];
@@ -168,7 +169,8 @@ async function moderation(){
 }
 async function editorial(){
  const [items,queue]=await Promise.all([api('/analysis/'+lang),api('/analysis-editorial-queue/'+lang)]);
- const select=picker(await fixtures()),title=node('input'),body=node('textarea'),source=node('input');
+ const eligible=(await fixtures()).filter(row=>/^[0-9]{1,20}$/.test(String(row.id)));
+ const select=picker(eligible),title=node('input'),body=node('textarea'),source=node('input');
  const access=node('select'),phase=node('select'),group=node('input');
  for(const [element,options] of [[access,['free','premium']],[phase,['pre','post']]]){
   for(const option of options){const item=node('option',option);item.value=option;element.append(item);}
@@ -177,7 +179,7 @@ async function editorial(){
  return [card('Editorial queue',node('p',queue.approved+' / '+queue.target+' reviewed Free releases today · '+queue.premium_reviewed+' reviewed Premium drafts (target up to '+queue.premium_target_max+')'),
   labeled('Fixture',select),labeled('Title',title),labeled('Draft',body),labeled('Evidence URL',source),
   labeled('Access',access),labeled('Match phase',phase),
-  button('Save draft',async()=>{await api('/analysis/'+lang,'POST',{fixture:select.value,title:title.value,body:body.value,
+  button('Save draft',async()=>{if(!eligible.length)throw Error('No eligible numeric fixture is available in this snapshot.');await api('/analysis/'+lang,'POST',{fixture:select.value,title:title.value,body:body.value,
    sources:[source.value],phase:phase.value,access:access.value});await show(controls.length-1);})),
   card('Review and release decisions',labeled('Translation group',group),...items.map(row=>{
    const actions=node('div',undefined,'actions'),path='/analysis/'+lang+'/'+encodeURIComponent(row.slug);
@@ -198,7 +200,7 @@ const pages=[analysis,predictions,rankings,profile,discussion];
 const controls=pages.map((page,i)=>button(labels[i+1],()=>show(i)));
 nav.append(...controls);
 if(token)api('/access').then(access=>{
- if(access.moderator){pages.push(moderation,editorial);const review=button('Moderation',()=>show(5)), edit=button('Editorial',()=>show(6));controls.push(review,edit);nav.append(review,edit);}
+ if(access.moderator){pages.push(moderation,editorial);const review=button(adminNav[0],()=>show(5)), edit=button(adminNav[1],()=>show(6));controls.push(review,edit);nav.append(review,edit);}
 }).catch(()=>{});
 async function show(index){
  const current=++generation;controls.forEach((x,i)=>x.setAttribute('aria-selected',String(i===index)));
