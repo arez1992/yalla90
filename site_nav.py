@@ -24,7 +24,9 @@ ICONS = {
     "latest": '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
 }
 
-STYLE = ("<style>.site-bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg,#f0f2f0) 92%,transparent);"
+STYLE = ("<style>.top .brand img{width:103px;height:30px;object-fit:contain;background:#081310;border-radius:5px;display:block}"
+         ".top .w{display:flex;align-items:center;min-height:60px}"
+         ".site-bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg,#f0f2f0) 92%,transparent);"
          "backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}"
          ".site-bar~.strip,.site-bar~* .strip{top:57px!important}aside{top:210px!important}[id]{scroll-margin-top:130px}"
          ".site-nav{display:flex;gap:8px;overflow-x:auto;padding-block:10px;scrollbar-width:none}"

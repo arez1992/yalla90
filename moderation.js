@@ -11,8 +11,9 @@
     const response=await fetch('/api/community/moderation'+path,{method,cache:'no-store',
       headers:{Authorization:'Bearer '+localStorage.getItem('kp_admin'),'Content-Type':'application/json'},
       body:body===undefined?undefined:JSON.stringify(body)});
-    const data=await response.json();
-    if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Request could not be completed.');
+    let data={};try{data=await response.json();}catch(e){}
+    if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:
+      (response.status>=500?'Server is restarting or unavailable ('+response.status+'). Try again in a minute.':'Request could not be completed ('+response.status+').'));
     return data;
   }
   function install(){
@@ -39,10 +40,17 @@
         button(cases.emergency_stop?'Resume discussion':'Stop discussion',async()=>{
           await request('/emergency-stop','PUT',!cases.emergency_stop);await load();
         }));
+      if(!messages.length)body.append(elem('p','✓ '+tr('No messages are waiting.','هیچ نامەیەک چاوەڕێ ناکات.','لا توجد رسائل بانتظار المراجعة.')));
       for(const row of messages){
         const article=elem('article'), evidence=elem('input');evidence.placeholder=l[11];
-        article.append(elem('p',row.fixture+' · '+row.language+' · #'+row.id),elem('p',row.body),evidence);
-        article.append(button(l[2],async()=>{await request('/'+row.id,'PUT',true);await load();}),
+        article.style.cssText='border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin:8px 0'+(row.hidden?';border-color:#c99a1e;background:#c99a1e12':'');
+        const head=elem('p',(row.hidden?'🕐 '+tr('Waiting for approval','چاوەڕێی پەسەندکردن','بانتظار الموافقة')+' · ':'')+(row.reports?'⚑ '+row.reports+' · ':'')+tr('Match','یاری','مباراة')+' '+row.fixture+' · '+row.language+' · #'+row.id);
+        head.style.cssText='font-size:12px;color:#888;margin:0';
+        const text=elem('p',row.body);text.style.cssText='font-size:16px;font-weight:700;margin:6px 0';
+        article.append(head,text,evidence);
+        const ok=button('✓ '+tr('Approve & show','پەسەندکردن و پیشاندان','موافقة وإظهار'),async()=>{await request('/'+row.id,'PUT',true);await load();});
+        ok.style.cssText='background:#1f9d55;color:#fff;border-color:#1f9d55';
+        article.append(ok,
           button(l[3],async()=>{await request('/'+row.id,'PUT',false);await load();}),
           button(tr('Remove message','لابردنی پەیام','إزالة الرسالة'),async()=>{
             if(!evidence.value)throw Error(l[11]);
@@ -99,6 +107,7 @@
       }
       for(const item of data.history)dictionary.append(elem('p','#'+item.id+' · '+item.decision+' · #'+item.reviewer+' · '+item.reviewed_at+' · '+item.evidence_ref));
     }
+    box.addEventListener('toggle',()=>{ if(box.open) load().catch(e=>{status.textContent=e.message;}); });
     box.append(elem('summary',l[0]),button(l[1],load),
       button(tr('Moderation dictionary','فەرهەنگی چاودێری','قاموس الإشراف'),loadDictionary),status,body,dictionary);
     root.append(box);
