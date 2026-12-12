@@ -1433,9 +1433,49 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
             home,away,_=seo.match_names(data,seo.fixtures(data)[match_id],language)
             page=page.replace('<footer>',f'<div class="w" id="fan-match" data-fixture="{match_id}" '
                               f'data-home="{_esc(str(home),quote=True)}" data-away="{_esc(str(away),quote=True)}"></div><footer>',1)
-    if analysis_release.enabled():
-        link=f'<a href="{analysis_release.path(language)}">{analysis_release.LABELS[language]}</a>'
-        page=page.replace('<nav class="legalLinks">','<nav class="legalLinks">'+link,1)
+    import site_nav
+    label = analysis_release.LABELS[language] if analysis_release.enabled() else None
+    page = re.sub(r'(<header class="top".*?</header>)',
+                  lambda m: m.group(1) + site_nav.nav(language, "" if match_id else "home", label), page, count=1, flags=re.S)
+    return Response(page, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/latest")
+@app.get("/lang/{language}/latest")
+def latest_page(request: Request, language: str = "en"):
+    """Latest predictions on their own page: our pick for every finished match against the real result."""
+    import site_nav
+    if language == "ckb":
+        language = "ku"
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    if data is None:
+        return Response("Building predictions, please refresh in a minute.", media_type="text/plain",
+                        status_code=503, headers={"Retry-After": "60"})
+    with closing(db()) as c:
+        published = legal.publication(c)
+    page = seo.render(PUBLIC_URL, language, data, None, os.environ.get("GOOGLE_SITE_VERIFICATION", ""),
+                      published=published)
+    if page is None:
+        raise HTTPException(404)
+    count_visit(request)
+    title = site_nav.LATEST[language]
+    url = PUBLIC_URL + site_nav.latest_path(language)
+    page = re.sub(r"<title>.*?</title>", f"<title>{title} | YALLA90</title>", page, count=1, flags=re.S)
+    page = re.sub(r'<link rel="canonical" href="[^"]*"', f'<link rel="canonical" href="{url}"', page, count=1)
+    page = page.replace("<body", '<body data-view="latest"', 1)
+    page = page.replace("<head>", "<head><script>window.__LATEST=1</script>", 1)
+    label = analysis_release.LABELS[language] if analysis_release.enabled() else None
+    page = re.sub(r'(<header class="top".*?</header>)',
+                  lambda m: m.group(1) + site_nav.nav(language, "latest", label), page, count=1, flags=re.S)
+    from html import escape as _esc
+    style = ('<style>body[data-view=latest] .layout{grid-template-columns:minmax(0,1fr);max-width:760px}'
+             'body[data-view=latest] main,body[data-view=latest] aside>section:not([aria-labelledby=rH]){display:none!important}'
+             'body[data-view=latest] #rH,body[data-view=latest] #rH+p,body[data-view=latest] nav.strip,body[data-view=latest] #more{display:none!important}</style>')
+    head = (f'<h1 style="margin:0 0 4px;font-size:24px">{_esc(title)}</h1>'
+            f'<p style="margin:0 0 12px;color:var(--mute)">{_esc(site_nav.LATEST_SUB[language])}</p>')
+    page = page.replace('<section class="card" aria-labelledby="rH">', style + '<section class="card" aria-labelledby="rH">' + head, 1)
     return Response(page, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 

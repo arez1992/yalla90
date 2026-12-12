@@ -320,6 +320,9 @@ def run_maintenance(stop, db, snapshot, clock, interval=60):
                 discussion.purge_evidence(c,moment.isoformat())
                 c.execute("DELETE FROM fan_report_events WHERE created<?",( (moment-timedelta(days=1)).isoformat(),))
                 discussion.metric(c,"maintenance_batches",moment.isoformat())
+                for period in ("week","month"):
+                    if championships.auto_award(c,moment,period):
+                        getLogger(__name__).info("Fan champion Premium reward granted for %s",period)
                 batch=[row[0] for row in c.execute("""SELECT fixture FROM (
                         SELECT fixture FROM fan_picks UNION SELECT fixture FROM fan_messages)
                         WHERE fixture>? ORDER BY fixture LIMIT 32""",(cursor,))]
@@ -828,7 +831,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             rows=c.execute("""SELECT period,starts,ends,confirmed,reward_days FROM fan_championship_history
                               WHERE user_id=? AND account_created=? ORDER BY ends DESC LIMIT 100""",
                            (user["id"],user["created"])).fetchall()
-        return JSONResponse({"history":[dict(row) for row in rows],"reward_activation":False},headers=NO_STORE)
+        return JSONResponse({"history":[dict(row) for row in rows],"reward_activation":True},headers=NO_STORE)
 
     @api.get("/fan-rank/{period}")
     def leaderboard(period:str, authorization:str=Header(None)):

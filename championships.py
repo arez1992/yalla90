@@ -278,3 +278,59 @@ def _commit_grant(c, period, starts, ends, now, fingerprint, *, require_evidence
             c.execute("INSERT INTO fan_reward_ledger VALUES(?,?,?,?,?,?,?,?,?,?,0)",
                       (period,starts.isoformat(),ends.isoformat(),user,created,days,prior,until,current,now.isoformat()))
     return len(winners)
+
+
+AUTO_GRACE = timedelta(hours=12)          # late results and corrections settle before an award
+AUTO_MIN_SETTLED = {"week": 3, "month": 10}  # a champion must have played the window, not one lucky pick
+
+
+def closed_window(now, period):
+    """The most recent fully closed Baghdad week or month, as (starts, ends)."""
+    ends = window_start(now, period)
+    if period == "week":
+        starts = ends - timedelta(days=7)
+    else:
+        starts = window_start(ends - timedelta(days=1), "month")
+    return starts, ends
+
+
+def auto_award(c, now, period):
+    """Owner-approved automatic reward: the single top-ranked fan of the closed window
+    (points, then exact scores, then accuracy; disqualified fans excluded) gets Premium days.
+    Idempotent per window via fan_reward_ledger; waits while an appeal is open."""
+    if c.execute("SELECT value FROM settings WHERE key='fan_auto_rewards'").fetchone() in (("0",),):
+        return 0
+    starts, ends = closed_window(now, period)
+    if now < ends + AUTO_GRACE:
+        return 0
+    s = starts.isoformat()
+    if c.execute("SELECT 1 FROM fan_reward_ledger WHERE period=? AND starts=? LIMIT 1", (period, s)).fetchone():
+        return 0
+    if c.execute("SELECT 1 FROM fan_competition_appeals WHERE period=? AND starts=? AND resolved IS NULL",
+                 (period, s)).fetchone():
+        return 0
+    winners = [row[:2] for place, row in standings(c, starts, ends, period) if place == 1 and row[2] > 0]
+    eligible = []
+    for user, created in winners:
+        settled = c.execute("""SELECT COUNT(*) FROM fan_points p JOIN fan_results r USING(fixture,revision)
+               WHERE p.user_id=? AND p.account_created=? AND r.kickoff>=? AND r.kickoff<?
+               AND r.revision=(SELECT MAX(rr.revision) FROM fan_results rr WHERE rr.fixture=r.fixture)
+               AND r.rule NOT LIKE 'void-%'""", (user, created, s, ends.isoformat())).fetchone()[0]
+        if settled >= AUTO_MIN_SETTLED[period]:
+            eligible.append((user, created))
+    days = 7 if period == "week" else 30
+    fingerprint = hashlib.sha256(json.dumps([period, s, eligible], separators=(",", ":")).encode()).hexdigest()
+    stamp = now.isoformat()
+    for user, created in eligible:
+        prior = c.execute("SELECT premium_until FROM users WHERE id=? AND created=?", (user, created)).fetchone()[0]
+        until = (max(now, archive_policy.instant(prior) or now) + timedelta(days=days)).isoformat()
+        c.execute("UPDATE users SET premium_until=? WHERE id=? AND created=?", (until, user, created))
+        c.execute("INSERT INTO fan_reward_ledger VALUES(?,?,?,?,?,?,?,?,?,?,0)",
+                  (period, s, ends.isoformat(), user, created, days, prior, until, fingerprint, stamp))
+        c.execute("""INSERT INTO fan_championship_titles VALUES(?,?,?,?,?,?,?,?,0)
+                     ON CONFLICT(period,starts,user_id,account_created) DO NOTHING""",
+                  (period, s, ends.isoformat(), user, created, stamp, days, fingerprint))
+    if not eligible:   # record the closed window so it is not re-examined every minute
+        c.execute("INSERT INTO fan_reward_ledger VALUES(?,?,?,?,?,?,?,?,?,?,0)",
+                  (period, s, ends.isoformat(), 0, "none", 0, None, stamp, fingerprint, stamp))
+    return len(eligible)

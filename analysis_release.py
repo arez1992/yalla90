@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse
 
 import archive_policy
 import seo
+import site_nav
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS football_analysis_publication (
@@ -220,7 +221,7 @@ def page(language, title, canonical, content, alternates=()):
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 {design}
 <style>{SHELL_CSS}</style></head>
-<body><header class="top"><div class="w"><a class="brand" href="{home}"><img src="/brand/yalla90.png" alt="YALLA90" width="103" height="30"></a></div></header>
+<body><header class="top"><div class="w"><a class="brand" href="{home}"><img src="/brand/yalla90.png" alt="YALLA90" width="103" height="30"></a></div></header>{site_nav.nav(language,"analysis",label)}
 <main class="w an">{crumbs}<h1>{escape(title)}</h1>{content}</main>
 <footer class="w an-foot"><nav class="legalLinks">{seo.legal_links(language)}</nav></footer></body></html>''', headers={"Cache-Control":"no-store"})
 

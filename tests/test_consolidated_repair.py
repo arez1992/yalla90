@@ -164,3 +164,27 @@ class PickKinds(unittest.TestCase):
         self.assertEqual(board[0]["name"], "ace_fan")          # public profile shows its name
         self.assertEqual(board[1]["name"], None)               # private profile stays anonymous
         self.assertTrue(board[1]["is_me"]); self.assertEqual(mine, 2)
+
+
+class AutoReward(unittest.TestCase):
+    def test_weekly_champion_gets_seven_days_once(self):
+        import sqlite3, championships, community
+        from datetime import datetime, timezone, timedelta
+        c = sqlite3.connect(":memory:")
+        c.executescript(community.SCHEMA)
+        c.execute("CREATE TABLE users(id INTEGER, created TEXT, premium_until TEXT, is_admin INT DEFAULT 0)")
+        c.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)")
+        c.executemany("INSERT INTO users VALUES (?,?,NULL,0)", [(1, "a"), (2, "a")])
+        now = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)       # Monday, week closed 13 Dec 21:00 UTC
+        starts, ends = championships.closed_window(now, "week")
+        for i in range(4):
+            k = (starts + timedelta(days=1, hours=i)).isoformat()
+            c.execute("INSERT INTO fan_results VALUES (?,?,?,?,?,?,?,?)", (100 + i, 1, k, k, 1, 0, 0, "regulation-v1"))
+            c.execute("INSERT INTO fan_points VALUES (?,?,?,?,?,?)", (100 + i, 1, 1, "a", 5, 5))
+            c.execute("INSERT INTO fan_points VALUES (?,?,?,?,?,?)", (100 + i, 1, 2, "a", 2, 2))
+        self.assertEqual(championships.auto_award(c, ends + timedelta(hours=1), "week"), 0)   # grace period
+        self.assertEqual(championships.auto_award(c, now, "week"), 1)
+        self.assertEqual(championships.auto_award(c, now, "week"), 0)                         # once only
+        until = c.execute("SELECT premium_until FROM users WHERE id=1").fetchone()[0]
+        self.assertTrue(until.startswith((now + timedelta(days=7)).date().isoformat()))
+        self.assertIsNone(c.execute("SELECT premium_until FROM users WHERE id=2").fetchone()[0])

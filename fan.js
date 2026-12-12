@@ -73,7 +73,7 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
 .fan-nav::-webkit-scrollbar{display:none}
 .fan-nav a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--sf);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:14px;text-decoration:none}
 .fan-nav a:hover,.fan-nav a:focus-visible{border-color:var(--acc);color:var(--acc);outline:none}
-.fan-nav a svg{width:16px;height:16px;color:var(--acc)}
+.fan-nav a svg,.site-nav a svg{width:16px;height:16px;color:var(--acc)}
 .fan-card{background:var(--sf);border:1px solid var(--line);border-radius:var(--r,16px);padding:16px;margin-block:12px;min-width:0}
 .fan-card>h2{margin:0 0 12px;font-size:18px;line-height:1.25;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .fan-card h3{margin:16px 0 8px;font-size:15px}
@@ -238,14 +238,13 @@ hi:["परिणाम (1 · X · 2)", "सटीक स्कोर", "{t} क
   // ---------- section navigation (site chip style instead of plain links)
   const icon=p=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2');s.setAttribute('aria-hidden','true');s.innerHTML=p;return s;};
   const ICON={analysis:'<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',rank:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/>',pick:'<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>',chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'};
-  const nav=h('nav',{class:'w fan-nav','aria-label':m[17]});
-  const analysisLink=document.querySelector('footer a[href$="/analysis"]');
+  const siteNav=document.querySelector('.site-nav');
+  const nav=siteNav||h('nav',{class:'w fan-nav','aria-label':m[17]});
   const navItems=[];
-  if(analysisLink){ navItems.push([analysisLink.getAttribute('href'),analysisLink.textContent,'analysis']); analysisLink.remove(); }
   if(document.querySelector('#fan-rankings')) navItems.push(['#fan-rankings',m[17],'rank']);
   if(document.querySelector('#fan-match')) navItems.push(['#fan-matches-picks',m[0],'pick'],['#fan-matches-discussion',m[2],'chat']);
   for(const [href,label,ic] of navItems) nav.append(h('a',{href},icon(ICON[ic]),label));
-  if(navItems.length) document.querySelector('header.top')?.after(nav);
+  if(navItems.length && !siteNav) document.querySelector('header.top')?.after(nav);
   document.querySelectorAll('footer .legalLinks').forEach(n=>{ n.innerHTML=n.innerHTML.replace(/^\s*(·\s*)+/,''); });
 
   // ---------- leaderboard
