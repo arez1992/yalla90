@@ -1485,8 +1485,16 @@ def public_data():
 def seo_robots():
     rules = "User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /private/\n"
     if os.environ.get("SEO_NOINDEX") != "1":
-        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\n"
+        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\n"
     return Response(rules, media_type="text/plain")
+
+
+@app.get("/sitemap-analysis.xml")
+def seo_sitemap_sections():
+    """Latest, Leaderboard, the analysis hub, the 5 daily analyses and recent reviews, in 10 languages."""
+    _, raw = public_snapshot()
+    return Response(seo.sitemap_sections(PUBLIC_URL, raw, now_utc().strftime("%Y-%m-%d")), media_type="application/xml",
+                    headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/sitemap.xml")
