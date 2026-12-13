@@ -1,0 +1,377 @@
+"""YALLA90 Growth Center — SEO, trends, social traffic, audience, competitor speed, opportunities and alerts.
+
+Sources (all free):
+  * our own aggregate counters (metrics.py, visits, users, payments)       — always on
+  * Google Search Console API (service-account JSON, read-only scope)      — when the owner adds it
+  * PageSpeed Insights API (API key)                                         — when the owner adds it
+Competitors are measured only through public PageSpeed tests of their home pages: no scraping.
+Keys are stored encrypted (Fernet, CORPORATE_ENCRYPTION_KEY) and never returned to the browser.
+"""
+import base64
+import json
+import sqlite3
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+SCHEMA = """CREATE TABLE IF NOT EXISTS growth_snapshots(day TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL,
+  fetched TEXT NOT NULL, PRIMARY KEY(day, kind));"""
+KEYS = {"gsc": "growth_gsc_sa", "site": "growth_gsc_site", "psi": "growth_psi_key", "rivals": "growth_competitors"}
+GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
+UA = {"User-Agent": "YALLA90-Growth/1.0"}
+
+
+# ---------------------------------------------------------------- settings
+def _cipher():
+    from corporate.providers import cipher
+    return cipher()
+
+
+def ensure(c):
+    c.executescript(SCHEMA)
+
+
+def _get(c, key):
+    row = c.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    return row[0] if row else ""
+
+
+def _put(c, key, value):
+    if value:
+        c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+    else:
+        c.execute("DELETE FROM settings WHERE key=?", (key,))
+
+
+def secret(c, name):
+    raw = _get(c, KEYS[name])
+    if not raw:
+        return ""
+    try:
+        return _cipher().decrypt(raw.encode()).decode()
+    except Exception:
+        return ""
+
+
+def save_settings(c, body):
+    """Validate and store. Empty string clears a value; None leaves it unchanged."""
+    out = {}
+    sa = body.get("gsc_json")
+    if sa is not None:
+        if sa.strip():
+            try:
+                data = json.loads(sa)
+                assert data.get("type") == "service_account" and data.get("client_email") and data.get("private_key")
+            except Exception:
+                raise ValueError("Service-account JSON is not valid (needs type, client_email and private_key).")
+            _put(c, KEYS["gsc"], _cipher().encrypt(json.dumps(data).encode()).decode())
+        else:
+            _put(c, KEYS["gsc"], "")
+    site = body.get("gsc_site")
+    if site is not None:
+        site = site.strip()
+        if site and not (site.startswith("sc-domain:") or site.startswith("https://")):
+            raise ValueError("Property must look like sc-domain:yalla90.app or https://yalla90.app/")
+        _put(c, KEYS["site"], site)
+    psi = body.get("psi_key")
+    if psi is not None:
+        psi = psi.strip()
+        if psi and (len(psi) < 20 or len(psi) > 100 or not psi.replace("-", "").replace("_", "").isalnum()):
+            raise ValueError("PageSpeed API key looks wrong.")
+        _put(c, KEYS["psi"], _cipher().encrypt(psi.encode()).decode() if psi else "")
+    rivals = body.get("competitors")
+    if rivals is not None:
+        urls = []
+        for u in rivals[:5]:
+            u = str(u).strip()
+            if not u:
+                continue
+            p = urllib.parse.urlsplit(u)
+            if p.scheme != "https" or not p.netloc or len(u) > 200:
+                raise ValueError(f"Competitor address must be a full https:// address: {u[:60]}")
+            urls.append(u)
+        _put(c, KEYS["rivals"], json.dumps(urls))
+    return out
+
+
+def status(c):
+    sa = secret(c, "gsc")
+    email = ""
+    try:
+        email = json.loads(sa).get("client_email", "") if sa else ""
+    except ValueError:
+        pass
+    last = c.execute("SELECT MAX(fetched) FROM growth_snapshots").fetchone()[0] if _has_table(c) else None
+    errors = latest(c, "errors") or {}
+    return {"gsc": bool(sa), "gsc_email": email, "site": _get(c, KEYS["site"]) or "sc-domain:yalla90.app",
+            "psi": bool(secret(c, "psi")), "competitors": json.loads(_get(c, KEYS["rivals"]) or "[]"),
+            "last_sync": last, "errors": errors}
+
+
+def _has_table(c):
+    return bool(c.execute("SELECT 1 FROM sqlite_master WHERE name='growth_snapshots'").fetchone())
+
+
+# ---------------------------------------------------------------- Google APIs
+def _b64(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=")
+
+
+def gsc_token(sa_json):
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+    sa = json.loads(sa_json)
+    now = int(time.time())
+    header = _b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+    claims = _b64(json.dumps({"iss": sa["client_email"], "scope": GSC_SCOPE, "aud": sa.get("token_uri") or "https://oauth2.googleapis.com/token",
+                              "iat": now, "exp": now + 3000}).encode())
+    key = serialization.load_pem_private_key(sa["private_key"].encode(), password=None)
+    signature = _b64(key.sign(header + b"." + claims, padding.PKCS1v15(), hashes.SHA256()))
+    body = urllib.parse.urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                                   "assertion": (header + b"." + claims + b"." + signature).decode()}).encode()
+    req = urllib.request.Request(sa.get("token_uri") or "https://oauth2.googleapis.com/token", data=body, headers=UA)
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read())["access_token"]
+
+
+def gsc_query(token, site, start, end, dims, limit=250):
+    url = f"https://www.googleapis.com/webmasters/v3/sites/{urllib.parse.quote(site, safe='')}/searchAnalytics/query"
+    body = json.dumps({"startDate": start, "endDate": end, "dimensions": dims, "rowLimit": limit}).encode()
+    req = urllib.request.Request(url, data=body, headers={**UA, "Authorization": "Bearer " + token, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        rows = json.loads(r.read()).get("rows", [])
+    return [{"keys": row.get("keys", []), "clicks": row.get("clicks", 0), "impressions": row.get("impressions", 0),
+             "ctr": round(row.get("ctr", 0) * 100, 2), "position": round(row.get("position", 0), 1)} for row in rows]
+
+
+def psi(url, key, strategy="mobile"):
+    q = urllib.parse.urlencode({"url": url, "strategy": strategy, "category": "performance", **({"key": key} if key else {})})
+    req = urllib.request.Request("https://www.googleapis.com/pagespeedonline/v5/runPagespeed?" + q, headers=UA)
+    with urllib.request.urlopen(req, timeout=90) as r:
+        d = json.loads(r.read())
+    lh = d.get("lighthouseResult", {})
+    a = lh.get("audits", {})
+    num = lambda k: (a.get(k) or {}).get("numericValue")
+    return {"url": url, "score": round((lh.get("categories", {}).get("performance", {}).get("score") or 0) * 100),
+            "lcp_s": round((num("largest-contentful-paint") or 0) / 1000, 2), "cls": round(num("cumulative-layout-shift") or 0, 3),
+            "tbt_ms": round(num("total-blocking-time") or 0), "fcp_s": round((num("first-contentful-paint") or 0) / 1000, 2),
+            "bytes_kb": round((num("total-byte-weight") or 0) / 1024)}
+
+
+# ---------------------------------------------------------------- sync
+def store(c, day, kind, payload):
+    c.execute("INSERT INTO growth_snapshots VALUES(?,?,?,?) ON CONFLICT(day,kind) DO UPDATE SET payload=excluded.payload,fetched=excluded.fetched",
+              (day, kind, json.dumps(payload, ensure_ascii=False), datetime.now(timezone.utc).isoformat(timespec="seconds")))
+
+
+def latest(c, kind):
+    try:
+        row = c.execute("SELECT payload FROM growth_snapshots WHERE kind=? ORDER BY day DESC LIMIT 1", (kind,)).fetchone()
+    except sqlite3.Error:
+        return None
+    return json.loads(row[0]) if row else None
+
+
+def sync(c, origin, sample_match_path=None, now=None):
+    """Pull Search Console and PageSpeed data once. Each source fails independently and records its error."""
+    ensure(c)
+    now = now or datetime.now(timezone.utc)
+    day = now.strftime("%Y-%m-%d")
+    errors = {}
+    sa = secret(c, "gsc")
+    if sa:
+        try:
+            token = gsc_token(sa)
+            site = _get(c, KEYS["site"]) or "sc-domain:" + (urllib.parse.urlsplit(origin).hostname or "yalla90.app")
+            end = (now - timedelta(days=3)).date()                    # Search Console data lags ~2-3 days
+            cur = (end - timedelta(days=27)).isoformat(), end.isoformat()
+            prev = (end - timedelta(days=55)).isoformat(), (end - timedelta(days=28)).isoformat()
+            store(c, day, "gsc", {
+                "range": cur, "previous_range": prev, "site": site,
+                "daily": gsc_query(token, site, *cur, ["date"], 100),
+                "queries": gsc_query(token, site, *cur, ["query"], 500),
+                "queries_prev": gsc_query(token, site, *prev, ["query"], 500),
+                "pages": gsc_query(token, site, *cur, ["page"], 200),
+                "countries": gsc_query(token, site, *cur, ["country"], 30),
+                "devices": gsc_query(token, site, *cur, ["device"], 5),
+                "query_country": gsc_query(token, site, *cur, ["query", "country"], 300),
+            })
+        except Exception as exc:
+            errors["gsc"] = _clean(exc)
+    key = secret(c, "psi")
+    targets = [origin + "/"] + ([origin + sample_match_path] if sample_match_path else [])
+    rivals = json.loads(_get(c, KEYS["rivals"]) or "[]")
+    results, rival_results = [], []
+    for url in targets:
+        try:
+            results.append(psi(url, key))
+        except Exception as exc:
+            errors["psi"] = _clean(exc)
+    for url in rivals:
+        try:
+            rival_results.append(psi(url, key))
+        except Exception as exc:
+            rival_results.append({"url": url, "error": _clean(exc)})
+    if results or rival_results:
+        store(c, day, "psi", {"site": results, "competitors": rival_results})
+    store(c, day, "errors", errors)
+    return errors
+
+
+def _clean(exc):
+    text = str(exc)
+    if isinstance(exc, urllib.error.HTTPError):
+        try:
+            text = f"HTTP {exc.code}: " + json.loads(exc.read()).get("error", {}).get("message", "")[:200]
+        except Exception:
+            text = f"HTTP {exc.code}"
+    return text[:240]
+
+
+# ---------------------------------------------------------------- analysis
+def _expected_ctr(pos):
+    return {1: 28, 2: 15, 3: 10, 4: 7, 5: 5}.get(int(round(pos)), 3)
+
+
+def report(c, data, now=None):
+    """Everything the Growth Center shows, computed from stored snapshots and our own counters."""
+    import metrics
+    now = now or datetime.now(timezone.utc)
+    m = metrics.summary(c, now)
+    m = metrics.name_matches(m, data)
+    g = latest(c, "gsc") or {}
+    p = latest(c, "psi") or {}
+    st = status(c) if _has_table(c) else {}
+
+    def tot(rows):
+        clicks = sum(r["clicks"] for r in rows)
+        imps = sum(r["impressions"] for r in rows)
+        pos = sum(r["position"] * r["impressions"] for r in rows) / imps if imps else None
+        return {"clicks": clicks, "impressions": imps, "ctr": round(clicks * 100 / imps, 2) if imps else None,
+                "position": round(pos, 1) if pos else None}
+
+    queries, prev = g.get("queries", []), {r["keys"][0]: r for r in g.get("queries_prev", [])}
+    seo_now, seo_prev = tot(queries), tot(g.get("queries_prev", []))
+
+    # Opportunities from Search Console
+    page2 = sorted((q for q in queries if 8 <= q["position"] <= 20 and q["impressions"] >= 30),
+                   key=lambda q: -q["impressions"])[:15]
+    low_ctr = sorted((q for q in queries if q["position"] <= 5 and q["impressions"] >= 50 and q["ctr"] < _expected_ctr(q["position"]) / 2),
+                     key=lambda q: -q["impressions"])[:10]
+    zero_click_pages = sorted((r for r in g.get("pages", []) if r["clicks"] == 0 and r["impressions"] >= 50),
+                              key=lambda r: -r["impressions"])[:10]
+    rising = []
+    for q in queries:
+        before = prev.get(q["keys"][0])
+        base = before["impressions"] if before else 0
+        if q["impressions"] >= 20 and q["impressions"] >= base * 1.5 + 10:
+            rising.append({**q, "previous_impressions": base, "growth": None if not base else round((q["impressions"] - base) * 100 / base)})
+    rising.sort(key=lambda q: -(q["impressions"] - q["previous_impressions"]))
+
+    # Football trends: which clubs/competitions people search for (Search Console) and open (our pages)
+    teams = {(v[0] if isinstance(v, list) and v else str(k)).lower(): (v[0] if isinstance(v, list) and v else str(k))
+             for k, v in (data or {}).get("teams", {}).items()}
+    leagues = {v.get("name", "").lower(): v.get("name", "") for v in (data or {}).get("leagues", {}).values() if v.get("name")}
+    entity = {}
+    for q in queries:
+        text = q["keys"][0].lower()
+        for low, name in list(teams.items()) + list(leagues.items()):
+            if len(low) >= 4 and low in text:
+                e = entity.setdefault(name, {"name": name, "impressions": 0, "clicks": 0, "queries": 0})
+                e["impressions"] += q["impressions"]; e["clicks"] += q["clicks"]; e["queries"] += 1
+    searched = sorted(entity.values(), key=lambda e: -e["impressions"])[:15]
+
+    # Language demand: query language guess by script and country
+    lang_demand = {}
+    for row in g.get("query_country", []):
+        country = row["keys"][1].upper() if len(row["keys"]) > 1 else "?"
+        lang_demand[country] = lang_demand.get(country, 0) + row["impressions"]
+
+    w = m["last_7_days"]
+    social_keys = ("tiktok", "instagram", "facebook", "whatsapp", "telegram", "youtube", "x")
+    social = {k: w["sources"].get(k, 0) for k in social_keys if w["sources"].get(k)}
+    month = m["last_7_days"]
+    site_speed = p.get("site", [])
+    rivals = p.get("competitors", [])
+
+    opportunities = []
+    for q in page2[:6]:
+        opportunities.append({"type": "seo", "owner": "EDITOR", "impact": "high",
+                              "text": f'"{q["keys"][0]}" is on page 2 (position {q["position"]}, {q["impressions"]} impressions). '
+                                      "Strengthen the matching page: better title, more analysis text, internal links.",
+                              "ku": f'«{q["keys"][0]}» لە لاپەڕەی ٢ ـی گووگڵە (پلە {q["position"]}، {q["impressions"]} دەرکەوتن). '
+                                    "پەڕەکە بەهێزتر بکە: ناونیشانی باشتر، دەقی شیکاری زیاتر، لینکی ناوخۆیی."})
+    for q in low_ctr[:4]:
+        opportunities.append({"type": "ctr", "owner": "EDITOR", "impact": "high",
+                              "text": f'"{q["keys"][0]}" ranks {q["position"]} but only {q["ctr"]}% click. Rewrite the page title and description.',
+                              "ku": f'«{q["keys"][0]}» پلەی {q["position"]} ـە بەڵام تەنها {q["ctr"]}٪ کلیک دەکەن. ناونیشان و وەسفی پەڕەکە دووبارە بنووسەوە.'})
+    for e in searched[:3]:
+        opportunities.append({"type": "trend", "owner": "CMO", "impact": "normal",
+                              "text": f'People search "{e["name"]}" a lot ({e["impressions"]} impressions). Prioritise its matches in posts and analysis.',
+                              "ku": f'خەڵک زۆر بەدوای «{e["name"]}» دا دەگەڕێن ({e["impressions"]} دەرکەوتن). یارییەکانی لە پۆست و شیکاریدا لە پێشەوە دابنێ.'})
+    top_country = sorted(lang_demand.items(), key=lambda x: -x[1])[:3]
+    for country, imps in top_country:
+        opportunities.append({"type": "audience", "owner": "BD", "impact": "normal",
+                              "text": f"Search demand from {country}: {imps} impressions. Check that its language version is complete and promoted.",
+                              "ku": f"داواکاری گەڕان لە {country}: {imps} دەرکەوتن. دڵنیابە وەشانی زمانەکەی تەواوە و ناسێنراوە."})
+    for s in m.get("signals", []):
+        opportunities.append({"type": "funnel", "owner": s["roles"][0], "impact": s["level"], "text": s["text"], "ku": s.get("ku")})
+
+    alerts = []
+    for r in site_speed:
+        if r.get("score", 100) < 50 or r.get("cls", 0) > 0.25 or r.get("lcp_s", 0) > 4:
+            alerts.append({"level": "high", "owner": "CTO", "text": f'Speed problem on {r["url"]}: score {r["score"]}, LCP {r["lcp_s"]}s, CLS {r["cls"]}.',
+                           "ku": f'کێشەی خێرایی لە {r["url"]}: نمرە {r["score"]}، LCP {r["lcp_s"]}s، CLS {r["cls"]}.'})
+    if seo_prev["clicks"] and seo_now["clicks"] < seo_prev["clicks"] * 0.7:
+        alerts.append({"level": "high", "owner": "CEO", "text": f'Google clicks fell from {seo_prev["clicks"]} to {seo_now["clicks"]} (28 days).',
+                       "ku": f'کلیکی گووگڵ لە {seo_prev["clicks"]} ەوە دابەزی بۆ {seo_now["clicks"]} (٢٨ ڕۆژ).'})
+    if not st.get("gsc"):
+        alerts.append({"level": "setup", "owner": "CDO", "text": "Search Console is not connected yet (Settings & API).",
+                       "ku": "Search Console هێشتا پەیوەست نەکراوە («ڕێکخستنەکان و API»)."})
+    if not st.get("psi"):
+        alerts.append({"level": "setup", "owner": "CTO", "text": "PageSpeed key not added yet; speed tests run with Google's shared quota.",
+                       "ku": "کلیلی PageSpeed هێشتا زیاد نەکراوە؛ تاقیکردنەوەی خێرایی بە سنووری گشتیی گووگڵ دەکرێت."})
+    for source, err in (st.get("errors") or {}).items():
+        alerts.append({"level": "high", "owner": "CDO", "text": f"{source.upper()} sync error: {err}", "ku": f"هەڵەی نوێکردنەوەی {source.upper()}: {err}"})
+    for r in rivals:
+        mine = site_speed[0]["score"] if site_speed else None
+        if mine is not None and r.get("score") and r["score"] > mine + 10:
+            alerts.append({"level": "normal", "owner": "CTO", "text": f'{urllib.parse.urlsplit(r["url"]).hostname} is faster on mobile ({r["score"]} vs {mine}).',
+                           "ku": f'{urllib.parse.urlsplit(r["url"]).hostname} لە مۆبایل خێراترە ({r["score"]} بەرامبەر {mine}).'})
+
+    return {
+        "generated": now.isoformat(timespec="seconds"), "status": st,
+        "overview": {"visitors_7d": w["visitors"], "pageviews_7d": w["pageviews"], "registrations_7d": w["registrations"],
+                     "paid_7d": w["funnel"]["paid"], "google": {"now": seo_now, "previous": seo_prev, "range": g.get("range")},
+                     "daily_clicks": [{"day": r["keys"][0], "clicks": r["clicks"], "impressions": r["impressions"]} for r in g.get("daily", [])]},
+        "seo": {"top_queries": queries[:25], "top_pages": g.get("pages", [])[:15], "page2": page2, "low_ctr": low_ctr,
+                "zero_click_pages": zero_click_pages, "devices": g.get("devices", [])},
+        "trends": {"rising_queries": rising[:15], "searched_entities": searched, "top_match_pages": m.get("top_matches_7d", [])},
+        "social": {"visits_7d": social, "share_cards_7d": w["community"]["share_cards"], "referral_signups_7d": w["community"]["referral_signups"],
+                   "sources_7d": w["sources"]},
+        "audience": {"countries_site_7d": w["countries"], "countries_google": [{"country": r["keys"][0].upper(), "clicks": r["clicks"], "impressions": r["impressions"]} for r in g.get("countries", [])[:15]],
+                     "visitor_to_signup_pct": round(w["registrations"] * 100 / w["visitors"], 2) if w["visitors"] else None},
+        "competitors": {"site": site_speed, "rivals": rivals},
+        "opportunities": opportunities[:25], "alerts": alerts,
+    }
+
+
+ROLE = {"CEO": ("overview", "alerts", "opportunities"), "CMO": ("social", "trends", "audience", "opportunities"),
+        "EDITOR": ("seo", "trends", "opportunities"), "CDO": ("status", "alerts"), "CTO": ("competitors", "alerts"),
+        "BD": ("audience",), "CPO": ("overview", "audience"), "CFO": ("overview",), "QA": ("alerts",), "CRO": ("alerts",),
+        "COO": ("alerts",), "CCO": ()}
+
+
+def for_role(role, rep):
+    if not rep:
+        return None
+    view = {k: rep[k] for k in ROLE.get(role, ()) if k in rep}
+    if "opportunities" in view:
+        view["opportunities"] = [o for o in rep["opportunities"] if o["owner"] == role or role == "CEO"][:10]
+    if "alerts" in view:
+        view["alerts"] = [a for a in rep["alerts"] if a["owner"] == role or role in ("CEO", "QA", "CRO", "COO")][:10]
+    view["mine"] = [o["text"] for o in rep["opportunities"] if o["owner"] == role][:8] + \
+                   [a["text"] for a in rep["alerts"] if a["owner"] == role][:5]
+    return view

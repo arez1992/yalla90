@@ -126,6 +126,12 @@ def read(db_path, root, now=None):
             company_metrics.name_matches(result.get("company"), data)
         except Exception:
             pass
+        try:   # Growth Center: Search Console, PageSpeed, trends, audience, opportunities and alerts
+            import growth
+            with closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro",uri=True,timeout=2)) as connection:
+                result["growth"]=growth.report(connection, data, now)
+        except Exception:
+            result["growth"]=None
     except (OSError,ValueError,TypeError,KeyError):
         pass
     return result
@@ -142,18 +148,18 @@ INPUTS={
 }
 
 ACTIONS={
-    "CEO":"Review available evidence and record owner priorities.",
+    "CEO":"Review available evidence and record owner priorities. Use growth_center (overview, alerts, opportunities) to set this week's top 3 growth priorities.",
     "COO":"Review overdue tasks, dependencies and incidents before assigning work.",
     "CFO":"Reconcile credited revenue and review recorded expenses. Request verified costs for profitability.",
-    "CTO":"Review storage and freshness. Keep deployment and maintenance as owner proposals.",
-    "CMO":"Prepare private brand and campaign proposals from available audience evidence.",
-    "CDO":"Check Analysis v2 data completeness for each analysed fixture (last 5 matches: player stats, team stats, line-ups). Escalate gaps without changing forecasts.",
+    "CTO":"Review storage and freshness. Keep deployment and maintenance as owner proposals. Watch growth_center speed scores against competitors and raise speed alerts.",
+    "CMO":"Prepare private brand and campaign proposals from available audience evidence. Use growth_center: grow the social sources that bring visitors and post about the most-searched clubs.",
+    "CDO":"Check Analysis v2 data completeness for each analysed fixture (last 5 matches: player stats, team stats, line-ups). Also keep Growth Center data sources connected and fresh. Escalate gaps without changing forecasts.",
     "CCO":"Check platform, advertising, media-rights and privacy compliance before anything is published.",
     "CPO":"Review membership value, expirations and purchase experience; propose priorities from verified cohorts.",
     "CRO":"Review missing evidence and escalate privacy, legal and cost decisions to the owner.",
-    "EDITOR":"Own Analysis v2: for each of the day's 5 analysed fixtures choose the headline story from the scouting data (most dangerous player, key battle, absences) and plan the editorial order. Source-check every number.",
+    "EDITOR":"Own Analysis v2: for each of the day's 5 analysed fixtures choose the headline story from the scouting data (most dangerous player, key battle, absences) and plan the editorial order. Source-check every number. Use growth_center SEO: page-2 queries and low-CTR titles are your rewrite list.",
     "QA":"Hold any Analysis v2 report whose data pack is incomplete or whose claims lack data. Check source availability and report schema before approval.",
-    "BD":"Record private partnership and market proposals for owner review.",
+    "BD":"Record private partnership and market proposals for owner review. Use growth_center audience and Google country demand to pick the next market.",
 }
 
 
@@ -241,6 +247,13 @@ def workflow(db, role, metrics, now=None):
             "SELECT state,COUNT(*) FROM social_posts GROUP BY state")},
             "confirmed_metric_observations":db.execute("SELECT COUNT(*) FROM social_metrics WHERE status='verified' AND measured>?",
                                                        (stamp(now-timedelta(days=1)),)).fetchone()[0]}
+    try:
+        import growth
+        view=growth.for_role(role, metrics_all.get("growth"))
+        if view:
+            department["growth_center"]=view
+    except Exception:
+        pass
     try:
         import metrics as company_metrics
         view=company_metrics.for_role(role, metrics_all.get("company"))

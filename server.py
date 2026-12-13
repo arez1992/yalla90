@@ -11,7 +11,7 @@ CLI:        python server.py create-admin someone@example.com
 Environment (see .env.example): SECRET_KEY, PUBLIC_URL, ADMIN_EMAIL. API keys and prices can be set in .env
 or later on the admin page (admin page values win).
 """
-import base64, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, logging, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from contextlib import closing
 from pathlib import Path
 
@@ -528,6 +528,7 @@ async def lifespan(_app):
         threading.Thread(target=match_collection_loop, daemon=True).start()
     if os.environ.get("DISABLE_SCHEDULER") != "1":
         threading.Thread(target=_warm_logos, daemon=True).start()
+        threading.Thread(target=growth_loop, daemon=True).start()
     corporate_stop = threading.Event()
     corporate_thread = None
     if os.environ.get("CORPORATE_SCHEDULER") == "1":
@@ -718,6 +719,89 @@ async def metric_event(request: Request):
         except sqlite3.Error:
             pass
     return Response(status_code=204)
+
+
+GROWTH_LOCK = threading.Lock()
+
+
+def _growth_sample_path():
+    data, _ = public_snapshot()
+    ids = list(seo.fixtures(data or {}))
+    return seo.path("en", ids[0]) if ids else None
+
+
+def _growth_sync():
+    import growth
+    if not GROWTH_LOCK.acquire(blocking=False):
+        return
+    try:
+        with closing(db()) as c, c:
+            growth.sync(c, PUBLIC_URL, _growth_sample_path())
+    except Exception:
+        logging.getLogger("yalla90").exception("growth sync failed")
+    finally:
+        GROWTH_LOCK.release()
+
+
+def growth_loop():
+    """Once a day (and 5 minutes after start-up if today's data is missing) pull Search Console and PageSpeed."""
+    import growth
+    time.sleep(300)
+    while True:
+        try:
+            with closing(db()) as c:
+                growth.ensure(c)
+                done = c.execute("SELECT 1 FROM growth_snapshots WHERE day=? AND kind='errors'",
+                                 (now_utc().strftime("%Y-%m-%d"),)).fetchone()
+            if not done:
+                _growth_sync()
+        except Exception:
+            pass
+        time.sleep(3600)
+
+
+@app.get("/api/admin/growth")
+def growth_report(authorization: str = Header(None)):
+    import growth
+    admin_from(authorization)
+    data, _ = public_snapshot()
+    with closing(db()) as c:
+        growth.ensure(c)
+        return JSONResponse(growth.report(c, data or {}), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/admin/growth/settings")
+def growth_settings(authorization: str = Header(None)):
+    import growth
+    admin_from(authorization)
+    with closing(db()) as c:
+        growth.ensure(c)
+        return JSONResponse(growth.status(c), headers={"Cache-Control": "no-store"})
+
+
+@app.put("/api/admin/growth/settings")
+async def growth_settings_save(request: Request, authorization: str = Header(None)):
+    import growth
+    admin_from(authorization)
+    try:
+        body = await request.json()
+        with closing(db()) as c, c:
+            growth.ensure(c)
+            growth.save_settings(c, body if isinstance(body, dict) else {})
+            result = growth.status(c)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    threading.Thread(target=_growth_sync, daemon=True).start()
+    return JSONResponse(result)
+
+
+@app.post("/api/admin/growth/sync")
+def growth_sync_now(authorization: str = Header(None)):
+    u = admin_from(authorization)
+    if limited("growth-sync:" + str(u["id"]), 3, 600):
+        raise HTTPException(429, "Please wait a few minutes before syncing again.")
+    threading.Thread(target=_growth_sync, daemon=True).start()
+    return {"started": True}
 
 
 @app.get("/api/admin/company-metrics")
@@ -1835,6 +1919,11 @@ def small_brand():
         target.parent.mkdir(parents=True, exist_ok=True)
         img.save(target, "WEBP", quality=90, method=6)
     return FileResponse(target, media_type="image/webp", headers={"Cache-Control": "public, max-age=604800"})
+
+
+@app.get("/assets/growth.js", include_in_schema=False)
+def growth_asset():
+    return FileResponse(Path(HERE)/"growth.js", media_type="text/javascript")
 
 
 @app.get("/assets/approvals.js", include_in_schema=False)
