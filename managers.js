@@ -132,11 +132,12 @@
     out.push(daily);
 
     const seo = card('🔍 گووگڵ و SEO');
-    const gn = g.google?.now || {}, gp = g.google?.previous || {};
+    const gd = g.google_daily || [], posK = g.kpis.find(k => k.key === 'gsc_position') || {};
+    const sumG = f => gd.reduce((a, r) => a + (r[f] || 0), 0);
     seo.append(grid([
-      tile('کلیکی گووگڵ (٢٨ ڕۆژ)', n(gn.clicks), 'پێشوو: ' + n(gp.clicks)),
-      tile('دەرکەوتن (٢٨ ڕۆژ)', n(gn.impressions), 'پێشوو: ' + n(gp.impressions)),
-      tile('پلەی ناوەند', gn.position ?? '—', 'کەمتر باشترە'),
+      tile('کلیکی گووگڵ (٢٨ ڕۆژ)', n(sumG('clicks')), gd.length ? gd[0].day + ' تا ' + gd[gd.length - 1].day : 'هێشتا داتا نییە'),
+      tile('دەرکەوتن لە گووگڵ (٢٨ ڕۆژ)', n(sumG('impressions')), 'Search Console ٢-٣ ڕۆژ دوا دەکەوێت'),
+      tile('پلەی ناوەند (٧ ڕۆژ)', posK.now ?? '—', 'کەمتر باشترە'),
       tile('IndexNow (Bing و Yandex)', g.indexnow ? n((g.indexnow.known || 0) + (g.indexnow.submitted || 0)) : '—', g.indexnow ? 'پەڕەی ناسێنراو · ئەمڕۆ ' + n(g.indexnow.submitted) + ' نوێ' : 'یەکەم ناردن لە نوێکردنەوەی داهاتوو'),
     ]));
     out.push(seo);
