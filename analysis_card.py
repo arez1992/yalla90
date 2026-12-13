@@ -105,13 +105,16 @@ def render(data, match, lang, cache, facts=None):
     """facts: a finished match's report facts (news.facts_for); None before kick-off."""
     cache = Path(cache)
     cache.mkdir(parents=True, exist_ok=True)
-    key = f'a3|{match["id"]}|{lang}|{match.get("hg")}|{match.get("ag")}|{bool(facts)}'
+    import card_backgrounds
+    done = facts is not None or match.get("hg") is not None
+    tag, bg = card_backgrounds.chosen(cache.parent, "report" if done else "analysis")
+    key = f'a3|{match["id"]}|{lang}|{match.get("hg")}|{match.get("ag")}|{bool(facts)}|{tag}'
     out = cache / ("analysis-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".png")
     if out.exists() and time.time() - out.stat().st_mtime < TTL:
         return out
     c = COPY.get(lang, COPY["en"])
     rtl = lang in ("ar", "ku", "fa")
-    img = _background()
+    img = bg if bg is not None else _background()
     d = ImageDraw.Draw(img, "RGBA")
 
     try:                                                  # brand
@@ -120,7 +123,6 @@ def render(data, match, lang, cache, facts=None):
         img.paste(logo, ((W - logo.width) // 2, 62), logo)
     except OSError:
         d.text((W / 2, 110), "YALLA90", font=font(70), fill=LIME, anchor="mm")
-    done = facts is not None or match.get("hg") is not None
     title = c[1] if done else c[0]
     tf = font(34)
     tw = d.textlength(title, font=tf) + 70

@@ -200,6 +200,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
     </div>
     </form>
     <div id="corporate-provider-settings"></div>
+    <div class="card" id="cardBg"></div>
   </section>
   <section id="v-corp" hidden></section>
   <section id="v-ap" hidden></section>
@@ -352,10 +353,29 @@ $('out').addEventListener('click',e=>{e.preventDefault();try{localStorage.remove
 // ---- tabs
 const views=['ov','us','su','pa','se','legal','st','corp','ap','gr','mg'];
 function show(v){views.forEach(x=>{$('v-'+x).hidden=x!==v});$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:loadSet,legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth(),mg:()=>window.loadManagers&&window.loadManagers()})[v]();
+  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:()=>{loadSet();loadCardBg()},legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth(),mg:()=>window.loadManagers&&window.loadManagers()})[v]();
   document.dispatchEvent(new CustomEvent('corporate:section',{detail:v}))}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
 
+// ---- share card backgrounds (AI made, picked by the owner)
+const CBG={match:'کاردی یاری (پێش یاری و ئەنجام)',analysis:'کاردی شیکاری (پێش یاری)',report:'کاردی ڕاپۆرت / هەواڵ (دوای یاری)'};
+async function loadCardBg(){
+  const box=$('cardBg');box.innerHTML='<h3>🎨 باکگراوندی Share card ەکان</h3><p class="hint">…</p>';
+  let r;try{r=await api('/api/admin/card-backgrounds')}catch(e){box.innerHTML='<h3>🎨 باکگراوندی Share card ەکان</h3><p class="hint">'+esc(e.message)+'</p>';return}
+  box.innerHTML='<h3>🎨 باکگراوندی Share card ەکان</h3><p class="hint">AI ی OpenAI تەنها باکگراوند دروست دەکات (بێ نووسین). ئەنجام، لۆگۆ و ئامار هەمیشە لە داتای خۆمانەوە دەنووسرێن. هەر وێنەیەک یەک داواکاری پارەدارە و لە بودجەی AI دا دەپشکنرێت.</p>'+
+   Object.keys(CBG).map(k=>{const g=r[k]||{images:[]};return '<div style="margin-top:14px"><b>'+CBG[k]+'</b> <button class="btn sm" type="button" data-gen="'+k+'">✨ دروستکردنی باکگراوندی نوێ</button> <span class="hint" id="cbgMsg-'+k+'"></span>'+
+    '<div style="display:flex;gap:10px;overflow-x:auto;padding:8px 0">'+
+    '<div style="flex:0 0 120px;text-align:center"><div style="height:180px;border-radius:12px;background:linear-gradient(#0b2a1d,#05100c);border:3px solid '+(g.selected?'var(--line)':'var(--acc)')+'"></div><button class="btn sm ghost" type="button" data-sel="'+k+'" data-name="">'+(g.selected?'باکگراوندی بنەڕەت':'✓ بەکاردێت')+'</button></div>'+
+    g.images.map(i=>'<div style="flex:0 0 120px;text-align:center"><img src="'+esc(i.url)+'" style="width:120px;height:180px;object-fit:cover;border-radius:12px;border:3px solid '+(g.selected===i.name?'var(--acc)':'var(--line)')+'"><button class="btn sm '+(g.selected===i.name?'':'ghost')+'" type="button" data-sel="'+k+'" data-name="'+esc(i.name)+'">'+(g.selected===i.name?'✓ بەکاردێت':'هەڵبژاردن')+'</button> <button class="btn sm ghost" type="button" data-del="'+k+'" data-name="'+esc(i.name)+'">🗑</button></div>').join('')+
+    '</div></div>'}).join('');
+  box.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+    try{
+      if(b.dataset.gen){const k=b.dataset.gen;b.disabled=true;$('cbgMsg-'+k).textContent='دروست دەکرێت… (نزیکەی ١ خولەک)';
+        await api('/api/admin/card-backgrounds/generate',{method:'POST',body:JSON.stringify({kind:k})});return loadCardBg()}
+      if(b.dataset.sel){await api('/api/admin/card-backgrounds/select',{method:'POST',body:JSON.stringify({kind:b.dataset.sel,name:b.dataset.name})});return loadCardBg()}
+      if(b.dataset.del){if(!confirm('ئەم باکگراوندە بسڕدرێتەوە؟'))return;await api('/api/admin/card-backgrounds/delete',{method:'POST',body:JSON.stringify({kind:b.dataset.del,name:b.dataset.name})});return loadCardBg()}
+    }catch(err){const k=b.dataset.gen||b.dataset.sel||b.dataset.del;b.disabled=false;const m=$('cbgMsg-'+k);if(m)m.textContent='⚠ '+err.message}};
+}
 // ---- overview
 function bars(el,ax,series,key,label){const mx=Math.max(1,...series.map(s=>s[key]));
   $(el).innerHTML=series.map(s=>`<div data-t="${esc(dd(s.d+'T12:00:00Z'))}: ${num(s[key])} ${label}"><i style="height:${s[key]/mx*100}%"></i></div>`).join('');

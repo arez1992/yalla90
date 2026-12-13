@@ -1014,6 +1014,62 @@ def referral_status(authorization: str = Header(None)):
         return JSONResponse(referral.status(c, user, PUBLIC_URL), headers={"Cache-Control": "no-store"})
 
 
+@app.get("/api/admin/card-backgrounds")
+def card_backgrounds_list(authorization: str = Header(None)):
+    import card_backgrounds
+    admin_from(authorization)
+    return JSONResponse(card_backgrounds.listing(Path(DB_PATH).parent), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/admin/card-backgrounds/{action}")
+async def card_backgrounds_action(action: str, request: Request, authorization: str = Header(None)):
+    """generate: one paid OpenAI image (checked against the AI budget); select / delete: no cost."""
+    from starlette.concurrency import run_in_threadpool
+    admin_from(authorization)
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "JSON body required") from None
+    if not isinstance(body, dict):
+        raise HTTPException(400, "JSON body required")
+    return await run_in_threadpool(_card_background_action, action, body)
+
+
+def _card_background_action(action, body):
+    import card_backgrounds
+    from corporate import core as corporate_core
+    base, kind = Path(DB_PATH).parent, str(body.get("kind") or "")
+    try:
+        if action == "generate":
+            corp = base / "corporate-v1.sqlite"
+            if not corp.exists():
+                raise RuntimeError("Corporate Centre is not set up")
+            variant = body.get("variant")
+            return card_backgrounds.generate(base, corporate_core.Store(corp), kind,
+                                             variant if isinstance(variant, int) else None)
+        if action == "select":
+            return {"selected": card_backgrounds.select(base, kind, body.get("name") or None)}
+        if action == "delete":
+            card_backgrounds.remove(base, kind, str(body.get("name") or ""))
+            return {"deleted": True}
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from None
+    except RuntimeError as error:
+        raise HTTPException(409, str(error)) from None
+    raise HTTPException(404)
+
+
+@app.get("/card-bg/{name}")
+def card_background_file(name: str):
+    import card_backgrounds
+    if not re.fullmatch(r"(match|analysis|report)-[0-9a-f]{12}\.jpg", name):
+        raise HTTPException(404)
+    path = card_backgrounds.folder(Path(DB_PATH).parent) / name
+    if not path.exists():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/share/analysis/{mid}.png")
 def analysis_share_card(mid: str, lang: str = "en"):
     """The modern analysis card: last-5 comparison before kick-off, score, scorers and statistics afterwards."""

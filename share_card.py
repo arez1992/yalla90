@@ -82,14 +82,16 @@ def render(data, match, lang, cache):
     cache.mkdir(parents=True, exist_ok=True)
     pub = match.get("pH") is not None
     done = match.get("hg") is not None
-    key = f'{match["id"]}|{lang}|{pub}|{match.get("hg")}|{match.get("ag")}|{match.get("pH")}|v2'
+    import card_backgrounds
+    tag, bg = card_backgrounds.chosen(cache.parent, "match")
+    key = f'{match["id"]}|{lang}|{pub}|{match.get("hg")}|{match.get("ag")}|{match.get("pH")}|v2|{tag}'
     out = cache / ("card-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".png")
     if out.exists() and time.time() - out.stat().st_mtime < TTL:
         return out
     c = COPY.get(lang, COPY["en"])
-    img = Image.new("RGB", (W, H), DARK)
+    img = bg if bg is not None else Image.new("RGB", (W, H), DARK)
     d = ImageDraw.Draw(img)
-    for y in range(H):
+    for y in range(H if bg is None else 0):
         k = max(0, 1 - abs(y - H * .42) / (H * .6))
         d.line([(0, y), (W, y)], fill=tuple(int(DARK[i] + (GREEN[i] - DARK[i]) * .32 * k) for i in range(3)))
     d.rounded_rectangle([40, 40, W - 40, H - 40], radius=40, outline=(36, 72, 56), width=3)
