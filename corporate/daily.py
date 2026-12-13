@@ -37,6 +37,7 @@ TITLES = {
     "Operational KPI checkpoint": "پێوەرەکانی کارگێڕیی پشکنی",
     "Marketing review": "پێداچوونەوەی بازاڕگەریی کرد",
     "Start-up department review": "پێداچوونەوەی دەستپێکی بەشەکەی کرد",
+    "AI · owner chat": "لەگەڵ خاوەنی کۆمپانیا قسەی کرد و پلانی دانا",
     "AI · growth priorities": "بە AI سێ ئەولەویەتی گەشەی دیاری کرد",
     "AI · SEO titles": "بە AI ناونیشان و وەسفی SEO ـی نووسی",
     "AI · post captions": "بە AI کاپشنی پۆستی بە ٣ زمان نووسی",

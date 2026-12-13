@@ -18,7 +18,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from . import core, daily, workshop, creative, creative_photos, data, headquarters, providers, router, social, social_provider
+from . import core, ceo_chat, daily, workshop, creative, creative_photos, data, headquarters, providers, router, social, social_provider
 
 ASSETS = Path(__file__).parent
 
@@ -171,6 +171,17 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
         except (sqlite3.Error,OSError,core.Issue):
             raise HTTPException(503,"Corporate office temporarily unavailable") from None
 
+    @routes.get("/api/admin/corporate/ceo-chat")
+    def ceo_chat_view(authorization:str=Header(None)):
+        owner(authorization)
+        try:
+            with store().open() as db, core.atomic(db):
+                ceo_chat.ensure(db)
+                return JSONResponse({"csrf":csrf(authorization),"status":ceo_chat.status(db),"messages":ceo_chat.history(db)},
+                                    headers={"Cache-Control":"no-store"})
+        except (sqlite3.Error,OSError):
+            raise HTTPException(503,"Corporate store temporarily unavailable") from None
+
     @routes.get("/api/admin/corporate/daily")
     def daily_report(day:str|None=None,authorization:str=Header(None)):
         owner(authorization)
@@ -217,6 +228,14 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
         return {"saved":True}
 
     def mutate(operation,p,actor):
+        if operation=="ceo-chat":
+            return ceo_chat.ask(store(),metrics,p.get("text"))
+        if operation in ("ceo-chat-plan","ceo-chat-clear"):
+            with store().open() as db, core.atomic(db):
+                if operation=="ceo-chat-clear":
+                    ceo_chat.clear(db)
+                    return {"cleared":True}
+                return ceo_chat.save_plan(db,core.short(p.get("id"),64),"owner (CEO chat)")
         if operation.startswith("social-"):
             action=operation.removeprefix("social-")
             backend=store()

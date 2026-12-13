@@ -2028,6 +2028,11 @@ def small_brand():
     return FileResponse(target, media_type="image/webp", headers={"Cache-Control": "public, max-age=604800"})
 
 
+@app.get("/assets/ceo-chat.js", include_in_schema=False)
+def ceo_chat_asset():
+    return FileResponse(Path(HERE)/"ceo_chat.js", media_type="text/javascript")
+
+
 @app.get("/assets/managers.js", include_in_schema=False)
 def managers_asset():
     return FileResponse(Path(HERE)/"managers.js", media_type="text/javascript")
