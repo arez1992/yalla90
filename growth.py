@@ -241,6 +241,8 @@ def indexnow_submit(c, origin, urls, now=None):
     if not fresh:
         return {"submitted": 0, "known": len(sent)}
     key = indexnow_key(c)
+    if c.in_transaction:
+        c.commit()            # never hold a write lock during the network call
     host = urllib.parse.urlsplit(origin).hostname
     body = json.dumps({"host": host, "key": key, "keyLocation": f"{origin}/{key}.txt", "urlList": fresh}).encode()
     req = urllib.request.Request("https://api.indexnow.org/indexnow", data=body, method="POST",
@@ -259,6 +261,9 @@ def indexnow_submit(c, origin, urls, now=None):
 def store(c, day, kind, payload):
     c.execute("INSERT INTO growth_snapshots VALUES(?,?,?,?) ON CONFLICT(day,kind) DO UPDATE SET payload=excluded.payload,fetched=excluded.fetched",
               (day, kind, json.dumps(payload, ensure_ascii=False), datetime.now(timezone.utc).isoformat(timespec="seconds")))
+    # Commit at once: sync calls Google between stores, and an open write transaction would lock the site database.
+    if c.in_transaction:
+        c.commit()
 
 
 def latest(c, kind):
