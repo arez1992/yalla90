@@ -119,7 +119,7 @@ def status(c):
     client = secret(c, "oauth_client")
     oauth = {"client": bool(client), "connected": bool(secret(c, "oauth_refresh")),
              "client_id": json.loads(client)["id"] if client else ""}
-    return {"gsc": bool(sa) or oauth["connected"], "gsc_mode": "service_account" if sa else "google_sign_in" if oauth["connected"] else "",
+    return {"gsc": bool(sa) or oauth["connected"], "gsc_mode": "google_sign_in" if oauth["connected"] else "service_account" if sa else "",
             "oauth": oauth, "gsc_email": email, "site": _get(c, KEYS["site"]) or "sc-domain:yalla90.app",
             "psi": bool(secret(c, "psi")), "competitors": json.loads(_get(c, KEYS["rivals"]) or "[]"),
             "last_sync": last, "errors": errors}
@@ -178,16 +178,14 @@ def oauth_finish(c, origin, code):
 
 
 def access_token(c):
-    """Search Console token: the service account when it is set, otherwise the owner's Google sign-in."""
-    sa = secret(c, "gsc")
-    if sa:
-        return gsc_token(sa)
+    """Search Console token: the owner's Google sign-in when present (it always has access), else the service account."""
     refresh = secret(c, "oauth_refresh")
     client = json.loads(secret(c, "oauth_client") or "{}")
     if refresh and client:
         return _token_post({"refresh_token": refresh, "client_id": client["id"], "client_secret": client["secret"],
                             "grant_type": "refresh_token"})["access_token"]
-    return ""
+    sa = secret(c, "gsc")
+    return gsc_token(sa) if sa else ""
 
 
 def gsc_query(token, site, start, end, dims, limit=250):
