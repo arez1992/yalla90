@@ -111,6 +111,15 @@ body:has(#v-corp:not([hidden]) .cc-shell),body:has(#v-se:not([hidden]) .cc-shell
 .hq-details h3,.hq-details h4 {margin:0 0 8px}
 .hq-details h4 {margin-block-start:12px}
 .hq-phase {color:#b6e6ce;margin:0 0 8px}
+.hq-doing {margin:0 0 6px;color:#dcefe5;font-size:13px}
+.hq-feed {grid-column:1/-1;background:#10231d;border:1px solid #3d584c;border-radius:12px;padding:12px}
+.hq-feed h3 {margin:0 0 8px;font-size:15px}
+.hq-feed-list {list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:340px;overflow:auto}
+.hq-feed-list li {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;background:#152a23;border-radius:8px;padding:6px 8px;font-size:13px}
+.hq-feed-list li[data-state=failed] {border-inline-start:3px solid #e0795b}
+.hq-feed-list li[data-state=completed] {border-inline-start:3px solid #4fc38a}
+.hq-feed-role {min-height:30px;padding:2px 8px;font-weight:700}
+.hq-feed-time {color:#9fbcae;font-size:12px;white-space:nowrap}
 .hq-transfer-marker {position:absolute;pointer-events:none}
 .hq-expanded,.hq:fullscreen {background:#0c1815;padding:16px;overflow:auto}
 .hq-expanded {position:fixed;inset:0;z-index:100}

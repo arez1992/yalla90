@@ -117,6 +117,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
     <button role="tab" data-v="se" aria-selected="false">ڕێکخستنەکان و API</button>
     <button role="tab" data-v="legal" aria-selected="false" lang="en">Legal Settings</button>
     <button role="tab" data-v="corp" aria-selected="false">ناوەندی کۆمپانیا</button>
+    <button role="tab" data-v="mg" aria-selected="false">👥 کاری بەڕێوەبەران</button>
     <button role="tab" data-v="gr" aria-selected="false">📈 Growth Center</button>
     <button role="tab" data-v="ap" aria-selected="false">ڕەزامەندی و بڵاوکردنەوە <span class="bd" id="apBadge" hidden></span></button>
     <button role="tab" data-v="st" aria-selected="false">دۆخی سایت</button>
@@ -203,6 +204,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
   <section id="v-corp" hidden></section>
   <section id="v-ap" hidden></section>
   <section id="v-gr" hidden></section>
+  <section id="v-mg" hidden></section>
   <section id="v-legal" hidden lang="en" dir="ltr">
     <div class="card">
       <h2>Legal Settings</h2>
@@ -348,9 +350,9 @@ $('loginF').addEventListener('submit',async e=>{e.preventDefault();$('lerr').tex
 $('out').addEventListener('click',e=>{e.preventDefault();try{localStorage.removeItem('kp_admin')}catch(_){}location.reload()});
 
 // ---- tabs
-const views=['ov','us','su','pa','se','legal','st','corp','ap','gr'];
+const views=['ov','us','su','pa','se','legal','st','corp','ap','gr','mg'];
 function show(v){views.forEach(x=>{$('v-'+x).hidden=x!==v});$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:loadSet,legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth()})[v]();
+  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:loadSet,legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth(),mg:()=>window.loadManagers&&window.loadManagers()})[v]();
   document.dispatchEvent(new CustomEvent('corporate:section',{detail:v}))}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
 
@@ -597,5 +599,5 @@ if(tok)start();
 </script>
 <link rel="stylesheet" href="/admin/corporate-assets/center.css">
 <script defer src="/admin/corporate-assets/center.js"></script>
-<script defer src="/assets/growth.js"></script></body>
+<script defer src="/assets/growth.js"></script><script defer src="/assets/managers.js"></script></body>
 </html>

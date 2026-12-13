@@ -1967,6 +1967,11 @@ def small_brand():
     return FileResponse(target, media_type="image/webp", headers={"Cache-Control": "public, max-age=604800"})
 
 
+@app.get("/assets/managers.js", include_in_schema=False)
+def managers_asset():
+    return FileResponse(Path(HERE)/"managers.js", media_type="text/javascript")
+
+
 @app.get("/assets/growth.js", include_in_schema=False)
 def growth_asset():
     return FileResponse(Path(HERE)/"growth.js", media_type="text/javascript")

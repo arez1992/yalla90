@@ -18,7 +18,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from . import core, creative, creative_photos, data, headquarters, providers, router, social, social_provider
+from . import core, daily, creative, creative_photos, data, headquarters, providers, router, social, social_provider
 
 ASSETS = Path(__file__).parent
 
@@ -170,6 +170,19 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                 return JSONResponse(result,headers=headers)
         except (sqlite3.Error,OSError,core.Issue):
             raise HTTPException(503,"Corporate office temporarily unavailable") from None
+
+    @routes.get("/api/admin/corporate/daily")
+    def daily_report(day:str|None=None,authorization:str=Header(None)):
+        owner(authorization)
+        try:
+            chosen=date.fromisoformat(day) if day else None
+        except ValueError:
+            raise HTTPException(400,"Invalid day") from None
+        try:
+            with store().open() as db:
+                return JSONResponse(daily.report(db,chosen),headers={"Cache-Control":"private, no-store"})
+        except (sqlite3.Error,OSError,core.Issue):
+            raise HTTPException(503,"Corporate report temporarily unavailable") from None
 
     @routes.get("/api/admin/corporate/social")
     def social_overview(authorization:str=Header(None)):

@@ -62,7 +62,24 @@
     toolbar.append(controls);
     surface.append(overlay,brain);
     stage.append(surface,loading,toolbar,fallback,list);
-    host.append(floorBar,stats,offline,stage,details);
+    const feed=dom('section',undefined,'hq-feed');
+    feed.setAttribute('aria-live','polite');
+    host.append(floorBar,stats,offline,stage,details,feed);
+    const ago=stamp=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(stamp))/60000));
+      return m<1?localized('now','ئێستا','الآن'):m<60?localized(m+' min ago','پێش '+m+' خولەک','قبل '+m+' د'):'';};
+    function renderFeed(){
+      if(!last?.feed){feed.replaceChildren();return}
+      const head=dom('h3',localized('Live: what the managers are doing','ڕاستەوخۆ: بەڕێوەبەرەکان چی دەکەن','مباشر: ماذا يفعل المديرون'));
+      const rows=dom('ol',undefined,'hq-feed-list');
+      for(const item of last.feed){
+        const li=dom('li');li.dataset.state=item.state;
+        const who=button(item.role,()=>select(item.role),'hq-feed-role');
+        const what=dom('span',opts.lang==='ku'?item.text:item.text,'hq-feed-text');what.dir='auto';
+        const when=dom('time',(ago(item.stamp)||item.time)+' · '+(opts.lang==='ku'?item.state_ku:t(item.state)),'hq-feed-time');
+        li.append(who,what,when);rows.append(li);
+      }
+      feed.replaceChildren(head,last.feed.length?rows:dom('p',localized('No activity yet','هێشتا هیچ کارێک نییە','لا نشاط بعد'),'cc-empty'));
+    }
     let renderer=null,last=cached,healthy=false,listMode=false,failed=false,disposed=false,requesting=false,etag='';
     let labelsByRole=new Map(), floorView='both';
     const floors=[
@@ -107,7 +124,9 @@
       const facts=dom('dl',undefined,'cc-facts');
       for(const [name,value] of [['Provider',office.provider],['Model',office.model],['Cost',opts.money(office.cost)]])
         facts.append(dom('dt',t(name)),dom('dd',value||t('Not configured')));
-      details.append(header,dom('p',phaseText(office),'hq-phase'),facts);
+      details.append(header,dom('p',phaseText(office),'hq-phase'));
+      if(office.doing)details.append(dom('p',localized('Latest: ','دوایین کار: ','آخر عمل: ')+office.doing+(office.doing_at?' · '+ago(office.doing_at):''),'hq-doing'));
+      details.append(dom('p',localized('Finished today: ','کاری تەواوکراوی ئەمڕۆ: ','أنجز اليوم: ')+(office.today||0),'hq-doing'),facts);
       details.append(dom('h4',t('Tasks')));
       const tasks=dom('ul');
       office.tasks.forEach(task=>tasks.append(dom('li',task.title+' · '+t(task.state))));
@@ -152,11 +171,12 @@
           entry.dataset.department=office.role;
           labelsByRole.set(office.role,node);overlay.append(node);list.append(entry);
         }
-        const name=office.role+' · '+t(office.department)+' · '+phaseText(office);
+        const name=office.role+' · '+t(office.department)+' · '+phaseText(office)+(office.today?' · ✓'+office.today:'');
         node.dataset.phase=visibleStatus(office);node.setAttribute('aria-label',name);node.title=name;
         node.hidden=floorView!=='both'&&floorView!==actualFloors.get(office.role);
         [...list.children].find(entry=>entry.dataset.department===office.role).textContent=name;
       }
+      renderFeed();
       brain.textContent=localized('Corporate Brain','مێشکی کۆمپانیا','عقل الشركة')+' · '+(healthy?last.memory:'—');
       refreshSelection();
       renderer?.setState(last.offices.map(office=>({role:office.role,phase:status(office)})),labelsByRole);
