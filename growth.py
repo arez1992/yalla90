@@ -304,6 +304,24 @@ def indexnow_submit(c, origin, urls, now=None):
     return {"submitted": len(fresh) if status in (200, 202) else 0, "status": status, "known": len(sent)}
 
 
+def psi_detail(url, key, strategy="mobile"):
+    """Diagnostics for one page: the LCP element and its phases, the heaviest requests and scripts."""
+    q = urllib.parse.urlencode({"url": url, "strategy": strategy, "category": "performance", **({"key": key} if key else {})})
+    req = urllib.request.Request("https://www.googleapis.com/pagespeedonline/v5/runPagespeed?" + q, headers=UA)
+    with urllib.request.urlopen(req, timeout=120) as r:
+        d = json.loads(r.read())
+    a = d.get("lighthouseResult", {}).get("audits", {})
+    shown = lambda k: (a.get(k) or {}).get("displayValue")
+    lcp = (a.get("lcp-breakdown-insight") or a.get("largest-contentful-paint-element") or {}).get("details")
+    reqs = sorted(((a.get("network-requests") or {}).get("details") or {}).get("items", []), key=lambda i: -(i.get("transferSize") or 0))
+    boot = ((a.get("bootup-time") or {}).get("details") or {}).get("items", [])
+    return {"score": d.get("lighthouseResult", {}).get("categories", {}).get("performance", {}).get("score"),
+            "fcp": shown("first-contentful-paint"), "lcp": shown("largest-contentful-paint"), "tbt": shown("total-blocking-time"),
+            "si": shown("speed-index"), "lcp_detail": lcp,
+            "largest": [[i.get("url", "")[:120], round((i.get("transferSize") or 0) / 1024)] for i in reqs[:10]],
+            "scripts": [[i.get("url", "")[:120], round(i.get("total") or 0), round(i.get("scripting") or 0)] for i in boot[:8]]}
+
+
 # ---------------------------------------------------------------- sync
 def store(c, day, kind, payload):
     c.execute("INSERT INTO growth_snapshots VALUES(?,?,?,?) ON CONFLICT(day,kind) DO UPDATE SET payload=excluded.payload,fetched=excluded.fetched",

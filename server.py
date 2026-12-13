@@ -895,6 +895,20 @@ def _oauth_state_ok(state):
         return False
 
 
+@app.get("/api/admin/growth/psi-detail")
+def growth_psi_detail(path: str = "/", strategy: str = "mobile", authorization: str = Header(None)):
+    import growth
+    admin_from(authorization)
+    if not path.startswith("/") or strategy not in ("mobile", "desktop"):
+        raise HTTPException(400)
+    with closing(db()) as c:
+        key = growth.secret(c, "psi")
+    try:
+        return growth.psi_detail(PUBLIC_URL + path, key, strategy)
+    except Exception as exc:
+        raise HTTPException(502, growth._clean(exc))
+
+
 @app.get("/api/admin/adsense")
 def adsense_earnings(authorization: str = Header(None)):
     import growth
