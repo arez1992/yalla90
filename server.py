@@ -895,6 +895,14 @@ def _oauth_state_ok(state):
         return False
 
 
+@app.get("/api/admin/adsense")
+def adsense_earnings(authorization: str = Header(None)):
+    import growth
+    admin_from(authorization)
+    with closing(db()) as c, c:
+        return JSONResponse(growth.adsense(c), headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/admin/growth/oauth/url")
 def growth_oauth_url(authorization: str = Header(None)):
     import growth

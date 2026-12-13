@@ -360,6 +360,21 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b
 function bars(el,ax,series,key,label){const mx=Math.max(1,...series.map(s=>s[key]));
   $(el).innerHTML=series.map(s=>`<div data-t="${esc(dd(s.d+'T12:00:00Z'))}: ${num(s[key])} ${label}"><i style="height:${s[key]/mx*100}%"></i></div>`).join('');
   $(ax).innerHTML=`<span>${esc(dd(series[0].d+'T12:00:00Z'))}</span><span>ئەمڕۆ</span>`}
+async function loadAdsense(){
+  const box=document.createElement('div');box.className='kpi gold';box.id='kpiAds';
+  document.getElementById('kpiAds')?.remove();$('kpis').prepend(box);
+  box.innerHTML='<span>داهاتی AdSense ئەمڕۆ</span><b class="n">…</b>';
+  let a;try{a=await api('/api/admin/adsense')}catch(e){box.innerHTML='<span>داهاتی AdSense</span><b class="n">—</b><small>'+esc(e.message)+'</small>';return}
+  const money=(v,c)=>v==null?'—':(c==='USD'||!c?'$':'')+Number(v).toFixed(2)+(c&&c!=='USD'?' '+c:'');
+  if(!a.connected){
+    box.innerHTML='<span>داهاتی AdSense</span><b class="n">—</b><small><button type="button" class="btn sm" id="adsConnect">پەیوەستکردنی AdSense</button></small>';
+    $('adsConnect').onclick=async()=>{try{const r=await api('/api/admin/growth/oauth/url',{method:'POST'});location.href=r.url}catch(e){alert(e.message)}};return}
+  if(a.error){box.innerHTML='<span>داهاتی AdSense</span><b class="n">—</b><small>'+esc(a.error)+'</small>';return}
+  const p=a.periods||{},t=p.today||{},y=p.yesterday||{},w=p.last_7_days||{},m=p.month_to_date||{};
+  box.innerHTML='<span>داهاتی AdSense ئەمڕۆ</span><b class="n">'+money(t.earnings,t.currency)+'</b>'+
+    '<small>دوێنێ '+money(y.earnings,y.currency)+' · ٧ ڕۆژ '+money(w.earnings,w.currency)+' · ئەم مانگە '+money(m.earnings,m.currency)+
+    '<br>RPM '+money(t.rpm,t.currency)+' · '+num(t.impressions||0)+' ڕیکلام · '+num(t.clicks||0)+' کلیک</small>';
+}
 async function loadOv(){
   const o=await api('/api/admin/overview');
   const diff=o.visitors_today-o.visitors_yday;
@@ -371,7 +386,7 @@ async function loadOv(){
     ['داهاتی ٣٠ ڕۆژ',usd(o.revenue_30),`<small>کۆی گشتی: ${usd(o.revenue_total)}</small>`,'gold'],
     ['نامەی نەخوێندراوەی پشتگیری',num(o.support_unread),'<small>لە بەشی پشتگیری</small>'],
   ].map(([a,b,c,k])=>`<div class="kpi ${k||''}"><span>${a}</span><b class="n">${b}</b>${c}</div>`).join('');
-  badge(o.support_unread);loadCountries();bars('chV','axV',o.series,'v','سەردانیکەر');bars('chS','axS',o.series,'s','هەژمار');
+  loadAdsense();badge(o.support_unread);loadCountries();bars('chV','axV',o.series,'v','سەردانیکەر');bars('chS','axS',o.series,'s','هەژمار');
   const mx=Math.max(1,...o.langs.map(l=>l.n));
   $('langs').innerHTML=o.langs.length?o.langs.map(l=>`<div class="lr"><span class="n">${esc(l.lang)}</span><u style="--p:${l.n/mx*100}%"></u><b class="n">${num(l.n)}</b></div>`).join(''):'<div class="empty">هێشتا هیچ سەردانیکەرێک نییە</div>';
 }

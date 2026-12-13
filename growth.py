@@ -22,6 +22,7 @@ KEYS = {"gsc": "growth_gsc_sa", "site": "growth_gsc_site", "psi": "growth_psi_ke
         "oauth_client": "growth_oauth_client", "oauth_refresh": "growth_oauth_refresh"}
 OAUTH_PATH = "/api/admin/growth/oauth/callback"
 GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
+ADSENSE_SCOPE = "https://www.googleapis.com/auth/adsense.readonly"
 UA = {"User-Agent": "YALLA90-Growth/1.0"}
 # Well-known football-prediction sites, measured only by Google's public PageSpeed test of their home page.
 DEFAULT_RIVALS = ["https://www.forebet.com/", "https://www.predictz.com/", "https://www.windrawwin.com/", "https://footystats.org/",
@@ -166,7 +167,7 @@ def oauth_url(c, origin, state):
     if not client:
         raise ValueError("Add the OAuth Client ID and secret first.")
     return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
-        "client_id": client["id"], "redirect_uri": origin + OAUTH_PATH, "response_type": "code", "scope": GSC_SCOPE,
+        "client_id": client["id"], "redirect_uri": origin + OAUTH_PATH, "response_type": "code", "scope": GSC_SCOPE + " " + ADSENSE_SCOPE,
         "access_type": "offline", "prompt": "consent", "include_granted_scopes": "true", "state": state})
 
 
@@ -185,6 +186,7 @@ def oauth_finish(c, origin, code):
     if not tokens.get("refresh_token"):
         raise ValueError("Google returned no refresh token; remove YALLA90 at myaccount.google.com/permissions and sign in again.")
     _put(c, KEYS["oauth_refresh"], _cipher().encrypt(tokens["refresh_token"].encode()).decode())
+    _put(c, "growth_adsense_granted", "1" if ADSENSE_SCOPE in tokens.get("scope", "") else "")
 
 
 def access_token(c):
@@ -220,6 +222,51 @@ def psi(url, key, strategy="mobile"):
             "lcp_s": round((num("largest-contentful-paint") or 0) / 1000, 2), "cls": round(num("cumulative-layout-shift") or 0, 3),
             "tbt_ms": round(num("total-blocking-time") or 0), "fcp_s": round((num("first-contentful-paint") or 0) / 1000, 2),
             "bytes_kb": round((num("total-byte-weight") or 0) / 1024)}
+
+
+# ---------------------------------------------------------------- AdSense earnings (read-only)
+ADSENSE_PERIODS = ("TODAY", "YESTERDAY", "LAST_7_DAYS", "MONTH_TO_DATE", "LAST_30_DAYS")
+ADSENSE_METRICS = ("ESTIMATED_EARNINGS", "PAGE_VIEWS", "IMPRESSIONS", "CLICKS", "PAGE_VIEWS_RPM")
+
+
+def _adsense_get(token, path, query=None):
+    url = "https://adsense.googleapis.com/v2/" + path + ("?" + urllib.parse.urlencode(query, doseq=True) if query else "")
+    req = urllib.request.Request(url, headers={**UA, "Authorization": "Bearer " + token})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+
+def adsense(c, max_age=1200):
+    """Estimated earnings and traffic from the owner's AdSense account; cached for 20 minutes."""
+    ensure(c)
+    if not (secret(c, "oauth_refresh") and _get(c, "growth_adsense_granted")):
+        return {"connected": False}
+    row = c.execute("SELECT payload,fetched FROM growth_snapshots WHERE kind='adsense' ORDER BY day DESC LIMIT 1").fetchone()
+    if row:
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(row[1])).total_seconds()
+        if age < max_age:
+            return {**json.loads(row[0]), "connected": True, "fetched": row[1]}
+    try:
+        token = access_token(c)
+        accounts = _adsense_get(token, "accounts").get("accounts", [])
+        if not accounts:
+            raise ValueError("No AdSense account for this Google sign-in.")
+        account = accounts[0]["name"]
+        periods = {}
+        for period in ADSENSE_PERIODS:
+            rep = _adsense_get(token, account + "/reports:generate", {"dateRange": period, "metrics": list(ADSENSE_METRICS)})
+            cells = [x.get("value") for x in (rep.get("totals") or {}).get("cells", [])]
+            values = dict(zip(ADSENSE_METRICS, cells))
+            currency = next((h.get("currencyCode") for h in rep.get("headers", []) if h.get("currencyCode")), None)
+            num = lambda k: float(values.get(k) or 0)
+            periods[period.lower()] = {"earnings": round(num("ESTIMATED_EARNINGS"), 2), "currency": currency,
+                                       "pageviews": int(num("PAGE_VIEWS")), "impressions": int(num("IMPRESSIONS")),
+                                       "clicks": int(num("CLICKS")), "rpm": round(num("PAGE_VIEWS_RPM"), 2)}
+        payload = {"account": account.split("/")[-1], "periods": periods}
+        store(c, datetime.now(timezone.utc).strftime("%Y-%m-%d"), "adsense", payload)
+        return {**payload, "connected": True, "fetched": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    except Exception as exc:
+        return {"connected": True, "error": _clean(exc)}
 
 
 # ---------------------------------------------------------------- IndexNow (Bing, Yandex, Seznam, Naver)

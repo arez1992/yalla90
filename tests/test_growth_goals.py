@@ -72,3 +72,31 @@ class GoalsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdsenseTests(unittest.TestCase):
+    def test_earnings_are_read_and_cached(self):
+        import os
+        from cryptography.fernet import Fernet
+        with mock.patch.dict(os.environ, {"CORPORATE_ENCRYPTION_KEY": Fernet.generate_key().decode()}):
+            c = sqlite3.connect(":memory:")
+            c.execute("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            growth.ensure(c)
+            self.assertEqual(growth.adsense(c), {"connected": False})
+            growth._put(c, growth.KEYS["oauth_refresh"], growth._cipher().encrypt(b"r").decode())
+            growth._put(c, "growth_adsense_granted", "1")
+            calls = []
+
+            def fake(token, path, query=None):
+                calls.append(path)
+                if path == "accounts":
+                    return {"accounts": [{"name": "accounts/pub-1"}]}
+                return {"headers": [{"name": "ESTIMATED_EARNINGS", "currencyCode": "USD"}],
+                        "totals": {"cells": [{"value": "1.25"}, {"value": "300"}, {"value": "900"}, {"value": "4"}, {"value": "4.17"}]}}
+            with mock.patch.object(growth, "access_token", return_value="t"), mock.patch.object(growth, "_adsense_get", side_effect=fake):
+                first = growth.adsense(c)
+                again = growth.adsense(c)
+            self.assertEqual(first["periods"]["today"]["earnings"], 1.25)
+            self.assertEqual(first["periods"]["month_to_date"]["clicks"], 4)
+            self.assertEqual(len(calls), 1 + len(growth.ADSENSE_PERIODS))      # second call came from the cache
+            self.assertEqual(again["periods"]["today"]["rpm"], 4.17)
