@@ -54,6 +54,22 @@ class GrowthTests(unittest.TestCase):
             assertion = op.call_args[0][0].data.decode()
             self.assertIn("assertion=", assertion)
 
+    def test_google_sign_in_flow(self):
+        growth.save_settings(self.c, {"oauth_client_id": "123-abc.apps.googleusercontent.com", "oauth_client_secret": "GOCSPX-secretvalue"})
+        st = growth.status(self.c)
+        self.assertEqual((st["oauth"]["client"], st["oauth"]["connected"], st["gsc"]), (True, False, False))
+        url = growth.oauth_url(self.c, "https://yalla90.app", "STATE")
+        self.assertIn("client_id=123-abc.apps.googleusercontent.com", url)
+        self.assertIn("redirect_uri=https%3A%2F%2Fyalla90.app%2Fapi%2Fadmin%2Fgrowth%2Foauth%2Fcallback", url)
+        self.assertIn("access_type=offline", url)
+        with mock.patch("growth._token_post", return_value={"refresh_token": "r1", "scope": growth.GSC_SCOPE, "access_token": "a1"}):
+            growth.oauth_finish(self.c, "https://yalla90.app", "code")
+            self.assertEqual(growth.access_token(self.c), "a1")
+        st = growth.status(self.c)
+        self.assertEqual((st["gsc"], st["gsc_mode"]), (True, "google_sign_in"))
+        with self.assertRaises(ValueError):
+            growth.save_settings(self.c, {"oauth_client_id": "bad", "oauth_client_secret": "x"})
+
     def test_report_opportunities_trends_and_alerts(self):
         growth.store(self.c, "2026-12-13", "gsc", {
             "range": ["2026-11-13", "2026-12-10"], "daily": [],

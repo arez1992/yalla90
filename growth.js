@@ -47,20 +47,27 @@
         if (j.type !== 'service_account' || !j.client_email) throw Error();
         sa.value = text; pickBtn.textContent = '✓ ' + j.client_email + ' — ئێستا «پاشەکەوتکردن» دابگرە'; }
       catch (e) { pickBtn.textContent = '✗ ئەمە فایلی JSON ـی Service Account نییە'; } };
-    const site = el('input'); site.dir = 'ltr'; site.placeholder = 'sc-domain:yalla90.app'; site.style.cssText = 'width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--sf2);color:var(--ink);font:inherit';
+    const box = el('div'); box.style.cssText = 'margin-top:14px;padding:12px;border:1px dashed var(--line);border-radius:12px';
+    box.append(el('b', 'ڕێگای ٢: Sign in with Google (بێ Service Account)'), el('p', 'ئەگەر گووگڵ ڕێگەی نەدا Service Account زیاد بکەیت، Client ID و Client secret ـی OAuth لێرە دابنێ، پاشەکەوتی بکە، پاشان «Sign in with Google» دابگرە.', 'hint'));
+    const cid = el('input'); cid.dir = 'ltr'; cid.autocomplete = 'off'; cid.placeholder = '…apps.googleusercontent.com';
+    const csec = el('input'); csec.type = 'password'; csec.dir = 'ltr'; csec.autocomplete = 'off'; csec.placeholder = 'GOCSPX-…';
+    const gbtn = el('button', 'Sign in with Google', 'btn'); gbtn.type = 'button'; gbtn.style.marginTop = '10px';
+    gbtn.onclick = async () => { try { const r = await call('/api/admin/growth/oauth/url', 'POST'); location.href = r.url; } catch (e) { st.className = 'res bad'; st.textContent = e.message; } };
+    const site = el('input'); site.dir = 'ltr'; site.placeholder = 'sc-domain:yalla90.app'; site.style.cssText = 'width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--sf2);color:var(--ink);font:inherit'; cid.style.cssText = csec.style.cssText = site.style.cssText;
     const psi = el('input'); psi.type = 'password'; psi.dir = 'ltr'; psi.autocomplete = 'off'; psi.placeholder = 'AIza…';
     const rivals = el('textarea'); rivals.rows = 3; rivals.dir = 'ltr'; rivals.placeholder = 'https://www.fotmob.com/\nhttps://www.sofascore.com/';
     rivals.style.cssText = sa.style.cssText;
     const save = el('button', 'پاشەکەوتکردن و پەیوەستکردن', 'btn'); save.type = 'button';
     const clear = el('button', 'سڕینەوەی کلیلی Search Console', 'btn ghost sm'); clear.type = 'button';
     const acts = el('div', null, 'acts'); acts.style.marginTop = '12px'; acts.append(save, clear);
-    c.append(st, help, lab('Service account JSON (Search Console)', sa), pickBtn, pick, lab('Search Console property', site), lab('PageSpeed Insights API key', psi),
+    c.append(st, help, lab('Service account JSON (Search Console)', sa), pickBtn, pick, (box.append(lab('OAuth Client ID', cid), lab('OAuth Client secret', csec), gbtn), box), lab('Search Console property', site), lab('PageSpeed Insights API key', psi),
       lab('ماڵپەڕی ڕکابەرەکان بۆ بەراوردی خێرایی (هەتا ٥، هەر یەکێک لە دێڕێک)', rivals),
       el('p', 'تەنها خێرایی پەڕەی سەرەکی ڕکابەرەکان لە ڕێگەی PageSpeed ـی گووگڵەوە بەراورد دەکرێت؛ هیچ داتایەکیان کۆپی ناکرێت.', 'hint'), acts);
     host.append(c);
     const show = s => {
       st.className = 'res ' + (s.gsc ? 'ok' : '');
-      st.textContent = (s.gsc ? '✓ Search Console پەیوەستە (' + s.gsc_email + ')' : '○ Search Console پەیوەست نییە') + ' · ' +
+      st.textContent = (s.gsc ? '✓ Search Console پەیوەستە (' + (s.gsc_mode === 'google_sign_in' ? 'Sign in with Google' : s.gsc_email) + ')' : '○ Search Console پەیوەست نییە') + ' · ' +
+        (s.oauth && s.oauth.client ? '✓ OAuth client ' + (s.oauth.connected ? '(چوویتە ژوورەوە)' : '(هێشتا Sign in نەکراوە)') + ' · ' : '') +
         (s.psi ? '✓ کلیلی PageSpeed هەیە' : '○ کلیلی PageSpeed نییە') + (s.last_sync ? ' · دوایین نوێکردنەوە: ' + s.last_sync.replace('T', ' ').slice(0, 16) : '');
       site.value = s.site || ''; rivals.value = (s.competitors || []).join('\n');
       const errs = Object.entries(s.errors || {}); if (errs.length) { st.className = 'res bad'; st.textContent += ' · هەڵە: ' + errs.map(([k, v]) => k + ': ' + v).join(' | '); }
@@ -70,14 +77,18 @@
       const body = { gsc_site: site.value.trim(), competitors: rivals.value.split('\n').map(x => x.trim()).filter(Boolean) };
       if (sa.value.trim()) body.gsc_json = sa.value.trim();
       if (psi.value.trim()) body.psi_key = psi.value.trim();
+      if (cid.value.trim() || csec.value.trim()) { body.oauth_client_id = cid.value.trim(); body.oauth_client_secret = csec.value.trim(); }
       save.disabled = true;
-      try { show(await call('/api/admin/growth/settings', 'PUT', body)); sa.value = ''; psi.value = ''; st.textContent += ' · نوێکردنەوەی داتا دەستی پێکرد (١-٢ خولەک).'; }
+      try { show(await call('/api/admin/growth/settings', 'PUT', body)); sa.value = ''; psi.value = ''; cid.value = ''; csec.value = ''; st.textContent += ' · نوێکردنەوەی داتا دەستی پێکرد (١-٢ خولەک).'; }
       catch (e) { st.className = 'res bad'; st.textContent = e.message; } finally { save.disabled = false; }
     };
     clear.onclick = async () => { if (!confirm('کلیلی Search Console بسڕدرێتەوە؟')) return; try { show(await call('/api/admin/growth/settings', 'PUT', { gsc_json: '' })); } catch (e) { st.textContent = e.message; } };
     load();
   }
   document.addEventListener('corporate:section', e => { if (e.detail === 'se') settingsCard(); });
+  const back = (location.hash.match(/growth-oauth=(\w+)/) || [])[1];
+  if (back) { const msg = { ok: '✓ Search Console بە Sign in with Google پەیوەست بوو. داتاکان لە ١-٢ خولەکدا دێن.', cancelled: 'Sign in لابرا.', expired: 'کاتەکەی بەسەرچوو، دووبارە هەوڵ بدەرەوە.', failed: 'پەیوەستکردن سەرکەوتوو نەبوو؛ دووبارە هەوڵ بدەرەوە.' }[back];
+    history.replaceState(null, '', location.pathname); if (msg) setTimeout(() => alert(msg), 600); }
 
   // ---------------------------------------------------------------- Growth Center
   const root = document.querySelector('#v-gr');

@@ -795,6 +795,50 @@ async def growth_settings_save(request: Request, authorization: str = Header(Non
     return JSONResponse(result)
 
 
+def _oauth_state(uid):
+    body = _b64(json.dumps({"u": uid, "e": int(time.time()) + 600, "n": secrets.token_hex(8)}).encode())
+    return body + "." + _b64(hmac.new(SECRET_KEY.encode(), b"growth-oauth:" + body.encode(), hashlib.sha256).digest())
+
+
+def _oauth_state_ok(state):
+    try:
+        body, sig = state.split(".")
+        good = _b64(hmac.new(SECRET_KEY.encode(), b"growth-oauth:" + body.encode(), hashlib.sha256).digest())
+        data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+        return hmac.compare_digest(sig, good) and data["e"] > time.time()
+    except Exception:
+        return False
+
+
+@app.post("/api/admin/growth/oauth/url")
+def growth_oauth_url(authorization: str = Header(None)):
+    import growth
+    u = admin_from(authorization)
+    with closing(db()) as c:
+        try:
+            return {"url": growth.oauth_url(c, PUBLIC_URL, _oauth_state(u["id"]))}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+
+
+@app.get("/api/admin/growth/oauth/callback", include_in_schema=False)
+def growth_oauth_callback(state: str = "", code: str = "", error: str = ""):
+    """Google sends the owner back here after 'Sign in with Google'. The signed state proves an admin started it."""
+    import growth
+    if not _oauth_state_ok(state):
+        return RedirectResponse("/admin#growth-oauth=expired", status_code=303)
+    if error or not code:
+        return RedirectResponse("/admin#growth-oauth=cancelled", status_code=303)
+    try:
+        with closing(db()) as c, c:
+            growth.oauth_finish(c, PUBLIC_URL, code)
+    except Exception as exc:
+        logging.getLogger("yalla90").warning("growth oauth failed: %s", exc)
+        return RedirectResponse("/admin#growth-oauth=failed", status_code=303)
+    threading.Thread(target=_growth_sync, daemon=True).start()
+    return RedirectResponse("/admin#growth-oauth=ok", status_code=303)
+
+
 @app.post("/api/admin/growth/sync")
 def growth_sync_now(authorization: str = Header(None)):
     u = admin_from(authorization)

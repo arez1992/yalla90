@@ -18,7 +18,9 @@ from datetime import datetime, timedelta, timezone
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS growth_snapshots(day TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL,
   fetched TEXT NOT NULL, PRIMARY KEY(day, kind));"""
-KEYS = {"gsc": "growth_gsc_sa", "site": "growth_gsc_site", "psi": "growth_psi_key", "rivals": "growth_competitors"}
+KEYS = {"gsc": "growth_gsc_sa", "site": "growth_gsc_site", "psi": "growth_psi_key", "rivals": "growth_competitors",
+        "oauth_client": "growth_oauth_client", "oauth_refresh": "growth_oauth_refresh"}
+OAUTH_PATH = "/api/admin/growth/oauth/callback"
 GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 UA = {"User-Agent": "YALLA90-Growth/1.0"}
 
@@ -81,6 +83,15 @@ def save_settings(c, body):
         if psi and (len(psi) < 20 or len(psi) > 100 or not psi.replace("-", "").replace("_", "").isalnum()):
             raise ValueError("PageSpeed API key looks wrong.")
         _put(c, KEYS["psi"], _cipher().encrypt(psi.encode()).decode() if psi else "")
+    cid, csec = body.get("oauth_client_id"), body.get("oauth_client_secret")
+    if cid is not None or csec is not None:
+        cid, csec = (cid or "").strip(), (csec or "").strip()
+        if cid or csec:
+            if not cid.endswith(".apps.googleusercontent.com") or len(csec) < 10:
+                raise ValueError("OAuth Client ID must end with .apps.googleusercontent.com and the secret must be filled.")
+            _put(c, KEYS["oauth_client"], _cipher().encrypt(json.dumps({"id": cid, "secret": csec}).encode()).decode())
+        else:
+            _put(c, KEYS["oauth_client"], ""); _put(c, KEYS["oauth_refresh"], "")
     rivals = body.get("competitors")
     if rivals is not None:
         urls = []
@@ -105,7 +116,11 @@ def status(c):
         pass
     last = c.execute("SELECT MAX(fetched) FROM growth_snapshots").fetchone()[0] if _has_table(c) else None
     errors = latest(c, "errors") or {}
-    return {"gsc": bool(sa), "gsc_email": email, "site": _get(c, KEYS["site"]) or "sc-domain:yalla90.app",
+    client = secret(c, "oauth_client")
+    oauth = {"client": bool(client), "connected": bool(secret(c, "oauth_refresh")),
+             "client_id": json.loads(client)["id"] if client else ""}
+    return {"gsc": bool(sa) or oauth["connected"], "gsc_mode": "service_account" if sa else "google_sign_in" if oauth["connected"] else "",
+            "oauth": oauth, "gsc_email": email, "site": _get(c, KEYS["site"]) or "sc-domain:yalla90.app",
             "psi": bool(secret(c, "psi")), "competitors": json.loads(_get(c, KEYS["rivals"]) or "[]"),
             "last_sync": last, "errors": errors}
 
@@ -134,6 +149,45 @@ def gsc_token(sa_json):
     req = urllib.request.Request(sa.get("token_uri") or "https://oauth2.googleapis.com/token", data=body, headers=UA)
     with urllib.request.urlopen(req, timeout=20) as r:
         return json.loads(r.read())["access_token"]
+
+
+def oauth_url(c, origin, state):
+    client = json.loads(secret(c, "oauth_client") or "{}")
+    if not client:
+        raise ValueError("Add the OAuth Client ID and secret first.")
+    return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
+        "client_id": client["id"], "redirect_uri": origin + OAUTH_PATH, "response_type": "code", "scope": GSC_SCOPE,
+        "access_type": "offline", "prompt": "consent", "include_granted_scopes": "true", "state": state})
+
+
+def _token_post(fields):
+    req = urllib.request.Request("https://oauth2.googleapis.com/token", data=urllib.parse.urlencode(fields).encode(), headers=UA)
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read())
+
+
+def oauth_finish(c, origin, code):
+    client = json.loads(secret(c, "oauth_client") or "{}")
+    tokens = _token_post({"code": code, "client_id": client["id"], "client_secret": client["secret"],
+                          "redirect_uri": origin + OAUTH_PATH, "grant_type": "authorization_code"})
+    if GSC_SCOPE not in tokens.get("scope", ""):
+        raise ValueError("Search Console permission was not granted.")
+    if not tokens.get("refresh_token"):
+        raise ValueError("Google returned no refresh token; remove YALLA90 at myaccount.google.com/permissions and sign in again.")
+    _put(c, KEYS["oauth_refresh"], _cipher().encrypt(tokens["refresh_token"].encode()).decode())
+
+
+def access_token(c):
+    """Search Console token: the service account when it is set, otherwise the owner's Google sign-in."""
+    sa = secret(c, "gsc")
+    if sa:
+        return gsc_token(sa)
+    refresh = secret(c, "oauth_refresh")
+    client = json.loads(secret(c, "oauth_client") or "{}")
+    if refresh and client:
+        return _token_post({"refresh_token": refresh, "client_id": client["id"], "client_secret": client["secret"],
+                            "grant_type": "refresh_token"})["access_token"]
+    return ""
 
 
 def gsc_query(token, site, start, end, dims, limit=250):
@@ -180,10 +234,9 @@ def sync(c, origin, sample_match_path=None, now=None):
     now = now or datetime.now(timezone.utc)
     day = now.strftime("%Y-%m-%d")
     errors = {}
-    sa = secret(c, "gsc")
-    if sa:
+    if secret(c, "gsc") or secret(c, "oauth_refresh"):
         try:
-            token = gsc_token(sa)
+            token = access_token(c)
             site = _get(c, KEYS["site"]) or "sc-domain:" + (urllib.parse.urlsplit(origin).hostname or "yalla90.app")
             end = (now - timedelta(days=3)).date()                    # Search Console data lags ~2-3 days
             cur = (end - timedelta(days=27)).isoformat(), end.isoformat()
