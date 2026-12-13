@@ -101,7 +101,7 @@
       time.append(ol);
     } else time.append(el('p', 'هیچ چالاکییەک نییە.', 'empty'));
 
-    host.replaceChildren(head, ...(goals ? growthCards(goals) : []), sum, top, collab, people, time);
+    host.replaceChildren(head, ...(goals ? growthCards(goals) : []), aiCard(d), sum, top, collab, people, time);
   }
 
   const STATUS = { ahead: ['لە پێش ئامانج', '#1f9d63'], 'on-track': ['گەشە دەکات', '#3b82c4'], behind: ['لە دواوە', '#d0553b'], 'no-data': ['داتا نییە', 'var(--mute)'] };
@@ -161,6 +161,31 @@
     } else todo.append(el('p', 'هێشتا داتای پێویست نییە.', 'empty'));
     out.push(todo);
     return out;
+  }
+
+  const FIELD = { owner: 'بەرپرس', step: 'هەنگاو', page: 'پەڕە', language: 'زمان', title: 'ناونیشان', description: 'وەسف', why: 'بۆچی',
+    fixture: 'یاری', ku: 'کوردی', ar: 'عەرەبی', en: 'ئینگلیزی', hashtags: 'هاشتاگ', name: 'ناو', change: 'گۆڕانکاری', measure: 'پێوانە',
+    country: 'وڵات', how_to_reach: 'چۆن بگەینە خەڵکەکەی' };
+  function aiCard(d) {
+    const c = card('🤖 کاری AI ـی بەڕێوەبەران — ئەمڕۆ', 'هەر بەڕێوەبەرێک ڕۆژانە یەک کاری گەشە بە AI دەکات (دوای کاتژمێر ١٠ ـی بەیانی). ئەمانە پێشنیارن؛ هیچ شتێک بە خۆکاری لە سایتەکەدا ناگۆڕدرێت. تێچووی AI ـی ئەمڕۆ: $' + ((d.ai_cost_micro_usd || 0) / 1e6).toFixed(4));
+    if (!d.ai || !d.ai.length) { c.append(el('p', 'ئەمڕۆ هێشتا هیچ کارێکی AI نەکراوە. دوای پشتڕاستکردنەوەی بودجە لە «مۆدێل و بەکارهێنان»، لە کاتژمێر ١٠ ـی بەیانییەوە دەست پێ دەکەن.', 'empty')); return c; }
+    d.ai.forEach(job => {
+      const box = el('div'); box.style.cssText = 'background:var(--sf2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px';
+      box.append(el('b', job.role + ' · ' + job.title + (job.cost_micro_usd != null ? ' · $' + (job.cost_micro_usd / 1e6).toFixed(4) : '')));
+      if (job.state !== 'completed' || !job.result) { box.append(el('p', 'نەکرا: ' + (job.reason || job.state), 'hint')); c.append(box); return; }
+      job.result.items.forEach(item => {
+        const it = el('div'); it.style.cssText = 'border-top:1px solid var(--line);margin-top:8px;padding-top:8px;display:grid;gap:3px;font-size:13px';
+        Object.entries(item).forEach(([k, v]) => { const line = el('div'); line.dir = 'auto';
+          const label = el('b', (FIELD[k] || k) + ': '); line.append(label, document.createTextNode(Array.isArray(v) ? v.join(' ') : String(v)));
+          if (['ku', 'ar', 'en', 'title', 'description'].includes(k)) { const cp = el('button', 'کۆپی', 'btn sm ghost'); cp.type = 'button'; cp.style.marginInlineStart = '6px';
+            cp.onclick = () => navigator.clipboard?.writeText(String(v)).then(() => { cp.textContent = '✓'; }); line.append(cp); }
+          it.append(line); });
+        box.append(it);
+      });
+      if (job.result.customer_ideas?.length) { box.append(el('h3', 'ڕێگای دۆزینەوەی مشتەری')); const ul = el('ul'); job.result.customer_ideas.forEach(x => ul.append(el('li', x))); box.append(ul); }
+      c.append(box);
+    });
+    return c;
   }
 
   window.loadManagers = () => {

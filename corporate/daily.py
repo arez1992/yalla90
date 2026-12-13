@@ -5,7 +5,7 @@ hand-offs and the audit log). Nothing is estimated."""
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import core
+from . import core, workshop
 
 NAMES = {
     "CEO": "بەڕێوەبەری گشتی", "COO": "کارگێڕی", "CFO": "دارایی", "CTO": "تەکنیکی", "CMO": "بازاڕگەری",
@@ -37,6 +37,11 @@ TITLES = {
     "Operational KPI checkpoint": "پێوەرەکانی کارگێڕیی پشکنی",
     "Marketing review": "پێداچوونەوەی بازاڕگەریی کرد",
     "Start-up department review": "پێداچوونەوەی دەستپێکی بەشەکەی کرد",
+    "AI · growth priorities": "بە AI سێ ئەولەویەتی گەشەی دیاری کرد",
+    "AI · SEO titles": "بە AI ناونیشان و وەسفی SEO ـی نووسی",
+    "AI · post captions": "بە AI کاپشنی پۆستی بە ٣ زمان نووسی",
+    "AI · premium experiments": "بە AI تاقیکردنەوەی پرێمیەمی پێشنیار کرد",
+    "AI · markets and customers": "بە AI وڵات و ڕێگای دۆزینەوەی مشتەری دیاری کرد",
 }
 STATES = {"completed": "تەواو", "failed": "سەرنەکەوت", "queued": "لە ڕیزدا", "running": "لە کاردا",
           "waiting for data": "چاوەڕێی داتا", "waiting for approval": "چاوەڕێی ڕەزامەندی", "pending": "چاوەڕێ",
@@ -171,6 +176,9 @@ def report(db, day=None):
                   for (s, d), c in sorted(links.items(), key=lambda kv: -kv[1])],
         "collaboration": {"score": score, "verdict": verdict, "reasons": reasons, "publishing_blocked": expired},
         "timeline": timeline,
+        "ai": workshop.today(db, start, end),
+        "ai_cost_micro_usd": db.execute("SELECT COALESCE(SUM(COALESCE(actual,reserved)),0) FROM usage WHERE created>=? AND created<?",
+                                        (start, end)).fetchone()[0],
     }
 
 

@@ -18,7 +18,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from . import core, daily, creative, creative_photos, data, headquarters, providers, router, social, social_provider
+from . import core, daily, workshop, creative, creative_photos, data, headquarters, providers, router, social, social_provider
 
 ASSETS = Path(__file__).parent
 
@@ -789,5 +789,7 @@ def _run_worker(stop,store,metrics,health_root,origin):
             if not stop.is_set():
                 with suppress(core.Issue,sqlite3.Error,OSError):
                     _ceo_tick(store,metrics,health_root)
+                with suppress(core.Issue,sqlite3.Error,OSError,ValueError,KeyError,TypeError):
+                    workshop.run(backend,metrics,os.environ.get("PUBLIC_DIR",str(Path(health_root())/"public")))
                 social.scheduler_tick(backend,health_root(),social_docs(health_root),origin())
         stop.wait(30)
