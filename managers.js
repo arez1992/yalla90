@@ -139,7 +139,7 @@
   }
 
   const FIELD = { owner: 'بەرپرس', step: 'هەنگاو', page: 'پەڕە', language: 'زمان', title: 'ناونیشان', description: 'وەسف', why: 'بۆچی',
-    fixture: 'یاری', ku: 'کوردی', ar: 'عەرەبی', en: 'ئینگلیزی', hashtags: 'هاشتاگ', name: 'ناو', change: 'گۆڕانکاری', measure: 'پێوانە',
+    fixture: 'یاری', ku: 'کوردی', ar: 'عەرەبی', en: 'ئینگلیزی', pt: 'پورتوگالی', es: 'ئیسپانی', hashtags: 'هاشتاگ', name: 'ناو', change: 'گۆڕانکاری', measure: 'پێوانە',
     country: 'وڵات', how_to_reach: 'چۆن بگەینە خەڵکەکەی' };
   function aiCard(d) {
     const c = card('🤖 کاری AI ـی بەڕێوەبەران — ئەمڕۆ', 'هەر بەڕێوەبەرێک ڕۆژانە یەک کاری گەشە بە AI دەکات (دوای کاتژمێر ١٠ ـی بەیانی). ئەمانە پێشنیارن؛ هیچ شتێک بە خۆکاری لە سایتەکەدا ناگۆڕدرێت. تێچووی AI ـی ئەمڕۆ: $' + ((d.ai_cost_micro_usd || 0) / 1e6).toFixed(4));
@@ -152,7 +152,7 @@
         const it = el('div'); it.style.cssText = 'border-top:1px solid var(--line);margin-top:8px;padding-top:8px;display:grid;gap:3px;font-size:13px';
         Object.entries(item).forEach(([k, v]) => { const line = el('div'); line.dir = 'auto';
           const label = el('b', (FIELD[k] || k) + ': '); line.append(label, document.createTextNode(Array.isArray(v) ? v.join(' ') : String(v)));
-          if (['ku', 'ar', 'en', 'title', 'description'].includes(k)) { const cp = el('button', 'کۆپی', 'btn sm ghost'); cp.type = 'button'; cp.style.marginInlineStart = '6px';
+          if (['ku', 'ar', 'en', 'pt', 'es', 'title', 'description'].includes(k)) { const cp = el('button', 'کۆپی', 'btn sm ghost'); cp.type = 'button'; cp.style.marginInlineStart = '6px';
             cp.onclick = () => navigator.clipboard?.writeText(String(v)).then(() => { cp.textContent = '✓'; }); line.append(cp); }
           it.append(line); });
         box.append(it);

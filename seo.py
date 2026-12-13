@@ -22,6 +22,29 @@ LANGUAGES = {
     "id": ("Prediksi sepak bola", "Prediksi, analisis, dan hasil terbaru pertandingan sepak bola", "{home} melawan {away}", "Detail pertandingan"),
     "hi": ("फ़ुटबॉल पूर्वानुमान", "फ़ुटबॉल मैचों के पूर्वानुमान, विश्लेषण और हाल के परिणाम", "{home} बनाम {away}", "मैच का विवरण"),
 }
+# Search-shaped match titles and descriptions: what people type ("X vs Y prediction") and what the page offers.
+MATCH_SEO = {
+    "en": ("{name} Prediction – {league}, {date}", "{name} Result & Prediction Review – {league}, {date}",
+           "{name} prediction for {league} on {date}: win probabilities, correct score, goals, both teams to score, form, head-to-head, injuries and line-ups. Free football predictions by YALLA90."),
+    "ar": ("توقع مباراة {name} – {league}، {date}", "نتيجة مباراة {name} ومراجعة التوقع – {league}، {date}",
+           "توقع مباراة {name} في {league} بتاريخ {date}: احتمالات الفوز، النتيجة المتوقعة، الأهداف، تسجيل الفريقين، المستوى، المواجهات المباشرة، الإصابات والتشكيلات. توقعات كرة قدم مجانية من YALLA90."),
+    "ku": ("پێشبینیی {name} – {league}، {date}", "ئەنجامی {name} و هەڵسەنگاندنی پێشبینی – {league}، {date}",
+           "پێشبینیی یاریی {name} لە {league} ـدا لە {date}: ئەگەری بردنەوە، ئەنجامی پێشبینیکراو، گۆڵەکان، گۆڵکردنی هەردوو تیم، ئاستی تیمەکان، ڕووبەڕووبوونەوەکان، پێکان و پێکهاتەکان. پێشبینیی بەخۆڕایی لە YALLA90."),
+    "es": ("Pronóstico {name} – {league}, {date}", "Resultado {name} y revisión del pronóstico – {league}, {date}",
+           "Pronóstico {name} de {league} el {date}: probabilidades, marcador exacto, goles, ambos marcan, forma, enfrentamientos, lesiones y alineaciones. Pronósticos de fútbol gratis en YALLA90."),
+    "pt": ("Palpite {name} – {league}, {date}", "Resultado {name} e revisão do palpite – {league}, {date}",
+           "Palpite {name} pela {league} em {date}: probabilidades, placar exato, gols, ambas marcam, forma, confronto direto, lesões e escalações. Previsões de futebol grátis no YALLA90."),
+    "fr": ("Pronostic {name} – {league}, {date}", "Résultat {name} et bilan du pronostic – {league}, {date}",
+           "Pronostic {name} en {league} le {date} : probabilités, score exact, buts, les deux équipes marquent, forme, confrontations, blessures et compositions. Pronostics foot gratuits sur YALLA90."),
+    "tr": ("{name} Tahmini – {league}, {date}", "{name} Sonucu ve Tahmin Değerlendirmesi – {league}, {date}",
+           "{league} {date} {name} maç tahmini: kazanma olasılıkları, skor tahmini, goller, karşılıklı gol, form, aralarındaki maçlar, sakatlıklar ve kadrolar. YALLA90'da ücretsiz futbol tahminleri."),
+    "fa": ("پیش‌بینی {name} – {league}، {date}", "نتیجه {name} و بررسی پیش‌بینی – {league}، {date}",
+           "پیش‌بینی بازی {name} در {league} در تاریخ {date}: احتمال برد، نتیجه دقیق، گل‌ها، گلزنی هر دو تیم، فرم، رویارویی‌ها، مصدومیت‌ها و ترکیب‌ها. پیش‌بینی رایگان فوتبال در YALLA90."),
+    "id": ("Prediksi {name} – {league}, {date}", "Hasil {name} dan Ulasan Prediksi – {league}, {date}",
+           "Prediksi {name} di {league} pada {date}: peluang menang, skor tepat, gol, kedua tim mencetak gol, performa, head-to-head, cedera, dan susunan pemain. Prediksi sepak bola gratis di YALLA90."),
+    "hi": ("{name} भविष्यवाणी – {league}, {date}", "{name} परिणाम और भविष्यवाणी समीक्षा – {league}, {date}",
+           "{league} में {date} को {name} की भविष्यवाणी: जीत की संभावना, सटीक स्कोर, गोल, दोनों टीमें गोल करेंगी, फॉर्म, आमने-सामने, चोटें और लाइन-अप। YALLA90 पर मुफ़्त फ़ुटबॉल भविष्यवाणियाँ।"),
+}
 MATCH_ID = re.compile(r"[0-9]+(?:-[0-9]+){0,2}")
 TEMPLATE = Path(__file__).with_name("template.html").read_text(encoding="utf-8")
 TEMPLATE = re.sub(r"<!--SEO_HEAD_START-->.*?<!--SEO_HEAD_END-->", "<!--SEO-->", TEMPLATE, flags=re.S)
@@ -110,9 +133,11 @@ def metadata(origin, language, data, match_id, match, verification, legal_page=N
     if match:
         home, away, name = match_names(data, match, language)
         league = data.get("leagues", {}).get(match["league"], {}).get("name", match["league"])
-        title = f"{name} – {league} · {match['kickoff'][:10]} – {label}"
-        kickoff = match["kickoff"][:16].replace("T", " ")
-        description = f"{detail}: {name} · {league} · {kickoff} UTC."
+        date = match["kickoff"][:10]
+        pattern = MATCH_SEO.get(language, MATCH_SEO["en"])
+        finished = match.get("hg") is not None
+        title = pattern[1 if finished else 0].format(name=name, league=league, date=date)
+        description = pattern[2].format(name=name, league=league, date=date)
         page["mainEntity"] = {
             "@type": "SportsEvent", "name": name, "url": url, "startDate": match["kickoff"],
             "sport": "Soccer", "homeTeam": {"@type": "SportsTeam", "name": home},

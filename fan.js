@@ -878,7 +878,9 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
   if(top3){
     const tc=fanTopCopy[lang]||fanTopCopy.en;
     const lbHref=(()=>{ const a=document.querySelector('.site-nav a[href$="/leaderboard"]'); return a?a.getAttribute('href'):'/leaderboard'; })();
-    top3.append(h('h2',{class:'t3h'},'🏆 ',tc[0]),h('p',{class:'fan-empty',text:x[33]}));
+    // The weekly champion already wins 7 days of Premium; say so where fans see the table first.
+    const prize=(fanPageCopy[lang]||fanPageCopy.en)[7];
+    top3.append(h('h2',{class:'t3h'},'🏆 ',tc[0]),h('p',{class:'t3e',style:'margin:0 0 8px;font-weight:700;color:var(--gold,#a06600)',text:'🎁 '+prize}),h('p',{class:'fan-empty',text:x[33]}));
     api('/fan-rank/week').then(r=>{
       const rows=(r.rankings||[]).filter(q=>q.position<=3).slice(0,3);
       top3.lastChild.remove();

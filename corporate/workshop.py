@@ -26,7 +26,7 @@ JOBS = ("CEO", "EDITOR", "CMO", "CPO", "BD")
 TITLES = {"CEO": "AI · growth priorities", "EDITOR": "AI · SEO titles", "CMO": "AI · post captions",
           "CPO": "AI · premium experiments", "BD": "AI · markets and customers"}
 KU = {"CEO": "سێ ئەولەویەتی گەشەی ئەمڕۆ", "EDITOR": "ناونیشان و وەسفی SEO بۆ پەڕەکان",
-      "CMO": "کاپشنی پۆست بە کوردی، عەرەبی و ئینگلیزی", "CPO": "تاقیکردنەوەی زیادکردنی پرێمیەم",
+      "CMO": "کاپشنی پۆست بە ئینگلیزی، پورتوگالی، ئیسپانی، عەرەبی و کوردی", "CPO": "تاقیکردنەوەی زیادکردنی پرێمیەم",
       "BD": "وڵات و بازاڕ و ڕێگای دۆزینەوەی مشتەری"}
 FRAME = ("You work for YALLA90 (yalla90.app), a football prediction website in 10 languages with free tips, "
          "a Premium membership paid in USDT, match analysis and a fan community. Company goal: grow every day "
@@ -109,7 +109,7 @@ ASK = {
     "EDITOR": 'Return {"pages":[{"page":"/path","language":"en","title":"...","description":"...","why":"..."}]} '
               "for up to five pages: an SEO title of at most sixty characters and a meta description of at most one hundred "
               "fifty-five characters in the page language (default English), plus why in Sorani Kurdish. Use the match names given.",
-    "CMO": 'Return {"captions":[{"fixture":"id","ku":"...","ar":"...","en":"...","hashtags":["#..."]}]} for each fixture: '
+    "CMO": 'Return {"captions":[{"fixture":"id","en":"...","pt":"...","es":"...","ar":"...","ku":"...","hashtags":["#..."]}]} for each fixture: '
            "a short engaging preview caption inviting fans to see the free prediction and analysis on YALLA90, at most "
            "two hundred characters each, with up to four hashtags. Mention only the teams, competition and kick-off time given.",
     "CPO": 'Return {"experiments":[{"name":"...","change":"...","why":"...","measure":"..."}]} with three Premium '
@@ -132,7 +132,7 @@ def validate(role, raw):
     items = body.get(key) if isinstance(body, dict) else None
     if not isinstance(items, list) or not items:
         raise providers.ProviderError("missing items", category="malformed_output")
-    limits = {"title": 70, "description": 170, "ku": 260, "ar": 260, "en": 260}
+    limits = {"title": 70, "description": 170, "ku": 260, "ar": 260, "en": 260, "pt": 260, "es": 260}
     clean = []
     for item in items[:6]:
         if not isinstance(item, dict):

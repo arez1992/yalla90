@@ -617,6 +617,17 @@ def _result_media(acct,row,root,docs):
     return {"path":"social/"+clip.name,"buffer_asset":asset,"authorized":True}
 
 
+MARKET_LANGUAGE={"brazil":"pt","portugal":"pt","spain":"es","argentina":"es","mexico":"es","colombia":"es","chile":"es",
+    "france":"fr","turkey":"tr","saudi-arabia":"ar","saudi arabia":"ar","egypt":"ar","morocco":"ar","qatar":"ar","uae":"ar",
+    "iran":"fa","indonesia":"id","india":"hi","iraq":"ku"}
+
+
+def post_language(data,row):
+    """Post in the language of the league's home market (Brazilian football in Portuguese…); English otherwise."""
+    country=str(((data.get("leagues") or {}).get(str(row.get("league"))) or {}).get("country") or "").lower()
+    return MARKET_LANGUAGE.get(country,"en")
+
+
 def _ceo_prepare(backend,health_root,docs):
     """CEO delegation for posts: keep account checks fresh and draft verified-result posts for elite clubs."""
     now=core.clock()
@@ -657,7 +668,7 @@ def _ceo_prepare(backend,health_root,docs):
                                   "AND e.evidence LIKE ?",(platform,'%"'+str(row["id"])+'"%')).fetchone():
                         continue
                 media=_result_media(acct,row,health_root(),docs)
-                body={"platform":platform,"language":"ku","fixture":str(row["id"]),
+                body={"platform":platform,"language":post_language(data,row),"fixture":str(row["id"]),
                       "due":core.stamp(now+timedelta(minutes=10)),"hashtags":["#yalla90","#football","#matchresult"],
                       "campaign":"Elite results"}
                 if media:
