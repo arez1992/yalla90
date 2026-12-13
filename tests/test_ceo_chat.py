@@ -60,6 +60,18 @@ class CeoChat(unittest.TestCase):
             self.assertEqual(title["kind"], "strategy")
             self.assertTrue(title["title"].startswith("پلانی CEO"))
 
+    def test_failed_answer_is_settled_in_the_ledger(self):
+        self.confirm()
+
+        def broken(*a):
+            raise providers.ProviderError("x", category="model_unavailable", detail="The model does not exist")
+
+        with self.assertRaises(core.Issue) as caught:
+            ceo_chat.ask(self.store, lambda: {}, "سڵاو", transport=broken, now=NOW)
+        self.assertIn("does not exist", str(caught.exception))
+        with self.store.open() as db:
+            self.assertEqual(db.execute("SELECT status FROM usage").fetchone()[0], "failed")   # never left as reserved
+
 
 if __name__ == "__main__":
     unittest.main()

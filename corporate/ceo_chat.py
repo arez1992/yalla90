@@ -111,11 +111,13 @@ def ask(store, metrics, text, *, transport=providers.generate, now=None):
     actual = router.price(model, counts) if router.validate_usage(counts) else None
     with store.open() as db, core.atomic(db):
         db.execute("UPDATE usage SET actual=?,status=?,tokens=?,reason=? WHERE id=?",
-                   (actual if actual is not None else estimate, "completed" if answer else "failed",
+                   (actual if actual is not None else 0 if counts is None and reason else estimate, "completed" if answer else "failed",
                     core.encode(counts) if counts else None, reason, ident))
         if not answer:
             core.audit(db, "owner chat", "ceo-chat-failed", ident)
-            raise core.Issue("The CEO could not answer (" + (reason or "error") + "). Try again.", 502)
+    if not answer:     # raised only after the ledger update is committed
+        raise core.Issue("The CEO could not answer (" + (reason or "error") + "). Try again.", 502)
+    with store.open() as db, core.atomic(db):
         mid = uuid4().hex
         db.execute("INSERT INTO ceo_chat(id,who,text,created,cost) VALUES(?,?,?,?,?)",
                    (mid, "ceo", answer, core.stamp(), actual))

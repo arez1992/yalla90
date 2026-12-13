@@ -230,7 +230,7 @@ def run(store, metrics, public_dir, *, transport=providers.generate, now=None):
     state = "completed" if result else "failed"
     with store.open() as db, core.atomic(db):
         db.execute("UPDATE usage SET actual=?,status=?,tokens=?,reason=? WHERE id=?",
-                   (actual if actual is not None else estimate, state, core.encode(counts) if counts else None, reason, ident))
+                   (actual if actual is not None else 0 if counts is None and reason else estimate, state, core.encode(counts) if counts else None, reason, ident))
         db.execute("UPDATE tasks SET state=?,actual=?,result=?,validation=?,updated=? WHERE id=?",
                    (state, actual, core.encode({"workshop": role, "title_ku": KU[role], **result}) if result else None,
                     reason or "validated AI suggestion", core.stamp(now), task))
