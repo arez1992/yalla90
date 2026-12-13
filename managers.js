@@ -17,9 +17,10 @@
     if (!host || busy) return;
     busy = true;
     try {
-      const r = await fetch('/api/admin/corporate/daily' + (day ? '?day=' + day : ''), { cache: 'no-store', headers: { Authorization: 'Bearer ' + token() } });
+      const h = { cache: 'no-store', headers: { Authorization: 'Bearer ' + token() } };
+      const [r, g] = await Promise.all([fetch('/api/admin/corporate/daily' + (day ? '?day=' + day : ''), h), fetch('/api/admin/growth/goals', h).catch(() => null)]);
       if (!r.ok) throw Error('هەڵە ' + r.status);
-      render(host, await r.json());
+      render(host, await r.json(), g && g.ok ? await g.json() : null);
     } catch (e) {
       host.replaceChildren(controls(), Object.assign(card('نەتوانرا ڕاپۆرتەکە بهێنرێت'), {}), el('p', e.message, 'empty'));
     } finally { busy = false; }
@@ -37,7 +38,7 @@
     c.append(row); return c;
   }
 
-  function render(host, d) {
+  function render(host, d, goals) {
     const t = d.totals, co = d.collaboration;
     const head = controls();
     head.append(el('p', 'ڕۆژی ' + d.day + ' (کاتی بەغدا) · دوایین نوێکردنەوە ' + new Date(d.generated).toLocaleTimeString('en-GB', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' }), 'hint'));
@@ -100,7 +101,65 @@
       time.append(ol);
     } else time.append(el('p', 'هیچ چالاکییەک نییە.', 'empty'));
 
-    host.replaceChildren(head, sum, top, collab, people, time);
+    host.replaceChildren(head, ...(goals ? growthCards(goals) : []), sum, top, collab, people, time);
+  }
+
+  const STATUS = { ahead: ['لە پێش ئامانج', '#1f9d63'], 'on-track': ['گەشە دەکات', '#3b82c4'], behind: ['لە دواوە', '#d0553b'], 'no-data': ['داتا نییە', 'var(--mute)'] };
+  function growthCards(g) {
+    const out = [];
+    const goals = card('📈 ئامانجەکانی گەشەی ئەم هەفتە', `${g.week.from} تا ${g.week.to} بەراورد بە ${g.previous.from} تا ${g.previous.to}. ئامانج: +١٠٪ لە هەفتەی پێشوو. هەر ئامانجێک بەڕێوەبەرێکی بەرپرسی هەیە.`);
+    goals.append(grid(g.kpis.map(k => {
+      const [label, color] = STATUS[k.status];
+      const c = el('div'); c.style.cssText = 'background:var(--sf2);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px';
+      const v = el('b', k.now == null ? '—' : n(k.now)); v.style.fontSize = '20px';
+      const tgt = el('span', k.target == null ? 'ئامانج: —' : 'ئامانج: ' + n(k.target) + (k.change != null ? ` · ${k.change >= 0 ? '▲' : '▼'} ${Math.abs(k.change)}٪` : ''), 'hint');
+      const st = el('span', label + ' · ' + k.owner + ' (' + k.owner_name + ')', 'hint'); st.style.color = color;
+      c.append(el('span', k.label), v, bar(Math.min(100, k.progress || 0), 100, color), tgt, st); return c;
+    }), 170));
+    if (g.summary.length) { const ul = el('ul'); g.summary.forEach(x => ul.append(el('li', x))); goals.append(ul); }
+    out.push(goals);
+
+    const daily = card('📊 گەشەی ڕۆژانە — ١٤ ڕۆژی دوایی', 'سەردانیکەری هەر ڕۆژێک (سەوز) و ئەوانەی لە گووگڵەوە هاتوون (شین).');
+    const mx = Math.max(1, ...g.series.map(x => x.visitors));
+    const chart = el('div'); chart.style.cssText = 'display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:150px;direction:ltr';
+    g.series.forEach(x => { const col = el('div'); col.style.cssText = 'display:flex;flex-direction:column;justify-content:end;height:100%;gap:2px'; col.title = `${x.day}: ${x.visitors} سەردانیکەر، ${x.google} لە گووگڵ، ${x.registrations} هەژماری نوێ`;
+      const a = el('i'); a.style.cssText = `display:block;height:${x.visitors * 100 / mx}%;background:#1f9d63;border-radius:4px 4px 0 0;min-height:2px`;
+      const b = el('i'); b.style.cssText = `display:block;height:${x.google * 100 / mx}%;background:#3b82c4;border-radius:2px;min-height:${x.google ? 2 : 0}px`;
+      col.append(a, b); chart.append(col); });
+    const axis = el('div'); axis.style.cssText = 'display:flex;justify-content:space-between;direction:ltr'; axis.append(el('span', g.series[0].day.slice(5), 'hint'), el('span', 'ئەمڕۆ', 'hint'));
+    const last = g.series[g.series.length - 1], prev = g.series[g.series.length - 2];
+    daily.append(chart, axis, el('p', `ئەمڕۆ تا ئێستا: ${n(last.visitors)} سەردانیکەر (دوێنێ ${n(prev.visitors)}) · ${n(last.google)} لە گووگڵ · ${n(last.registrations)} هەژماری نوێ`, 'sub'));
+    out.push(daily);
+
+    const seo = card('🔍 گووگڵ و SEO');
+    const gn = g.google?.now || {}, gp = g.google?.previous || {};
+    seo.append(grid([
+      tile('کلیکی گووگڵ (٢٨ ڕۆژ)', n(gn.clicks), 'پێشوو: ' + n(gp.clicks)),
+      tile('دەرکەوتن (٢٨ ڕۆژ)', n(gn.impressions), 'پێشوو: ' + n(gp.impressions)),
+      tile('پلەی ناوەند', gn.position ?? '—', 'کەمتر باشترە'),
+      tile('IndexNow (Bing و Yandex)', g.indexnow ? n((g.indexnow.known || 0) + (g.indexnow.submitted || 0)) : '—', g.indexnow ? 'پەڕەی ناسێنراو · ئەمڕۆ ' + n(g.indexnow.submitted) + ' نوێ' : 'یەکەم ناردن لە نوێکردنەوەی داهاتوو'),
+    ]));
+    out.push(seo);
+
+    const sp = card('⚡ ڕکابەرەکان — خێرایی مۆبایل (PageSpeed)', 'تەنها تاقیکردنەوەی گشتیی گووگڵ لەسەر پەڕەی سەرەکییان؛ هیچ داتایەکیان کۆ ناکرێتەوە.');
+    const rows = [['YALLA90', g.speed.mine ?? '—', '']].concat(g.speed.rivals.map(r => [r.host, r.score, r.lcp_s ? r.lcp_s + 's' : '']));
+    if (rows.length > 1 || g.speed.mine != null) {
+      const box = el('div'); box.style.cssText = 'display:grid;gap:6px';
+      rows.sort((a, b) => (+b[1] || 0) - (+a[1] || 0)).forEach(r => { const line = el('div'); line.style.cssText = 'display:grid;grid-template-columns:150px 1fr 70px;gap:8px;align-items:center;font-size:13px';
+        line.append(el(r[0] === 'YALLA90' ? 'b' : 'span', r[0]), bar(+r[1] || 0, 100, r[0] === 'YALLA90' ? '#1f9d63' : '#8a94a3'), el('span', r[1] + (r[2] ? ' · ' + r[2] : ''))); box.append(line); });
+      sp.append(box);
+    } else sp.append(el('p', 'تاقیکردنەوەی ڕکابەرەکان لە نوێکردنەوەی داهاتووی Growth Center دەکرێت.', 'empty'));
+    out.push(sp);
+
+    const todo = card('🎯 کارەکانی گەشە بۆ هەر بەڕێوەبەرێک', 'لە داتای گووگڵ، خێرایی و ژمارەکانی سایتەوە دەرهێنراون. بەڕێوەبەرەکان هەمان لیست وەردەگرن.');
+    const items = [...(g.alerts || []), ...(g.opportunities || [])];
+    if (items.length) {
+      const by = {}; items.forEach(x => (by[x.owner] = by[x.owner] || []).push(x));
+      Object.entries(by).forEach(([owner, list]) => { todo.append(el('h3', owner));
+        const ul = el('ul'); list.slice(0, 6).forEach(x => { const li = el('li', x.ku || x.text); li.dir = 'auto'; ul.append(li); }); todo.append(ul); });
+    } else todo.append(el('p', 'هێشتا داتای پێویست نییە.', 'empty'));
+    out.push(todo);
+    return out;
   }
 
   window.loadManagers = () => {

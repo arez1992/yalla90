@@ -49,6 +49,9 @@ class PolicyApproval(unittest.TestCase):
         web._apply_policies(store, lambda: Path(folder), Path(folder))      # no second click needed
         with store.open() as db:
             self.assertEqual(db.execute("SELECT mode FROM social_accounts WHERE platform='facebook'").fetchone()[0], "automatic")
+            expires = db.execute("SELECT expires FROM approvals WHERE id=?", (first["approval"],)).fetchone()[0]
+        from datetime import timedelta
+        self.assertGreater(expires, core.stamp(core.clock() + timedelta(days=29)))     # owner approves monthly, not daily
 
 
 class ResultMedia(unittest.TestCase):

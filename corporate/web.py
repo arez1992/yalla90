@@ -624,7 +624,7 @@ def _ceo_prepare(backend,health_root,docs):
     with backend.open() as db:
         today=db.execute("SELECT COUNT(*) FROM social_posts WHERE created>=? AND state<>'cancelled'",(core.stamp(now-timedelta(hours=24)),)).fetchone()[0]
     for row in sorted(data.get("past",[]),key=lambda r:r.get("kickoff",""),reverse=True):
-        if today>=3:
+        if today>=10:      # up to 5 elite results a day on Facebook and Instagram
             break
         if row.get("kickoff","")<since or tiers.match(data,row)!=1:
             continue

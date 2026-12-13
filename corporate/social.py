@@ -20,6 +20,7 @@ MODES = ("disabled","draft","manual","automatic")
 CATEGORY = "verified_result"
 STEPS = {"draft":("QA","validated"),"validated":("CRO","reviewed")}
 LIVE_STATES = {"publishing","checking"}
+POLICY_DAYS = timedelta(days=30)
 LANGUAGES = tuple(seo.LANGUAGES)
 WORDS = {
     "en":"Verified final result", "ku":"ئەنجامی کۆتایی پشتڕاستکراوە", "ar":"النتيجة النهائية المؤكدة",
@@ -367,6 +368,8 @@ def transition(db,operation,p,actor,root,docs):
             raise core.Issue("Exact active policy approval required",409)
         db.execute("UPDATE social_accounts SET mode=?,categories=?,policy=? WHERE platform=?",
                    (mode,core.encode([CATEGORY]),p["approval"],name))
+        # The owner approves a publishing policy once a month, not every day.
+        db.execute("UPDATE approvals SET expires=? WHERE id=?",(core.stamp(core.clock()+POLICY_DAYS),p["approval"]))
         core.audit(db,actor,"social-policy-activated",name)
         return {"mode":mode}
     if operation=="draft":

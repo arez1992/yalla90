@@ -130,8 +130,10 @@ def read(db_path, root, now=None):
             import growth
             with closing(sqlite3.connect(Path(db_path).resolve().as_uri()+"?mode=ro",uri=True,timeout=2)) as connection:
                 result["growth"]=growth.report(connection, data, now)
+                import growth_goals
+                result["goals"]=growth_goals.compute(connection)
         except Exception:
-            result["growth"]=None
+            result["growth"]=result.get("growth")
     except (OSError,ValueError,TypeError,KeyError):
         pass
     return result
@@ -247,6 +249,13 @@ def workflow(db, role, metrics, now=None):
             "SELECT state,COUNT(*) FROM social_posts GROUP BY state")},
             "confirmed_metric_observations":db.execute("SELECT COUNT(*) FROM social_metrics WHERE status='verified' AND measured>?",
                                                        (stamp(now-timedelta(days=1)),)).fetchone()[0]}
+    try:
+        import growth_goals
+        view=growth_goals.for_role(role, metrics_all.get("goals"))
+        if view:
+            department["growth_goals"]=view
+    except Exception:
+        pass
     try:
         import growth
         view=growth.for_role(role, metrics_all.get("growth"))

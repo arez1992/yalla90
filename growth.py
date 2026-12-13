@@ -23,6 +23,10 @@ KEYS = {"gsc": "growth_gsc_sa", "site": "growth_gsc_site", "psi": "growth_psi_ke
 OAUTH_PATH = "/api/admin/growth/oauth/callback"
 GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 UA = {"User-Agent": "YALLA90-Growth/1.0"}
+# Well-known football-prediction sites, measured only by Google's public PageSpeed test of their home page.
+DEFAULT_RIVALS = ["https://www.forebet.com/", "https://www.predictz.com/", "https://www.windrawwin.com/", "https://footystats.org/"]
+INDEXNOW_KEY = "growth_indexnow_key"
+INDEXNOW_SCHEMA = "CREATE TABLE IF NOT EXISTS growth_indexnow(url TEXT PRIMARY KEY, sent TEXT NOT NULL);"
 
 
 # ---------------------------------------------------------------- settings
@@ -32,7 +36,12 @@ def _cipher():
 
 
 def ensure(c):
-    c.executescript(SCHEMA)
+    c.executescript(SCHEMA + INDEXNOW_SCHEMA)
+
+
+def rivals(c):
+    raw = _get(c, KEYS["rivals"])
+    return json.loads(raw) if raw else list(DEFAULT_RIVALS)
 
 
 def _get(c, key):
@@ -121,7 +130,7 @@ def status(c):
              "client_id": json.loads(client)["id"] if client else ""}
     return {"gsc": bool(sa) or oauth["connected"], "gsc_mode": "google_sign_in" if oauth["connected"] else "service_account" if sa else "",
             "oauth": oauth, "gsc_email": email, "site": _get(c, KEYS["site"]) or "sc-domain:yalla90.app",
-            "psi": bool(secret(c, "psi")), "competitors": json.loads(_get(c, KEYS["rivals"]) or "[]"),
+            "psi": bool(secret(c, "psi")), "competitors": rivals(c),
             "last_sync": last, "errors": errors}
 
 
@@ -212,6 +221,36 @@ def psi(url, key, strategy="mobile"):
             "bytes_kb": round((num("total-byte-weight") or 0) / 1024)}
 
 
+# ---------------------------------------------------------------- IndexNow (Bing, Yandex, Seznam, Naver)
+def indexnow_key(c):
+    key = _get(c, INDEXNOW_KEY)
+    if not key:
+        import secrets
+        key = secrets.token_hex(16)
+        _put(c, INDEXNOW_KEY, key)
+    return key
+
+
+def indexnow_submit(c, origin, urls, now=None):
+    """Tell IndexNow search engines about pages they have not been told about yet (free, no account)."""
+    ensure(c)
+    now = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+    sent = {r[0] for r in c.execute("SELECT url FROM growth_indexnow")}
+    fresh = [u for u in dict.fromkeys(urls) if u.startswith(origin) and u not in sent][:9000]
+    if not fresh:
+        return {"submitted": 0, "known": len(sent)}
+    key = indexnow_key(c)
+    host = urllib.parse.urlsplit(origin).hostname
+    body = json.dumps({"host": host, "key": key, "keyLocation": f"{origin}/indexnow/{key}.txt", "urlList": fresh}).encode()
+    req = urllib.request.Request("https://api.indexnow.org/indexnow", data=body, method="POST",
+                                 headers={**UA, "Content-Type": "application/json; charset=utf-8"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        status = r.status
+    if status in (200, 202):
+        c.executemany("INSERT OR IGNORE INTO growth_indexnow VALUES(?,?)", ((u, now) for u in fresh))
+    return {"submitted": len(fresh) if status in (200, 202) else 0, "status": status, "known": len(sent)}
+
+
 # ---------------------------------------------------------------- sync
 def store(c, day, kind, payload):
     c.execute("INSERT INTO growth_snapshots VALUES(?,?,?,?) ON CONFLICT(day,kind) DO UPDATE SET payload=excluded.payload,fetched=excluded.fetched",
@@ -253,14 +292,13 @@ def sync(c, origin, sample_match_path=None, now=None):
             errors["gsc"] = _clean(exc)
     key = secret(c, "psi")
     targets = [origin + "/"] + ([origin + sample_match_path] if sample_match_path else [])
-    rivals = json.loads(_get(c, KEYS["rivals"]) or "[]")
     results, rival_results = [], []
     for url in targets:
         try:
             results.append(psi(url, key))
         except Exception as exc:
             errors["psi"] = _clean(exc)
-    for url in rivals:
+    for url in rivals(c):
         try:
             rival_results.append(psi(url, key))
         except Exception as exc:

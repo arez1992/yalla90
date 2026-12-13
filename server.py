@@ -739,8 +739,69 @@ def _growth_sync():
             growth.sync(c, PUBLIC_URL, _growth_sample_path())
     except Exception:
         logging.getLogger("yalla90").exception("growth sync failed")
+    try:
+        _indexnow_push()
+    except Exception:
+        logging.getLogger("yalla90").exception("IndexNow submission failed")
     finally:
         GROWTH_LOCK.release()
+
+
+def _sitemap_urls():
+    """Every page URL in both sitemaps (all languages)."""
+    import xml.etree.ElementTree as ET
+    _, raw = public_snapshot()
+    with closing(db()) as c:
+        published = legal.publication(c) is not None
+        groups = analysis_release.sitemap_groups(c)
+    urls = []
+    for body in (seo.sitemap(PUBLIC_URL, raw, published, groups), seo.sitemap_sections(PUBLIC_URL, raw, now_utc().strftime("%Y-%m-%d"))):
+        for loc in ET.fromstring(body).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc"):
+            urls.append(loc.text)
+    return urls
+
+
+def _indexnow_push():
+    import growth
+    if os.environ.get("SEO_NOINDEX") == "1" or not PUBLIC_URL.startswith("https://"):
+        return None
+    urls = _sitemap_urls()
+    with closing(db()) as c, c:
+        result = growth.indexnow_submit(c, PUBLIC_URL, urls)
+        growth.store(c, now_utc().strftime("%Y-%m-%d"), "indexnow", {**result, "total": len(urls)})
+    return result
+
+
+@app.get("/indexnow/{name}", include_in_schema=False)
+def indexnow_key_file(name: str):
+    import growth
+    with closing(db()) as c, c:
+        growth.ensure(c)
+        key = growth.indexnow_key(c)
+    if name != key + ".txt":
+        raise HTTPException(404)
+    return Response(key, media_type="text/plain")
+
+
+@app.get("/api/admin/growth/goals")
+def growth_goals_report(authorization: str = Header(None)):
+    import growth, growth_goals
+    admin_from(authorization)
+    corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+    with closing(db()) as c:
+        growth.ensure(c)
+        corporate = sqlite3.connect(corp.resolve().as_uri() + "?mode=ro", uri=True, timeout=2) if corp.exists() else None
+        try:
+            goals = growth_goals.compute(c, corporate)
+        finally:
+            if corporate is not None:
+                corporate.close()
+        rep = growth.report(c, public_snapshot()[0] or {})
+        goals["indexnow"] = growth.latest(c, "indexnow")
+    goals["opportunities"] = rep["opportunities"]
+    goals["alerts"] = rep["alerts"]
+    goals["google"] = rep["overview"]["google"]
+    return JSONResponse(goals, headers={"Cache-Control": "no-store"})
 
 
 def growth_loop():
