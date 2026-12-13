@@ -38,7 +38,8 @@ STYLE = ("<style>.top .brand img{width:103px;height:30px;object-fit:contain;back
          ".site-nav a[aria-current=page]{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0b120c)}"
          ".site-nav a svg{width:16px;height:16px;color:var(--acc);fill:none;stroke:currentColor;stroke-width:2;"
          "stroke-linecap:round;stroke-linejoin:round}"
-         ".site-nav a[aria-current=page] svg{color:inherit}</style>")
+         ".site-nav a[aria-current=page] svg{color:inherit}</style>"
+         + "<script>(()=>{if(window.__hs||!matchMedia('(pointer:fine)').matches)return;window.__hs=1;const S='.row,.site-nav,.fan-nav,.fan-tabs,.mc-nav,.tabs,.lgs';const can=e=>e&&e.scrollWidth>e.clientWidth+2;addEventListener('wheel',v=>{const e=v.target.closest&&v.target.closest(S);if(!can(e)||v.ctrlKey)return;const d=Math.abs(v.deltaX)>Math.abs(v.deltaY)?v.deltaX:v.deltaY;if(!d)return;const before=e.scrollLeft;e.scrollLeft+=d*(getComputedStyle(e).direction==='rtl'?-1:1);if(e.scrollLeft!==before)v.preventDefault()},{passive:false});let drag=null;addEventListener('pointerdown',v=>{if(v.pointerType!=='mouse'||v.button)return;const e=v.target.closest&&v.target.closest(S);if(can(e))drag={e,x:v.clientX,l:e.scrollLeft,moved:0}});addEventListener('pointermove',v=>{if(!drag)return;const dx=v.clientX-drag.x;if(Math.abs(dx)>4){drag.moved=1;drag.e.style.cursor='grabbing';drag.e.scrollLeft=drag.l-dx}});addEventListener('pointerup',()=>{if(drag){drag.e.style.cursor='';if(drag.moved){const e=drag.e;const h=c=>{c.preventDefault();c.stopPropagation()};e.addEventListener('click',h,{capture:true,once:true});setTimeout(()=>e.removeEventListener('click',h,true),0)}}drag=null});const st=document.createElement('style');st.textContent=S.split(',').map(x=>x+'{cursor:grab}').join('')+S.split(',').map(x=>x+':hover{scrollbar-width:thin}').join('');document.head.append(st)})()</script>")
 
 
 def prefix(language):

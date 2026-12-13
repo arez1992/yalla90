@@ -48,6 +48,33 @@ class MatchCenterTests(unittest.TestCase):
             with self.assertRaises(sqlite3.IntegrityError):
                 db.execute("DELETE FROM receipts")
 
+    def test_enrichment_is_paced_but_live_matches_keep_quota(self):
+        calls = []
+        def transport(key, endpoint, params):
+            calls.append((endpoint, str(params.get("id") or params.get("fixture") or params.get("h2h"))))
+            return [{"fixture": {"id": int(params.get("id") or params.get("fixture") or 0)}}], 5000
+        now = datetime.now(timezone.utc)
+        live = {"id": 7, "league": "39", "hk": "1", "ak": "2", "kickoff": (now - timedelta(minutes=60)).isoformat()}
+        later = {"id": 8, "league": "39", "hk": "3", "ak": "4", "kickoff": (now + timedelta(hours=20)).isoformat()}
+        def setup(key, endpoint, params):
+            if endpoint == "status":
+                return None, 5000
+            raise ValueError("stop")
+        match_data.collect("synthetic", [live, later], setup)     # create the store and quota row
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE quota SET attempts=?,remaining=5000,resume=0", (match_data.BACKGROUND_CAP,))
+        match_data.collect("synthetic", [live, later], transport)
+        self.assertTrue(calls)
+        self.assertTrue(all(ident == "7" for _, ident in calls))         # only the live match was refreshed
+
+    def test_lineups_tab_uses_the_fixture_record_copy(self):
+        record = {"lineups": [{"team": {"id": 1}, "startXI": []}]}
+        with patch.object(match_data, "read_observed", return_value=(None, None)), \
+             patch.object(match_center.league, "cache_observed", return_value=(None, None)), \
+             patch.object(match_data, "read", return_value=[{"fixture": {"id": 42}, "lineups": [{"team": {"id": 1}}, {"team": {"id": 2}}]}]):
+            rows = match_center.fixture_detail(record, None, "fixtures/lineups", {"fixture": "42"})
+        self.assertEqual(len(rows), 2)
+
     def test_storage_floor_blocks_requests(self):
         with patch.object(match_data, "MIN_DISK", 10 ** 18):
             self.assertEqual(match_data.collect("synthetic", [self.match]), 0)

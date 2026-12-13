@@ -445,8 +445,10 @@ def render(data, language, match, tab, existing_details):
     elif tab == "success-rate":
         content = success(data, match, prior, language)
     elif tab == "lineups" and params:
-        content = lineups(source("fixtures/lineups", **params), match, language,
-                          source("fixtures/players", **params), source("fixtures/events", **params))
+        # The fixture record (fixtures?id=) carries line-ups, players and events inline: use the fullest copy.
+        content = lineups(fixture_detail(record, observed, "fixtures/lineups", params), match, language,
+                          fixture_detail(record, observed, "fixtures/players", params),
+                          fixture_detail(record, observed, "fixtures/events", params))
         if not content:
             content = f'<p>{text(labels(language)["lineups_pending"])}</p>'
     elif tab == "h2h":

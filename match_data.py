@@ -18,7 +18,8 @@ import sys
 RESERVE = 1700
 URGENCY = {}   # fixture id -> 0 live/just finished, 1 near, 2 other
 PLAYER_FIXTURES = set()   # the day's analysed fixtures; set by the server from auto_analysis.picked_ids
-CAP = 2500     # daily attempts; RESERVE still protects the main prediction quota
+CAP = 4500     # daily attempts; RESERVE still protects the main prediction quota
+BACKGROUND_CAP = 2400   # of which enrichment (not live / just finished) may use, spread over the day
 MAX_DB = 512 * 1024 * 1024
 MIN_DISK = 256 * 1024 * 1024
 MAX_PAYLOAD = 4 * 1024 * 1024
@@ -214,6 +215,10 @@ def collect_locked(db, key, matches, transport):
         balance = None
     if resume > clock or attempts >= CAP or (balance is not None and balance <= RESERVE):
         return 0
+    # Enrichment is paced through the day so the evening's live matches always have quota left:
+    # by hour h only (h/24 + 0.15) of the background allowance may be spent.
+    day_share = (now.hour * 3600 + now.minute * 60) / 86400
+    background_open = attempts < BACKGROUND_CAP * min(1.0, day_share + 0.15)
 
     def budget(remaining, pause):
         with db:
@@ -226,6 +231,10 @@ def collect_locked(db, key, matches, transport):
         return URGENCY.get(str(params.get("fixture") or params.get("id") or ""), 2)
     # Live and just-finished matches first (all their details), then the usual endpoint order.
     ranked = sorted(candidates.items(), key=lambda x: (urgency(x[1][2]), PRIORITY.index(x[1][1]), x[1][0]))
+    if not background_open:
+        ranked = [job for job in ranked if urgency(job[1][2]) == 0]
+        if not ranked:
+            return 0
     fixture_jobs = [job for job in ranked if job[1][1] == "fixtures"]
     detail_jobs = [job for job in ranked if job[1][1] != "fixtures"]
     work = fixture_jobs[:3] + detail_jobs[:7]
