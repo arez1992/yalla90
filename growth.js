@@ -93,7 +93,7 @@
   // ---------------------------------------------------------------- Growth Center
   const root = document.querySelector('#v-gr');
   if (!root) return;
-  const SECTIONS = [['ov', '📊 Growth Overview'], ['seo', '🔍 SEO Intelligence'], ['tr', '📈 Football Trends'], ['so', '🔗 Social Media Traffic'],
+  const SECTIONS = [['en', '🧠 Growth Engine'], ['ov', '📊 Growth Overview'], ['seo', '🔍 SEO Intelligence'], ['tr', '📈 Football Trends'], ['so', '🔗 Social Media Traffic'],
     ['au', '👥 Audience Intelligence'], ['co', '🎯 Competitor Intelligence'], ['op', '💡 Growth Opportunities'], ['al', '🔔 Growth Alerts']];
   const head = el('div', null, 'card'); head.style.cssText = 'background:#0f1f17;color:#e9f7ee;border-color:#1f3a2b';
   const h = el('h2', '📈 YALLA90 Growth Center'); h.style.color = '#c8f04a';
@@ -104,7 +104,7 @@
   const tabs = el('div', null, 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px';
   const body = el('div');
   root.append(head, tabs, body);
-  let current = 'ov', data = null;
+  let current = 'en', data = null, engine = null;
   for (const [k, label] of SECTIONS) { const b = el('button', label); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.k = k; b.onclick = () => { current = k; draw(); }; tabs.append(b); }
   refresh.onclick = async () => { refresh.disabled = true; try { await call('/api/admin/growth/sync', 'POST'); meta.textContent = 'نوێکردنەوە دەستی پێکرد؛ دوای ١-٢ خولەک دووبارە ئەم بەشە بکەرەوە.'; } catch (e) { meta.textContent = e.message; } finally { setTimeout(() => refresh.disabled = false, 5000); } };
 
@@ -175,10 +175,42 @@
     }
     if (current === 'op') { const c = card('💡 دەرفەتەکانی گەشە', 'ڕیزکراو بەپێی گرنگی؛ هەر دەرفەتێک بەرپرسێکی هەیە لە ناوەندی کۆمپانیا'); c.append(...(d.opportunities.length ? owners(d.opportunities) : [empty('دوای کۆبوونەوەی داتا دەردەکەون')])); body.append(c); }
     if (current === 'al') { const c = card('🔔 Growth Alerts'); c.append(...(d.alerts.length ? owners(d.alerts) : [empty('هیچ کێشەیەک نییە ✓')])); body.append(c); }
+    if (current === 'en') engineView();
+  }
+
+  function engineView() {
+    const e = engine;
+    if (!e) { body.append(empty('…')); return; }
+    const flow = card('🧠 YALLA90 Growth Engine', 'ڕۆژانە: کۆکردنەوەی داتا ← شیکردنەوە ← دابەشکردنی ئەرک بۆ بەڕێوەبەران ← هەڵسەنگاندنی ئەنجام دوای ٧ ڕۆژ ← فێربوون: ئەو جۆرە کارانەی سەرکەوتوو بوون پێشتر دەخرێن.');
+    const steps = el('div'); steps.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0';
+    ['📥 کۆکردنەوە', '🔎 شیکردنەوە', '👔 CEO و بەڕێوەبەران', '✅ جێبەجێکردن', '📏 هەڵسەنگاندن', '🔁 فێربوون'].forEach((x, i) => { if (i) steps.append(el('span', '←', 'hint')); const b = el('span', x); b.style.cssText = 'background:var(--sf2);border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px'; steps.append(b); });
+    flow.append(steps);
+    const lr = e.last_run;
+    flow.append(el('p', lr ? `دوایین کارکردن: ${n(lr.assigned)} ئەرکی نوێ دابەش کرا · ${n(lr.evaluated)} ئەرک هەڵسەنگێنرا` : 'یەکەم کارکردن لەگەڵ نوێکردنەوەی داهاتووی داتای گووگڵ دەبێت.', 'hint'));
+    body.append(flow);
+
+    const src = card('📥 سەرچاوەکانی داتا');
+    src.append(grid(e.sources.map(s => tile(s.name, s.ok === true ? '✓' : s.ok === false ? '○' : '•', s.note, s.ok === true ? '#1f9d63' : s.ok === false ? 'var(--mute)' : '#3b82c4'))));
+    body.append(src);
+
+    const r = e.retention || {};
+    const ret = card('🔁 Retention Intelligence', 'ئەندامانی چالاک (پێشبینی یان چات) لە ٧ ڕۆژدا، و چەندیان لە ٢ ڕۆژی جیاواز یان زیاتر گەڕانەوە.');
+    ret.append(grid([tile('ئەندامی چالاک', n(r.active_members_7d)), tile('گەڕاونەتەوە', n(r.returning_members_7d)), tile('ڕێژەی گەڕانەوە', r.returning_pct == null ? '—' : r.returning_pct + '%')]));
+    body.append(ret);
+
+    const asg = card('👔 ئەرکە دابەشکراوەکان (Autonomous Task Management)', 'هەر دۆزینەوەیەک دەبێتە ئەرکێکی ڕاستەقینە لە ناوەندی کۆمپانیا بۆ بەڕێوەبەری بەرپرس. دوای ٧ ڕۆژ ئەنجامەکەی دەپێورێت.');
+    if (e.assignments.length) asg.append(table(['جۆر', 'بەرپرس', 'ئەرک', 'کات', 'ئەنجام'], e.assignments.slice(0, 40).map(x => [x.kind_ku, ROLE[x.role] || x.role, x.text, x.created.slice(0, 10), x.outcome_ku])));
+    else asg.append(empty('هێشتا هیچ ئەرکێک دابەش نەکراوە.'));
+    body.append(asg);
+
+    const lc = card('🔁 Continuous Optimization — ئەوەی سیستەمەکە فێری بووە', 'ڕێژەی سەرکەوتنی هەر جۆرە ئەرکێک. جۆرە سەرکەوتووەکان لە دابەشکردنی داهاتوودا یەکەم دەبن.');
+    const l = Object.values(e.learned || {});
+    lc.append(l.length ? table(['جۆر', 'هەڵسەنگێنراو', 'باشتر بوو', 'ڕێژەی سەرکەوتن'], l.map(x => [x.kind_ku, n(x.evaluated), n(x.improved), x.rate + '%'])) : empty('دوای ٧ ڕۆژ یەکەم ئەنجامەکان لێرە دەردەکەون.'));
+    body.append(lc);
   }
 
   window.loadGrowth = async () => {
     body.replaceChildren(empty('…'));
-    try { data = await call('/api/admin/growth'); draw(); } catch (e) { body.replaceChildren(el('p', e.message, 'res bad')); }
+    try { [data, engine] = await Promise.all([call('/api/admin/growth'), call('/api/admin/growth/engine').catch(() => null)]); draw(); } catch (e) { body.replaceChildren(el('p', e.message, 'res bad')); }
   };
 })();

@@ -156,16 +156,22 @@ def validate(role, raw):
 
 
 # ------------------------------------------------------------------ execution
-def _model(db):
-    row = db.execute("SELECT m.config,p.enabled,p.ciphertext,p.status FROM models m JOIN providers p ON p.name=m.provider "
-                     "WHERE m.id=?", (MODEL,)).fetchone()
-    if not row or not row["enabled"] or not row["ciphertext"] or row["status"] != "connected":
-        raise core.Issue("OpenAI is not connected", 409)
-    model = core.decode(row["config"])
-    if not model.get("enabled") or model.get("availability") != "available" or any(model.get(k) is None for k in router.PRICE):
-        raise core.Issue("The OpenAI model is not enabled", 409)
-    model = dict(model, input_limit=INPUT_LIMIT, output_limit=OUTPUT_LIMIT, thinking_limit=OUTPUT_LIMIT)
-    return model, row["ciphertext"]
+PREFER = ("openai:gpt-6-luna", "openai:gpt-6.1-terra", "openai:gpt-5-mini")
+
+
+def _model(db, prefer=PREFER):
+    """The first enabled, available OpenAI model in order of preference."""
+    for ident in prefer:
+        row = db.execute("SELECT m.config,p.enabled,p.ciphertext,p.status FROM models m JOIN providers p ON p.name=m.provider "
+                         "WHERE m.id=?", (ident,)).fetchone()
+        if not row or not row["enabled"] or not row["ciphertext"] or row["status"] != "connected":
+            continue
+        model = core.decode(row["config"])
+        if not model.get("enabled") or model.get("availability") != "available" or any(model.get(k) is None for k in router.PRICE):
+            continue
+        model = dict(model, input_limit=INPUT_LIMIT, output_limit=OUTPUT_LIMIT, thinking_limit=OUTPUT_LIMIT, registry_id=ident)
+        return model, row["ciphertext"]
+    raise core.Issue("No enabled OpenAI model: approve the OpenAI model update in Approvals", 409)
 
 
 def due(db, now):
@@ -202,7 +208,11 @@ def run(store, metrics, public_dir, *, transport=providers.generate, now=None):
         except core.Issue as issue:
             db.execute("UPDATE tasks SET state='failed',validation=?,updated=? WHERE id=?", (str(issue), core.stamp(now), task))
             return {"role": role, "state": "failed"}
-        prompt = FRAME + ASK[role] + " Facts: " + json.dumps(inputs(role, metrics(), public_dir, now), ensure_ascii=False, default=str)
+        facts = inputs(role, metrics(), public_dir, now)
+        facts["growth_engine_tasks_this_week"] = [r[0][:300] for r in db.execute(
+            "SELECT objective FROM tasks WHERE role=? AND title LIKE 'Growth · %' AND created>=? ORDER BY created DESC LIMIT 5",
+            (role, core.stamp(now - timedelta(days=7))))]
+        prompt = FRAME + ASK[role] + " Also address the growth-engine tasks assigned to you, if any. Facts: " + json.dumps(facts, ensure_ascii=False, default=str)
         prompt = prompt[:INPUT_LIMIT * 3]
         estimate = router.price(model, {"input": INPUT_LIMIT, "cached": 0, "output": OUTPUT_LIMIT, "thinking": OUTPUT_LIMIT})
         row = dict(db.execute("SELECT * FROM tasks WHERE id=?", (task,)).fetchone())
@@ -213,9 +223,9 @@ def run(store, metrics, public_dir, *, transport=providers.generate, now=None):
             return {"role": role, "state": "deferred by budget", "reason": blocked}
         ident = core.digest([task, "workshop"])[:32]
         db.execute("INSERT INTO usage VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                   (ident, task, model["provider"], MODEL, role, core.stamp(now), now.strftime("%Y-%m"),
+                   (ident, task, model["provider"], model["registry_id"], role, core.stamp(now), now.strftime("%Y-%m"),
                     now.date().isoformat(), estimate, None, "reserved", None, None))
-        db.execute("UPDATE tasks SET state='running',estimate=?,model=?,updated=? WHERE id=?", (estimate, MODEL, core.stamp(now), task))
+        db.execute("UPDATE tasks SET state='running',estimate=?,model=?,updated=? WHERE id=?", (estimate, model["registry_id"], core.stamp(now), task))
         secret = providers.decrypt(encrypted)
     result, reason, counts = None, None, None
     try:

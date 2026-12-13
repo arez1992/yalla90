@@ -743,6 +743,10 @@ def _growth_sync():
         _indexnow_push()
     except Exception:
         logging.getLogger("yalla90").exception("IndexNow submission failed")
+    try:
+        _growth_engine_run()
+    except Exception:
+        logging.getLogger("yalla90").exception("Growth Engine run failed")
     finally:
         GROWTH_LOCK.release()
 
@@ -770,6 +774,23 @@ def _indexnow_push():
         result = growth.indexnow_submit(c, PUBLIC_URL, urls)
         growth.store(c, now_utc().strftime("%Y-%m-%d"), "indexnow", {**result, "total": len(urls)})
     return result
+
+
+def _growth_engine_run():
+    import growth_engine
+    from corporate import core as corporate_core
+    corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+    store = corporate_core.Store(corp) if corp.exists() else None
+    with closing(db()) as c, c:
+        return growth_engine.run(c, store, public_snapshot()[0] or {})
+
+
+@app.get("/api/admin/growth/engine")
+def growth_engine_report(authorization: str = Header(None)):
+    import growth_engine
+    admin_from(authorization)
+    with closing(db()) as c, c:
+        return JSONResponse(growth_engine.report(c), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/indexnow/{name}", include_in_schema=False)

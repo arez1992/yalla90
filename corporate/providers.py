@@ -159,7 +159,7 @@ def generate(provider,key,model,prompt):
     limit=model["output_limit"]
     if provider=="openai":
         body={"model":name,"input":prompt,"max_output_tokens":limit,"store":False}
-        if name=="gpt-5-mini":
+        if name=="gpt-5-mini" or "reasoning" in model.get("capabilities",[]):
             body["reasoning"]={"effort":OPENAI_MINI_REASONING_EFFORT}
         return openai_result(call(provider,key,"/responses",body,timeout=90),
                              reasoning=name=="gpt-5-mini" or "reasoning" in model.get("capabilities",[]))

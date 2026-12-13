@@ -29,6 +29,7 @@
   .ceo-chips button{font-size:12px;padding:6px 9px;border-radius:999px;border:1px solid var(--line,#ccc);background:var(--sf,#fff);color:inherit;cursor:pointer}`;
   const REASON = {
     budget_not_confirmed: 'CEO هێشتا بە AI پەیوەست نییە: لە «ناوەندی کۆمپانیا ← مۆدێل و بەکارهێنان ← ڕێکخستنی بودجە» هەردوو چوارگۆشەکەی پشتڕاستکردنەوەی بودجە نیشانە بکە و پاشەکەوت بکە.',
+    model_update_needed: 'مۆدێلی gpt-5-mini لەلایەن OpenAI داخرا. لە «ڕەزامەندی و بڵاوکردنەوە ← ئەو بڕیارانەی ڕەزامەندیی تۆیان دەوێت» داواکاریی «نوێکردنەوەی مۆدێلی OpenAI» پەسەند بکە.',
     not_connected: 'کلیلی OpenAI پەیوەست نییە یان مۆدێلەکە ناچالاکە («مۆدێل و بەکارهێنان»).',
     stopped: 'ڕاگرتنی فریاکەوتن چالاکە؛ تا لای نەبەیت CEO وەڵام ناداتەوە.',
     ai_disabled: 'AI لە سێرڤەرەکەدا کوژاوەتەوە.',

@@ -21,10 +21,10 @@
   const ACTIONS = {
     'social-publish': 'بڵاوکردنەوەی پۆستێک لە سۆشیال میدیا', 'social-policy': 'ڕێگەدان بە بڵاوکردنەوە لە ئەکاونتێک',
     generate: 'بەکارهێنانی AI بۆ ئەرکێک (خەرجی هەیە)', budget: 'گۆڕینی بودجەی AI', assignment: 'گۆڕینی بەشێک یان دابینکەرێک',
-    model: 'زیادکردنی مۆدێلی AI', 'creative-editorial': 'پلانی دیزاینی سۆشیال', proposal: 'پێشنیارێکی بەڕێوەبەرێک',
+    model: 'زیادکردنی مۆدێلی AI', 'openai-model-migration': 'نوێکردنەوەی مۆدێلی OpenAI: gpt-5-mini داخرا ← GPT-6.1 Terra بۆ CEO و GPT-6 Luna بۆ بەڕێوەبەرانی تر', 'creative-editorial': 'پلانی دیزاینی سۆشیال', proposal: 'پێشنیارێکی بەڕێوەبەرێک',
     'creative-instagram-mapping': 'ناساندنی ئەکاونتی Instagram',
   };
-  const APPLY = new Set(['budget', 'assignment', 'model', 'creative-editorial']);
+  const APPLY = new Set(['budget', 'assignment', 'model', 'creative-editorial', 'openai-model-migration']);
   const STATE = { draft: 'ڕەشنووس · چاوەڕێی QA', validated: 'QA پشکنی · چاوەڕێی CRO', reviewed: 'پشکنراو · چاوەڕێی ڕەزامەندیی تۆ',
     scheduled: 'خشتەکراوە بۆ بڵاوکردنەوە', retry: 'هەوڵدانەوە', cancelled: 'هەڵوەشێنراوە', failed: 'شکستی هێنا', completed: 'بڵاوکرایەوە' };
   const fmt = s => (s || '').replace('T', ' ').slice(0, 16);

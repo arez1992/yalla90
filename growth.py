@@ -24,7 +24,8 @@ OAUTH_PATH = "/api/admin/growth/oauth/callback"
 GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 UA = {"User-Agent": "YALLA90-Growth/1.0"}
 # Well-known football-prediction sites, measured only by Google's public PageSpeed test of their home page.
-DEFAULT_RIVALS = ["https://www.forebet.com/", "https://www.predictz.com/", "https://www.windrawwin.com/", "https://footystats.org/"]
+DEFAULT_RIVALS = ["https://www.forebet.com/", "https://www.predictz.com/", "https://www.windrawwin.com/", "https://footystats.org/",
+                  "https://www.fotmob.com/", "https://www.sofascore.com/", "https://www.flashscore.com/", "https://www.365scores.com/"]
 INDEXNOW_KEY = "growth_indexnow_key"
 INDEXNOW_SCHEMA = "CREATE TABLE IF NOT EXISTS growth_indexnow(url TEXT PRIMARY KEY, sent TEXT NOT NULL);"
 
@@ -104,7 +105,7 @@ def save_settings(c, body):
     rivals = body.get("competitors")
     if rivals is not None:
         urls = []
-        for u in rivals[:5]:
+        for u in rivals[:8]:
             u = str(u).strip()
             if not u:
                 continue

@@ -52,6 +52,8 @@ DONE_POSTS = ("scheduled", "publishing", "checking", "submitted", "container", "
 
 def describe(title):
     """Kurdish, human wording for a stored task title."""
+    if title.startswith("Growth · "):
+        return "ئەرکی Growth Engine: " + title.removeprefix("Growth · ")
     if title.startswith("Social · "):
         return SOCIAL.get(title.removeprefix("Social · "), title)
     return TITLES.get(title, title)

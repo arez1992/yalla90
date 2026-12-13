@@ -59,6 +59,19 @@ def model_config(payload, now=None):
 GEMINI_OLD_ID="gemini:gemini-2.5-flash-lite"
 GEMINI_NEW_ID="gemini:"+providers.GEMINI_FREE_MODEL
 GEMINI_MIGRATION="gemini-flash-lite-migration"
+OPENAI_MIGRATION="openai-model-migration"
+OPENAI_OLD_ID="openai:gpt-5-mini"
+# OpenAI shut gpt-5-mini down on 11 Dec 2026; its official replacement is gpt-6.1-terra and the low-cost tier gpt-6-luna.
+OPENAI_NEW={
+    "gpt-6-luna":{"tier":"economy","name":"GPT-6 Luna","input_rate":100,"cached_rate":10,"output_rate":500,"thinking_rate":500,
+                  "context_limit":16384,"input_limit":8000,"output_limit":3000,"thinking_limit":3000,
+                  "pricing_source":"https://developers.openai.com/api/docs/models/gpt-6-luna"},
+    "gpt-6.1-terra":{"tier":"standard","name":"GPT-6.1 Terra","input_rate":1000,"cached_rate":50,"output_rate":5000,"thinking_rate":5000,
+                     "context_limit":32768,"input_limit":16000,"output_limit":4000,"thinking_limit":4000,
+                     "pricing_source":"https://developers.openai.com/api/docs/models/gpt-6.1-terra"},
+}
+OPENAI_PRICES_VERIFIED="2026-12-13T12:00:00+00:00"   # official model pages checked for these prices
+OPENAI_ROLE_MODEL={"CEO":"openai:gpt-6.1-terra"}      # every other role that used gpt-5-mini moves to gpt-6-luna
 
 
 def gemini_migration(db, now):
@@ -97,6 +110,50 @@ def gemini_migration(db, now):
     },now)
     return {"previous":previous,"replacement_before":target,"replacement":replacement,
             "assignments":assignments,"verification":dict(verified),"billing_mode":"free_tier_only"}
+
+
+def openai_migration(db, now):
+    """The owner-approved switch away from the shut-down gpt-5-mini."""
+    old=db.execute("SELECT config FROM models WHERE id=?",(OPENAI_OLD_ID,)).fetchone()
+    if not old or core.decode(old["config"])["availability"]=="retired":
+        raise core.Issue("No OpenAI migration needed",409)
+    models={f"openai:{mid}":model_config({"provider":"openai","model_id":mid,"enabled":True,"availability":"available",
+            "capabilities":["text","json","reasoning"],"verified_at":OPENAI_PRICES_VERIFIED,
+            **cfg},now) for mid,cfg in OPENAI_NEW.items()}
+    roles=[]
+    for row in db.execute("SELECT id,model,fallback FROM roles ORDER BY id"):
+        model,fallback=row["model"],row["fallback"]
+        target=OPENAI_ROLE_MODEL.get(row["id"],"openai:gpt-6-luna")
+        if model==OPENAI_OLD_ID:
+            model=target
+        if fallback==OPENAI_OLD_ID:
+            fallback=target if target!=model else "openai:gpt-6-luna"
+        if (model,fallback)!=(row["model"],row["fallback"]):
+            roles.append({"role":row["id"],"model":model,"fallback":fallback})
+    return {"retire":OPENAI_OLD_ID,"models":models,"roles":roles,
+            "reason":"gpt-5-mini was shut down by OpenAI on 2026-12-11; official replacement gpt-6.1-terra, low-cost gpt-6-luna"}
+
+
+def apply_openai_migration(db, approval, actor, now, *, verify=providers.verify_model):
+    params=openai_migration(db,now)
+    row=db.execute("SELECT ciphertext,status FROM providers WHERE name='openai'").fetchone()
+    if not row or not row["ciphertext"] or row["status"]!="connected":
+        raise core.Issue("OpenAI is not connected",409)
+    key=providers.decrypt(row["ciphertext"])
+    for ident in params["models"]:          # the owner's key must really reach each new model
+        try:
+            verify("openai",key,ident.split(":",1)[1])
+        except providers.ProviderError:
+            raise core.Issue(f"Your OpenAI key cannot use {ident.split(':',1)[1]} yet",409) from None
+    if not core.consume(db,approval,OPENAI_MIGRATION,params,now):
+        raise core.Issue("Migration approval expired or the model setup changed",409)
+    for ident,model in params["models"].items():
+        db.execute("INSERT INTO models VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config",(ident,"openai",core.encode(model)))
+        db.execute("INSERT OR REPLACE INTO model_connection VALUES(?,?,?)",(ident,core.digest(row["ciphertext"]),core.stamp(now)))
+    old=core.decode(db.execute("SELECT config FROM models WHERE id=?",(OPENAI_OLD_ID,)).fetchone()["config"])
+    db.execute("UPDATE models SET config=? WHERE id=?",(core.encode({**old,"enabled":False,"availability":"retired"}),OPENAI_OLD_ID))
+    db.executemany("UPDATE roles SET model=?,fallback=? WHERE id=?",((r["model"],r["fallback"],r["role"]) for r in params["roles"]))
+    core.audit(db,actor,"openai-model-migrated",approval,now)
 
 
 def apply_gemini_migration(db, approval, actor, now):
@@ -209,7 +266,7 @@ def plan(db,task,report,now):
     fp={"task":task["id"],"role":task["role"],"model":key,"config":core.digest(model),
         "input":core.digest(prompt),"credential":core.digest(encrypted),
         "max_cost":estimate,"attempt":attempts+1,"purpose":"private recommendation"}
-    if model["provider"]=="openai" and model["model_id"]=="gpt-5-mini":
+    if model["provider"]=="openai" and ("reasoning" in model["capabilities"] or model["model_id"]=="gpt-5-mini"):
         fp["reasoning_effort"]=providers.OPENAI_MINI_REASONING_EFFORT
     if free:
         fp.update(billing_mode="free_tier_only",thinking_level=providers.GEMINI_FREE_THINKING_LEVEL)

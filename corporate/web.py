@@ -469,6 +469,8 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
                         core.audit(db,actor,action,core.encode(entry))
                 elif action==router.GEMINI_MIGRATION:
                     router.apply_gemini_migration(db,ident,actor,core.clock())
+                elif action==router.OPENAI_MIGRATION:
+                    router.apply_openai_migration(db,ident,actor,core.clock())
                 elif action=="proposal":
                     raise core.Issue("Owner decisions are recorded. External execution is unavailable.")
                 else:
@@ -679,9 +681,24 @@ def _apply_policies(backend,health_root,docs):
                     "owner approval (applied automatically)",health_root(),docs)
 
 
+def _request_openai_migration(backend):
+    """gpt-5-mini is shut down: ask the owner once (renewed daily while pending) to switch to its replacements."""
+    with backend.open() as db, core.atomic(db):
+        if db.execute("SELECT 1 FROM approvals WHERE action=? AND status IN ('pending','approved') AND expires>?",
+                      (router.OPENAI_MIGRATION,core.stamp())).fetchone():
+            return
+        try:
+            params=router.openai_migration(db,core.clock())
+        except core.Issue:
+            return
+        core.request_approval(db,None,router.OPENAI_MIGRATION,params,"CTO (model lifecycle)")
+
+
 def _ceo_tick(store,metrics,health_root):
     backend=store()
     docs=social_docs(health_root)
+    with suppress(core.Issue,sqlite3.Error,OSError):
+        _request_openai_migration(backend)
     _apply_policies(backend,health_root,docs)
     with backend.open() as db:
         settings=core.config(db)
