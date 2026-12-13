@@ -278,7 +278,18 @@ def render(origin, language, data, match_id=None, verification="", published=Non
                       if key in data.get("teams", {})},
             "leagues": {match["league"]: data.get("leagues", {}).get(match["league"], {})},
         })
-    return SLOTS.sub(lambda hit: values[hit[0]], template)
+    page = SLOTS.sub(lambda hit: values[hit[0]], template)
+    if ads_disclosed(published):
+        page = page.replace("window.ADS_LIVE=0", "window.ADS_LIVE=1", 1)
+    return page
+
+
+def ads_disclosed(published):
+    """Ads run only once the published privacy policy discloses Google AdSense (Google's consent message handles EEA/UK/CH)."""
+    try:
+        return "AdSense" in " ".join(published["copy"]["en"]["pages"]["privacy"]["paragraphs"])
+    except (TypeError, KeyError):
+        return False
 
 
 @lru_cache(maxsize=4)
