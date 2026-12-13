@@ -69,3 +69,42 @@ class ResultMedia(unittest.TestCase):
             self.assertEqual(social.media_check("buffer", clip, docs)["buffer_asset"], "asset9")
             fb = web._result_media({"platform": "facebook"}, {"id": "123"}, docs, docs)
             self.assertEqual(social.media_check("facebook", fb, docs)["path"], "social/result-123.jpg")
+
+
+class StuckPosts(unittest.TestCase):
+    def test_post_whose_graphic_was_lost_is_repaired_and_reviewed_again(self):
+        from datetime import timedelta
+        from unittest.mock import patch
+        from PIL import Image
+        from corporate import social
+        folder = Path(tempfile.mkdtemp(dir="/dev/shm"))
+        store = lambda: core.Store(folder / "corporate-v1.sqlite")
+        old = core.stamp(core.clock() - timedelta(minutes=30))
+        soon = core.stamp(core.clock() + timedelta(minutes=10))
+        with store().open() as db, core.atomic(db):
+            db.execute("INSERT OR REPLACE INTO social_accounts(platform,credential,account,mode) VALUES('instagram','enc','1','automatic')")
+            for ident, due in (("late", old), ("fresh", soon)):
+                db.execute("INSERT INTO social_events VALUES(?,'verified_result',?,?)", ("e" + ident, '{"fixture": "%s"}' % ident, old))
+                db.execute("INSERT INTO social_posts(id,event,platform,language,campaign,caption,hashtags,media,fingerprint,due,state,created,updated) "
+                           "VALUES(?,?,'instagram','ku','c','x','[]','{\"path\": \"social/gone.jpg\"}','f',?,'validated',?,?)",
+                           (ident, "e" + ident, due, old, old))
+            db.execute("INSERT OR REPLACE INTO settings VALUES('ceo_posts',?)", (core.encode(True),))
+
+        def card(acct, row, root, docs):
+            Image.new("RGB", (1080, 1350), "white").save(Path(docs) / "social" / "rebuilt.jpg", quality=80)
+            return {"path": "social/rebuilt.jpg", "authorized": True}
+
+        evidence = {"fixture": "late", "home": "A", "away": "B", "score": [1, 0]}
+        with patch.object(social, "verified_event", return_value=evidence), patch.object(web, "_result_media", side_effect=card):
+            web._ceo_tick(store, lambda: {}, lambda: folder)
+        with store().open() as db:
+            rows = {r["id"]: dict(r) for r in db.execute("SELECT * FROM social_posts")}
+        self.assertEqual(rows["late"]["state"], "draft")                 # back through QA and compliance review
+        self.assertGreater(rows["late"]["due"], core.stamp(core.clock()))  # with a fresh window
+        self.assertIn("rebuilt.jpg", rows["late"]["media"])
+        self.assertEqual(rows["fresh"]["state"], "validated")           # still inside its window: left alone
+        self.assertTrue((folder / "corporate-docs" / "social").is_dir())  # graphics now on the persistent volume
+        with patch.object(social, "verified_event", return_value=evidence):
+            web._ceo_tick(store, lambda: {}, lambda: folder)
+        with store().open() as db:
+            self.assertEqual(db.execute("SELECT state FROM social_posts WHERE id='late'").fetchone()[0], "validated")  # QA accepts the repair

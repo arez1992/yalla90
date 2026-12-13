@@ -207,7 +207,7 @@ def install(app, *, authenticate, owner_email, secret, account_path, origin, hea
         if operation.startswith("social-"):
             action=operation.removeprefix("social-")
             backend=store()
-            docs=ASSETS.parent/"docs"
+            docs=social_docs(health_root)
             if action=="connection":
                 return social.connection(backend,p,actor)
             if action=="analytics":
@@ -559,6 +559,13 @@ def _autostart(store):
 CEO_DECISIONS = {"social-publish","proposal","generate"}
 
 
+def social_docs(health_root):
+    """Generated post graphics live on the persistent volume, so a restart or deploy cannot orphan a queued post."""
+    folder=Path(health_root())/"corporate-docs"
+    (folder/"social").mkdir(parents=True,exist_ok=True)
+    return folder
+
+
 def _result_media(acct,row,root,docs):
     """Generated graphic for a verified result: JPEG for Instagram, uploaded MP4 asset for Buffer/TikTok."""
     from . import social_media_maker
@@ -602,7 +609,7 @@ def _ceo_prepare(backend,health_root,docs):
         return
     since=core.stamp(now-timedelta(hours=24))
     with backend.open() as db:
-        today=db.execute("SELECT COUNT(*) FROM social_posts WHERE created>=?",(core.stamp(now-timedelta(hours=24)),)).fetchone()[0]
+        today=db.execute("SELECT COUNT(*) FROM social_posts WHERE created>=? AND state<>'cancelled'",(core.stamp(now-timedelta(hours=24)),)).fetchone()[0]
     for row in sorted(data.get("past",[]),key=lambda r:r.get("kickoff",""),reverse=True):
         if today>=3:
             break
@@ -642,7 +649,7 @@ def _apply_policies(backend,health_root,docs):
 
 def _ceo_tick(store,metrics,health_root):
     backend=store()
-    docs=ASSETS.parent/"docs"
+    docs=social_docs(health_root)
     _apply_policies(backend,health_root,docs)
     with backend.open() as db:
         settings=core.config(db)
@@ -654,7 +661,7 @@ def _ceo_tick(store,metrics,health_root):
             posts=[(r["id"],r["state"]) for r in db.execute(
                 "SELECT id,state FROM social_posts WHERE state IN ('draft','validated','reviewed') ORDER BY due LIMIT 6")]
         for ident,state in posts:
-            with suppress(core.Issue,sqlite3.Error,OSError):
+            try:
                 with backend.open() as db, core.atomic(db):
                     if state in ("draft","validated"):
                         social.transition(db,"review",{"id":ident,"confirm":True},"CEO (owner delegation)",health_root(),docs)
@@ -667,6 +674,45 @@ def _ceo_tick(store,metrics,health_root):
                         if row:
                             core.decide(db,request,"approve","CEO (owner delegation)",row["fingerprint"])
                         social.transition(db,"schedule",{"id":ident,"approval":request},"CEO (owner delegation)",health_root(),docs)
+            except (core.Issue,sqlite3.Error,OSError):
+                _retire_stuck(backend,health_root,docs,ident)
+    _ceo_decisions(backend,settings,metrics)
+
+
+def _retire_stuck(backend,health_root,docs,ident):
+    """Repair a post that can no longer move: a deploy or restart lost its graphic, or its window passed.
+    The graphic is rebuilt from the same verified result, the post gets a fresh window and goes back
+    through QA and compliance review. Posts older than a day are cancelled instead."""
+    with suppress(core.Issue,sqlite3.Error,OSError,ValueError,KeyError,subprocess.SubprocessError,social_provider.DeliveryError):
+        now=core.clock()
+        with backend.open() as db:
+            row=db.execute("SELECT p.*,e.evidence FROM social_posts p JOIN social_events e ON e.id=p.event WHERE p.id=?",(ident,)).fetchone()
+            row=dict(row) if row else None
+            acct=dict(db.execute("SELECT * FROM social_accounts WHERE platform=?",(row["platform"],)).fetchone()) if row else None
+        if not row or row["state"] not in ("draft","validated","reviewed") or row["due"]>=core.stamp(now-timedelta(minutes=5)):
+            return
+        if row["created"]<core.stamp(now-timedelta(hours=24)):
+            with backend.open() as db, core.atomic(db):
+                social.transition(db,"cancel",{"id":ident},"CEO (owner delegation)",None,None)
+            return
+        fixture=core.decode(row["evidence"])["fixture"]
+        evidence=social.verified_event(health_root(),fixture)
+        media=None
+        if core.decode(row["media"]):
+            supplied=_result_media(acct,{"id":fixture},health_root(),docs)
+            media=social.media_check(row["platform"],supplied,docs)
+        tags=core.decode(row["hashtags"])
+        text=social.caption(evidence,row["language"],tags)
+        with backend.open() as db, core.atomic(db):
+            db.execute("UPDATE social_posts SET caption=?,media=?,fingerprint=?,due=?,state='draft',approval=NULL,updated=? "
+                       "WHERE id=? AND state=?",
+                       (text,core.encode(media),core.digest([row["platform"],row["language"],text,media]),
+                        core.stamp(now+timedelta(minutes=10)),core.stamp(),ident,row["state"]))
+            social.move(db,ident,"EDITOR","draft-repaired","CEO (owner delegation)",previous="CEO")
+            core.audit(db,"CEO (owner delegation)","social-repaired",ident)
+
+
+def _ceo_decisions(backend,settings,metrics):
     if settings.get("ceo_decisions"):
         with backend.open() as db:
             rows=[dict(r) for r in db.execute("SELECT id,task,action,fingerprint FROM approvals WHERE status='pending' "
@@ -708,5 +754,5 @@ def _run_worker(stop,store,metrics,health_root,origin):
             if not stop.is_set():
                 with suppress(core.Issue,sqlite3.Error,OSError):
                     _ceo_tick(store,metrics,health_root)
-                social.scheduler_tick(backend,health_root(),ASSETS.parent/"docs",origin())
+                social.scheduler_tick(backend,health_root(),social_docs(health_root),origin())
         stop.wait(30)

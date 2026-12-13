@@ -1890,7 +1890,9 @@ def social_media_file(name: str):
     """Generated YALLA90 result graphics fetched by Instagram/Facebook when publishing."""
     if not re.fullmatch(r"[a-z0-9-]{1,60}\.(jpg|mp4)", name):
         raise HTTPException(404)
-    item = Path(DOCS) / "social" / name
+    item = Path(DB_PATH).parent / "corporate-docs" / "social" / name
+    if not item.is_file():
+        item = Path(DOCS) / "social" / name
     if not item.is_file():
         raise HTTPException(404)
     return FileResponse(item, media_type="image/jpeg" if name.endswith(".jpg") else "video/mp4",
