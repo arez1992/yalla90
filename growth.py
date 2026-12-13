@@ -241,11 +241,14 @@ def indexnow_submit(c, origin, urls, now=None):
         return {"submitted": 0, "known": len(sent)}
     key = indexnow_key(c)
     host = urllib.parse.urlsplit(origin).hostname
-    body = json.dumps({"host": host, "key": key, "keyLocation": f"{origin}/indexnow/{key}.txt", "urlList": fresh}).encode()
+    body = json.dumps({"host": host, "key": key, "keyLocation": f"{origin}/{key}.txt", "urlList": fresh}).encode()
     req = urllib.request.Request("https://api.indexnow.org/indexnow", data=body, method="POST",
                                  headers={**UA, "Content-Type": "application/json; charset=utf-8"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        status = r.status
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            status = r.status
+    except urllib.error.HTTPError as exc:
+        return {"submitted": 0, "status": exc.code, "error": exc.read(300).decode("utf-8", "replace"), "known": len(sent)}
     if status in (200, 202):
         c.executemany("INSERT OR IGNORE INTO growth_indexnow VALUES(?,?)", ((u, now) for u in fresh))
     return {"submitted": len(fresh) if status in (200, 202) else 0, "status": status, "known": len(sent)}

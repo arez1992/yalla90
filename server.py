@@ -2145,3 +2145,17 @@ if __name__ == "__main__":
         build_now()
     else:
         print(__doc__)
+
+
+@app.get("/{name}.txt", include_in_schema=False)
+def indexnow_root_key(name: str):
+    """IndexNow key file at the site root (registered last, so robots.txt and every other route win)."""
+    import growth
+    if not re.fullmatch(r"[0-9a-f]{32}", name):
+        raise HTTPException(404)
+    with closing(db()) as c, c:
+        growth.ensure(c)
+        key = growth.indexnow_key(c)
+    if name != key:
+        raise HTTPException(404)
+    return Response(key, media_type="text/plain")

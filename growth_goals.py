@@ -33,7 +33,8 @@ def _kpi(key, label, owner, now, before, higher=True, unit=""):
     if higher:
         target = max(round(before * 1.1, 1), before + 1) if before else max(1, round(now * 1.1, 1)) if now else 1
         progress = round(min(150, now * 100 / target)) if target else None
-        status = "ahead" if now >= target else "on-track" if now >= before else "behind"
+        status = ("ahead" if now >= target or (not before and now) else
+                  "on-track" if now >= before and now else "behind")
     else:                                   # lower is better (Google position)
         target = round(before * 0.9, 1) if before else None
         progress = round(min(150, target * 100 / now)) if target and now else None

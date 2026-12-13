@@ -62,7 +62,7 @@ class GoalsTests(unittest.TestCase):
         self.assertEqual(again["submitted"], 1)
         self.assertEqual(sent[1]["urlList"], ["https://yalla90.app/match/2"])
         key = growth.indexnow_key(self.c)
-        self.assertEqual(sent[0]["keyLocation"], f"https://yalla90.app/indexnow/{key}.txt")
+        self.assertEqual(sent[0]["keyLocation"], f"https://yalla90.app/{key}.txt")
 
     def test_default_competitors_until_owner_changes_them(self):
         self.assertEqual(growth.rivals(self.c), growth.DEFAULT_RIVALS)
