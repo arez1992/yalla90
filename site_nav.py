@@ -12,6 +12,8 @@ LATEST_SUB = {"en": "Our predictions against the real final results", "ar": "ت�
               "tr": "Tahminlerimiz ve gerçek maç sonuçları", "fa": "پیش‌بینی‌های ما در برابر نتایج واقعی",
               "id": "Prediksi kami dibandingkan hasil akhir sebenarnya", "hi": "हमारे पूर्वानुमान बनाम असली नतीजे"}
 
+NEWS = {"en": "News", "ar": "الأخبار", "ku": "هەواڵ", "es": "Noticias", "pt": "Notícias", "fr": "Actualités",
+        "tr": "Haberler", "fa": "اخبار", "id": "Berita", "hi": "समाचार"}
 LEADER = {"en": "Leaderboard", "ar": "الترتيب", "ku": "ڕیزبەندی", "es": "Clasificación", "pt": "Classificação",
           "fr": "Classement", "tr": "Sıralama", "fa": "رده‌بندی", "id": "Peringkat", "hi": "लीडरबोर्ड"}
 PROFILE = {"en": "Profile", "ar": "الملف الشخصي", "ku": "پرۆفایل", "es": "Perfil", "pt": "Perfil", "fr": "Profil",
@@ -21,6 +23,7 @@ ICONS = {
     "leaderboard": '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
     "home": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     "analysis": '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',
+    "news": '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7 9h7M7 13h7M7 17h4"/>',
     "latest": '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
 }
 
@@ -66,6 +69,7 @@ def nav(language, active="", analysis_label=None):
     items = [("home", home_path(language), HOME.get(language, HOME["en"]))]
     if analysis_label:
         items.append(("analysis", prefix(language) + "/analysis", analysis_label))
+    items.append(("news", prefix(language) + "/news", NEWS.get(language, NEWS["en"])))
     items.append(("latest", latest_path(language), LATEST.get(language, LATEST["en"])))
     items.append(("leaderboard", leaderboard_path(language), LEADER.get(language, LEADER["en"])))
     current = ' aria-current="page"'

@@ -469,6 +469,26 @@ def instagram_embeds(data):
         print(f"analysis: {n} Instagram embeds attached", file=sys.stderr)
 
 
+_NEWS_LAST = [0.0]
+
+
+def _news_tick(data):
+    """Match reports: every 5 minutes, write reports for newly finished matches (EDITOR writes, QA checks)."""
+    import news
+    if time.time() - _NEWS_LAST[0] < 300:
+        return
+    _NEWS_LAST[0] = time.time()
+    try:
+        from corporate import core as corporate_core
+        corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+        with closing(db()) as c, c:
+            n = news.generate(c, data, corporate=corporate_core.Store(corp) if corp.exists() else None)
+        if n:
+            print(f"news: {n} match reports published", file=sys.stderr)
+    except Exception:
+        logging.getLogger("yalla90").exception("news generation failed")
+
+
 def match_collection_loop():
     import forecast_evidence
     import match_data
@@ -483,6 +503,7 @@ def match_collection_loop():
                 except Exception:
                     match_data.PLAYER_FIXTURES = set()
                 match_data.collect(setting("api_football_key"), seo.fixtures(data).values())
+                _news_tick(data)
                 if forecast_evidence.enabled():
                     forecast_evidence.reconcile(forecast_evidence.default_path(), match_data.path())
                 instagram_embeds(data)
@@ -759,7 +780,11 @@ def _sitemap_urls():
         published = legal.publication(c) is not None
         groups = analysis_release.sitemap_groups(c)
     urls = []
-    for body in (seo.sitemap(PUBLIC_URL, raw, published, groups), seo.sitemap_sections(PUBLIC_URL, raw, now_utc().strftime("%Y-%m-%d"))):
+    import news
+    with closing(db()) as c, c:
+        news_groups = news.sitemap_groups(c)
+    for body in (seo.sitemap(PUBLIC_URL, raw, published, groups), seo.sitemap_sections(PUBLIC_URL, raw, now_utc().strftime("%Y-%m-%d")),
+                 seo.urlset(PUBLIC_URL, news_groups)):
         for loc in ET.fromstring(body).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc"):
             urls.append(loc.text)
     return urls
@@ -1716,6 +1741,58 @@ def public_data():
     return Response(raw, media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
+@app.get("/news")
+@app.get("/lang/{language}/news")
+def news_hub(language: str = "en", league: str | None = None):
+    import news
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    with closing(db()) as c, c:
+        items = news.reports(c, 60, league=league if league and league.isdecimal() else None)
+        everything = news.reports(c, 200)
+    names = {}
+    for f in everything:
+        names.setdefault(f["league"]["id"], f["league"]["name"] or f["league"]["id"])
+    t = news.T[language]
+    canonical = PUBLIC_URL + news.path(language)
+    alts = [(l, PUBLIC_URL + news.path(l)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + news.path("en"))]
+    content = news.hub(items, language, list(names.items())[:14], league) if items else analysis_release.empty_state(t["hub_sub"])
+    return analysis_release.page(language, t["hub"], canonical, content, alts, active="news", description=t["hub_sub"])
+
+
+@app.get("/news/{ident}")
+@app.get("/lang/{language}/news/{ident}")
+def news_article(ident: str, language: str = "en"):
+    import news
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    fixture = ident.split("-", 1)[0]
+    if not fixture.isdecimal():
+        raise HTTPException(404)
+    with closing(db()) as c, c:
+        f = news.report(c, fixture)
+        if not f:
+            raise HTTPException(404)
+        related = news.related(c, f)
+    if ident != news.path("en", f).rsplit("/", 1)[1]:
+        return RedirectResponse(news.path(language, f), status_code=308)
+    canonical = PUBLIC_URL + news.path(language, f)
+    alts = [(l, PUBLIC_URL + news.path(l, f)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + news.path("en", f))]
+    head = f'<script type="application/ld+json">{seo.script_json(news.json_ld(f, language, PUBLIC_URL))}</script>'
+    return analysis_release.page(language, news.headline(f, language), canonical, news.article(f, language, related), alts,
+                                 active="news", show_title=False, description=news.story(f, language)[0], head=head,
+                                 image=f"{PUBLIC_URL}/share/{f['fixture']}.png?lang={language}")
+
+
+@app.get("/sitemap-news.xml", include_in_schema=False)
+def news_sitemap():
+    import news
+    with closing(db()) as c, c:
+        groups = news.sitemap_groups(c)
+    return Response(seo.urlset(PUBLIC_URL, groups), media_type="application/xml", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/ads.txt", include_in_schema=False)
 def ads_txt():
     """Authorised digital sellers (Google AdSense publisher ID of the owner)."""
@@ -1727,7 +1804,7 @@ def ads_txt():
 def seo_robots():
     rules = "User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /private/\n"
     if os.environ.get("SEO_NOINDEX") != "1":
-        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\n"
+        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\n"
     return Response(rules, media_type="text/plain")
 
 
