@@ -148,8 +148,14 @@ def report(db, day=None):
     health = 1 - total_failed / max(1, total_done + total_failed)
     if total_failed:
         reasons.append(f"{total_failed} کار سەرنەکەوت.")
-    if open_posts:
-        reasons.append("پۆستە ڕێگاکان چاوەڕێی ڕەزامەندیی بڵاوکردنەوەن یان لە نێوان QA و CRO دان.")
+    expired = [r["platform"] for r in db.execute(
+        "SELECT s.platform FROM social_accounts s LEFT JOIN approvals a ON a.id=s.policy "
+        "WHERE s.mode IN ('manual','automatic') AND (a.id IS NULL OR a.expires<=?)", (core.stamp(),))]
+    if expired:
+        reasons.append("⚠️ ڕەزامەندیی بڵاوکردنەوەی خۆکار بەسەرچووە بۆ: " + "، ".join(expired)
+                       + ". پۆستەکان پشکنراون بەڵام تا تۆ دووبارە ڕەزامەندی نەدەیت بڵاو نابنەوە.")
+    elif open_posts:
+        reasons.append("هەندێک پۆست هێشتا لە نێوان QA و CRO دان.")
     score = round(100 * ((0.5 * flow + 0.3 * coverage + 0.2 * health) if flow is not None else (0.6 * coverage + 0.4 * health)))
     verdict = "باش" if score >= 75 else "مامناوەند" if score >= 50 else "لاواز"
     top = ordered[0] if ordered and (ordered[0]["completed"] or ordered[0]["steps"]) else None
@@ -163,7 +169,7 @@ def report(db, day=None):
         "roles": ordered, "idle": idle,
         "links": [{"src": s, "dst": d, "count": c, "src_name": NAMES.get(s, s), "dst_name": NAMES.get(d, d)}
                   for (s, d), c in sorted(links.items(), key=lambda kv: -kv[1])],
-        "collaboration": {"score": score, "verdict": verdict, "reasons": reasons},
+        "collaboration": {"score": score, "verdict": verdict, "reasons": reasons, "publishing_blocked": expired},
         "timeline": timeline,
     }
 

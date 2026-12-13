@@ -95,7 +95,13 @@ class StuckPosts(unittest.TestCase):
             return {"path": "social/rebuilt.jpg", "authorized": True}
 
         evidence = {"fixture": "late", "home": "A", "away": "B", "score": [1, 0]}
-        with patch.object(social, "verified_event", return_value=evidence), patch.object(web, "_result_media", side_effect=card):
+        with patch.object(social, "current_policy", side_effect=core.Issue("expired")), \
+                patch.object(social, "verified_event", return_value=evidence), patch.object(web, "_result_media", side_effect=card):
+            web._ceo_tick(store, lambda: {}, lambda: folder)
+        with store().open() as db:
+            self.assertEqual(db.execute("SELECT state FROM social_posts WHERE id='late'").fetchone()[0], "validated")  # no loop without a policy
+        with patch.object(social, "current_policy", return_value="automatic"), \
+                patch.object(social, "verified_event", return_value=evidence), patch.object(web, "_result_media", side_effect=card):
             web._ceo_tick(store, lambda: {}, lambda: folder)
         with store().open() as db:
             rows = {r["id"]: dict(r) for r in db.execute("SELECT * FROM social_posts")}

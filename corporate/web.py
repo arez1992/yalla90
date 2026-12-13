@@ -708,6 +708,12 @@ def _retire_stuck(backend,health_root,docs,ident):
             with backend.open() as db, core.atomic(db):
                 social.transition(db,"cancel",{"id":ident},"CEO (owner delegation)",None,None)
             return
+        with backend.open() as db:
+            category=db.execute("SELECT category FROM social_events WHERE id=?",(row["event"],)).fetchone()[0]
+            try:
+                social.current_policy(db,acct,dict(row,category=category))
+            except core.Issue:
+                return      # waiting for the owner's publishing approval: repairing now would only loop
         fixture=core.decode(row["evidence"])["fixture"]
         evidence=social.verified_event(health_root(),fixture)
         media=None
