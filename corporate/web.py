@@ -692,6 +692,14 @@ def _ceo_tick(store,metrics,health_root):
     _ceo_decisions(backend,settings,metrics)
 
 
+def _rule_based_fallback(backend,task):
+    """AI could not answer (provider error or budget cap): the manager still delivers its rule-based report."""
+    with backend.open() as db, core.atomic(db):
+        db.execute("UPDATE tasks SET mode='deterministic',state='queued',updated=? WHERE id=? "
+                   "AND mode='assisted' AND state IN ('failed','deferred by budget','queued','waiting for approval')",(core.stamp(),task))
+        core.audit(db,"CEO (owner delegation)","ai-fallback-rule-based",task)
+
+
 def _retire_stuck(backend,health_root,docs,ident):
     """Repair a post that can no longer move: a deploy or restart lost its graphic, or its window passed.
     The graphic is rebuilt from the same verified result, the post gets a fresh window and goes back
@@ -743,7 +751,12 @@ def _ceo_decisions(backend,settings,metrics):
                 with backend.open() as db, core.atomic(db):
                     core.decide(db,row["id"],"approve","CEO (owner delegation)",row["fingerprint"])
                 if row["action"]=="generate" and row["task"]:
-                    router.execute(backend,row["task"],metrics(),"CEO (owner delegation)",approval=row["id"])
+                    try:
+                        result=router.execute(backend,row["task"],metrics(),"CEO (owner delegation)",approval=row["id"])
+                    except core.Issue:
+                        result={"state":"failed"}
+                    if result.get("state") in ("failed","deferred by budget"):
+                        _rule_based_fallback(backend,row["task"])
 
 
 def _run_worker(stop,store,metrics,health_root,origin):
@@ -759,7 +772,7 @@ def _run_worker(stop,store,metrics,health_root,origin):
                 core.schedule(db,now)
                 settings=core.config(db)
                 if settings["enabled"] and settings["schedule"] and not settings["stop"]:
-                    rows=[r[0] for r in db.execute("SELECT id FROM tasks WHERE state='queued' AND mode='deterministic' AND NOT EXISTS (SELECT 1 FROM social_moves m WHERE m.task=tasks.id AND m.stage<>'social-report-queued') "
+                    rows=[r[0] for r in db.execute("SELECT id FROM tasks WHERE state='queued' AND mode IN ('deterministic','assisted') AND NOT EXISTS (SELECT 1 FROM social_moves m WHERE m.task=tasks.id AND m.stage<>'social-report-queued') "
                                                "ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, created LIMIT 4")]
                 else:
                     rows=[]
@@ -768,8 +781,11 @@ def _run_worker(stop,store,metrics,health_root,origin):
                 for task in rows:
                     if stop.is_set():
                         break
-                    with suppress(core.Issue):
+                    try:
                         router.execute(backend,task,snapshot,"scheduler")
+                    except core.Issue:
+                        with suppress(core.Issue,sqlite3.Error):
+                            _rule_based_fallback(backend,task)
             if not stop.is_set():
                 with suppress(core.Issue,sqlite3.Error,OSError):
                     _ceo_tick(store,metrics,health_root)

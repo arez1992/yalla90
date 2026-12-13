@@ -158,10 +158,19 @@ def plan(db,task,report,now):
     # Only compact deterministic status categories go to the provider. No owner directives,
     # free-text objectives, memories, account details, private forecasts or provider logs.
     sources={key:item["status"] for key,item in report["findings"]["evidence"].items()}
-    standard_prompt=("Return a JSON object containing action and risk as short strings. Use only the given source "
-            "availability, avoid numerical claims, instructions to execute changes, and guaranteed outcomes. "
-            "Make a private recommendation within the provided executive scope. Evidence: "+
-            core.encode({"role":task["role"],"scope":core.ROLE[task["role"]][1],"availability":sources}))
+    goals={}
+    try:
+        for item in (report["findings"]["department"].get("growth_goals") or {}).get("weekly_goals",[])[:8]:
+            goals[core.short(item["kpi"],60)]=item["status"]
+    except (KeyError,TypeError,AttributeError):
+        goals={}
+    standard_prompt=("Return a JSON object containing action and risk as short strings written in Sorani Kurdish. "
+            "You are a manager of YALLA90, a football prediction website, and the company goal is daily growth: more "
+            "visitors from Google and social media, more registrations and more Premium members. Use only the given "
+            "evidence: source availability and the status of this week's growth goals (ahead, on-track, behind, no-data). "
+            "Recommend the single most useful concrete step for this week within your scope, focused on the goals that "
+            "are behind. Avoid digits, numerical claims, instructions to execute changes and guaranteed outcomes. Evidence: "+
+            core.encode({"role":task["role"],"scope":core.ROLE[task["role"]][1],"availability":sources,"weekly_goals":goals}))
     best=[]
     for key in possible:
         if not key:

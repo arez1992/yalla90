@@ -309,6 +309,11 @@ def recover(db, now=None):
                "WHERE state='running' AND updated<?",(stamp(now),expired))
 
 
+def ai_on(settings):
+    """Owner switched AI on: budget confirmed in the Corporate Centre and paid execution allowed on the server."""
+    return bool(settings.get("confirmed")) and os.environ.get("CORPORATE_PAID_AI") == "1"
+
+
 def schedule(db, now=None):
     now = now or clock()
     settings = config(db)
@@ -329,7 +334,8 @@ def schedule(db, now=None):
         slot = f"{settings['zone']}:{zoned.date()}:{at}:{role}"
         if db.execute("SELECT 1 FROM schedule_occurrences WHERE slot=?", (slot,)).fetchone():
             continue
-        key = create_task(db,{"role":role,"title":title,"objective":title}, "scheduler",now=now,occurrence=slot)
+        key = create_task(db,{"role":role,"title":title,"objective":title,"mode":"assisted" if ai_on(settings) else "deterministic"},
+                          "scheduler",now=now,occurrence=slot)
         db.execute("UPDATE tasks SET state='queued' WHERE id=? AND state='pending'",(key,))
         db.execute("INSERT INTO schedule_occurrences VALUES(?,?)",(slot,key))
         output.append(key)
