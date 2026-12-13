@@ -312,7 +312,8 @@ def psi_detail(url, key, strategy="mobile"):
         d = json.loads(r.read())
     a = d.get("lighthouseResult", {}).get("audits", {})
     shown = lambda k: (a.get(k) or {}).get("displayValue")
-    lcp = (a.get("lcp-breakdown-insight") or a.get("largest-contentful-paint-element") or {}).get("details")
+    lcp = {"breakdown": (a.get("lcp-breakdown-insight") or {}).get("details"),
+           "element": (a.get("largest-contentful-paint-element") or {}).get("details")}
     reqs = sorted(((a.get("network-requests") or {}).get("details") or {}).get("items", []), key=lambda i: -(i.get("transferSize") or 0))
     boot = ((a.get("bootup-time") or {}).get("details") or {}).get("items", [])
     return {"score": d.get("lighthouseResult", {}).get("categories", {}).get("performance", {}).get("score"),
