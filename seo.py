@@ -117,6 +117,7 @@ def metadata(origin, language, data, match_id, match, verification, legal_page=N
             "@type": "SportsEvent", "name": name, "url": url, "startDate": match["kickoff"],
             "sport": "Soccer", "homeTeam": {"@type": "SportsTeam", "name": home},
             "awayTeam": {"@type": "SportsTeam", "name": away},
+            "location": event_location(data, match, home),
         }
     title = f"{title} | YALLA90"
     page.update(name=title, description=description)
@@ -284,6 +285,29 @@ def render(origin, language, data, match_id=None, verification="", published=Non
 def sitemap_sections(origin, raw, day):
     """Second sitemap: Latest, Leaderboard, the analysis hub, the daily analyses and recent reviews (changes daily)."""
     return urlset(origin, extra_groups(json.loads(raw) if raw else None))
+
+
+def event_location(data, match, home=""):
+    """Schema.org Place with a postal address for a fixture: the stadium from API-Football when collected,
+    otherwise the home club's ground in the competition's country (Google Events requires location.address)."""
+    venue, city = "", ""
+    try:
+        import match_data
+        for item in match_data.read("fixtures", {"id": str(match["id"]).lstrip("p")}) or []:
+            v = (item.get("fixture") or {}).get("venue") or {}
+            venue, city = v.get("name") or "", v.get("city") or ""
+            break
+    except Exception:
+        pass
+    country = ((data or {}).get("leagues", {}).get(match.get("league"), {}) or {}).get("country") or ""
+    address = {"@type": "PostalAddress"}
+    if city:
+        address["addressLocality"] = city
+    if country and country.lower() != "world":
+        address["addressCountry"] = country
+    if len(address) == 1:
+        address["name"] = city or country or "Football ground"
+    return {"@type": "Place", "name": venue or (f"{home} home ground" if home else "Football ground"), "address": address}
 
 
 def extra_groups(data):

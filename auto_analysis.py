@@ -470,7 +470,7 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         event = {"@type": "SportsEvent", "name": f"{h} vs {a}", "startDate": m["kickoff"], "sport": "Soccer",
                  "eventStatus": "https://schema.org/EventScheduled",
                  "homeTeam": {"@type": "SportsTeam", "name": h}, "awayTeam": {"@type": "SportsTeam", "name": a},
-                 "location": {"@type": "Place", "name": league or "Football"},
+                 "location": seo.event_location(data, m, h),
                  "url": site + seo.path(language, str(m["id"]).lstrip("p"))}
         graph = [{"@type": "Article", "headline": title[:110], "inLanguage": seo.language_tag(language), "url": url,
                   "mainEntityOfPage": url, "image": [image], "datePublished": (m["kickoff"][:10] if done else clock().strftime("%Y-%m-%d")),
