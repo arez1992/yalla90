@@ -50,3 +50,27 @@ class EngineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MarketIntelTests(unittest.TestCase):
+    def test_competitor_gaps_changes_and_markets(self):
+        import market_intel
+        c = sqlite3.connect(":memory:")
+        c.executescript("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE visits(day TEXT, h TEXT, lang TEXT, country TEXT);")
+        growth.ensure(c)
+        today = datetime.now(timezone.utc)
+        old = (today - timedelta(days=8)).strftime("%Y-%m-%d")
+        site = lambda score, lcp: {"url": "https://yalla90.app/", "score": score, "lcp_s": lcp, "tbt_ms": 50, "bytes_kb": 900}
+        rival = lambda score, lcp: {"url": "https://www.fotmob.com/", "score": score, "lcp_s": lcp, "tbt_ms": 40, "bytes_kb": 500}
+        growth.store(c, old, "psi", {"site": [site(80, 2.0)], "competitors": [rival(40, 4.0)]})
+        growth.store(c, today.strftime("%Y-%m-%d"), "psi", {"site": [site(86, 2.0)], "competitors": [rival(58, 1.2)],
+                                                            "site_desktop": [site(95, 1)], "competitors_desktop": [rival(70, 1)]})
+        for _ in range(12):
+            c.execute("INSERT INTO visits VALUES(?, 'h', 'ar', 'SA')", (today.strftime("%Y-%m-%d"),))
+        comp = market_intel.competitors(c)
+        self.assertEqual(comp["rows"][0]["site"], "yalla90.app")
+        self.assertTrue(any(g["metric"] == "LCP" for g in comp["gaps"]))           # fotmob loads faster
+        self.assertTrue(any(ch["site"] == "fotmob.com" for ch in comp["changes"]))  # 40 → 58 this week
+        mk = market_intel.markets(c)
+        self.assertEqual(mk["markets"][0]["code"], "SA")
+        self.assertTrue(any(f["kind"] == "competitor" for f in market_intel.findings(c)))

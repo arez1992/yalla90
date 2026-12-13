@@ -302,18 +302,35 @@ def sync(c, origin, sample_match_path=None, now=None):
     key = secret(c, "psi")
     targets = [origin + "/"] + ([origin + sample_match_path] if sample_match_path else [])
     results, rival_results = [], []
+    def test(url, strategy="mobile"):
+        for attempt in (1, 2):          # Lighthouse sometimes fails to load a page once; one retry
+            try:
+                return psi(url, key, strategy)
+            except Exception as exc:
+                if attempt == 2:
+                    raise
+                time.sleep(5)
+
     for url in targets:
         try:
-            results.append(psi(url, key))
+            results.append(test(url))
         except Exception as exc:
             errors["psi"] = _clean(exc)
     for url in rivals(c):
         try:
-            rival_results.append(psi(url, key))
+            rival_results.append(test(url))
         except Exception as exc:
             rival_results.append({"url": url, "error": _clean(exc)})
+    # Desktop as well, home pages only: competitors are compared on both screens.
+    desktop, rival_desktop = [], []
+    for url, bucket in [(targets[0], desktop)] + [(u, rival_desktop) for u in rivals(c)]:
+        try:
+            bucket.append(test(url, "desktop"))
+        except Exception as exc:
+            bucket.append({"url": url, "error": _clean(exc)})
     if results or rival_results:
-        store(c, day, "psi", {"site": results, "competitors": rival_results})
+        store(c, day, "psi", {"site": results, "competitors": rival_results,
+                              "site_desktop": desktop, "competitors_desktop": rival_desktop})
     store(c, day, "errors", errors)
     return errors
 

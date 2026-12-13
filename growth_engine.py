@@ -21,7 +21,7 @@ DAILY_LIMIT = 8
 EVALUATE_AFTER = timedelta(days=7)
 KIND_KU = {"seo": "SEO (لاپەڕەی ٢)", "ctr": "ناونیشانی کلیک‌کەم", "trend": "ترێندی گەڕان", "audience": "وڵات و زمان",
            "funnel": "ڕێگای کڕین", "goal": "ئامانجی دواکەوتوو", "speed": "خێرایی", "alert": "ئاگاداری",
-           "retention": "گەڕانەوەی ئەندامان"}
+           "retention": "گەڕانەوەی ئەندامان", "competitor": "چاودێریی ڕکابەر", "market": "بازاڕی جیهانی"}
 OUTCOME_KU = {"improved": "باشتر بوو", "unchanged": "نەگۆڕا", "worse": "خراپتر بوو", "no-data": "داتا نییە"}
 
 
@@ -110,6 +110,11 @@ def findings(c, rep, goals, now):
         out.append({"kind": "retention", "role": "CPO", "metric": "retention:members",
                     "text": f'تەنها {ret["returning_members_7d"]} لە {ret["active_members_7d"]} ئەندامی چالاک لەم هەفتەیەدا '
                             'گەڕانەوە. ڕێگایەک بدۆزەرەوە کە هاندەران ڕۆژانە بگەڕێنەوە (پێشبینیی ڕۆژانە، ئاگادارکردنەوە، پێشبڕکێ).'})
+    try:
+        import market_intel
+        out.extend(market_intel.findings(c))
+    except Exception:
+        pass
     return [f for f in out if f["text"]]
 
 
@@ -166,7 +171,49 @@ def run(c, store, data, now=None):
     return summary
 
 
-def report(c, now=None):
+def ceo_brief(c, store, now=None):
+    """The CEO's daily report: growth today, new users, who did what, what worked, blockers, tomorrow."""
+    import growth_goals
+    now = now or datetime.now(timezone.utc)
+    day = lambda n: (now - timedelta(days=n)).strftime("%Y-%m-%d")
+
+    def count(sql, d):
+        try:
+            return c.execute(sql, (d,)).fetchone()[0] or 0
+        except sqlite3.Error:
+            return 0
+    visits = "SELECT COUNT(*) FROM visits WHERE day=?"
+    users = "SELECT COUNT(*) FROM users WHERE substr(created,1,10)=?"
+    growth_today = {k: {"today": count(q, day(0)), "yesterday": count(q, day(1)), "last_week": count(q, day(7))}
+                    for k, q in (("visitors", visits), ("registrations", users))}
+    managers, tomorrow, blocked = None, [], []
+    if store is not None:
+        try:
+            from corporate import daily
+            with store.open() as db:
+                rep = daily.report(db)
+                managers = {"top": rep["top"], "active": rep["totals"]["active"], "enabled": rep["totals"]["enabled"],
+                            "completed": rep["totals"]["completed"], "collaboration": rep["collaboration"]["verdict"],
+                            "work": [{"role": r["role"], "name": r["name"], "did": [w["text"] for w in r["work"][:2]]}
+                                     for r in rep["roles"] if r["work"]][:6]}
+                blocked += [x for x in rep["collaboration"]["reasons"] if x.startswith("⚠️")]
+                ceo = next((j for j in rep["ai"] if j["role"] == "CEO" and j["state"] == "completed"), None)
+                if ceo:
+                    tomorrow = [f'{i.get("owner", "")}: {i.get("step", "")}' for i in ceo["result"]["items"]]
+        except Exception:
+            pass
+    goals = growth_goals.compute(c)
+    blocked += [f'{k["label"]} ({k["owner"]}) لە دواوەیە' for k in goals["kpis"] if k["status"] == "behind"]
+    best = sorted(learned(c).items(), key=lambda kv: -kv[1]["rate"])
+    if not tomorrow:
+        tomorrow = [f'{r[0]}: {r[1][:160]}' for r in c.execute(
+            "SELECT role,text FROM growth_engine WHERE evaluated IS NULL ORDER BY created DESC LIMIT 3")]
+    return {"growth": growth_today, "managers": managers,
+            "worked": [{"kind": KIND_KU.get(k, k), "rate": v["rate"], "evaluated": v["evaluated"]} for k, v in best[:3]],
+            "blockers": blocked[:6], "tomorrow": tomorrow[:3]}
+
+
+def report(c, now=None, store=None):
     import growth
     now = now or datetime.now(timezone.utc)
     ensure(c)
@@ -194,5 +241,7 @@ def report(c, now=None):
         {"name": "Google Trends", "ok": False, "note": "API ـی فەرمی تەنها alpha ـیە؛ داوای دەستگەیشتن بکە"},
         {"name": "Bing Webmaster (وشەی گەڕان بە وڵات)", "ok": False, "note": "کلیلی API پێویستە"},
     ]
+    import market_intel
     return {"generated": now.isoformat(timespec="seconds"), "sources": sources, "last_run": growth.latest(c, "engine"),
+            "ceo_brief": ceo_brief(c, store, now), "competitors": market_intel.competitors(c), "markets": market_intel.markets(c),
             "assignments": rows, "learned": learned_rows, "retention": retention(c, now)}

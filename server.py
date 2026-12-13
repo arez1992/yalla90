@@ -789,8 +789,11 @@ def _growth_engine_run():
 def growth_engine_report(authorization: str = Header(None)):
     import growth_engine
     admin_from(authorization)
+    from corporate import core as corporate_core
+    corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
     with closing(db()) as c, c:
-        return JSONResponse(growth_engine.report(c), headers={"Cache-Control": "no-store"})
+        return JSONResponse(growth_engine.report(c, store=corporate_core.Store(corp) if corp.exists() else None),
+                            headers={"Cache-Control": "no-store"})
 
 
 @app.get("/indexnow/{name}", include_in_schema=False)

@@ -27,7 +27,7 @@
   function settingsCard() {
     const host = document.querySelector('#v-se');
     if (!host || host.querySelector('#growthKeys')) return;
-    const c = card('📈 Growth Center — Google', 'Search Console و PageSpeed Insights بەخۆڕایین. کلیلەکان بە شێوەی کۆدکراو (encrypted) هەڵدەگیرێن و هەرگیز دووبارە پیشان نادرێنەوە.');
+    const c = card('🤖 Autonomous Growth Center — Google', 'Search Console و PageSpeed Insights بەخۆڕایین. کلیلەکان بە شێوەی کۆدکراو (encrypted) هەڵدەگیرێن و هەرگیز دووبارە پیشان نادرێنەوە.');
     c.id = 'growthKeys';
     const st = el('div', '…', 'res');
     const help = el('details'); help.append(el('summary', 'چۆن Search Console ببەستمەوە؟ (٥ هەنگاو)'));
@@ -94,9 +94,9 @@
   const root = document.querySelector('#v-gr');
   if (!root) return;
   const SECTIONS = [['en', '🧠 Growth Engine'], ['ov', '📊 Growth Overview'], ['seo', '🔍 SEO Intelligence'], ['tr', '📈 Football Trends'], ['so', '🔗 Social Media Traffic'],
-    ['au', '👥 Audience Intelligence'], ['co', '🎯 Competitor Intelligence'], ['op', '💡 Growth Opportunities'], ['al', '🔔 Growth Alerts']];
+    ['au', '👥 Audience Intelligence'], ['co', '🎯 Competitor Intelligence'], ['mk', '🌍 Global Markets'], ['op', '💡 Growth Opportunities'], ['al', '🔔 Growth Alerts']];
   const head = el('div', null, 'card'); head.style.cssText = 'background:#0f1f17;color:#e9f7ee;border-color:#1f3a2b';
-  const h = el('h2', '📈 YALLA90 Growth Center'); h.style.color = '#c8f04a';
+  const h = el('h2', '🤖 YALLA90 Autonomous Growth Center'); h.style.color = '#c8f04a';
   const sub = el('p', 'هەموو ژمارەکان ڕاستەقینەن: ژمارەکانی سایتەکەت + Google Search Console + PageSpeed. بەڕێوەبەرەکانی ناوەندی کۆمپانیا هەمان داتا وەردەگرن و کاری لەسەر دەکەن.', 'sub'); sub.style.color = '#b9cfc1';
   const meta = el('p', '', 'hint'); meta.style.color = '#b9cfc1';
   const refresh = el('button', '↻ نوێکردنەوەی داتای گووگڵ', 'btn sm'); refresh.type = 'button'; refresh.style.marginTop = '8px';
@@ -166,21 +166,67 @@
       const gc = card('وڵاتەکان لە گووگڵ (٢٨ ڕۆژ)'); gc.append(a.countries_google.length ? table(['وڵات', 'کلیک', 'دەرکەوتن'], a.countries_google.map(r => [r.country, n(r.clicks), n(r.impressions)])) : empty(st.gsc ? '—' : 'پێویستی بە Search Console ـە'));
       body.append(c, gc);
     }
-    if (current === 'co') {
-      const c = d.competitors; const rows = [...c.site.map(r => ['YALLA90 ' + r.url.replace(/^https?:\/\/[^/]+/, ''), r]), ...c.rivals.map(r => [r.url.replace(/^https?:\/\//, ''), r])];
-      const k = card('خێرایی مۆبایل بەراورد بە ڕکابەرەکان', 'PageSpeed Insights ـی گووگڵ · تەنها پەڕە گشتییەکان، بێ کۆپیکردنی داتا');
-      k.append(rows.length ? table(['ماڵپەڕ', 'Performance', 'LCP', 'CLS', 'قەبارە'], rows.map(([name, r]) => r.error ? [name, 'هەڵە', '', '', ''] : [name, r.score, r.lcp_s + 's', r.cls, n(r.bytes_kb) + ' KB'])) :
-        empty('هێشتا تاقیکردنەوە نەکراوە. لە «ڕێکخستنەکان و API» ماڵپەڕی ڕکابەرەکان زیاد بکە، پاشان «نوێکردنەوە» دابگرە.'));
-      body.append(k);
-    }
+    if (current === 'co') competitorView();
+    if (current === 'mk') marketView();
     if (current === 'op') { const c = card('💡 دەرفەتەکانی گەشە', 'ڕیزکراو بەپێی گرنگی؛ هەر دەرفەتێک بەرپرسێکی هەیە لە ناوەندی کۆمپانیا'); c.append(...(d.opportunities.length ? owners(d.opportunities) : [empty('دوای کۆبوونەوەی داتا دەردەکەون')])); body.append(c); }
     if (current === 'al') { const c = card('🔔 Growth Alerts'); c.append(...(d.alerts.length ? owners(d.alerts) : [empty('هیچ کێشەیەک نییە ✓')])); body.append(c); }
     if (current === 'en') engineView();
   }
 
+  const delta2 = (a, b) => b ? ((a >= b ? '▲ ' : '▼ ') + Math.abs(Math.round((a - b) * 100 / b)) + '%') : '';
+  function competitorView() {
+    const e = engine && engine.competitors;
+    if (!e || !e.rows.length) { body.append(empty('هێشتا تاقیکردنەوە نەکراوە. «↻ نوێکردنەوە» دابگرە.')); return; }
+    const k = card('🎯 YALLA90 بەرامبەر ڕکابەرەکان', 'PageSpeed ـی گووگڵ لەسەر پەڕەی سەرەکی، مۆبایل و کۆمپیوتەر · ڕۆژانە · بێ کۆپیکردنی داتا · ' + (e.measured || ''));
+    k.append(table(['#', 'ماڵپەڕ', 'مۆبایل', 'کۆمپیوتەر', 'LCP', 'TBT', 'قەبارە'], e.rows.map(r => ['#' + r.rank, (r.ours ? '⭐ ' : '') + r.site, r.mobile ?? '—', r.desktop ?? '—', r.lcp_s != null ? r.lcp_s + 's' : '—', r.tbt_ms != null ? r.tbt_ms + 'ms' : '—', r.kb != null ? n(r.kb) + ' KB' : '—'])));
+    if (e.ours) k.append(el('p', `YALLA90 لە نێوان ${e.rows.length} ماڵپەڕدا پلەی ${e.ours.rank} ـە لە خێرایی مۆبایل.`, 'sub'));
+    body.append(k);
+    const g = card('⚠️ لە کوێدا لە دواوەین', 'هەر خاڵێک دەبێتە ئەرکێک بۆ CTO لە Growth Engine');
+    g.append(e.gaps.length ? table(['ڕکابەر', 'پێوەر', 'ئەوان', 'ئێمە'], e.gaps.map(x => [x.site, x.metric, x.theirs + x.unit, x.ours + x.unit])) : empty('لە هیچ پێوەرێکدا بە ڕوونی لە دواوە نین ✓'));
+    body.append(g);
+    const ch = card('🔄 گۆڕانکاریی ئەم هەفتە', 'ئەو ماڵپەڕانەی خێراییان ٨ خاڵ یان زیاتر گۆڕاوە');
+    ch.append(e.changes.length ? table(['ماڵپەڕ', 'پێشتر', 'ئێستا'], e.changes.map(x => [x.site, x.before, x.now])) : empty('هێشتا مێژووی ٧ ڕۆژ کۆ نەبووەتەوە، یان هیچ گۆڕانێکی گەورە نییە.'));
+    body.append(ch);
+    const hs = card('📈 مێژووی خێرایی مۆبایل (١٤ ڕۆژ)');
+    const box = el('div'); box.style.cssText = 'display:grid;gap:6px';
+    Object.entries(e.history).forEach(([site, pts]) => { const line = el('div'); line.style.cssText = 'display:grid;grid-template-columns:140px 1fr 40px;gap:8px;align-items:center;font-size:13px';
+      const sp = el('div'); sp.style.cssText = 'display:flex;gap:2px;align-items:flex-end;height:26px;direction:ltr';
+      pts.forEach(p => { const b = el('i'); b.title = p.day + ' · ' + p.score; b.style.cssText = `display:block;flex:1;max-width:14px;height:${Math.max(3, p.score * 0.26)}px;background:${site === 'yalla90.app' ? '#1f9d63' : '#8a94a3'};border-radius:2px`; sp.append(b); });
+      line.append(el(site === 'yalla90.app' ? 'b' : 'span', site), sp, el('span', String(pts[pts.length - 1].score))); box.append(line); });
+    hs.append(box); body.append(hs);
+  }
+
+  function marketView() {
+    const m = engine && engine.markets;
+    if (!m) { body.append(empty('…')); return; }
+    const f = card('🌍 Global Market Intelligence', 'سایتەکە بە ١٠ زمانە. هەر بازاڕێک بە پێی داتای ڕاستەقینە: سەردانی ٧ ڕۆژ (ژمارەکانی سایت) و دەرکەوتن/کلیک لە گووگڵ (٢٨ ڕۆژ).');
+    if (m.focus.length) f.append(el('p', '🎯 بازاڕە پێشنیارکراوەکان بۆ ئەم هەفتە: ' + m.focus.map(x => `${x.name} (${x.language_ku})`).join('، '), 'sub'));
+    f.append(table(['بازاڕ', 'زمان', 'سەردان ٧ ڕۆژ', 'دەرکەوتن لە گووگڵ', 'کلیک', 'قۆناغ'], m.markets.map(x => [x.code + ' · ' + x.name, x.language_ku, n(x.visitors_7d), n(x.google_impressions), n(x.google_clicks), x.stage])));
+    body.append(f);
+    const l = card('🗣️ زمانی سەردانیکەران (٧ ڕۆژ)');
+    const langs = Object.entries(m.languages_7d || {}).sort((a, b) => b[1] - a[1]);
+    l.append(langs.length ? table(['زمان', 'سەردان'], langs.map(([k, v]) => [k, n(v)])) : empty('—'));
+    body.append(l);
+  }
+
   function engineView() {
     const e = engine;
     if (!e) { body.append(empty('…')); return; }
+    const b = e.ceo_brief;
+    if (b) {
+      const c = card('📋 ڕاپۆرتی ڕۆژانەی CEO');
+      const gv = b.growth.visitors, gr = b.growth.registrations;
+      c.append(grid([tile('سەردانیکەری ئەمڕۆ', n(gv.today), 'دوێنێ ' + n(gv.yesterday) + ' · هەفتەی پێشوو ' + n(gv.last_week) + ' ' + delta2(gv.today, gv.last_week)),
+        tile('هەژماری نوێی ئەمڕۆ', n(gr.today), 'دوێنێ ' + n(gr.yesterday) + ' · هەفتەی پێشوو ' + n(gr.last_week)),
+        tile('کاری تەواوکراوی بەڕێوەبەران', b.managers ? n(b.managers.completed) : '—', b.managers ? 'هاوکاری: ' + b.managers.collaboration : ''),
+        tile('زۆرترین کار', b.managers && b.managers.top ? b.managers.top.role : '—', b.managers && b.managers.top ? n(b.managers.top.completed) + ' کار' : '')]));
+      const qa = (q, items) => { c.append(el('h3', q)); const ul = el('ul'); (items.length ? items : ['—']).forEach(x => { const li = el('li', x); li.dir = 'auto'; ul.append(li); }); c.append(ul); };
+      qa('کام بەڕێوەبەر چ کارێکی کرد؟', b.managers ? b.managers.work.map(w => `${w.role} · ${w.name}: ${w.did.join('، ')}`) : []);
+      qa('کام ستراتیژی سەرکەوتوو بووە؟', b.worked.map(w => `${w.kind}: ${w.rate}% سەرکەوتن (${w.evaluated} ئەرک)`));
+      qa('چی ڕێگری لە گەشە دەکات؟', b.blockers);
+      qa('سبەینێ چی بکەین؟', b.tomorrow);
+      body.append(c);
+    }
     const flow = card('🧠 YALLA90 Growth Engine', 'ڕۆژانە: کۆکردنەوەی داتا ← شیکردنەوە ← دابەشکردنی ئەرک بۆ بەڕێوەبەران ← هەڵسەنگاندنی ئەنجام دوای ٧ ڕۆژ ← فێربوون: ئەو جۆرە کارانەی سەرکەوتوو بوون پێشتر دەخرێن.');
     const steps = el('div'); steps.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0';
     ['📥 کۆکردنەوە', '🔎 شیکردنەوە', '👔 CEO و بەڕێوەبەران', '✅ جێبەجێکردن', '📏 هەڵسەنگاندن', '🔁 فێربوون'].forEach((x, i) => { if (i) steps.append(el('span', '←', 'hint')); const b = el('span', x); b.style.cssText = 'background:var(--sf2);border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px'; steps.append(b); });
