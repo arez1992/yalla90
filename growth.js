@@ -39,6 +39,14 @@
     const lab = (t, input) => { const l = el('label', null, 'f'); l.append(t, input); l.style.marginTop = '10px'; return l; };
     const sa = el('textarea'); sa.rows = 4; sa.placeholder = '{"type":"service_account", ... }'; sa.dir = 'ltr'; sa.spellcheck = false; sa.autocomplete = 'off';
     sa.style.cssText = 'width:100%;font:12px ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--sf2);color:var(--ink)';
+    const pick = el('input'); pick.type = 'file'; pick.accept = '.json,application/json'; pick.hidden = true;
+    const pickBtn = el('button', '📄 هەڵبژاردنی فایلی JSON لە مۆبایل', 'btn ghost sm'); pickBtn.type = 'button'; pickBtn.style.marginTop = '8px';
+    pickBtn.onclick = () => pick.click();
+    pick.onchange = async () => { const f = pick.files[0]; if (!f) return;
+      try { const text = await f.text(); const j = JSON.parse(text);
+        if (j.type !== 'service_account' || !j.client_email) throw Error();
+        sa.value = text; pickBtn.textContent = '✓ ' + j.client_email + ' — ئێستا «پاشەکەوتکردن» دابگرە'; }
+      catch (e) { pickBtn.textContent = '✗ ئەمە فایلی JSON ـی Service Account نییە'; } };
     const site = el('input'); site.dir = 'ltr'; site.placeholder = 'sc-domain:yalla90.app'; site.style.cssText = 'width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--sf2);color:var(--ink);font:inherit';
     const psi = el('input'); psi.type = 'password'; psi.dir = 'ltr'; psi.autocomplete = 'off'; psi.placeholder = 'AIza…';
     const rivals = el('textarea'); rivals.rows = 3; rivals.dir = 'ltr'; rivals.placeholder = 'https://www.fotmob.com/\nhttps://www.sofascore.com/';
@@ -46,7 +54,7 @@
     const save = el('button', 'پاشەکەوتکردن و پەیوەستکردن', 'btn'); save.type = 'button';
     const clear = el('button', 'سڕینەوەی کلیلی Search Console', 'btn ghost sm'); clear.type = 'button';
     const acts = el('div', null, 'acts'); acts.style.marginTop = '12px'; acts.append(save, clear);
-    c.append(st, help, lab('Service account JSON (Search Console)', sa), lab('Search Console property', site), lab('PageSpeed Insights API key', psi),
+    c.append(st, help, lab('Service account JSON (Search Console)', sa), pickBtn, pick, lab('Search Console property', site), lab('PageSpeed Insights API key', psi),
       lab('ماڵپەڕی ڕکابەرەکان بۆ بەراوردی خێرایی (هەتا ٥، هەر یەکێک لە دێڕێک)', rivals),
       el('p', 'تەنها خێرایی پەڕەی سەرەکی ڕکابەرەکان لە ڕێگەی PageSpeed ـی گووگڵەوە بەراورد دەکرێت؛ هیچ داتایەکیان کۆپی ناکرێت.', 'hint'), acts);
     host.append(c);
