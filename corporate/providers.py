@@ -13,10 +13,11 @@ BASE = {"openai":"https://api.openai.com/v1", "gemini":"https://generativelangua
 
 
 class ProviderError(RuntimeError):
-    def __init__(self, message, *, category="provider_error", usage=None):
+    def __init__(self, message, *, category="provider_error", usage=None, detail=None):
         super().__init__(message)
         self.category=category
         self.usage=usage
+        self.detail=detail
 
 
 # Binding this request policy into approvals invalidates proposals for the old wire format.
@@ -58,7 +59,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def call(provider,key,path,body=None):
+def call(provider,key,path,body=None,timeout=12):
     if provider not in PROVIDERS:
         raise ProviderError("unknown provider")
     hdr = {"Content-Type":"application/json"}
@@ -68,7 +69,7 @@ def call(provider,key,path,body=None):
         hdr["x-goog-api-key"]=key
     req = Request(BASE[provider]+path, data=json.dumps(body).encode() if body is not None else None, headers=hdr)
     try:
-        with build_opener(NoRedirect()).open(req,timeout=12) as res:
+        with build_opener(NoRedirect()).open(req,timeout=timeout) as res:
             raw=res.read(262145)
             if len(raw)>262144:
                 raise ProviderError("response exceeded size limit",category="response_too_large")
@@ -76,7 +77,15 @@ def call(provider,key,path,body=None):
     except HTTPError as error:
         category={400:"request_rejected",401:"authentication_rejected",403:"authentication_rejected",
                   404:"model_unavailable",429:"quota_exhausted" if provider=="gemini" else "rate_limited"}.get(error.code,"provider_http_error")
-        raise ProviderError("Provider HTTP request failed",category=category) from None
+        detail=None
+        try:      # the provider's own explanation (never contains our key), for the owner
+            body=json.loads(error.read(4096) or b"{}")
+            info=body.get("error") if isinstance(body,dict) else None
+            if isinstance(info,dict):
+                detail=re.sub(r"sk-[A-Za-z0-9_-]{6,}|AIza[0-9A-Za-z_-]{10,}","[key]",str(info.get("message") or info.get("status") or ""))[:240]
+        except (OSError,ValueError,AttributeError):
+            pass
+        raise ProviderError("Provider HTTP request failed",category=category,detail=detail) from None
     except (TimeoutError, URLError) as error:
         timed_out=isinstance(error,TimeoutError) or isinstance(getattr(error,"reason",None),TimeoutError)
         raise ProviderError("Provider unavailable",category="timeout" if timed_out else "network_error") from None
@@ -152,7 +161,7 @@ def generate(provider,key,model,prompt):
         body={"model":name,"input":prompt,"max_output_tokens":limit,"store":False}
         if name=="gpt-5-mini":
             body["reasoning"]={"effort":OPENAI_MINI_REASONING_EFFORT}
-        return openai_result(call(provider,key,"/responses",body),
+        return openai_result(call(provider,key,"/responses",body,timeout=90),
                              reasoning=name=="gpt-5-mini" or "reasoning" in model.get("capabilities",[]))
     if name==GEMINI_FREE_MODEL and prompt!=GEMINI_FREE_PROMPT:
         raise ProviderError("Only the generic Gemini Free Tier prompt is allowed",category="free_prompt_rejected")

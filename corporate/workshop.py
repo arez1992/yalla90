@@ -223,7 +223,7 @@ def run(store, metrics, public_dir, *, transport=providers.generate, now=None):
         result = validate(role, raw)
     except providers.ProviderError as error:
         counts = counts or error.usage
-        reason = error.category or "provider_error"
+        reason = (error.category or "provider_error") + (": " + error.detail if getattr(error, "detail", None) else "")
     except Exception:
         reason = "execution_error"
     actual = router.price(model, counts) if router.validate_usage(counts) else None

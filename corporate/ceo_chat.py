@@ -104,6 +104,8 @@ def ask(store, metrics, text, *, transport=providers.generate, now=None):
             reason = "empty_output"
     except providers.ProviderError as error:
         counts, reason = error.usage, error.category or "provider_error"
+        if getattr(error, "detail", None):
+            reason += ": " + error.detail
     except Exception:
         reason = "execution_error"
     actual = router.price(model, counts) if router.validate_usage(counts) else None
