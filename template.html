@@ -39,7 +39,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .crest img.ok,.lb img.ok{opacity:1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script>document.documentElement.classList.add("js")</script></head>
+<script>document.documentElement.classList.add("js")</script><script>window.adsbygoogle=window.adsbygoogle||[];try{if(localStorage.getItem("kp_prem")==="1")adsbygoogle.pauseAdRequests=1}catch(e){}</script><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4912994256904634" crossorigin="anonymous"></script></head>
 <body>
 
 <style>
@@ -501,7 +501,7 @@ async function api(path,opt={}){
 }
 async function boot(){
   try{API=await api('/api/plans')}catch(e){API=null}
-  if(API&&tok){try{ME=await api('/api/me');if(ME.premium)await loadPremium()}catch(e){if(e.status===401){tok=null;try{localStorage.removeItem('kp_tok')}catch(_){}}}}
+  if(API&&tok){try{ME=await api('/api/me');try{localStorage.setItem('kp_prem',ME.premium?'1':'0')}catch(_){}if(ME.premium)await loadPremium()}catch(e){if(e.status===401){tok=null;try{localStorage.removeItem('kp_tok')}catch(_){}}}}
   renderAll();
 }
 async function loadPremium(){

@@ -1694,6 +1694,13 @@ def public_data():
     return Response(raw, media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
+@app.get("/ads.txt", include_in_schema=False)
+def ads_txt():
+    """Authorised digital sellers (Google AdSense publisher ID of the owner)."""
+    return Response("google.com, pub-4912994256904634, DIRECT, f08c47fec0942fa0\n", media_type="text/plain",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/robots.txt")
 def seo_robots():
     rules = "User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /private/\n"
