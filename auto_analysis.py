@@ -465,7 +465,7 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         league = ((data.get("leagues") or {}).get(m["league"]) or {}).get("name", "")
         when = m["kickoff"][:10]
         site = origin()
-        image = f'{site}/share/{str(m["id"]).lstrip("p")}.png?lang={language}'
+        image = f'{site}/share/analysis/{str(m["id"]).lstrip("p")}.png?lang={language}'
         desc = f"{title} · {league} · {when}. " + analysis_ex.INDEX_DESC.get(language, analysis_ex.INDEX_DESC["en"])
         event = {"@type": "SportsEvent", "name": f"{h} vs {a}", "startDate": m["kickoff"], "sport": "Soccer",
                  "eventStatus": "https://schema.org/EventScheduled",
@@ -513,7 +513,8 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
                     "if(!tok)return;try{const r=await fetch(b.dataset.src,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});"
                     "if(r.ok){const j=await r.json();b.outerHTML=j.html;}}catch(e){}})()</script>")
         url = origin() + f"{base(language)}/match/{ident}"
-        return page(language, title, url, f"<style>{CSS}</style>{top}{instagram(ident)}{body}{match_link(language, m)}",
+        share = __import__("league_seo").share_button(language, m, "/share/analysis/")
+        return page(language, title, url, f"<style>{CSS}</style>{top}{share}{instagram(ident)}{body}{match_link(language, m)}",
                     **seo_extras(data, m, language, title, url, h, a, False))
 
     @app.get("/analysis/review/{ident}")
@@ -530,7 +531,8 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         title = t(language, 3, h=h, a=a, s=f'{m["hg"]}-{m["ag"]}')
         top = hero(data, m, language, f'<span style="display:flex;gap:8px;justify-content:center"><span>{m["hg"]}</span><span>–</span><span>{m["ag"]}</span></span><small>{escape(kickoff_text(m["kickoff"]))}</small>')
         url = origin() + f"{base(language)}/review/{ident}"
-        return page(language, title, url, f"<style>{CSS}</style>{top}{instagram(ident)}{post_body(data, m, language)}{match_link(language, m)}",
+        share = __import__("league_seo").share_button(language, m, "/share/analysis/")
+        return page(language, title, url, f"<style>{CSS}</style>{top}{share}{instagram(ident)}{post_body(data, m, language)}{match_link(language, m)}",
                     **seo_extras(data, m, language, title, url, h, a, True))
 
     @app.get("/api/analysis/match/{ident}")

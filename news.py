@@ -541,7 +541,7 @@ def article(f, language, related):
             f'<div><b><bdi>{escape(h if l["side"] == "home" else a)}</bdi></b> <small>{escape(l.get("formation") or "")}</small>'
             f'<ol>{"".join(f"<li><bdi>{escape(p or "")}</bdi></li>" for p in l["xi"])}</ol></div>' for l in sides) + '</div></section>')
     cta = (f'<div class="nw-cta"><a href="{seo.path(language, f["fixture"])}">⚽ {escape(t["full"])}</a>'
-           f'<a class="ghost" href="/share/{escape(f["fixture"])}.png?lang={language}" download>📤 Share card</a></div>')
+           f'<a class="ghost" href="/share/analysis/{escape(f["fixture"])}.png?lang={language}" download="yalla90-{escape(f["fixture"])}.png">📤 Share card</a></div>')
     more = (f'<section style="margin-top:22px"><h2 style="font-size:18px">📰 {escape(t["related"])}</h2><div class="nw-list">'
             + "".join(card(r, language) for r in related) + '</div></section>') if related else ""
     return (f'<style>{CSS}</style>{board}<div class="nw-grid"><div>{body}{cta}{timeline}{stats}</div><aside class="nw-grid" style="grid-template-columns:minmax(0,1fr);align-content:start">'
@@ -577,7 +577,7 @@ def json_ld(f, language, origin):
     return {"@context": "https://schema.org", "@type": "NewsArticle", "headline": headline(f, language)[:110],
             "description": story(f, language)[0], "inLanguage": seo.language_tag(language), "mainEntityOfPage": url,
             "datePublished": f.get("published"), "dateModified": f.get("published"),
-            "image": [f'{origin}/share/{f["fixture"]}.png?lang={language}'],
+            "image": [f'{origin}/share/analysis/{f["fixture"]}.png?lang={language}'],
             "author": {"@type": "Organization", "name": "YALLA90", "url": origin + "/"},
             "publisher": {"@type": "Organization", "name": "YALLA90", "logo": {"@type": "ImageObject", "url": origin + "/brand/yalla90-sm.webp"}},
             "about": {"@type": "SportsEvent", "name": f'{f["home"]["name"]} vs {f["away"]["name"]}', "startDate": f["kickoff"],

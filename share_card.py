@@ -24,17 +24,17 @@ DARK, GREEN, LIME, WHITE, MUTE, PANEL = (8, 19, 16), (0, 135, 90), (200, 240, 74
 BLUE, GREY = (49, 126, 231), (120, 132, 140)
 TTL = 600
 
-COPY = {
- "en": ("Match prediction", "Home win", "Draw", "Away win", "Top pick", "Full prediction on", "Free football predictions every day", "Final"),
- "ku": ("پێشبینی یاری", "بردنەوەی خانەخوێ", "یەکسان", "بردنەوەی میوان", "باشترین هەڵبژاردن", "پێشبینی تەواو لە", "پێشبینی بێبەرامبەری تۆپی پێ هەموو ڕۆژێک", "کۆتایی"),
- "ar": ("توقع المباراة", "فوز صاحب الأرض", "تعادل", "فوز الضيف", "أفضل اختيار", "التوقع الكامل على", "توقعات كرة قدم مجانية يومياً", "النهاية"),
- "es": ("Pronóstico del partido", "Gana local", "Empate", "Gana visitante", "Mejor pick", "Pronóstico completo en", "Pronósticos de fútbol gratis cada día", "Final"),
- "pt": ("Palpite da partida", "Vitória do mandante", "Empate", "Vitória do visitante", "Melhor palpite", "Palpite completo em", "Palpites de futebol grátis todos os dias", "Final"),
- "fr": ("Pronostic du match", "Victoire domicile", "Nul", "Victoire extérieur", "Meilleur choix", "Pronostic complet sur", "Pronostics foot gratuits chaque jour", "Fin"),
- "tr": ("Maç tahmini", "Ev sahibi kazanır", "Beraberlik", "Deplasman kazanır", "En iyi tercih", "Tam tahmin", "Her gün ücretsiz futbol tahminleri", "Bitti"),
- "fa": ("پیش‌بینی بازی", "برد میزبان", "تساوی", "برد میهمان", "بهترین انتخاب", "پیش‌بینی کامل در", "پیش‌بینی رایگان فوتبال هر روز", "پایان"),
- "id": ("Prediksi laga", "Tuan rumah menang", "Seri", "Tamu menang", "Pilihan utama", "Prediksi lengkap di", "Prediksi sepak bola gratis setiap hari", "Selesai"),
- "hi": ("मैच भविष्यवाणी", "मेज़बान जीत", "ड्रॉ", "मेहमान जीत", "सबसे अच्छा चयन", "पूरी भविष्यवाणी", "हर दिन मुफ़्त फ़ुटबॉल भविष्यवाणी", "समाप्त"),
+COPY = {   # no "prediction" wording: the card is made to be posted on social media
+ "en": ("Match preview", "Home win", "Draw", "Away win", "Most likely", "Full match analysis on", "Football analysis, stats and live scores", "Final"),
+ "ku": ("پێش یاری", "بردنەوەی خانەخوێ", "یەکسان", "بردنەوەی میوان", "ئەگەری زۆرتر", "شیکاری تەواوی یاری لە", "شیکاری، ئامار و ئەنجامی ڕاستەوخۆی تۆپی پێ", "کۆتایی"),
+ "ar": ("قبل المباراة", "فوز صاحب الأرض", "تعادل", "فوز الضيف", "الأكثر ترجيحاً", "التحليل الكامل على", "تحليل وإحصائيات ونتائج مباشرة لكرة القدم", "النهاية"),
+ "es": ("Previa del partido", "Gana local", "Empate", "Gana visitante", "Más probable", "Análisis completo en", "Análisis, estadísticas y resultados en vivo", "Final"),
+ "pt": ("Pré-jogo", "Vitória do mandante", "Empate", "Vitória do visitante", "Mais provável", "Análise completa em", "Análises, estatísticas e resultados ao vivo", "Final"),
+ "fr": ("Avant-match", "Victoire domicile", "Nul", "Victoire extérieur", "Le plus probable", "Analyse complète sur", "Analyses, stats et scores en direct", "Fin"),
+ "tr": ("Maç önü", "Ev sahibi kazanır", "Beraberlik", "Deplasman kazanır", "En olası", "Tam maç analizi", "Futbol analizi, istatistik ve canlı skor", "Bitti"),
+ "fa": ("پیش از بازی", "برد میزبان", "تساوی", "برد میهمان", "محتمل‌ترین", "تحلیل کامل در", "تحلیل، آمار و نتایج زنده فوتبال", "پایان"),
+ "id": ("Jelang laga", "Tuan rumah menang", "Seri", "Tamu menang", "Paling mungkin", "Analisis lengkap di", "Analisis, statistik, dan skor langsung", "Selesai"),
+ "hi": ("मैच से पहले", "मेज़बान जीत", "ड्रॉ", "मेहमान जीत", "सबसे संभावित", "पूरा विश्लेषण", "फ़ुटबॉल विश्लेषण, आँकड़े और लाइव स्कोर", "समाप्त"),
 }
 
 
@@ -82,7 +82,7 @@ def render(data, match, lang, cache):
     cache.mkdir(parents=True, exist_ok=True)
     pub = match.get("pH") is not None
     done = match.get("hg") is not None
-    key = f'{match["id"]}|{lang}|{pub}|{match.get("hg")}|{match.get("ag")}|{match.get("pH")}|v1'
+    key = f'{match["id"]}|{lang}|{pub}|{match.get("hg")}|{match.get("ag")}|{match.get("pH")}|v2'
     out = cache / ("card-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".png")
     if out.exists() and time.time() - out.stat().st_mtime < TTL:
         return out

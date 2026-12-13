@@ -312,10 +312,10 @@ def analysis_link(data, language, match):
         return ""
 
 
-def share_button(language, match):
+def share_button(language, match, base="/share/"):
     label, saved = SHARE.get(language, SHARE["en"])
-    mid = escape(str(match["id"]), quote=True)
-    return (f'<div class="intel-share"><button type="button" class="share-card-btn" data-share-card="{mid}" data-lang="{language}" '
+    mid = escape(str(match["id"]).lstrip("p"), quote=True)
+    return (f'<div class="intel-share"><button type="button" class="share-card-btn" data-share-card="{mid}" data-lang="{language}" data-base="{escape(base, quote=True)}" '
             f'data-saved="{escape(saved, quote=True)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" '
             f'stroke-width="2.2" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>'
             f'<span>{escape(label)}</span></button></div>'
@@ -327,7 +327,7 @@ def share_button(language, match):
             'const id=b.dataset.shareCard,url=location.origin+location.pathname,name="yalla90-"+id+".png";b.setAttribute("aria-busy","true");'
             'try{navigator.sendBeacon("/api/m",new Blob([JSON.stringify({k:"share_card"})],{type:"application/json"}))}catch(e){}'
             ''
-            'try{const r=await fetch("/share/"+encodeURIComponent(id)+".png?lang="+b.dataset.lang);if(!r.ok)throw 0;'
+            'try{const r=await fetch((b.dataset.base||"/share/")+encodeURIComponent(id)+".png?lang="+b.dataset.lang);if(!r.ok)throw 0;'
             'const blob=await r.blob(),file=new File([blob],name,{type:"image/png"}),text=document.title+" "+url;'
             'if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text}).catch(()=>{})}'
             'else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();'

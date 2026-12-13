@@ -1014,6 +1014,24 @@ def referral_status(authorization: str = Header(None)):
         return JSONResponse(referral.status(c, user, PUBLIC_URL), headers={"Cache-Control": "no-store"})
 
 
+@app.get("/share/analysis/{mid}.png")
+def analysis_share_card(mid: str, lang: str = "en"):
+    """The modern analysis card: last-5 comparison before kick-off, score, scorers and statistics afterwards."""
+    import analysis_card, news
+    if not re.fullmatch(r"[\w-]{1,40}", mid) or lang not in seo.LANGUAGES:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    match = seo.fixtures(data or {}).get(mid)
+    if not match:
+        raise HTTPException(404)
+    facts = None
+    if match.get("hg") is not None:
+        with closing(db()) as c, c:
+            facts = news.report(c, mid)
+    path = analysis_card.render(data, match, lang, Path(DB_PATH).parent / "share-cards", facts=facts)
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=900"})
+
+
 @app.get("/share/{mid}.png")
 def share_card(mid: str, lang: str = "en"):
     import share_card as sc
@@ -1782,7 +1800,7 @@ def news_article(ident: str, language: str = "en"):
     head = f'<script type="application/ld+json">{seo.script_json(news.json_ld(f, language, PUBLIC_URL))}</script>'
     return analysis_release.page(language, news.headline(f, language), canonical, news.article(f, language, related), alts,
                                  active="news", show_title=False, description=news.story(f, language)[0], head=head,
-                                 image=f"{PUBLIC_URL}/share/{f['fixture']}.png?lang={language}")
+                                 image=f"{PUBLIC_URL}/share/analysis/{f['fixture']}.png?lang={language}")
 
 
 @app.get("/sitemap-news.xml", include_in_schema=False)
