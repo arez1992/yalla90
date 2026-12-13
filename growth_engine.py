@@ -9,6 +9,7 @@
 Everything is counted from stored rows; nothing is estimated. The engine assigns and measures; it does not
 change the website, spend money or publish."""
 import json
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
@@ -29,7 +30,9 @@ def ensure(c):
 
 
 def _key(kind, text, week):
-    return sha256(f"{kind}|{text}|{week}".encode()).hexdigest()[:24]
+    # Numbers in a finding change every day (231 → 232 visits); the finding itself does not.
+    stable = re.sub(r"[0-9٠-٩.,٪%]+", "#", text)
+    return sha256(f"{kind}|{stable}|{week}".encode()).hexdigest()[:24]
 
 
 def retention(c, now):
