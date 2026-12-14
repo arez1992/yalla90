@@ -73,7 +73,8 @@ class TransferDesk(unittest.TestCase):
         self.assertEqual(len(s["sources"]), 2)
         self.assertTrue(s["to_logo"].endswith("541.png"))
         html = transfers.article(s, "ku", [])
-        self.assertIn("https://www.skysports.com/a1", html)
+        self.assertNotIn("https://www.skysports.com/a1", html)       # outlets are credited, not linked
+        self.assertIn("<b>Sky Sports</b>", html)
         self.assertIn('rel="nofollow noopener noreferrer"', html)
         self.assertTrue(transfers.path("ar", s).startswith("/lang/ar/transfers/" + s["id"] + "-"))
 

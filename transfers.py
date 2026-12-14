@@ -47,9 +47,9 @@ CREATE TABLE IF NOT EXISTS transfer_stories(id TEXT PRIMARY KEY, key TEXT UNIQUE
   sources TEXT NOT NULL, text TEXT NOT NULL, created TEXT NOT NULL, updated TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS transfer_meta(name TEXT PRIMARY KEY, value TEXT);
 """
-AI_EVERY = 2 * 3600
+AI_EVERY = 3 * 3600
 FETCH_EVERY = 30 * 60
-PER_RUN = 3
+PER_RUN = 6
 
 T = {
  "en": dict(hub="Transfer News", sub="Confirmed deals and the latest reports from trusted outlets, checked by the YALLA90 transfer desk.",
@@ -502,8 +502,8 @@ def ai_call(store, prompt, now):
         if not workshop.enabled(settings):
             raise RuntimeError("paid AI is off")
         model, encrypted = workshop._model(db, ("openai:gpt-6-luna", "openai:gpt-6.1-terra"))
-        model = dict(model, output_limit=12000, thinking_limit=12000)
-        estimate = router.price(model, {"input": len(prompt.encode()) // 2 + 500, "cached": 0, "output": 12000, "thinking": 12000})
+        model = dict(model, output_limit=32000, thinking_limit=8000)
+        estimate = router.price(model, {"input": len(prompt.encode()) // 2 + 500, "cached": 0, "output": 32000, "thinking": 8000})
         task = core.create_task(db, {"role": "EDITOR", "title": "Transfers · stories written", "objective": "Transfer News desk",
                                      "mode": "assisted"}, "Transfer desk", now=now, occurrence="transfers:ai:" + uuid4().hex)
         blocked = router.budget(db, settings, {"role": "EDITOR", "priority": "normal"}, ({"max_cost": estimate}, prompt, model), now)
@@ -636,7 +636,7 @@ CSS = """
 .tr-chips a{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--sf);font-weight:700;font-size:13px;
  color:var(--ink);text-decoration:none}
 .tr-chips a[aria-current]{background:var(--acc);color:#fff;border-color:var(--acc)}
-.tr-layout{display:grid;gap:16px}@media(min-width:960px){.tr-layout{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
+.tr-layout{display:grid;gap:16px}@media(min-width:960px){.tr-layout:has(.tr-side){grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
 .tr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;align-content:start}
 .tr-card{display:grid;gap:12px;padding:16px;border-radius:18px;background:var(--sf);border:1px solid var(--line);color:var(--ink);text-decoration:none;
  transition:transform .15s,box-shadow .15s,border-color .15s}
@@ -822,11 +822,6 @@ def slider(related, press_items, language):
     """"More transfer news": a swipeable row of our stories, then the latest headlines from the outlets."""
     t = T[language]
     slides = [card(r, language) for r in related]
-    for p_ in press_items:
-        slides.append(f'<a class="tr-card tr-pslide" href="{escape(clean_link(p_["link"]), quote=True)}" target="_blank" rel="nofollow noopener noreferrer">'
-                      f'<span class="tr-eyebrow">🗞️ {escape(p_["source"])}</span><div class="tr-player"><bdi>{escape(p_["title"])}</bdi></div>'
-                      f'<div class="tr-foot"><span class="tr-badge rumour">↗ {escape(p_["source"])}</span>'
-                      f'<span><bdi dir="ltr">{escape(_ago(p_["published"]))}</bdi></span></div></a>')
     if not slides:
         return ""
     nav = ('<div class="tr-snav"><button type="button" class="tr-sbtn" data-d="-1" aria-label="‹">‹</button>'
@@ -862,13 +857,8 @@ def hub(items, press_items, language, current=None, reached=None, counts=None):
     top = f'<header class="tr-top"><h1>🔁 {escape(t["hub"])}</h1><p>{escape(t["sub"])}</p>{kpis}</header>'
     cards = "".join(card(s, language, feature=(i == 0 and not current)) for i, s in enumerate(items)) or \
         f'<div class="tr-box"><p class="tr-head" style="margin:0">{escape(t["empty"])}</p></div>'
-    press_html = ""
-    if press_items:
-        press_html = (f'<section class="tr-box"><h2>🗞️ {escape(t["press"])}</h2><ul class="tr-press">' + "".join(
-            f'<li><a href="{escape(clean_link(p["link"]), quote=True)}" target="_blank" rel="nofollow noopener noreferrer"><bdi>{escape(p["title"])}</bdi></a>'
-            f'<small>{escape(p["source"])} · <bdi dir="ltr">{escape(_ago(p["published"]))}</bdi></small></li>' for p in press_items) + '</ul></section>')
     return (f'<style>{CSS}</style>{top}{chips}<div class="tr-layout"><div class="tr-list">{cards}</div>'
-            f'<aside class="tr-side">{press_html}</aside></div>')
+            '</div>')
 
 
 def next_matches(data, s, language):
@@ -917,8 +907,8 @@ def article(s, language, related, data=None, press_items=None):
     facts_html = (f'<section class="tr-box"><h2>💼 {escape(D[0])}</h2><div class="tr-keys">{keys}</div><dl class="tr-facts">'
                   + "".join(f'<dt>{escape(k)}</dt><dd><bdi>{escape(str(v))}</bdi></dd>' for k, v in more_rows if v) + '</dl></section>')
     src = (f'<section class="tr-box"><h2>🔗 {escape(t["sources"])} · {escape(_count(s, language))}</h2><ul class="tr-src">' + "".join(
-        (f'<li><b>{escape(x["source"])}</b> — <a href="{escape(clean_link(x["link"]), quote=True)}" target="_blank" rel="nofollow noopener noreferrer">'
-         f'<bdi>{escape(x["title"])}</bdi></a></li>') if x.get("link") else f'<li><b>{escape(_e(language, 0))}</b> · API-Football</li>'
+        (f'<li><b>{escape(x["source"])}</b>' + (f' · <bdi dir="ltr">{escape(_ago(x["published"]))}</bdi>' if x.get("published") else "")
+         + '</li>') if x.get("link") else f'<li><b>{escape(_e(language, 0))}</b> · API-Football</li>'
         for x in s["sources"]) + '</ul></section>')
     more = slider(related, press_items or [], language)
     nxt = next_matches(data or {}, s, language)
@@ -934,7 +924,7 @@ def json_ld(s, language, origin):
             "datePublished": s["created"], "dateModified": s["updated"],
             "author": {"@type": "Organization", "name": "YALLA90 Transfer Desk", "url": origin + "/transfers"},
             "publisher": {"@type": "Organization", "name": "YALLA90", "logo": {"@type": "ImageObject", "url": origin + "/brand/yalla90-sm.webp"}},
-            "citation": [x["link"] for x in s["sources"] if x.get("link")][:8]}
+            "citation": [x["source"] for x in s["sources"] if x.get("source")][:8]}
 
 
 def sitemap_groups(c, limit=300):
