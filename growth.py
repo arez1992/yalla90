@@ -361,6 +361,8 @@ def sync(c, origin, sample_match_path=None, now=None):
                 "queries_prev": gsc_query(token, site, *prev, ["query"], 500),
                 "pages": gsc_query(token, site, *cur, ["page"], 200),
                 "pages_prev": gsc_query(token, site, *prev, ["page"], 200),
+                "pages_7d": gsc_query(token, site, (end - timedelta(days=6)).isoformat(), end.isoformat(), ["page"], 300),
+                "page_query": gsc_query(token, site, *cur, ["page", "query"], 1000),
                 "countries": gsc_query(token, site, *cur, ["country"], 30),
                 "devices": gsc_query(token, site, *cur, ["device"], 5),
                 "query_country": gsc_query(token, site, *cur, ["query", "country"], 300),

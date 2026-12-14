@@ -493,8 +493,9 @@ def write_stories(c, data, store, call=None, now=None, n=PER_RUN):
     return published, rejected
 
 
-def ai_call(store, prompt, now):
-    """EDITOR's AI request inside the owner's AI budget, recorded in the usage ledger."""
+def ai_call(store, prompt, now, role="EDITOR", title="Transfers · stories written", objective="Transfer News desk",
+            output=32000, thinking=8000, occurrence="transfers:ai:"):
+    """A manager's AI request inside the owner's AI budget, recorded in the usage ledger."""
     from uuid import uuid4
     from corporate import core, providers, router, workshop
     with store.open() as db, core.atomic(db):
@@ -502,17 +503,18 @@ def ai_call(store, prompt, now):
         if not workshop.enabled(settings):
             raise RuntimeError("paid AI is off")
         model, encrypted = workshop._model(db, ("openai:gpt-6-luna", "openai:gpt-6.1-terra"))
-        model = dict(model, output_limit=32000, thinking_limit=8000)
-        estimate = router.price(model, {"input": len(prompt.encode()) // 2 + 500, "cached": 0, "output": 32000, "thinking": 8000})
-        task = core.create_task(db, {"role": "EDITOR", "title": "Transfers · stories written", "objective": "Transfer News desk",
-                                     "mode": "assisted"}, "Transfer desk", now=now, occurrence="transfers:ai:" + uuid4().hex)
-        blocked = router.budget(db, settings, {"role": "EDITOR", "priority": "normal"}, ({"max_cost": estimate}, prompt, model), now)
+        model = dict(model, output_limit=output, thinking_limit=thinking)
+        estimate = router.price(model, {"input": len(prompt.encode()) // 2 + 500, "cached": 0, "output": output, "thinking": thinking})
+        task = core.create_task(db, {"role": role, "title": title, "objective": objective,
+                                     "mode": "assisted"}, "Transfer desk" if role == "EDITOR" and occurrence.startswith("transfers") else f"{role} desk",
+                                now=now, occurrence=occurrence + uuid4().hex)
+        blocked = router.budget(db, settings, {"role": role, "priority": "normal"}, ({"max_cost": estimate}, prompt, model), now)
         if blocked:
             db.execute("UPDATE tasks SET state='blocked',validation=?,updated=? WHERE id=?", ("AI budget: " + blocked, core.stamp(now), task))
             raise RuntimeError("AI budget: " + blocked)
         ident = uuid4().hex
         db.execute("INSERT INTO usage VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                   (ident, task, model["provider"], model["registry_id"], "EDITOR", core.stamp(now), now.strftime("%Y-%m"),
+                   (ident, task, model["provider"], model["registry_id"], role, core.stamp(now), now.strftime("%Y-%m"),
                     now.date().isoformat(), estimate, None, "reserved", None, None))
         secret = providers.decrypt(encrypted)
     answer, counts, reason = None, None, None

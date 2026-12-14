@@ -404,6 +404,10 @@ def run(c, store, data, ctx=None, now=None):
         signals, kpis = monitors(c, db, data or {}, ctx, now)
     today, stamp = now.strftime("%Y-%m-%d"), _iso(now)
     opened, closed, alerts = [], [], []
+    import learning
+    ai_ok = learning.ai_allowed(store)
+    ai_left = max(0, learning.DAILY_AI_TASKS - learning.ai_tasks_today(store, now)) if ai_ok else 0
+    lessons = {r: learning.lessons(store, r, 5) for r in ROLES} if ai_ok else {}
     with store.open() as db, core.atomic(db):
         ensure(db)
         current = {s["key"]: s for s in signals}
@@ -419,6 +423,18 @@ def run(c, store, data, ctx=None, now=None):
                 if s["level"] in ("warn", "critical") and allowed(s["role"], "alert"):
                     alerts.append(s)
                     _task(db, s["role"], "V2 · " + s["title"], s["detail"], ok=True)
+                    if ai_left > 0:
+                        # the manager's AI analyses the new problem with its data report and its own lessons
+                        ai_left -= 1
+                        t = core.create_task(db, {"role": s["role"], "title": "V2 AI · " + s["title"], "mode": "assisted",
+                                                  "priority": "high" if s["level"] == "critical" else "normal",
+                                                  "objective": (f'کێشە: {s["title"]}\n{s["detail"]}\n\n'
+                                                                "هۆکاری ڕاستەقینە بدۆزەرەوە لە داتاکانی ڕاپۆرتەکەت (ژمارەی نەبوو دانەنێیت)، "
+                                                                "پاشان ٣ هەنگاوی ڕوون پێشنیار بکە کە بە داتا دەپێورێن. "
+                                                                "ئەگەر وانەیەکی پێشووت هەیە کە پەیوەندیی هەیە، بەکاری بهێنە:\n"
+                                                                + (lessons.get(s["role"]) or "هێشتا وانە نییە."))[:1400]},
+                                             f'{s["role"]} (V2 AI)', occurrence="v2ai:" + sha256((s["key"] + today).encode()).hexdigest()[:20])
+                        db.execute("UPDATE tasks SET state='queued' WHERE id=? AND state='pending'", (t,))
         for key, row in before.items():
             if key not in current:
                 db.execute("UPDATE mgr_signals SET resolved=? WHERE key=?", (stamp, key))

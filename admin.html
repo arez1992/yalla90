@@ -201,6 +201,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
     </form>
     <div id="corporate-provider-settings"></div>
     <div class="card" id="cardBg"></div>
+    <div class="card" id="seoCard"></div>
   </section>
   <section id="v-corp" hidden></section>
   <section id="v-ap" hidden></section>
@@ -353,9 +354,34 @@ $('out').addEventListener('click',e=>{e.preventDefault();try{localStorage.remove
 // ---- tabs
 const views=['ov','us','su','pa','se','legal','st','corp','ap','gr','mg'];
 function show(v){views.forEach(x=>{$('v-'+x).hidden=x!==v});$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:()=>{loadSet();loadCardBg()},legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth(),mg:()=>window.loadManagers&&window.loadManagers()})[v]();
+  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:()=>{loadSet();loadCardBg();loadSeo()},legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth(),mg:()=>window.loadManagers&&window.loadManagers()})[v]();
   document.dispatchEvent(new CustomEvent('corporate:section',{detail:v}))}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
+
+
+// ---- EDITOR's SEO assistant: owner approves each new Google title/description
+const SEOST={proposed:'چاوەڕێی ڕەزامەندی',live:'لەسەر ماڵپەڕە',kept:'هێڵرایەوە (باش بوو)',reverted:'گەڕێنرایەوە (خراپتر بوو)',rejected:'ڕەتکرایەوە',rejected_qa:'QA ڕەتی کردەوە'};
+async function loadSeo(){
+  const box=$('seoCard');if(!box)return;box.innerHTML='<h3>🔎 SEO — ناونیشانی نوێی گووگڵ</h3><p class="hint">…</p>';
+  let r;try{r=await api('/api/admin/seo')}catch(e){box.innerHTML='<h3>🔎 SEO</h3><p class="hint">'+esc(e.message)+'</p>';return}
+  const row=i=>{const b=JSON.parse(i.baseline||'{}'),ev=JSON.parse(i.eval28||i.eval7||'null'),qa=JSON.parse(i.qa||'[]');
+    return '<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px">'+
+      '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b dir="ltr">'+esc(i.path)+'</b><span class="hint">'+esc(SEOST[i.status]||i.status)+'</span></div>'+
+      '<p class="hint" style="margin:6px 0">Google: '+(b.impressions??'—')+' دەرکەوتن · '+(b.clicks??'—')+' کلیک · CTR '+(b.ctr??'—')+'٪ · پلە '+(b.position??'—')+'</p>'+
+      '<div style="font-size:13px"><s style="opacity:.6">'+esc(i.old_title)+'</s><br><b>'+esc(i.title)+'</b><br><span style="opacity:.8">'+esc(i.description)+'</span></div>'+
+      (i.why?'<p class="hint" style="margin:6px 0 0">'+esc(i.why)+'</p>':'')+(qa.length?'<p class="hint" style="color:#c0392b">QA: '+esc(qa.join(' · '))+'</p>':'')+
+      (ev?'<p class="hint">ئەنجام: CTR '+ev.ctr_before+'٪ → '+ev.ctr_after+'٪ ('+esc(i.outcome||'')+')</p>':'')+
+      (i.status==='proposed'?'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" type="button" data-seo="1" data-p="'+esc(i.path)+'">✅ ڕەزامەندی</button><button class="btn sm ghost" type="button" data-seo="0" data-p="'+esc(i.path)+'">✕ ڕەتکردنەوە</button></div>':'')+'</div>'};
+  const pend=r.items.filter(i=>i.status==='proposed').length;
+  box.innerHTML='<h3>🔎 SEO — ناونیشانی نوێی گووگڵ '+(pend?'<span class="hint">('+pend+' چاوەڕێ)</span>':'')+'</h3>'+
+    '<p class="hint">EDITOR ڕۆژانە بۆ ئەو پەڕانەی لە گووگڵ زۆر دەردەکەون بەڵام کەم کلیک دەکرێن ناونیشان و وەسفی نوێ دەنووسێت (AI). QA دەیپشکنێت، تۆ ڕەزامەندی دەدەیت، دوای ٧ و ٢٨ ڕۆژ دەپێورێت؛ ئەگەر خراپتر بوو خۆکارانە دەگەڕێتەوە.</p>'+
+    '<button class="btn sm ghost" type="button" id="seoRun">▶️ ئێستا پشکنین بکە</button> <span class="hint" id="seoMsg"></span>'+
+    (r.items.length?r.items.map(row).join(''):'<p class="hint">هێشتا پێشنیار نییە (پێویستی بە داتای Search Console و AI ی چالاکە).</p>')+
+    (r.lessons?'<details style="margin-top:12px"><summary>📘 وانەکان</summary><pre style="white-space:pre-wrap;font-size:12px">'+esc(r.lessons)+'</pre></details>':'');
+  box.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.id==='seoRun'){b.disabled=true;$('seoMsg').textContent='…';try{const x=await api('/api/admin/seo/run',{method:'POST'});$('seoMsg').textContent=x.ai===false?'AI ی پارەدار کار ناکات (ڕێکخستنی Corporate)':'پێشنیاری نوێ: '+((x.made||[]).length)}catch(err){$('seoMsg').textContent=err.message}return loadSeo()}
+    if(b.dataset.seo){b.disabled=true;try{await api('/api/admin/seo/decide',{method:'POST',body:JSON.stringify({path:b.dataset.p,approve:b.dataset.seo==='1'})})}catch(err){alert(err.message)}loadSeo()}};
+}
 
 // ---- share card backgrounds (AI made, picked by the owner)
 const CBG={match:'کاردی یاری (پێش یاری و ئەنجام)',analysis:'کاردی شیکاری (پێش یاری)',report:'کاردی ڕاپۆرت / هەواڵ (دوای یاری)'};

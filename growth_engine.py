@@ -128,6 +128,21 @@ def findings(c, rep, goals, now):
     return [f for f in out if f["text"]]
 
 
+def _lesson(c, store, key, outcome, before, after, days):
+    """A measured outcome becomes a lesson in the responsible manager's memory."""
+    if store is None or outcome in (None, "no-data"):
+        return
+    row = c.execute("SELECT kind,role,text FROM growth_engine WHERE key=?", (key,)).fetchone()
+    if not row:
+        return
+    try:
+        import learning
+        learning.remember(store, row[1] if row[1] else "CEO", f"{KIND_KU.get(row[0], row[0])} · {OUTCOME_KU.get(outcome, outcome)} ({days} ڕۆژ)",
+                          f"{row[2][:600]}\nپێوانە: {before} → {after}.")
+    except Exception:
+        pass
+
+
 def run(c, store, data, now=None):
     """One daily pass. `c` is the site database, `store` the Corporate Centre store (or None)."""
     import growth
@@ -151,6 +166,7 @@ def run(c, store, data, now=None):
         c.execute("UPDATE growth_engine SET evaluated=?,result=?,outcome=? WHERE key=?",
                   (now.isoformat(timespec="seconds"), value, outcome, row[0]))
         evaluated += 1
+        _lesson(c, store, row[0], outcome, row[2], value, 7)
 
     # second measurement after 28 days: did the improvement last?
     for row in c.execute("SELECT key,metric,baseline FROM growth_engine WHERE outcome28 IS NULL AND evaluated IS NOT NULL AND created<=?",
@@ -159,6 +175,7 @@ def run(c, store, data, now=None):
         outcome = ("no-data" if value is None or row[2] is None else
                    "improved" if value > row[2] else "worse" if value < row[2] else "unchanged")
         c.execute("UPDATE growth_engine SET result28=?,outcome28=? WHERE key=?", (value, outcome, row[0]))
+        _lesson(c, store, row[0], outcome, row[2], value, 28)
 
     # assign new findings, kinds that worked best first
     rate = {k: v["rate"] for k, v in learned(c).items()}

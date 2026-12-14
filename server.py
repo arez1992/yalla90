@@ -478,6 +478,37 @@ _NEWS_LAST = [0.0]
 _TRANSFERS_LAST = [0.0]
 
 
+_SEO_LAST = [0.0]
+
+
+def _seo_tick(force=False):
+    """EDITOR's SEO assistant: once a day propose better Google titles (AI, budgeted) and measure live ones."""
+    if not force and time.time() - _SEO_LAST[0] < 6 * 3600:
+        return {"skipped": True}
+    _SEO_LAST[0] = time.time()
+    try:
+        import seo_assist, learning, transfers
+        from corporate import core as corporate_core
+        corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+        store = corporate_core.Store(corp) if corp.exists() else None
+        base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
+        with closing(db()) as c:
+            seo_assist.ensure(c)
+            seo_assist.evaluate(c, store)
+            if store is None or not learning.ai_allowed(store):
+                return {"made": [], "ai": False}
+            now = now_utc()
+            call = lambda prompt: transfers.ai_call(store, prompt, now, role="EDITOR", title="SEO · title rewritten",
+                                                    objective="SEO assistant", output=2000, thinking=2000, occurrence="seo:ai:")
+            made = seo_assist.run(c, store, base, call)
+        if made:
+            print(f"seo: {len(made)} proposals", file=sys.stderr)
+        return {"made": made, "ai": True}
+    except Exception as e:
+        print(f"seo: {type(e).__name__}", file=sys.stderr)
+        return {"error": type(e).__name__}
+
+
 _ROUNDS_LAST = [0.0]
 
 
@@ -668,6 +699,7 @@ def match_collection_loop():
                 _v2_tick(data)
                 _push_analysis(data)
                 _rounds_tick(data)
+                _seo_tick()
                 if forecast_evidence.enabled():
                     forecast_evidence.reconcile(forecast_evidence.default_path(), match_data.path())
                 instagram_embeds(data)
@@ -1190,6 +1222,36 @@ def corporate_v2(authorization: str = Header(None)):
     if not corp.exists():
         raise HTTPException(503, "Corporate Centre is not set up")
     return JSONResponse(managers_v2.report(corporate_core.Store(corp)), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/admin/seo")
+def admin_seo_list(authorization: str = Header(None)):
+    import seo_assist
+    admin_from(authorization)
+    with closing(db()) as c:
+        return JSONResponse({"items": seo_assist.listing(c), "lessons": seo_assist.lessons(c)}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/admin/seo/decide")
+async def admin_seo_decide(request: Request, authorization: str = Header(None)):
+    import seo_assist
+    admin_from(authorization)
+    body = await request.json()
+    if not isinstance(body, dict) or not isinstance(body.get("path"), str) or type(body.get("approve")) is not bool:
+        raise HTTPException(400)
+    with closing(db()) as c:
+        try:
+            seo_assist.decide(c, body["path"], body["approve"])
+        except ValueError as e:
+            raise HTTPException(409, str(e))
+    return {"ok": True}
+
+
+@app.post("/api/admin/seo/run")
+async def admin_seo_run(authorization: str = Header(None)):
+    admin_from(authorization)
+    from starlette.concurrency import run_in_threadpool
+    return await run_in_threadpool(_seo_tick, True)
 
 
 @app.get("/api/admin/card-backgrounds")
@@ -1950,6 +2012,18 @@ async def _count_html_pages(request: Request, call_next):
     """Every human HTML page view counts (home, matches, analysis, news, transfers, teams, players, leagues ...),
     so the managers' visitor, section and language figures cover the whole site."""
     response = await call_next(request)
+    try:
+        if request.method == "GET" and response.status_code == 200 and response.headers.get("content-type", "").startswith("text/html"):
+            import seo_assist
+            override = seo_assist.live(DB_PATH).get(request.url.path)
+            if override:
+                # owner-approved SEO title and description (EDITOR's SEO assistant)
+                body = b"".join([chunk async for chunk in response.body_iterator])
+                html = seo_assist.apply(body.decode("utf-8", "replace"), *override)
+                headers = {k: v for k, v in response.headers.items() if k.lower() not in ("content-length", "content-encoding")}
+                response = Response(html, status_code=200, headers=headers, media_type="text/html")
+    except Exception:
+        pass
     try:
         if (request.method == "GET" and response.status_code == 200
                 and response.headers.get("content-type", "").startswith("text/html")
