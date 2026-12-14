@@ -862,7 +862,12 @@ def scheduler_tick(store,root,docs,origin):
             reason=str(error)
             print(f"social: dispatch of {ident[:10]} held: {reason[:160]}",flush=True)
             with store.open() as db, core.atomic(db):
-                if "changed" in reason or "expired" in reason:
+                if "evidence changed" in reason:
+                    # caption or image no longer matches: back to draft, where the CEO rebuilds both from the
+                    # verified sources and QA and compliance review them again before any new schedule
+                    db.execute("UPDATE social_posts SET state='draft',approval=NULL,updated=? WHERE id=? AND state='scheduled'",
+                               (core.stamp(),ident))
+                elif "changed" in reason or "expired" in reason:
                     # scheduled under an older approval: back to compliance-reviewed, the CEO schedules it again
                     # under the current policy (and every check runs again); a stale post never blocks the queue
                     db.execute("UPDATE social_posts SET state='reviewed',approval=NULL,updated=? WHERE id=? AND state='scheduled'",

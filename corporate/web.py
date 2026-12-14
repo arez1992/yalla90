@@ -617,7 +617,7 @@ def _result_media(acct,row,root,docs):
     return {"path":"social/"+clip.name,"buffer_asset":asset,"authorized":True}
 
 
-def _report_media(fixture,language,docs):
+def _report_media(fixture,language,docs,platform="any"):
     """The News share card (post-match analysis card) as the post image, drawn from the same published report facts."""
     import analysis_card
     import news
@@ -638,12 +638,12 @@ def _report_media(fixture,language,docs):
     png=analysis_card.render(data,match,language,Path(db_path).parent/"share-cards",facts=f)
     folder=Path(docs)/"social"
     folder.mkdir(parents=True,exist_ok=True)
-    name="report-"+re.sub(r"[^0-9]","",str(fixture))[:20]+"-"+language+".jpg"
+    name="report-"+re.sub(r"[^0-9]","",str(fixture))[:20]+"-"+language+"-"+platform+".jpg"   # one file per post
     Image.open(png).convert("RGB").save(folder/name,"JPEG",quality=92)
     return {"path":"social/"+name,"authorized":True}
 
 
-def _analysis_media(fixture,language,docs):
+def _analysis_media(fixture,language,docs,platform="any"):
     """The pre-match analysis share card as the post image."""
     import analysis_card
     from PIL import Image
@@ -654,7 +654,7 @@ def _analysis_media(fixture,language,docs):
     png=analysis_card.render(data,match,language,Path(os.environ["DB_PATH"]).parent/"share-cards")
     folder=Path(docs)/"social"
     folder.mkdir(parents=True,exist_ok=True)
-    name="analysis-"+re.sub(r"[^0-9]","",str(fixture))[:20]+"-"+language+".jpg"
+    name="analysis-"+re.sub(r"[^0-9]","",str(fixture))[:20]+"-"+language+"-"+platform+".jpg"
     Image.open(png).convert("RGB").save(folder/name,"JPEG",quality=92)
     return {"path":"social/"+name,"authorized":True}
 
@@ -683,7 +683,7 @@ def _analysis_posts(backend,health_root,docs,ready,data,now,actor):
             language=post_language(data,m)
             try:
                 evidence=social.preview_event(health_root(),fixture)
-                media=_analysis_media(fixture,language,docs)
+                media=_analysis_media(fixture,language,docs,platform)
                 tags=(["#yalla90","#football"]+social.tags_for(evidence)+["#matchanalysis"])[:8]
                 body={"platform":platform,"language":language,"fixture":fixture,"campaign":social.ANALYSES,
                       "due":core.stamp(now+timedelta(minutes=8+6*slot)),"hashtags":tags,"media":media}
@@ -761,7 +761,7 @@ def _report_posts(backend,health_root,docs,ready,data,now,actor):
                 evidence=social.verified_event(health_root(),fixture,include_ids=True,league=True)
                 if not social.report_summary(evidence,language):
                     raise core.Issue("report does not match",409)
-                media=_report_media(fixture,language,docs)
+                media=_report_media(fixture,language,docs,platform)
                 tags=(["#yalla90","#football"]+social.tags_for(evidence)+["#matchresult"])[:8]
                 body={"platform":platform,"language":language,"fixture":fixture,"campaign":social.REPORTS,
                       "due":core.stamp(now+timedelta(minutes=10+6*slot)),"hashtags":tags,"media":media}
@@ -948,7 +948,8 @@ def _retire_stuck(backend,health_root,docs,ident):
                   social.verified_event(health_root(),fixture,include_ids=reports,league=reports))
         media=None
         if core.decode(row["media"]):
-            supplied=(_analysis_media(fixture,row["language"],docs) if analyses else _report_media(fixture,row["language"],docs) if reports
+            supplied=(_analysis_media(fixture,row["language"],docs,row["platform"]) if analyses else
+                      _report_media(fixture,row["language"],docs,row["platform"]) if reports
                       else _result_media(acct,{"id":fixture},health_root(),docs))
             media=social.media_check(row["platform"],supplied,docs)
         tags=core.decode(row["hashtags"])
