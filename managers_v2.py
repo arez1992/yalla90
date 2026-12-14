@@ -39,11 +39,11 @@ CREATE TABLE IF NOT EXISTS mgr_runs(at TEXT PRIMARY KEY, checks INTEGER NOT NULL
 
 ROLES = ("CEO", "COO", "CFO", "CTO", "CMO", "CDO", "CCO", "CPO", "CRO", "EDITOR", "QA", "BD")
 DUTIES = {
-    "CEO": ["هەڵسەنگاندنی گشتیی YALLA90", "کۆکردنەوەی ئەنجامی بەڕێوەبەران و بڕیاری کۆتایی لە ڕووداوەکاندا", "نمرەی ڕۆژانەی هەموو بەڕێوەبەران"],
+    "CEO": ["قۆناغی گەشە: 1,000 → 5,000 → 10,000 → 25,000 → 50,000 → 100,000 سەردانیکەر لە ڕۆژێکدا", "هەڵسەنگاندنی گشتیی YALLA90", "کۆکردنەوەی ئەنجامی بەڕێوەبەران و بڕیاری کۆتایی لە ڕووداوەکاندا", "نمرەی ڕۆژانەی هەموو بەڕێوەبەران"],
     "COO": ["کاری ئۆتۆماتیکیی ڕاپۆرتی گەڕ و نوێکردنەوەی داتای یارییەکان", "چاودێریی هەموو کارە ئۆتۆماتیکییەکان", "دۆزینەوەی کاری شکستخواردوو و گیرخواردوو", "دڵنیابوون لە کارکردنی بەشی هەواڵ و گواستنەوە و شیکاری"],
     "CFO": ["چاودێریی داهاتی AdSense و Premium", "چاودێریی خەرجیی AI بەرامبەر بودجە", "ڕێگای کڕین: دەستپێکراو بەرامبەر تەواوبوو"],
     "CTO": ["پەڕەکانی تیم و یاریزان خێرا و بێ هەڵە بن (Player index، PWA، Web Push)", "خێرایی سایت (PageSpeed)", "هەڵەکانی پەیوەندی بە Google", "تەندروستیی پەڕە سەرەکییەکان"],
-    "CMO": ["Sitemap ی تیم، یاریزان و Google News — ژمارەی پەڕەکان بۆ Google", "سەردانیکەرانی ڕۆژانە بەرامبەر هەفتەی پێشوو", "کلیکی Google (Search Console)", "دۆزینەوەی کەمبوونەوەی سەردان"],
+    "CMO": ["سەردانیکەر بەپێی بەش (هەواڵ، شیکاری، تیم، یاریزان...) و بەپێی زمانی ماڵپەڕ", "Sitemap ی تیم، یاریزان و Google News — ژمارەی پەڕەکان بۆ Google", "سەردانیکەرانی ڕۆژانە بەرامبەر هەفتەی پێشوو", "کلیکی Google (Search Console)", "دۆزینەوەی کەمبوونەوەی سەردان"],
     "CDO": ["تەواوبوونی داتای یارییەکان (ڕووداو، لاینئەپ، ئامار) و خشتە/گۆڵکارانی خولەکان", "تازەیی پێشبینی و داتا", "ئەنجامی یاری کە نەگەیشتووە", "سنووری API-Football"],
     "CCO": ["سیاسەتە یاسایییەکان بڵاوکراونەتەوە", "ئاشکراکردنی ڕیکلام (AdSense)", "پاراستنی مافی چاپ لە هەواڵەکاندا"],
     "CPO": ["فۆڵۆکردنی تیمەکان و ئاگادارکردنەوەی Push (گەڕانەوەی بەکارهێنەر)", "گۆڕینی سەردانیکەر بۆ ئەندام", "گەڕانەوەی ئەندامان", "بەشی بەسوود و لاواز"],
@@ -335,6 +335,22 @@ def _site_sections(c, data, ctx, now):
         K.append(kpi("CMO", "player_pages", "پەڕەی یاریزان (sitemap)", sum(1 for p in club_pages._INDEX["players"].values() if p.get("min", 0) >= 90), None))
     except Exception:
         pass
+    # CEO — growth phases (average daily visitors of the last 7 days)
+    days7 = [(now - timedelta(days=n)).strftime("%Y-%m-%d") for n in range(1, 8)]
+    avg = round(sum(_q(c, "SELECT COUNT(*) FROM visits WHERE day=?", (d,)) for d in days7) / 7)
+    phases = (1000, 5000, 10000, 25000, 50000, 100000)
+    phase = next((i for i, t in enumerate(phases) if avg < t), len(phases) - 1)
+    K.append(kpi("CEO", "phase", f"قۆناغی {phase + 1} — سەردانیکەری ڕۆژانە (تێکڕای ٧ ڕۆژ)", avg, phases[phase]))
+    # CMO — which sections and site languages bring visits (7 days)
+    since7 = days7[-1]
+    for kind, label in (("section", "بەش"), ("site_lang", "زمان")):
+        try:
+            rows = c.execute("SELECT key,SUM(n) FROM metric_counts WHERE kind=? AND day>=? GROUP BY key ORDER BY SUM(n) DESC LIMIT 5",
+                             (kind, since7)).fetchall()
+        except sqlite3.Error:
+            rows = []
+        if rows:
+            K.append(kpi("CMO", "top_" + kind, f"باشترین {label} (٧ ڕۆژ): " + " · ".join(f"{k} {n}" for k, n in rows), rows[0][1], None))
     news48 = _q(c, "SELECT COUNT(*) FROM news_reports WHERE status='published' AND updated>=?", (_iso(now - timedelta(hours=48)),))
     K.append(kpi("CMO", "gnews", "هەواڵ لە Google News sitemap (٤٨ کاتژمێر)", news48, 20))
     return S, K

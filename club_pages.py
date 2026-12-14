@@ -442,6 +442,7 @@ def team_page(data, lang, tid, conn, follow_html=""):
                      f'{escape(meta.get("name", ""))} →</a></p></section>')
     if conn is not None:
         reports = []
+        news.ensure(conn)
         for r in conn.execute("SELECT facts FROM news_reports WHERE status='published' ORDER BY kickoff DESC LIMIT 400"):
             f = json.loads(r[0])
             if tid in (str(f["home"]["id"]), str(f["away"]["id"])):

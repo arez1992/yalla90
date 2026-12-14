@@ -1945,6 +1945,22 @@ def count_visit(request):
         pass
 
 
+@app.middleware("http")
+async def _count_html_pages(request: Request, call_next):
+    """Every human HTML page view counts (home, matches, analysis, news, transfers, teams, players, leagues ...),
+    so the managers' visitor, section and language figures cover the whole site."""
+    response = await call_next(request)
+    try:
+        if (request.method == "GET" and response.status_code == 200
+                and response.headers.get("content-type", "").startswith("text/html")
+                and not request.url.path.startswith(("/admin", "/api", "/private", "/offline"))):
+            from starlette.concurrency import run_in_threadpool
+            await run_in_threadpool(count_visit, request)
+    except Exception:
+        pass
+    return response
+
+
 def public_snapshot():
     import sources
 
@@ -2293,7 +2309,6 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
             if f:
                 return RedirectResponse(news.path(language, f), status_code=302)
         raise HTTPException(404)
-    count_visit(request)
     if community.release_enabled():
         page=page.replace('<body', '<body data-fan-enabled="1"',1)
         page=page.replace('</body>', '<script defer src="/assets/fan.js?v='+ASSET_VERSION+'"></script></body>',1)
@@ -2363,7 +2378,6 @@ def latest_page(request: Request, language: str = "en"):
                       published=published)
     if page is None:
         raise HTTPException(404)
-    count_visit(request)
     title = site_nav.LATEST[language]
     url = PUBLIC_URL + site_nav.latest_path(language)
     page = re.sub(r"<title>.*?</title>", f"<title>{title} | YALLA90</title>", page, count=1, flags=re.S)

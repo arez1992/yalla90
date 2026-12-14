@@ -9,6 +9,7 @@ Keys are stored encrypted (Fernet, CORPORATE_ENCRYPTION_KEY) and never returned 
 """
 import base64
 import json
+import re
 import sqlite3
 import time
 import urllib.error
@@ -359,6 +360,7 @@ def sync(c, origin, sample_match_path=None, now=None):
                 "queries": gsc_query(token, site, *cur, ["query"], 500),
                 "queries_prev": gsc_query(token, site, *prev, ["query"], 500),
                 "pages": gsc_query(token, site, *cur, ["page"], 200),
+                "pages_prev": gsc_query(token, site, *prev, ["page"], 200),
                 "countries": gsc_query(token, site, *cur, ["country"], 30),
                 "devices": gsc_query(token, site, *cur, ["device"], 5),
                 "query_country": gsc_query(token, site, *cur, ["query", "country"], 300),
@@ -492,6 +494,30 @@ def report(c, data, now=None):
         opportunities.append({"type": "trend", "owner": "CMO", "impact": "normal",
                               "text": f'People search "{e["name"]}" a lot ({e["impressions"]} impressions). Prioritise its matches in posts and analysis.',
                               "ku": f'خەڵک زۆر بەدوای «{e["name"]}» دا دەگەڕێن ({e["impressions"]} دەرکەوتن). یارییەکانی لە پۆست و شیکاریدا لە پێشەوە دابنێ.'})
+    # Pages losing Google clicks (28 days against the 28 before)
+    before_pages = {r["keys"][0]: r for r in g.get("pages_prev", []) if r.get("keys")}
+    declining = sorted(({"page": r["keys"][0], "clicks": r["clicks"], "before": before_pages[r["keys"][0]]["clicks"]}
+                        for r in g.get("pages", []) if r.get("keys") and r["keys"][0] in before_pages
+                        and before_pages[r["keys"][0]]["clicks"] >= 20 and r["clicks"] < before_pages[r["keys"][0]]["clicks"] * .6),
+                       key=lambda x: x["clicks"] - x["before"])[:4]
+    for d in declining:
+        path = urllib.parse.urlsplit(d["page"]).path or "/"
+        opportunities.append({"type": "seo", "owner": "EDITOR", "impact": "high",
+                              "text": f'{path} lost Google clicks ({d["before"]} → {d["clicks"]}). Refresh its content, title and internal links.',
+                              "ku": f'پەڕەی {path} کلیکی گووگڵی کەم بووەتەوە ({d["before"]} → {d["clicks"]}). ناوەڕۆک، ناونیشان و لینکی ناوخۆیی نوێ بکەرەوە.'})
+    # Searched clubs: point the task at the club's own page and its next match
+    by_name = {(v[0] if isinstance(v, list) and v else ""): k for k, v in (data or {}).get("teams", {}).items()}
+    upcoming = sorted((data or {}).get("matches", []), key=lambda m: m.get("kickoff", ""))
+    for e in searched[:3]:
+        tid = by_name.get(e["name"])
+        if not tid:
+            continue
+        nxt = next((m for m in upcoming if tid in (str(m.get("hk")), str(m.get("ak"))) and m.get("hg") is None), None)
+        slug = re.sub(r"[^a-z0-9]+", "-", e["name"].lower()).strip("-")
+        where = f"/team/{tid}-{slug}" + (f" · /match/{nxt['id']} ({nxt['kickoff'][:16].replace('T', ' ')} UTC)" if nxt else "")
+        opportunities.append({"type": "trend", "owner": "EDITOR", "impact": "high" if nxt else "normal",
+                              "text": f'Search demand for {e["name"]} ({e["impressions"]} impressions): keep its pages fresh and linked — {where}.',
+                              "ku": f'داواکاری گەڕان بۆ {e["name"]} ({e["impressions"]} دەرکەوتن): پەڕەکانی نوێ و بەستراو بهێڵەوە — {where}.'})
     top_country = sorted(lang_demand.items(), key=lambda x: -x[1])[:3]
     for country, imps in top_country:
         opportunities.append({"type": "audience", "owner": "BD", "impact": "normal",

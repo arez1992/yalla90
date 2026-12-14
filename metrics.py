@@ -59,6 +59,20 @@ def page(c, path, referer, query, own_host, day):
     a = ANALYSIS.match(path)
     if a:
         bump(c, "analysis_view", a.group(1), day)
+    lang, rest = "en", path
+    lm = re.match(r"^/lang/([a-z]{2,3})(/.*)?$", path)
+    if lm:
+        lang, rest = lm.group(1), lm.group(2) or "/"
+    bump(c, "site_lang", lang, day)
+    bump(c, "section", section(rest), day)
+
+
+def section(path):
+    """Which part of the site a page belongs to (Home, Match, Analysis, News, Transfers, Team, Player, League ...)."""
+    first = (path.strip("/").split("/") or [""])[0]
+    return {"": "home", "match": "match", "analysis": "analysis", "news": "news", "transfers": "transfers", "team": "team",
+            "player": "player", "league": "league", "latest": "latest", "leaderboard": "leaderboard", "legal": "legal",
+            "about": "about"}.get(first, "other")
 
 
 def summary(c, now, days=7):

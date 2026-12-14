@@ -121,3 +121,14 @@ class LatestAndIcons(ClubPwaRoutes):
     def test_apple_touch_icons(self):
         for u in ("/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/apple-touch-icon-167x167.png"):
             self.assertEqual(self.client.get(u).status_code, 200)
+
+
+class PageCounting(ClubPwaRoutes):
+    def test_every_html_page_is_counted_by_section_and_language(self):
+        self.client.get("/lang/ku/team/50-manchester-city", headers={"user-agent": "Mozilla/5.0 (iPhone)"})
+        self.client.get("/api/push/key", headers={"user-agent": "Mozilla/5.0 (iPhone)"})
+        with closing(sqlite3.connect(server.DB_PATH)) as c:
+            rows = dict(c.execute("SELECT kind||':'||key,SUM(n) FROM metric_counts GROUP BY kind,key").fetchall())
+        self.assertGreaterEqual(rows.get("section:team", 0), 1)
+        self.assertGreaterEqual(rows.get("site_lang:ku", 0), 1)
+        self.assertNotIn("section:api", rows)
