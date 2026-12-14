@@ -168,6 +168,8 @@ T = {
 # ------------------------------------------------------------------ storage
 def ensure(c):
     c.executescript(SCHEMA)
+    if "details" not in {r[1] for r in c.execute("PRAGMA table_info(transfer_stories)")}:
+        c.execute("ALTER TABLE transfer_stories ADD COLUMN details TEXT")
 
 
 def _meta(c, name, value=None):
@@ -349,7 +351,8 @@ def collect_official(c, data, read=None, now=None):
                     continue
                 sid = hashlib.sha256(key.encode()).hexdigest()[:10]
                 text = official_text(player["name"], fr.get("name") or "—", to["name"], move.get("type"), moved)
-                c.execute("INSERT INTO transfer_stories VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                c.execute("INSERT INTO transfer_stories(id,key,kind,player,player_id,from_name,from_logo,to_name,to_logo,status,fee,"
+                          "moved,sources,text,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                           (sid, key, "official", player["name"], str(player.get("id") or ""), fr.get("name"), fr.get("logo"),
                            to["name"], to.get("logo"), "official", move.get("type"), moved[:10],
                            json.dumps([{"source": "API-Football", "title": "Official transfer record", "link": ""}]),
@@ -368,9 +371,12 @@ For each chosen group write an ORIGINAL short news story. Rules:
 - Name the outlets that reported it ("according to Sky Sports and ESPN"). Do not copy the headlines' wording.
 - status: "official" only if a headline says the deal is completed/signed/announced, "advanced" (agreement/medical),
   "talks" (negotiations/bid) or "rumour" (interest/links).
-- 3 short paragraphs, at most 110 words per language, neutral and professional.
+- details: copy ONLY what a headline/excerpt states, exactly (with currency and units), else "":
+  fee (transfer fee), contract (length or "until 2030"), salary (wage, with period: per week/per year), clause (release/buy-back
+  clause), option (loan option or obligation to buy, add-ons), age, position, nationality.
+- 3 short paragraphs, at most 110 words per language, neutral and professional; mention the fee, contract and wage when known.
 - Write it in all these languages: en, ar, ku (Central Kurdish, Arabic script), es, pt, fr, tr, fa, id, hi.
-Return ONLY JSON: {{"stories":[{{"items":["id",...],"player":"...","from":"...","to":"...","status":"...","fee":"" ,
+Return ONLY JSON: {{"stories":[{{"items":["id",...],"player":"...","from":"...","to":"...","status":"...","fee":"","details":{{"fee":"","contract":"","salary":"","clause":"","option":"","age":"","position":"","nationality":""}},
 "lang":{{"en":{{"headline":"...","body":["...","...","..."]}}, "ar":{{...}}, ...}}}}]}}
 
 HEADLINES:
@@ -382,6 +388,29 @@ DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹०१२३४�
 def _key(player, to):
     norm = lambda s: re.sub(r"[^a-z]", "", (s or "").lower())
     return f"press:{norm(player)}:{norm(to)}"
+
+
+DETAIL_KEYS = ("fee", "contract", "salary", "clause", "option", "age", "position", "nationality")
+
+
+def verified_details(details, facts):
+    """QA for deal details: every figure must appear in the sources, every word-value must be in them too."""
+    if not isinstance(details, dict):
+        return {}
+    plain = facts.translate(DIGITS).casefold()
+    numbers = set(re.findall(r"\d+(?:[.,]\d+)?", plain))
+    out = {}
+    for k in DETAIL_KEYS:
+        v = _clean(str(details.get(k) or ""), 80)
+        if not v:
+            continue
+        figures = re.findall(r"\d+(?:[.,]\d+)?", v.translate(DIGITS))
+        if figures and not all(f in numbers for f in figures):
+            continue
+        if not figures and not all(w in plain for w in re.findall(r"[^\W\d_]{4,}", v.casefold())):
+            continue
+        out[k] = v
+    return out
 
 
 def qa(story, facts):
@@ -437,6 +466,7 @@ def write_stories(c, data, store, call=None, now=None, n=PER_RUN):
             rejected.append((name, problems))
             continue
         key = _key(s["player"], s.get("to"))
+        details = verified_details(s.get("details"), facts)
         sources = [{"source": i["source"], "title": i["title"], "link": i["link"], "published": i["published"]} for i in items]
         status = _status(items, s.get("status"))
         old = c.execute("SELECT id,sources FROM transfer_stories WHERE key=?", (key,)).fetchone()
@@ -446,15 +476,18 @@ def write_stories(c, data, store, call=None, now=None, n=PER_RUN):
         if old:
             merged = {x["link"]: x for x in json.loads(old["sources"]) + sources}
             sid = old["id"]
-            c.execute("UPDATE transfer_stories SET status=?,sources=?,text=?,updated=? WHERE id=?",
-                      (status, json.dumps(list(merged.values())), json.dumps(text, ensure_ascii=False), _iso(now), sid))
+            before = json.loads(c.execute("SELECT details FROM transfer_stories WHERE id=?", (sid,)).fetchone()[0] or "{}")
+            c.execute("UPDATE transfer_stories SET status=?,sources=?,text=?,updated=?,details=? WHERE id=?",
+                      (status, json.dumps(list(merged.values())), json.dumps(text, ensure_ascii=False), _iso(now),
+                       json.dumps(dict(before, **details), ensure_ascii=False), sid))
         else:
             sid = hashlib.sha256(key.encode()).hexdigest()[:10]
             fee = s.get("fee") if s.get("fee") and qa({"lang": {l: {"headline": s["fee"], "body": ["x"]} for l in LANGS}}, facts) == [] else None
-            c.execute("INSERT INTO transfer_stories VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            c.execute("INSERT INTO transfer_stories(id,key,kind,player,player_id,from_name,from_logo,to_name,to_logo,status,fee,"
+                      "moved,sources,text,created,updated,details) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (sid, key, "press", _clean(s["player"], 80), None, _clean(s.get("from"), 80) or None, logo(s.get("from")),
                        _clean(s.get("to"), 80) or None, logo(s.get("to")), status, fee, None, json.dumps(sources),
-                       json.dumps(text, ensure_ascii=False), _iso(now), _iso(now)))
+                       json.dumps(text, ensure_ascii=False), _iso(now), _iso(now), json.dumps(details, ensure_ascii=False)))
         c.executemany("UPDATE transfer_press SET story=? WHERE id=?", [(sid, i["id"]) for i in items])
         published.append((name, status, len({i["source"] for i in items})))
     return published, rejected
@@ -555,6 +588,10 @@ def run(c, data, store=None, *, fetch=fetch_feed, call=None, now=None, read=None
 # ------------------------------------------------------------------ reading
 def _row(r):
     d = dict(r)
+    try:
+        d["details"] = json.loads(d.get("details") or "{}")
+    except ValueError:
+        d["details"] = {}
     d["sources"] = json.loads(d["sources"])
     d["text"] = json.loads(d["text"])
     return d
@@ -654,6 +691,13 @@ CSS = """
 .tr-pslide .tr-player{font-size:15px;line-height:1.45}
 .tr-dots{display:flex;justify-content:center;gap:6px;margin-top:4px}.tr-dots i{width:7px;height:7px;border-radius:99px;background:var(--line);transition:all .2s}
 .tr-dots i.on{width:20px;background:var(--acc)}
+.tr-fee{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;
+ background:var(--sf2);border:1px solid var(--line);color:var(--ink)}
+.tr-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.tr-key{background:var(--sf2);border-radius:14px;padding:10px;display:grid;gap:4px;min-width:0}
+.tr-key small{font-size:11.5px;color:var(--mute);font-weight:700}.tr-key b{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.tr-nr{font-size:12px;font-weight:600;color:var(--mute)}
+@media(max-width:380px){.tr-keys{grid-template-columns:1fr}}
 .tr-cta{display:inline-flex;padding:10px 16px;border-radius:999px;font-weight:800;text-decoration:none;background:var(--acc);color:#fff;margin:10px 0 0}
 """
 
@@ -669,6 +713,18 @@ EXTRA = {
  "fa": ("سوابق رسمی نقل‌وانتقالات", "چگونه تأیید می‌کنیم", "بازی بعدی", "خبر اصلی", "تحلیل"),
  "id": ("Catatan transfer resmi", "Cara kami memverifikasi", "Laga berikutnya", "Berita utama", "Analisis"),
  "hi": ("आधिकारिक ट्रांसफ़र रिकॉर्ड", "हम कैसे जाँचते हैं", "अगला मैच", "मुख्य ख़बर", "विश्लेषण"),
+}
+DEAL = {   # deal box labels: title, fee, contract, salary, clause, option, age, position, nationality, not reported
+ "en": ("Deal details", "Transfer fee", "Contract", "Salary", "Release clause", "Option / add-ons", "Age", "Position", "Nationality", "Not reported yet"),
+ "ku": ("وردەکاریی گرێبەست", "نرخی گواستنەوە", "ماوەی گرێبەست", "مووچە", "مەرجی دەرچوون", "بژاردەی کڕین / پاداشت", "تەمەن", "پۆست", "نەتەوە", "هێشتا ڕانەگەیەنراوە"),
+ "ar": ("تفاصيل الصفقة", "قيمة الانتقال", "مدة العقد", "الراتب", "الشرط الجزائي", "خيار الشراء / الحوافز", "العمر", "المركز", "الجنسية", "لم يُعلن بعد"),
+ "es": ("Detalles del traspaso", "Precio del traspaso", "Contrato", "Salario", "Cláusula de rescisión", "Opción / variables", "Edad", "Posición", "Nacionalidad", "Aún no publicado"),
+ "pt": ("Detalhes do negócio", "Valor da transferência", "Contrato", "Salário", "Multa rescisória", "Opção / bônus", "Idade", "Posição", "Nacionalidade", "Ainda não divulgado"),
+ "fr": ("Détails du transfert", "Montant du transfert", "Contrat", "Salaire", "Clause libératoire", "Option / bonus", "Âge", "Poste", "Nationalité", "Pas encore communiqué"),
+ "tr": ("Transfer detayları", "Bonservis bedeli", "Sözleşme", "Maaş", "Serbest kalma maddesi", "Opsiyon / bonuslar", "Yaş", "Mevki", "Uyruk", "Henüz açıklanmadı"),
+ "fa": ("جزئیات قرارداد", "مبلغ انتقال", "مدت قرارداد", "دستمزد", "بند فسخ", "گزینه خرید / پاداش", "سن", "پست", "ملیت", "هنوز اعلام نشده"),
+ "id": ("Detail transfer", "Biaya transfer", "Kontrak", "Gaji", "Klausul pelepasan", "Opsi / bonus", "Usia", "Posisi", "Kewarganegaraan", "Belum dilaporkan"),
+ "hi": ("डील की जानकारी", "ट्रांसफ़र फ़ीस", "अनुबंध", "वेतन", "रिलीज़ क्लॉज़", "विकल्प / बोनस", "उम्र", "पोज़िशन", "राष्ट्रीयता", "अभी घोषित नहीं"),
 }
 TRACKING = re.compile(r"(?:utm_[a-z]+|at_[a-z_]+|cmp|CMP|ito|intcmp|ns_[a-z]+|ocid)=[^&]*&?")
 
@@ -739,12 +795,26 @@ def fill_logos(items, data):
     return items
 
 
+def _fee(s, language):
+    det = s.get("details") or {}
+    if det.get("fee"):
+        return det["fee"]
+    if s.get("fee"):
+        return _deal(s["fee"], language) if s["kind"] == "official" else s["fee"]
+    return None
+
+
+def _fee_chip(s, language):
+    fee = _fee(s, language)
+    return f'<span class="tr-fee">💶 <bdi>{escape(fee)}</bdi></span>' if fee else ""
+
+
 def card(s, language, feature=False):
     tx = text(s, language)
     eyebrow = f'<span class="tr-eyebrow">{escape(_e(language, 3))}</span>' if feature else ""
     return (f'<a class="tr-card{" feature" if feature else ""}" href="{path(language, s)}">{eyebrow}{_move(s)}'
             f'<div><div class="tr-player"><bdi>{escape(s["player"] or "")}</bdi></div><div class="tr-head">{escape(tx["headline"])}</div></div>'
-            f'<div class="tr-foot">{_badge(s, language)}<span class="tr-src-names">{escape(_source_names(s, language))}</span>'
+            f'<div class="tr-foot">{_badge(s, language)}{_fee_chip(s, language)}<span class="tr-src-names">{escape(_source_names(s, language))}</span>'
             f'<span class="tr-when">🕒 <bdi dir="ltr">{escape(_ago(s["updated"]))}</bdi></span></div></a>')
 
 
@@ -797,9 +867,8 @@ def hub(items, press_items, language, current=None, reached=None, counts=None):
         press_html = (f'<section class="tr-box"><h2>🗞️ {escape(t["press"])}</h2><ul class="tr-press">' + "".join(
             f'<li><a href="{escape(clean_link(p["link"]), quote=True)}" target="_blank" rel="nofollow noopener noreferrer"><bdi>{escape(p["title"])}</bdi></a>'
             f'<small>{escape(p["source"])} · <bdi dir="ltr">{escape(_ago(p["published"]))}</bdi></small></li>' for p in press_items) + '</ul></section>')
-    desk = f'<section class="tr-box"><h2>🧑‍💼 {escape(t["desk"])}</h2><p class="tr-head" style="margin:0">{escape(t["desk_txt"])}</p></section>'
     return (f'<style>{CSS}</style>{top}{chips}<div class="tr-layout"><div class="tr-list">{cards}</div>'
-            f'<aside class="tr-side">{legend(language)}{press_html}{desk}</aside></div>')
+            f'<aside class="tr-side">{press_html}</aside></div>')
 
 
 def next_matches(data, s, language):
@@ -836,20 +905,25 @@ def article(s, language, related, data=None, press_items=None):
     text_html = (f'<article class="tr-art"><span class="tr-eyebrow">{escape(t["hub"])}</span><h1>{escape(tx["headline"])}</h1>'
                  + (f'<p class="lead">{escape(body[0])}</p>' if body else "") + "".join(f"<p>{escape(p)}</p>" for p in body[1:])
                  + f'<a class="tr-cta" href="{path(language)}">🔁 {escape(t["back"])}</a></article>')
-    facts = [(t["player"], s["player"]), (t["fr"], s["from_name"]), (t["to"], s["to_name"]),
-             (t["type"], _deal(s["fee"], language) if s["kind"] == "official" else s["fee"]),
-             (t["date"], _date(s["moved"], language) if s["moved"] else None), (t["status"], t[s["status"]])]
-    facts_html = (f'<section class="tr-box"><h2>📋 {escape(t["facts"])}</h2><dl class="tr-facts">'
-                  + "".join(f'<dt>{escape(k)}</dt><dd><bdi>{escape(str(v))}</bdi></dd>' for k, v in facts if v) + '</dl></section>')
+    D = DEAL.get(language, DEAL["en"])
+    det = s.get("details") or {}
+    nr = f'<span class="tr-nr">{escape(D[9])}</span>'
+    key_rows = [(D[1], _fee(s, language)), (D[2], det.get("contract")), (D[3], det.get("salary"))]
+    more_rows = [(D[4], det.get("clause")), (D[5], det.get("option")), (D[6], det.get("age")), (D[7], det.get("position")),
+                 (D[8], det.get("nationality")), (t["date"], _date(s["moved"], language) if s["moved"] else None),
+                 (t["fr"], s["from_name"]), (t["to"], s["to_name"]), (t["status"], t[s["status"]])]
+    cell = lambda v: f'<bdi>{escape(str(v))}</bdi>' if v else nr
+    keys = "".join(f'<div class="tr-key"><small>{escape(k)}</small><b>{cell(v)}</b></div>' for k, v in key_rows)
+    facts_html = (f'<section class="tr-box"><h2>💼 {escape(D[0])}</h2><div class="tr-keys">{keys}</div><dl class="tr-facts">'
+                  + "".join(f'<dt>{escape(k)}</dt><dd><bdi>{escape(str(v))}</bdi></dd>' for k, v in more_rows if v) + '</dl></section>')
     src = (f'<section class="tr-box"><h2>🔗 {escape(t["sources"])} · {escape(_count(s, language))}</h2><ul class="tr-src">' + "".join(
         (f'<li><b>{escape(x["source"])}</b> — <a href="{escape(clean_link(x["link"]), quote=True)}" target="_blank" rel="nofollow noopener noreferrer">'
          f'<bdi>{escape(x["title"])}</bdi></a></li>') if x.get("link") else f'<li><b>{escape(_e(language, 0))}</b> · API-Football</li>'
         for x in s["sources"]) + '</ul></section>')
-    desk = f'<section class="tr-box"><h2>🧑‍💼 {escape(t["desk"])}</h2><p class="tr-head" style="margin:0">{escape(t["desk_txt"])}</p></section>'
     more = slider(related, press_items or [], language)
     nxt = next_matches(data or {}, s, language)
     return (f'<style>{CSS}</style>{hero}<div class="tr-layout"><div>{text_html}</div>'
-            f'<aside class="tr-side">{facts_html}{nxt}{src}{legend(language)}{desk}</aside></div>{more}')
+            f'<aside class="tr-side">{facts_html}{nxt}{src}</aside></div>{more}')
 
 
 def json_ld(s, language, origin):

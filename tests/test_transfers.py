@@ -110,3 +110,13 @@ class TransferDesk(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DealDetails(unittest.TestCase):
+    def test_only_figures_and_words_from_the_sources_are_kept(self):
+        facts = "Chelsea agree €65m fee for Osimhen on a five-year contract worth £200,000 per week. The striker, 27, is Nigerian."
+        got = transfers.verified_details({"fee": "€65m", "contract": "five-year contract", "salary": "£200,000 per week",
+                                          "age": "27", "nationality": "Nigerian", "clause": "€120m release clause",
+                                          "position": "winger"}, facts)
+        self.assertEqual(got, {"fee": "€65m", "contract": "five-year contract", "salary": "£200,000 per week", "age": "27",
+                               "nationality": "Nigerian"})
