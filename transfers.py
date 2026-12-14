@@ -923,7 +923,7 @@ def json_ld(s, language, origin):
             "description": (tx.get("body") or [""])[0][:300], "inLanguage": seo.language_tag(language), "mainEntityOfPage": url,
             "datePublished": s["created"], "dateModified": s["updated"],
             "author": {"@type": "Organization", "name": "YALLA90 Transfer Desk", "url": origin + "/transfers"},
-            "publisher": {"@type": "Organization", "name": "YALLA90", "logo": {"@type": "ImageObject", "url": origin + "/brand/yalla90-sm.webp"}},
+            "publisher": {"@type": "Organization", "name": "YALLA90", "logo": {"@type": "ImageObject", "url": origin + "/pwa/icon-512.png", "width": 512, "height": 512}},
             "citation": [x["source"] for x in s["sources"] if x.get("source")][:8]}
 
 

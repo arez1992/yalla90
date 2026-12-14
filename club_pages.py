@@ -214,7 +214,7 @@ CSS = """
 .cp-badge .cp-img{width:72px;height:72px;object-fit:contain}.cp-badge.ph .cp-img{width:96px;height:96px;object-fit:cover}
 .cp-hero h1{margin:0;font-size:clamp(24px,5.4vw,34px);line-height:1.15;font-weight:900}
 .cp-sub{margin:4px 0 0;color:var(--mute);font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.cp-sub .cp-img{width:18px;height:18px;object-fit:contain}
+.cp-sub a{text-decoration:none;display:inline-flex;gap:6px;align-items:center}.cp-sub .cp-img{width:18px;height:18px;object-fit:contain}
 .cp-kpis{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;margin-top:18px}
 .cp-kpi{background:var(--sf2);border-radius:14px;padding:10px 12px}.cp-kpi small{display:block;color:var(--mute);font-size:11.5px;font-weight:700}
 .cp-kpi b{font-size:20px;font-weight:900}

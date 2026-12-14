@@ -197,7 +197,7 @@ def legal_links(language):
     return " · ".join(
         f'<a href="{legal.url(language, key)}">{escape(document["title"])}</a>'
         for key, document in legal.COPY[language]["pages"].items()
-    )
+    ) + ' · <a href="/about">About</a>'
 
 
 LEGAL_PAGE_FIELDS = {

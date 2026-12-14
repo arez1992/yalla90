@@ -39,7 +39,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .crest img.ok,.lb img.ok{opacity:1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script>document.documentElement.classList.add("js")</script><script>window.adsbygoogle=window.adsbygoogle||[];window.ADS_LIVE=0;try{if(!window.ADS_LIVE||localStorage.getItem("kp_prem")==="1")adsbygoogle.pauseAdRequests=1}catch(e){adsbygoogle.pauseAdRequests=1}</script><script>(()=>{let done=0;const go=()=>{if(done)return;done=1;const s=document.createElement("script");s.async=1;s.crossOrigin="anonymous";s.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4912994256904634";document.head.appendChild(s)};["scroll","pointerdown","keydown","touchstart"].forEach(e=>addEventListener(e,go,{once:1,passive:1}));addEventListener("load",()=>setTimeout(go,3000))})()</script></head>
+<script>document.documentElement.classList.add("js")</script><script>window.adsbygoogle=window.adsbygoogle||[];window.ADS_LIVE=0;try{if(!window.ADS_LIVE||localStorage.getItem("kp_prem")==="1")adsbygoogle.pauseAdRequests=1}catch(e){adsbygoogle.pauseAdRequests=1}</script><script>(()=>{let done=0;const go=()=>{if(done)return;done=1;const s=document.createElement("script");s.async=1;s.crossOrigin="anonymous";s.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4912994256904634";document.head.appendChild(s)};["scroll","pointerdown","keydown","touchstart"].forEach(e=>addEventListener(e,go,{once:1,passive:1}));addEventListener("load",()=>setTimeout(go,3000))})()</script><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0b0f14"><link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="YALLA90"><script src="/pwa.js" defer></script></head>
 <body>
 
 <style>
@@ -505,6 +505,7 @@ async function api(path,opt={}){
   if(!r.ok){const e=new Error(j?.detail||r.status);e.status=r.status;throw e}return j;
 }
 async function boot(){
+  try{renderAll()}catch(e){}
   try{API=await api('/api/plans')}catch(e){API=null}
   if(API&&tok){try{ME=await api('/api/me');try{localStorage.setItem('kp_prem',ME.premium?'1':'0')}catch(_){}if(ME.premium)await loadPremium()}catch(e){if(e.status===401){tok=null;try{localStorage.removeItem('kp_tok')}catch(_){}}}}
   renderAll();

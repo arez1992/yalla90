@@ -1,0 +1,83 @@
+import json, os, sqlite3, tempfile, unittest
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+import club_pages
+import server
+
+DATA = {"teams": {"50": ["Manchester City", "MCI", "#000", "#fff", "https://media.api-sports.io/football/teams/50.png"],
+                  "40": ["Liverpool", "LIV", "#000", "#fff", "https://media.api-sports.io/football/teams/40.png"]},
+        "leagues": {"39": {"name": "Premier League", "country": "England", "kind": "league"}},
+        "matches": [{"id": "1001", "league": "39", "hk": "50", "ak": "40", "kickoff": "2099-01-01T15:00:00Z"}],
+        "past": [{"id": "901", "league": "39", "hk": "40", "ak": "50", "hg": 1, "ag": 2, "kickoff": "2026-12-01T15:00:00Z"}]}
+
+
+class ClubPwaRoutes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        env = patch.dict(os.environ, {"DISABLE_SCHEDULER": "1", "DISABLE_GEO": "1", "DISABLE_LIVE": "1",
+                                      "DB_PATH": str(Path(cls.tmp.name) / "site.db")})
+        env.start(); cls.addClassCleanup(env.stop)
+        state = patch.multiple(server, DB_PATH=str(Path(cls.tmp.name) / "site.db"), PUBLIC_URL="https://example.test", SECRET_KEY="x"*40, ADMIN_EMAIL="admin@example.test",
+                               public_snapshot=lambda: (DATA, json.dumps(DATA).encode()))
+        state.start(); cls.addClassCleanup(state.stop)
+        club_pages._INDEX.update(at=9e12, players={7: {"id": 7, "name": "Erling Haaland", "photo": None, "team": 50,
+            "team_name": "Manchester City", "pos": "F", "no": 9, "apps": 1, "min": 90, "g": 2, "a": 0, "sh": 4, "on": 3, "kp": 1,
+            "yc": 0, "rc": 0, "rating": 8.9, "fixtures": ["901"]}}, teams={"50": {7}})
+        ctx = TestClient(server.app)
+        cls.client = ctx.__enter__()
+        cls.addClassCleanup(ctx.__exit__, None, None, None)
+
+    def test_team_page(self):
+        r = self.client.get("/team/50", follow_redirects=False)
+        self.assertEqual((r.status_code, r.headers["location"]), (308, "/team/50-manchester-city"))
+        r = self.client.get("/lang/ku/team/50-manchester-city")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Manchester City", r.text)
+        self.assertIn('"@type":"SportsTeam"', r.text.replace(" ", ""))
+        self.assertIn('data-follow="50"', r.text)
+        self.assertIn("/lang/ku/player/7-erling-haaland", r.text)
+        self.assertEqual(self.client.get("/team/999-x").status_code, 404)
+
+    def test_player_page_and_sitemaps(self):
+        r = self.client.get("/player/7-erling-haaland")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("8.9", r.text)
+        self.assertEqual(self.client.get("/player/8-nobody").status_code, 404)
+        self.assertIn("/team/50-manchester-city", self.client.get("/sitemap-teams.xml").text)
+        self.assertIn("/player/7-erling-haaland", self.client.get("/sitemap-players.xml").text)
+
+    def test_pwa_assets(self):
+        m = self.client.get("/manifest.webmanifest").json()
+        self.assertEqual(m["display"], "standalone")
+        for icon in m["icons"]:
+            self.assertEqual(self.client.get(icon["src"]).status_code, 200)
+        self.assertIn("showNotification", self.client.get("/sw.js").text)
+        self.assertIn("beforeinstallprompt", self.client.get("/pwa.js").text)
+        self.assertEqual(self.client.get("/offline").status_code, 200)
+        self.assertEqual(self.client.get("/pwa/../server.py").status_code, 404)
+        self.assertIn('rel="manifest"', self.client.get("/team/50-manchester-city").text)
+
+    def test_push_subscription_api(self):
+        key = self.client.get("/api/push/key").json()["key"]
+        self.assertGreater(len(key), 80)
+        self.assertEqual(self.client.post("/api/push/subscribe", content=b'{"subscription":{"endpoint":"http://x"}}').status_code, 400)
+        self.assertNotIn("PRIVATE", json.dumps(self.client.get("/api/push/key").json()))
+
+    def test_news_sitemap_and_editorial(self):
+        r = self.client.get("/news-sitemap.xml")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("sitemap-news/0.9", r.text)
+        r = self.client.get("/about")
+        self.assertIn("NewsMediaOrganization", r.text)
+        self.assertIn("/legal/contact", r.text)
+        self.assertEqual(self.client.get("/news/round/nope-1").status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

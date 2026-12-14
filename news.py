@@ -584,7 +584,7 @@ def json_ld(f, language, origin):
             "datePublished": f.get("published"), "dateModified": f.get("published"),
             "image": [f'{origin}/share/analysis/{f["fixture"]}.png?lang={language}'],
             "author": {"@type": "Organization", "name": "YALLA90", "url": origin + "/"},
-            "publisher": {"@type": "Organization", "name": "YALLA90", "logo": {"@type": "ImageObject", "url": origin + "/brand/yalla90-sm.webp"}},
+            "publisher": {"@type": "Organization", "name": "YALLA90", "logo": {"@type": "ImageObject", "url": origin + "/pwa/icon-512.png", "width": 512, "height": 512}},
             "about": {"@type": "SportsEvent", "name": f'{f["home"]["name"]} vs {f["away"]["name"]}', "startDate": f["kickoff"],
                       "homeTeam": {"@type": "SportsTeam", "name": f["home"]["name"]}, "awayTeam": {"@type": "SportsTeam", "name": f["away"]["name"]}}}
 

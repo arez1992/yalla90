@@ -245,7 +245,7 @@ def page(language, title, canonical, content, alternates=(), active="analysis", 
                f'<meta property="og:url" content="{escape(canonical,quote=True)}">'
                + (f'<meta property="og:image" content="{escape(image,quote=True)}"><meta name="twitter:card" content="summary_large_image">' if image else ""))
     meta+=head
-    robots='<meta name="robots" content="noindex,nofollow">' if os.environ.get("SEO_NOINDEX")=="1" else ""
+    robots='<meta name="robots" content="noindex,nofollow">' if os.environ.get("SEO_NOINDEX")=="1" else '<meta name="robots" content="max-image-preview:large">'
     design=seo.TEMPLATE[seo.TEMPLATE.index('<link rel="preconnect"'):seo.TEMPLATE.index("</head>")]
     home=seo.path(language,None)
     label=LABELS.get(language,"Analysis")

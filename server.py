@@ -407,7 +407,9 @@ def live_tick(now=None, fetch=None):
         st.update({"last_check": iso(now), "error": str(e)[:200]})
         _save_live_status(st)
         return {"error": str(e)}
+    before = {k: dict(live.get(k) or {}) for k in fresh}
     live.update(fresh)
+    threading.Thread(target=_push_live, args=(before, fresh), daemon=True).start()
     cutoff = iso(now - dt.timedelta(days=3))
     live = {k: v for k, v in live.items() if (v.get("ko") or "") >= cutoff}
     sources.save_live(live)
@@ -474,6 +476,74 @@ _NEWS_LAST = [0.0]
 
 
 _TRANSFERS_LAST = [0.0]
+
+
+_ROUNDS_LAST = [0.0]
+
+
+def _rounds_tick(data):
+    """Weekly round reports: check hourly whether a league round has just been completed."""
+    if time.time() - _ROUNDS_LAST[0] < 3600:
+        return
+    _ROUNDS_LAST[0] = time.time()
+    try:
+        import round_reports
+        with closing(db()) as c, c:
+            made = round_reports.run(c, data)
+        if made:
+            print(f"rounds: {made} round reports published", file=sys.stderr)
+    except Exception as e:
+        print(f"rounds: {type(e).__name__}", file=sys.stderr)
+
+
+def _push_match(data, mid):
+    m = seo.fixtures(data).get(str(mid))
+    if not m:
+        return None
+    teams = data.get("teams") or {}
+    return str(m["hk"]), str(m["ak"]), (teams.get(str(m["hk"])) or [m.get("home", "")])[0], (teams.get(str(m["ak"])) or [m.get("away", "")])[0]
+
+
+def _push_live(before, fresh):
+    """Kick-off / goal / full-time notifications for followed clubs."""
+    try:
+        import webpush, club_pages
+        data, _ = public_snapshot()
+        if not data:
+            return
+        items = []
+        for mid, kind, hg, ag in webpush.events(before, fresh):
+            info = _push_match(data, mid)
+            if not info:
+                continue
+            hk, ak, home, away = info
+            icon = club_pages.crest_url(hk, data)
+            build = (lambda kind, home, away, hg, ag, mid, icon: lambda lang: webpush.message(
+                lang, kind, home, away, hg, ag, seo.path(lang, mid), icon))(kind, home, away, hg, ag, mid, icon)
+            items.append((f"{mid}|{kind}|{hg}-{ag}", (hk, ak), build))
+        webpush.dispatch(DB_PATH, items, PUBLIC_URL, iso(now_utc()))
+    except Exception as e:
+        print(f"push: {type(e).__name__}", file=sys.stderr)
+
+
+def _push_analysis(data):
+    """A new pre-match analysis for a followed club: one notification per match."""
+    try:
+        import webpush, auto_analysis, club_pages
+        now = now_utc()
+        items = []
+        for mid in auto_analysis.picked_ids(data):
+            m = seo.fixtures(data).get(str(mid))
+            if not m or m.get("hg") is not None or not (iso(now) < m["kickoff"] <= iso(now + dt.timedelta(hours=30))):
+                continue
+            hk, ak, home, away = _push_match(data, mid)
+            build = (lambda home, away, mid, icon: lambda lang: webpush.message(
+                lang, "analysis", home, away, 0, 0, ("" if lang == "en" else f"/lang/{lang}") + f"/analysis/match/{mid}", icon))(
+                home, away, mid, club_pages.crest_url(hk, data))
+            items.append((f"{mid}|analysis", (hk, ak), build))
+        webpush.dispatch(DB_PATH, items, PUBLIC_URL, iso(now))
+    except Exception as e:
+        print(f"push analysis: {type(e).__name__}", file=sys.stderr)
 
 
 def _transfers_tick(data):
@@ -573,6 +643,8 @@ def match_collection_loop():
                 _transfers_tick(data)
                 _intel_tick(data)
                 _v2_tick(data)
+                _push_analysis(data)
+                _rounds_tick(data)
                 if forecast_evidence.enabled():
                     forecast_evidence.reconcile(forecast_evidence.default_path(), match_data.path())
                 instagram_embeds(data)
@@ -852,7 +924,7 @@ def _sitemap_urls():
     import news
     import transfers
     with closing(db()) as c, c:
-        news_groups = news.sitemap_groups(c)
+        news_groups = news.sitemap_groups(c) + _round_groups(c)
         transfer_groups = transfers.sitemap_groups(c)
     for body in (seo.sitemap(PUBLIC_URL, raw, published, groups), seo.sitemap_sections(PUBLIC_URL, raw, now_utc().strftime("%Y-%m-%d")),
                  seo.urlset(PUBLIC_URL, news_groups), seo.urlset(PUBLIC_URL, transfer_groups),
@@ -1908,6 +1980,8 @@ def news_hub(language: str = "en", league: str | None = None):
     with closing(db()) as c, c:
         items = news.reports(c, 60, league=league if league and league.isdecimal() else None)
         everything = news.reports(c, 200)
+        import round_reports
+        rounds = round_reports.recent(c, 6, league=league if league and league.isdecimal() else None)
     names = {}
     for f in everything:
         names.setdefault(f["league"]["id"], f["league"]["name"] or f["league"]["id"])
@@ -1915,7 +1989,36 @@ def news_hub(language: str = "en", league: str | None = None):
     canonical = PUBLIC_URL + news.path(language)
     alts = [(l, PUBLIC_URL + news.path(l)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + news.path("en"))]
     content = news.hub(items, language, list(names.items())[:14], league) if items else analysis_release.empty_state(t["hub_sub"])
+    if rounds:
+        strip = round_reports.strip(rounds, language)
+        content = content.replace("<!--ROUNDS-->", strip, 1) if "<!--ROUNDS-->" in content else strip + content
     return analysis_release.page(language, t["hub"], canonical, content, alts, active="news", description=t["hub_sub"])
+
+
+@app.get("/news/round/{key}")
+@app.get("/lang/{language}/news/round/{key}")
+def round_report_page(key: str, language: str = "en"):
+    import news, round_reports, auto_analysis
+    if language not in seo.LANGUAGES or not re.fullmatch(r"[\w-]{3,80}", key):
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    with closing(db()) as c, c:
+        r = round_reports.get(c, key)
+        if not r:
+            raise HTTPException(404)
+        ids = [g["id"] for g in r["facts"]["games"]]
+        published = {}
+        for f in news.reports(c, 400, league=r["league"]):
+            if str(f["fixture"]) in ids:
+                published[str(f["fixture"])] = f
+    picked = {str(x) for x in auto_analysis.picked_ids(data or {})}
+    body = round_reports.page(r, language, data or {}, published, picked)
+    canonical = PUBLIC_URL + round_reports.path(language, r)
+    alts = [(l, PUBLIC_URL + round_reports.path(l, r)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + round_reports.path("en", r))]
+    head = f'<script type="application/ld+json">{seo.script_json(round_reports.json_ld(r, language, PUBLIC_URL))}</script>'
+    return analysis_release.page(language, round_reports.title(r, language), canonical, body, alts, active="news", show_title=False,
+                                 description=round_reports.t(language, "desc", l=r["facts"]["league_name"], r=round_reports.round_name(r["round"], language)),
+                                 head=head)
 
 
 @app.get("/news/{ident}")
@@ -2042,7 +2145,28 @@ def club_sitemaps(request: Request):
 
 
 def _follow_button(language, tid):
-    return ""
+    return f'<button type="button" class="y9-follow cp-follow" data-follow="{tid}">🔕 <span></span></button>'
+
+
+@app.get("/news-sitemap.xml", include_in_schema=False)
+def google_news_sitemap():
+    import gnews
+    with closing(db()) as c, c:
+        body = gnews.sitemap(PUBLIC_URL, c)
+    return Response(body, media_type="application/xml", headers={"Cache-Control": "public, max-age=600"})
+
+
+@app.get("/about")
+@app.get("/editorial-policy")
+def editorial_page():
+    import gnews
+    body = gnews.EDITORIAL.replace("{contact}", legal.url("en", "contact"))
+    org = {"@context": "https://schema.org", "@type": "NewsMediaOrganization", "name": "YALLA90", "url": PUBLIC_URL + "/",
+           "logo": PUBLIC_URL + "/pwa/icon-512.png", "publishingPrinciples": PUBLIC_URL + "/about",
+           "correctionsPolicy": PUBLIC_URL + "/about", "ethicsPolicy": PUBLIC_URL + "/about"}
+    return analysis_release.page("en", "About YALLA90 & editorial standards", PUBLIC_URL + "/about", body, [], active="home",
+                                 show_title=False, description="Who writes YALLA90, how we check match data and transfer news, and how corrections work.",
+                                 head=f'<script type="application/ld+json">{seo.script_json(org)}</script>')
 
 
 @app.get("/sitemap-transfers.xml", include_in_schema=False)
@@ -2057,8 +2181,14 @@ def transfers_sitemap():
 def news_sitemap():
     import news
     with closing(db()) as c, c:
-        groups = news.sitemap_groups(c)
+        groups = news.sitemap_groups(c) + _round_groups(c)
     return Response(seo.urlset(PUBLIC_URL, groups), media_type="application/xml", headers={"Cache-Control": "no-cache"})
+
+
+def _round_groups(c):
+    import round_reports
+    return [[(l, round_reports.path(l, r)) for l in seo.LANGUAGES] + [("x-default", round_reports.path("en", r))]
+            for r in round_reports.recent(c, 300)]
 
 
 @app.get("/ads.txt", include_in_schema=False)
@@ -2072,7 +2202,7 @@ def ads_txt():
 def seo_robots():
     rules = "User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /private/\n"
     if os.environ.get("SEO_NOINDEX") != "1":
-        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\nSitemap: {PUBLIC_URL}/sitemap-transfers.xml\nSitemap: {PUBLIC_URL}/sitemap-teams.xml\nSitemap: {PUBLIC_URL}/sitemap-players.xml\n"
+        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\nSitemap: {PUBLIC_URL}/sitemap-transfers.xml\nSitemap: {PUBLIC_URL}/sitemap-teams.xml\nSitemap: {PUBLIC_URL}/sitemap-players.xml\nSitemap: {PUBLIC_URL}/news-sitemap.xml\n"
     return Response(rules, media_type="text/plain")
 
 
@@ -2290,6 +2420,9 @@ corporate_worker = install_corporate(
 )
 
 analysis_release.install(app, db, public_snapshot, now_utc, lambda:PUBLIC_URL)
+
+import pwa as _pwa
+_pwa.install(app, lambda: DB_PATH, PUBLIC_URL, seo.LANGUAGES)
 
 
 def _analysis_premium(authorization):
