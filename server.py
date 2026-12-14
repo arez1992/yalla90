@@ -1921,7 +1921,7 @@ def client_country(request):
     return geo.from_language(request.headers.get("accept-language", ""))   # rough guess until the database is ready
 
 
-BOT = re.compile(r"bot|crawl|spider|slurp|preview|monitor|curl|wget|python|headless", re.I)
+BOT = re.compile(r"bot|crawl|spider|slurp|preview|monitor|curl|wget|python|headless|yalla90-qa|lighthouse|pagespeed", re.I)
 
 
 def count_visit(request):

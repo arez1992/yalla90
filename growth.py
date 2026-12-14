@@ -498,11 +498,12 @@ def report(c, data, now=None):
     before_pages = {r["keys"][0]: r for r in g.get("pages_prev", []) if r.get("keys")}
     declining = sorted(({"page": r["keys"][0], "clicks": r["clicks"], "before": before_pages[r["keys"][0]]["clicks"]}
                         for r in g.get("pages", []) if r.get("keys") and r["keys"][0] in before_pages
+                        and not re.search(r"/(match|news|analysis)/", urllib.parse.urlsplit(r["keys"][0]).path)   # match pages fade by nature
                         and before_pages[r["keys"][0]]["clicks"] >= 20 and r["clicks"] < before_pages[r["keys"][0]]["clicks"] * .6),
                        key=lambda x: x["clicks"] - x["before"])[:4]
     for d in declining:
         path = urllib.parse.urlsplit(d["page"]).path or "/"
-        opportunities.append({"type": "seo", "owner": "EDITOR", "impact": "high",
+        opportunities.append({"type": "seo", "owner": "EDITOR", "impact": "high", "page": d["page"],
                               "text": f'{path} lost Google clicks ({d["before"]} → {d["clicks"]}). Refresh its content, title and internal links.',
                               "ku": f'پەڕەی {path} کلیکی گووگڵی کەم بووەتەوە ({d["before"]} → {d["clicks"]}). ناوەڕۆک، ناونیشان و لینکی ناوخۆیی نوێ بکەرەوە.'})
     # Searched clubs: point the task at the club's own page and its next match

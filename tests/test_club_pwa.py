@@ -132,3 +132,12 @@ class PageCounting(ClubPwaRoutes):
         self.assertGreaterEqual(rows.get("section:team", 0), 1)
         self.assertGreaterEqual(rows.get("site_lang:ku", 0), 1)
         self.assertNotIn("section:api", rows)
+
+
+class QaChecksAreNotVisitors(ClubPwaRoutes):
+    def test_manager_page_checks_do_not_count(self):
+        self.client.get("/team/50-manchester-city", headers={"user-agent": "YALLA90-QA/1"})
+        with closing(sqlite3.connect(server.DB_PATH)) as c:
+            c.execute("CREATE TABLE IF NOT EXISTS metric_counts(kind TEXT, key TEXT, day TEXT, n INTEGER)")
+            n = c.execute("SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='section'").fetchone()[0]
+        self.assertEqual(n, 0)

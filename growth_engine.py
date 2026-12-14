@@ -27,6 +27,10 @@ OUTCOME_KU = {"improved": "باشتر بوو", "unchanged": "نەگۆڕا", "wor
 
 def ensure(c):
     c.executescript(SCHEMA)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(growth_engine)")}
+    if "result28" not in cols:
+        c.execute("ALTER TABLE growth_engine ADD COLUMN result28 REAL")
+        c.execute("ALTER TABLE growth_engine ADD COLUMN outcome28 TEXT")
 
 
 def _key(kind, text, week):
@@ -59,6 +63,10 @@ def measure(c, metric, goals):
         gsc = growth.latest(c, "gsc") or {}
         row = next((q for q in gsc.get("queries", []) if q["keys"][0] == name), None)
         return float(row["clicks"] * 1000 + row["impressions"]) if row else 0.0
+    if kind == "page":
+        gsc = growth.latest(c, "gsc") or {}
+        row = next((r for r in gsc.get("pages", []) if r.get("keys") and r["keys"][0] == name), None)
+        return float(row["clicks"]) if row else 0.0
     if kind == "kpi":
         k = next((k for k in goals.get("kpis", []) if k["key"] == name), None)
         if not k or k["now"] is None:
@@ -88,7 +96,9 @@ def findings(c, rep, goals, now):
     for o in rep.get("opportunities", []):
         text = o.get("ku") or o.get("text") or ""
         metric = "kpi:visitors"
-        if o.get("type") in ("seo", "ctr", "trend") and "«" in text:
+        if o.get("page"):
+            metric = "page:" + o["page"]
+        elif o.get("type") in ("seo", "ctr", "trend") and "«" in text:
             metric = "query:" + text.split("«", 1)[1].split("»", 1)[0]
         elif o.get("type") == "funnel":
             metric = "kpi:premium"
@@ -141,6 +151,14 @@ def run(c, store, data, now=None):
         c.execute("UPDATE growth_engine SET evaluated=?,result=?,outcome=? WHERE key=?",
                   (now.isoformat(timespec="seconds"), value, outcome, row[0]))
         evaluated += 1
+
+    # second measurement after 28 days: did the improvement last?
+    for row in c.execute("SELECT key,metric,baseline FROM growth_engine WHERE outcome28 IS NULL AND evaluated IS NOT NULL AND created<=?",
+                         ((now - timedelta(days=28)).isoformat(timespec="seconds"),)).fetchall():
+        value = measure(c, row[1], goals)
+        outcome = ("no-data" if value is None or row[2] is None else
+                   "improved" if value > row[2] else "worse" if value < row[2] else "unchanged")
+        c.execute("UPDATE growth_engine SET result28=?,outcome28=? WHERE key=?", (value, outcome, row[0]))
 
     # assign new findings, kinds that worked best first
     rate = {k: v["rate"] for k, v in learned(c).items()}
