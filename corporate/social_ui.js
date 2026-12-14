@@ -39,7 +39,7 @@
           form('Save / request publication policy',[
             ['mode','Operating mode','select',a.mode,labelModes],
             ['confirm','Confirm verified-result category and account','checkbox',false]
-          ],p=>post('social-policy',{...p,platform:a.platform,categories:['verified_result']})))
+          ],p=>post('social-policy',{...p,platform:a.platform,categories:a.platform==='buffer'?['verified_result']:['verified_result','match_analysis']})))
         );
       }));
     }

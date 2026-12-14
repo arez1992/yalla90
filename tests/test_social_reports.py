@@ -61,3 +61,13 @@ class SocialReports(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AnalysisCaption(unittest.TestCase):
+    def test_english_first_then_league_language_and_link(self):
+        ev = {"fixture": "1584498", "home": "Gaziantep FK", "away": "Beşiktaş", "kickoff": "2026-12-14T17:00:00Z", "league_name": "Süper Lig"}
+        text = social.caption(ev, "tr", ["#yalla90", "#matchanalysis"], social.ANALYSES)
+        self.assertLess(text.index("Match analysis"), text.index("Maç analizi"))
+        self.assertIn("yalla90.app/lang/tr/analysis/match/1584498", text)
+        self.assertNotIn("%", text)
+        self.assertEqual(social.caption(ev, "en", [], social.ANALYSES).count("Match analysis"), 1)

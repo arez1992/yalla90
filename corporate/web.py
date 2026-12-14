@@ -643,6 +643,59 @@ def _report_media(fixture,language,docs):
     return {"path":"social/"+name,"authorized":True}
 
 
+def _analysis_media(fixture,language,docs):
+    """The pre-match analysis share card as the post image."""
+    import analysis_card
+    from PIL import Image
+    data=json.loads((Path(os.environ.get("PUBLIC_DIR",""))/"data.json").read_bytes())
+    match=next((m for m in data.get("matches",[]) if str(m.get("id"))==str(fixture)),None)
+    if not match:
+        raise core.Issue("Analysis match unavailable",409)
+    png=analysis_card.render(data,match,language,Path(os.environ["DB_PATH"]).parent/"share-cards")
+    folder=Path(docs)/"social"
+    folder.mkdir(parents=True,exist_ok=True)
+    name="analysis-"+re.sub(r"[^0-9]","",str(fixture))[:20]+"-"+language+".jpg"
+    Image.open(png).convert("RGB").save(folder/name,"JPEG",quality=92)
+    return {"path":"social/"+name,"authorized":True}
+
+
+def _analysis_posts(backend,health_root,docs,ready,data,now,actor):
+    """Each of the day's pre-match analyses goes to Instagram and Facebook between 20 and 1 hours before kick-off
+    (post-match reviews are not posted here: the News reports cover finished matches)."""
+    import auto_analysis
+    picked=auto_analysis.picked_ids(data)
+    rows=sorted((m for m in data.get("matches",[]) if str(m.get("id")) in picked),key=lambda m:m["kickoff"])
+    soon=[m for m in rows if core.stamp(now+timedelta(hours=1))<=m["kickoff"].replace("Z","+00:00")<=core.stamp(now+timedelta(hours=20))]
+    for acct in [a for a in ready if a["platform"] in REPORT_CAP and social.ANALYSIS in (core.decode(a["categories"]) or [])]:
+        platform=acct["platform"]
+        with backend.open() as db:
+            used=db.execute("SELECT COUNT(*) FROM social_posts WHERE platform=? AND created>=? AND state<>'cancelled'",
+                            (platform,core.stamp(now-timedelta(hours=24)))).fetchone()[0]
+        slot=0
+        for m in soon:
+            fixture=str(m["id"])
+            if used>=REPORT_CAP[platform] or not _first_try(platform+":analysis",fixture,hours=1):
+                continue
+            with backend.open() as db:
+                if db.execute("SELECT 1 FROM social_posts WHERE event=? AND platform=?",
+                              (core.digest(["api-football",fixture,social.ANALYSIS]),platform)).fetchone():
+                    continue
+            language=post_language(data,m)
+            try:
+                evidence=social.preview_event(health_root(),fixture)
+                media=_analysis_media(fixture,language,docs)
+                tags=(["#yalla90","#football"]+social.tags_for(evidence)+["#matchanalysis"])[:8]
+                body={"platform":platform,"language":language,"fixture":fixture,"campaign":social.ANALYSES,
+                      "due":core.stamp(now+timedelta(minutes=8+6*slot)),"hashtags":tags,"media":media}
+                with backend.open() as db, core.atomic(db):
+                    social.transition(db,"draft",body,actor,health_root(),docs)
+                used+=1
+                slot+=1
+                print(f"social: {platform} analysis post drafted for match {fixture}",flush=True)
+            except (core.Issue,sqlite3.Error,OSError,ValueError,KeyError) as error:
+                print(f"social: {platform} analysis post for match {fixture} stopped: {str(error)[:160]}",flush=True)
+
+
 _TRIED={}
 
 
@@ -682,7 +735,7 @@ def _report_posts(backend,health_root,docs,ready,data,now,actor):
         print(f"social: report posts check · accounts ready: {sorted(a['platform'] for a in ready)} · "
               f"published reports (30h): {len(rows)} · in results archive: {sum(fx in past for fx in rows)}",flush=True)
     rows.sort(key=lambda fx:(tiers.match(data,past[fx]) if fx in past else 9))
-    for acct in [a for a in ready if a["platform"] in REPORT_CAP]:
+    for acct in [a for a in ready if a["platform"] in REPORT_CAP and social.CATEGORY in (core.decode(a["categories"]) or [])]:
         platform=acct["platform"]
         with backend.open() as db:
             used=db.execute("SELECT COUNT(*) FROM social_posts WHERE platform=? AND created>=? AND state<>'cancelled'",
@@ -748,7 +801,7 @@ def _ceo_prepare(backend,health_root,docs):
     with backend.open() as db:
         accounts=[dict(r) for r in db.execute("SELECT platform,credential,organization,mode,categories FROM social_accounts")]
     ready=[r for r in accounts if r["platform"] in ("facebook","instagram","buffer") and r["mode"] in ("manual","automatic")
-           and social.CATEGORY in (core.decode(r["categories"]) or [])]
+           and set(social.CATEGORIES) & set(core.decode(r["categories"]) or [])]
     if not ready:
         if _first_try("status","accounts",hours=1):
             print("social: no account has an active publishing policy: "+", ".join(f'{a["platform"]}={a["mode"]}' for a in accounts),flush=True)
@@ -759,8 +812,9 @@ def _ceo_prepare(backend,health_root,docs):
         data=json.loads(path.read_bytes())
     except (OSError,ValueError,ImportError):
         return
+    _analysis_posts(backend,health_root,docs,ready,data,now,actor)
     _report_posts(backend,health_root,docs,ready,data,now,actor)
-    ready=[r for r in ready if r["platform"] not in REPORT_CAP]       # TikTok (Buffer) keeps the elite-results clips
+    ready=[r for r in ready if r["platform"] not in REPORT_CAP and social.CATEGORY in (core.decode(r["categories"]) or [])]       # TikTok (Buffer) keeps the elite-results clips
     if not ready:
         return
     since=core.stamp(now-timedelta(hours=24))
@@ -884,10 +938,13 @@ def _retire_stuck(backend,health_root,docs,ident):
                 return      # waiting for the owner's publishing approval: repairing now would only loop
         fixture=core.decode(row["evidence"])["fixture"]
         reports=row["campaign"]==social.REPORTS
-        evidence=social.verified_event(health_root(),fixture,include_ids=reports,league=reports)
+        analyses=row["campaign"]==social.ANALYSES
+        evidence=(social.preview_event(health_root(),fixture) if analyses else
+                  social.verified_event(health_root(),fixture,include_ids=reports,league=reports))
         media=None
         if core.decode(row["media"]):
-            supplied=_report_media(fixture,row["language"],docs) if reports else _result_media(acct,{"id":fixture},health_root(),docs)
+            supplied=(_analysis_media(fixture,row["language"],docs) if analyses else _report_media(fixture,row["language"],docs) if reports
+                      else _result_media(acct,{"id":fixture},health_root(),docs))
             media=social.media_check(row["platform"],supplied,docs)
         tags=core.decode(row["hashtags"])
         text=social.caption(evidence,row["language"],tags,row["campaign"])

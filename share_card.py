@@ -66,8 +66,11 @@ def crest(url, cache, size):
                 raw = r.read(2_000_000)
             Image.open(io.BytesIO(raw)).convert("RGBA").save(path)
         img = Image.open(path).convert("RGBA")
-        img.thumbnail((size, size), Image.LANCZOS)
-        return img
+        box = img.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
+        if box:                                   # API logos carry transparent margins: trim them
+            img = img.crop(box)
+        scale = size / max(img.width, img.height)  # then fill the space (upscaling small logos too)
+        return img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.LANCZOS)
     except Exception:
         return None
 
@@ -84,7 +87,7 @@ def render(data, match, lang, cache):
     done = match.get("hg") is not None
     import card_backgrounds
     tag, bg = card_backgrounds.chosen(cache.parent, "match")
-    key = f'{match["id"]}|{lang}|{pub}|{match.get("hg")}|{match.get("ag")}|{match.get("pH")}|v2|{tag}'
+    key = f'{match["id"]}|{lang}|{pub}|{match.get("hg")}|{match.get("ag")}|{match.get("pH")}|v3|{tag}'
     out = cache / ("card-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".png")
     if out.exists() and time.time() - out.stat().st_mtime < TTL:
         return out

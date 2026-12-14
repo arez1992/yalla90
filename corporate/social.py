@@ -212,6 +212,63 @@ def media_check(platform, supplied, docs):
 
 
 REPORTS="Match reports"      # campaign whose caption is the News report summary
+ANALYSIS="match_analysis"    # category: the daily pre-match analyses (owner policy must include it)
+ANALYSES="Match analyses"    # campaign for those posts
+CATEGORIES=(CATEGORY,ANALYSIS)
+ANALYSIS_WORDS={
+    "en":("Match analysis","Form, team comparison, tactics and key players","Kick-off"),
+    "ku":("شیکاری یاری","فۆڕم، بەراوردی تیمەکان، تاکتیک و یاریزانە کاریگەرەکان","دەستپێک"),
+    "ar":("تحليل المباراة","الأداء، مقارنة الفريقين، التكتيك واللاعبون المؤثرون","الانطلاق"),
+    "es":("Análisis del partido","Forma, comparación, táctica y jugadores clave","Inicio"),
+    "pt":("Análise da partida","Forma, comparação, tática e jogadores-chave","Início"),
+    "fr":("Analyse du match","Forme, comparaison, tactique et joueurs clés","Coup d'envoi"),
+    "tr":("Maç analizi","Form, karşılaştırma, taktik ve kilit oyuncular","Başlama"),
+    "fa":("تحلیل بازی","فرم، مقایسه دو تیم، تاکتیک و بازیکنان کلیدی","شروع"),
+    "id":("Analisis laga","Performa, perbandingan tim, taktik dan pemain kunci","Kick-off"),
+    "hi":("मैच विश्लेषण","फ़ॉर्म, टीम तुलना, रणनीति और मुख्य खिलाड़ी","किक-ऑफ़"),
+}
+
+
+def preview_event(root, fixture_id, now=None):
+    """Evidence for a pre-match analysis post: one of today's published analyses, not yet kicked off."""
+    import auto_analysis
+    now=now or core.clock()
+    if not seo.MATCH_ID.fullmatch(fixture_id):
+        raise core.Issue("Invalid football fixture")
+    path=Path(os.environ.get("PUBLIC_DIR",str(Path(root)/"public")))/"data.json"
+    try:
+        data=json.loads(path.read_bytes())
+        rows=[m for m in data["matches"] if str(m.get("id"))==fixture_id]
+        if len(rows)!=1 or fixture_id not in auto_analysis.picked_ids(data):
+            raise ValueError
+        m=rows[0]
+        kickoff=datetime.fromisoformat(m["kickoff"].replace("Z","+00:00"))
+        if kickoff<=now:
+            raise ValueError
+        names=[core.short(data["teams"][str(m[k])][0],90) for k in ("hk","ak")]
+        league=core.short(str((data.get("leagues",{}).get(str(m.get("league"))) or {}).get("name") or ""),90)
+        return {"fixture":fixture_id,"home":names[0],"away":names[1],"kickoff":m["kickoff"],"home_id":str(m["hk"]),
+                "away_id":str(m["ak"]),"league_name":league}
+    except (OSError,ValueError,KeyError,TypeError):
+        raise core.Issue("Only today's published analyses before kick-off can be posted",409) from None
+
+
+def analysis_caption(evidence, language):
+    when=datetime.fromisoformat(evidence["kickoff"].replace("Z","+00:00"))
+    def block(lang):
+        t=ANALYSIS_WORDS[lang]
+        return (f'🔎 {t[0]}: {evidence["home"]} vs {evidence["away"]}\n🏆 {evidence["league_name"]} · {t[2]} '
+                f'{when:%d.%m.%Y %H:%M} UTC\n{t[1]}')
+    parts=[block("en")]+([block(language)] if language!="en" else [])
+    link=("" if language=="en" else "/lang/"+language)+"/analysis/match/"+evidence["fixture"]
+    return "\n\n".join(parts)+"\n\n📊 yalla90.app"+link
+
+
+def event_for(root, row_or_category, fixture):
+    """Fresh evidence for a post, by its category."""
+    if row_or_category==ANALYSIS:
+        return preview_event(root,fixture)
+    return verified_event(root,fixture,include_ids=True,league=True)
 
 
 def report_summary(evidence, language):
@@ -255,6 +312,8 @@ def tags_for(evidence):
 
 
 def caption(evidence, language, tags, campaign=None):
+    if campaign==ANALYSES:
+        return analysis_caption(evidence,language)+("\n\n"+" ".join(tags) if tags else "")
     if campaign==REPORTS:
         summary=report_summary(evidence,language)
         if not summary:
@@ -329,16 +388,20 @@ def draft(db,p,actor,root,docs):
     if db.execute("SELECT COUNT(*) FROM roles WHERE id IN ('CMO','EDITOR') AND enabled=1").fetchone()[0]!=2:
         raise core.Issue("Marketing and Editorial must be enabled",409)
     campaign=core.short(p.get("campaign","Match results"),90)
-    evidence=verified_event(root,core.short(p.get("fixture"),64),include_ids=campaign==REPORTS,league=campaign==REPORTS)
-    event=core.digest(["api-football",evidence["fixture"],CATEGORY])
+    category=ANALYSIS if campaign==ANALYSES else CATEGORY
+    if category==ANALYSIS:
+        evidence=preview_event(root,core.short(p.get("fixture"),64))
+    else:
+        evidence=verified_event(root,core.short(p.get("fixture"),64),include_ids=campaign==REPORTS,league=campaign==REPORTS)
+    event=core.digest(["api-football",evidence["fixture"],category])
     due=core.instant(p.get("due"))
     if not core.stamp(core.clock()-timedelta(minutes=15))<=due<=core.stamp(core.clock()+timedelta(days=15)):
         raise core.Issue("Schedule must be near present time or within fifteen days")
     tags=p.get("hashtags",[])
-    allowed=SAFE_TAGS|(frozenset(tags_for(evidence)) if campaign==REPORTS else frozenset())
+    allowed=SAFE_TAGS|(frozenset(tags_for(evidence)+["#matchanalysis"]) if campaign in (REPORTS,ANALYSES) else frozenset())
     if not isinstance(tags,list) or len(tags)>8 or any(type(tag) is not str or tag not in allowed for tag in tags):
         raise core.Issue("Select supported hashtags")
-    tags=list(dict.fromkeys(tags)) if campaign==REPORTS else sorted(set(tags))
+    tags=list(dict.fromkeys(tags)) if campaign in (REPORTS,ANALYSES) else sorted(set(tags))
     media=media_check(name,p.get("media"),docs) if p.get("media") else None
     text=caption(evidence,language,tags,campaign)
     fingerprint=core.digest([name,language,text,media])
@@ -353,7 +416,7 @@ def draft(db,p,actor,root,docs):
                 len(left & right)/max(1,len(left | right))>=.94):
             raise core.Issue("A similar platform post already exists",409)
     db.execute("INSERT OR IGNORE INTO social_events VALUES(?,?,?,?)",
-               (event,CATEGORY,core.encode(evidence),core.stamp()))
+               (event,category,core.encode(evidence),core.stamp()))
     ident=core.digest([event,name])
     db.execute("INSERT INTO social_posts(id,event,platform,language,campaign,caption,hashtags,media,"
                "fingerprint,due,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -399,10 +462,13 @@ def transition(db,operation,p,actor,root,docs):
             db.execute("UPDATE social_accounts SET mode=?,categories='[]',policy=NULL WHERE platform=?",(mode,name))
             core.audit(db,actor,"social-mode-"+mode,name)
             return {"mode":mode}
-        if p.get("categories")!=[CATEGORY] or p.get("confirm") is not True or not configured["account"]:
+        wanted=p.get("categories")
+        if (not isinstance(wanted,list) or not wanted or CATEGORY not in wanted or any(c not in CATEGORIES for c in wanted)
+                or p.get("confirm") is not True or not configured["account"]):
             raise core.Issue("Confirm the explicitly permitted category and account")
+        cats=[c for c in CATEGORIES if c in wanted]
         params={"platform":name,"account":configured["account"],"organization":configured["organization"],
-                "credential":core.digest(configured["credential"]),"mode":mode,"categories":[CATEGORY]}
+                "credential":core.digest(configured["credential"]),"mode":mode,"categories":cats}
         if not p.get("approval"):
             # The owner may already have approved this exact policy: use it instead of opening a new request.
             for row in db.execute("SELECT id,params FROM approvals WHERE action='social-policy' AND status='approved' "
@@ -419,7 +485,7 @@ def transition(db,operation,p,actor,root,docs):
         if not core.consume(db,p["approval"],"social-policy",params,core.clock()):
             raise core.Issue("Exact active policy approval required",409)
         db.execute("UPDATE social_accounts SET mode=?,categories=?,policy=? WHERE platform=?",
-                   (mode,core.encode([CATEGORY]),p["approval"],name))
+                   (mode,core.encode(cats),p["approval"],name))
         # The owner approves a publishing policy once a month, not every day.
         db.execute("UPDATE approvals SET expires=? WHERE id=?",(core.stamp(core.clock()+POLICY_DAYS),p["approval"]))
         core.audit(db,actor,"social-policy-activated",name)
@@ -433,7 +499,8 @@ def transition(db,operation,p,actor,root,docs):
         step=STEPS.get(row["state"])
         if not step or p.get("confirm") is not True:
             raise core.Issue("Review cannot be recorded from this state",409)
-        evidence=verified_event(root,core.decode(row["evidence"])["fixture"],include_ids=row["campaign"]==REPORTS,league=row["campaign"]==REPORTS)
+        evidence=(preview_event(root,core.decode(row["evidence"])["fixture"]) if row["category"]==ANALYSIS else
+                  verified_event(root,core.decode(row["evidence"])["fixture"],include_ids=row["campaign"]==REPORTS,league=row["campaign"]==REPORTS))
         media=media_check(name,dict(core.decode(row["media"]),authorized=True) if core.decode(row["media"]) else None,docs)
         if core.digest([name,row["language"],caption(evidence,row["language"],core.decode(row["hashtags"]),row["campaign"]),media])!=row["fingerprint"]:
             raise core.Issue("The source evidence or asset changed",409)
@@ -659,7 +726,8 @@ def _valid_dispatch(db,row,root,docs):
                            (approved.get("request"),)).fetchone()
         if not request or request["status"]!="consumed" or request["expires"]<=core.stamp():
             raise core.Issue("Owner approval expired",409)
-    evidence=verified_event(root,core.decode(row["evidence"])["fixture"],include_ids=row["campaign"]==REPORTS,league=row["campaign"]==REPORTS)
+    evidence=(preview_event(root,core.decode(row["evidence"])["fixture"]) if row["category"]==ANALYSIS else
+              verified_event(root,core.decode(row["evidence"])["fixture"],include_ids=row["campaign"]==REPORTS,league=row["campaign"]==REPORTS))
     media=core.decode(row["media"])
     if media:
         media=media_check(row["platform"],dict(media,authorized=True),docs)

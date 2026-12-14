@@ -74,7 +74,7 @@ def _crest(img, d, url, cx, cy, name, cache):
     ring = ring.filter(ImageFilter.GaussianBlur(22))
     img.paste(ring, (cx - 150, cy - 150), ring)
     d.ellipse([cx - 104, cy - 104, cx + 104, cy + 104], fill=WHITE)
-    logo = crest(url, cache, 150)
+    logo = crest(url, cache, 168)
     if logo:
         img.paste(logo, (cx - logo.width // 2, cy - logo.height // 2), logo)
     else:
@@ -149,7 +149,7 @@ def render(data, match, lang, cache, facts=None):
     import card_backgrounds
     done = facts is not None or match.get("hg") is not None
     tag, bg = card_backgrounds.chosen(cache.parent, "report" if done else "analysis")
-    key = f'a4|{match["id"]}|{lang}|{match.get("hg")}|{match.get("ag")}|{bool(facts)}|{tag}'
+    key = f'a5|{match["id"]}|{lang}|{match.get("hg")}|{match.get("ag")}|{bool(facts)}|{tag}'
     out = cache / ("analysis-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".png")
     if out.exists() and time.time() - out.stat().st_mtime < TTL:
         return out
