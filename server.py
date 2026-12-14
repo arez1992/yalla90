@@ -2406,10 +2406,18 @@ def legal_page(request: Request, page: str, language: str = "en", v: str | None 
     return Response(seo.render_legal(PUBLIC_URL, language, page, published), media_type="text/html", headers=headers)
 
 
-@app.get("/favicon.svg")
-@app.get("/favicon.ico")
+@app.get("/favicon.ico", include_in_schema=False)
 def seo_favicon():
-    return Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#00875a"/><path d="M16 9l5 3.6-1.9 5.9h-6.2L11 12.6z" fill="#fff"/><path d="M16 9V4M21 12.6l4.6-1.7M19.1 18.5l4 5M12.9 18.5l-4 5M11 12.6l-4.6-1.7" stroke="#fff" stroke-width="1.6" fill="none"/></svg>', media_type="image/svg+xml")
+    return FileResponse(Path(HERE) / "pwa" / "favicon.ico", media_type="image/x-icon", headers={"Cache-Control": "public, max-age=604800"})
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+def seo_favicon_svg():
+    """Older links: the same round YALLA90 logo, embedded."""
+    import base64
+    png = base64.b64encode((Path(HERE) / "pwa" / "favicon-192.png").read_bytes()).decode()
+    return Response(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><image width="192" height="192" href="data:image/png;base64,{png}"/></svg>',
+                    media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=604800"})
 
 
 from corporate.web import install as install_corporate

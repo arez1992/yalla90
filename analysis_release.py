@@ -255,7 +255,7 @@ def page(language, title, canonical, content, alternates=(), active="analysis", 
     return HTMLResponse(f'''<!doctype html><html lang="{seo.language_tag(language)}" dir="{'rtl' if rtl else 'ltr'}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(title)} · YALLA90</title><link rel="canonical" href="{escape(canonical,quote=True)}">{meta}{robots}
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/pwa/favicon-48.png" sizes="48x48" type="image/png"><link rel="icon" href="/pwa/favicon-192.png" sizes="192x192" type="image/png">
 {design}
 <style>{SHELL_CSS}</style></head>
 <body{body_attrs}><header class="top"><div class="w"><a class="brand" href="{home}"><img src="/brand/yalla90-sm.webp" alt="YALLA90" width="103" height="30" fetchpriority="high"></a></div></header>{site_nav.nav(language,active,label if enabled() else None)}

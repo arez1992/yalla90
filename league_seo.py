@@ -476,7 +476,7 @@ def render(origin, data, language, lid, matches):
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(title)}</title><meta name="description" content="{escape(desc)}">
 <link rel="canonical" href="{escape(canonical)}">{links}
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/pwa/favicon-48.png" sizes="48x48" type="image/png"><link rel="icon" href="/pwa/favicon-192.png" sizes="192x192" type="image/png">
 <script type="application/ld+json">{seo.script_json(schema)}</script>{DESIGN}{STYLE}</head>
 <body class="league-details"><main class="w"><article class="intel">{visible_crumb(items)}
 <header class="intel-hero"><div class="intel-league-hero">{img}<div><h1><bdi>{escape(name)}</bdi></h1>

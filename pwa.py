@@ -9,7 +9,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 HERE = Path(__file__).parent / "pwa"
-VERSION = "y90-v1"
+VERSION = "y90-v2"
 
 HEAD = ('<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0b0f14">'
         '<link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes">'
@@ -28,7 +28,7 @@ MANIFEST = {
                   {"name": "Transfers", "url": "/transfers", "icons": [{"src": "/pwa/icon-192.png", "sizes": "192x192"}]}],
 }
 
-SW = r"""const V="%s",OFF="/offline",PRE=[OFF,"/pwa/icon-192.png","/pwa/badge-96.png","/brand/yalla90-sm.webp","/favicon.svg"];
+SW = r"""const V="%s",OFF="/offline",PRE=[OFF,"/pwa/icon-192.png","/pwa/badge-96.png","/brand/yalla90-sm.webp","/favicon.ico"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(PRE)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{const r=e.request,u=new URL(r.url);
@@ -89,9 +89,9 @@ document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll("[da
 OFFLINE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>YALLA90 · Offline</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0b0f14">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f14;color:#fff;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}
-img{width:96px;height:96px;border-radius:22px}h1{font-size:22px;margin:18px 0 6px}p{color:#aab3bf;margin:0 0 20px}
+img{width:120px;height:120px;border-radius:50%}h1{font-size:22px;margin:18px 0 6px}p{color:#aab3bf;margin:0 0 20px}
 button{all:unset;cursor:pointer;background:#c6f700;color:#0b0f14;font-weight:800;padding:12px 22px;border-radius:999px}</style>
-<div><img src="/pwa/icon-192.png" alt="YALLA90"><h1 id="h">You're offline</h1><p id="p">Check your connection — your last visited pages still open.</p>
+<div><img src="/pwa/favicon-192.png" alt="YALLA90"><h1 id="h">You're offline</h1><p id="p">Check your connection — your last visited pages still open.</p>
 <button id="b" onclick="location.reload()">Try again</button></div>
 <script>const T={ar:["أنت غير متصل","تحقق من الاتصال — الصفحات التي زرتها مؤخرًا ما زالت متاحة.","إعادة المحاولة"],
 ckb:["ئینتەرنێت نییە","پەیوەندییەکەت بپشکنە — ئەو پەڕانەی پێشتر کردووتەوە هێشتا دەکرێنەوە.","دووبارە هەوڵبدەوە"],

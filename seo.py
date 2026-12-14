@@ -243,7 +243,7 @@ def render_legal(origin, language, key, published):
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {metadata(origin, language, None, None, None, "", legal_page=key, policy_copy=bundle)}
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/pwa/favicon-48.png" sizes="48x48" type="image/png"><link rel="icon" href="/pwa/favicon-192.png" sizes="192x192" type="image/png">
 {design}
 <style>
 main.w, footer.w {{max-width:820px; padding-block:18px}}
@@ -275,7 +275,7 @@ def render(origin, language, data, match_id=None, verification="", published=Non
     policy_copy = (published["copy"] if published else legal.COPY)[language]
     values = {
         "<!--SEO-->": metadata(origin, language, data, match_id, match, verification)
-        + '\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
+        + '\n<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/pwa/favicon-48.png" sizes="48x48" type="image/png"><link rel="icon" href="/pwa/favicon-192.png" sizes="192x192" type="image/png">',
         "<!--CRAWL-->": crawl_content(data, language, matches, match_id),
         "/*__I18N__*/": TRANSLATIONS,
         "/*__DATA__*/null": script_json(data),
