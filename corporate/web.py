@@ -643,6 +643,21 @@ def _report_media(fixture,language,docs):
     return {"path":"social/"+name,"authorized":True}
 
 
+_TRIED={}
+
+
+def _first_try(platform,fixture,hours=6):
+    """True once per (platform, fixture) every few hours, so a post that cannot be drafted is not retried every 30 seconds."""
+    import time as _time
+    key=(platform,str(fixture))
+    if _time.time()-_TRIED.get(key,0)<hours*3600:
+        return False
+    _TRIED[key]=_time.time()
+    if len(_TRIED)>5000:
+        _TRIED.clear()
+    return True
+
+
 REPORT_CAP={"instagram":40,"facebook":40}     # Instagram allows 50 API posts a day: stay safely under it
 
 
@@ -674,7 +689,7 @@ def _report_posts(backend,health_root,docs,ready,data,now,actor):
             if used>=REPORT_CAP[platform]:
                 break
             row=past.get(fixture)
-            if not row:
+            if not row or not _first_try(platform,fixture,hours=1):
                 continue
             with backend.open() as db:
                 if db.execute("SELECT 1 FROM social_posts WHERE event=? AND platform=?",
@@ -693,7 +708,9 @@ def _report_posts(backend,health_root,docs,ready,data,now,actor):
                     social.transition(db,"draft",body,actor,health_root(),docs)
                 used+=1
                 slot+=1
+                print(f"social: {platform} post drafted for match {fixture}",flush=True)
             except (core.Issue,sqlite3.Error,OSError,ValueError,KeyError) as error:
+                print(f"social: {platform} post for match {fixture} stopped: {str(error)[:160]}",flush=True)
                 with suppress(core.Issue,sqlite3.Error):
                     with backend.open() as db, core.atomic(db):
                         task=core.create_task(db,{"role":"QA","title":"Social · report post stopped",
@@ -751,6 +768,8 @@ def _ceo_prepare(backend,health_root,docs):
             continue
         for acct in ready:
             platform=acct["platform"]
+            if not _first_try(platform,row["id"]):
+                continue           # one attempt per result every 6 hours: a failing draft must not re-upload video every tick
             with suppress(core.Issue,sqlite3.Error,OSError,ValueError,subprocess.SubprocessError,social_provider.DeliveryError):
                 with backend.open() as db:
                     if db.execute("SELECT 1 FROM social_posts p JOIN social_events e ON e.id=p.event WHERE p.platform=? "
