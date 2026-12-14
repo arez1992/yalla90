@@ -617,6 +617,91 @@ def _result_media(acct,row,root,docs):
     return {"path":"social/"+clip.name,"buffer_asset":asset,"authorized":True}
 
 
+def _report_media(fixture,language,docs):
+    """The News share card (post-match analysis card) as the post image, drawn from the same published report facts."""
+    import analysis_card
+    import news
+    from PIL import Image
+    db_path=os.environ["DB_PATH"]
+    con=sqlite3.connect(f"file:{db_path}?mode=ro",uri=True,timeout=3)
+    con.row_factory=sqlite3.Row
+    try:
+        f=news.report(con,str(fixture))
+    finally:
+        con.close()
+    if not f or news.check(f):
+        raise core.Issue("The News report did not pass QA",409)
+    data=json.loads((Path(os.environ.get("PUBLIC_DIR",""))/"data.json").read_bytes())
+    match=next((m for m in data.get("past",[]) if str(m.get("id"))==str(fixture)),None)
+    if not match or [match.get("hg"),match.get("ag")]!=list(f["score"]):
+        raise core.Issue("The share card would not match the verified result",409)
+    png=analysis_card.render(data,match,language,Path(db_path).parent/"share-cards",facts=f)
+    folder=Path(docs)/"social"
+    folder.mkdir(parents=True,exist_ok=True)
+    name="report-"+re.sub(r"[^0-9]","",str(fixture))[:20]+"-"+language+".jpg"
+    Image.open(png).convert("RGB").save(folder/name,"JPEG",quality=92)
+    return {"path":"social/"+name,"authorized":True}
+
+
+REPORT_CAP={"instagram":40,"facebook":40}     # Instagram allows 50 API posts a day: stay safely under it
+
+
+def _report_posts(backend,health_root,docs,ready,data,now,actor):
+    """Every finished match with a published, QA-checked News report goes to Instagram and Facebook:
+    the post-match share card, the report summary and hashtags from the clubs and the competition."""
+    import news
+    import tiers
+    db_path=os.environ.get("DB_PATH")
+    if not db_path:
+        return
+    con=sqlite3.connect(f"file:{db_path}?mode=ro",uri=True,timeout=3)
+    try:
+        rows=[r[0] for r in con.execute("SELECT fixture FROM news_reports WHERE status='published' AND kickoff>=? ORDER BY kickoff DESC",
+                                        (core.stamp(now-timedelta(hours=30)),))]
+    except sqlite3.Error:
+        rows=[]
+    finally:
+        con.close()
+    past={str(m.get("id")):m for m in data.get("past",[])}
+    rows.sort(key=lambda fx:(tiers.match(data,past[fx]) if fx in past else 9))
+    for acct in [a for a in ready if a["platform"] in REPORT_CAP]:
+        platform=acct["platform"]
+        with backend.open() as db:
+            used=db.execute("SELECT COUNT(*) FROM social_posts WHERE platform=? AND created>=? AND state<>'cancelled'",
+                            (platform,core.stamp(now-timedelta(hours=24)))).fetchone()[0]
+        slot=0
+        for fixture in rows:
+            if used>=REPORT_CAP[platform]:
+                break
+            row=past.get(fixture)
+            if not row:
+                continue
+            with backend.open() as db:
+                if db.execute("SELECT 1 FROM social_posts WHERE event=? AND platform=?",
+                              (core.digest(["api-football",fixture,social.CATEGORY]),platform)).fetchone():
+                    continue
+            language=post_language(data,row)
+            try:
+                evidence=social.verified_event(health_root(),fixture,include_ids=True,league=True)
+                if not social.report_summary(evidence,language):
+                    raise core.Issue("report does not match",409)
+                media=_report_media(fixture,language,docs)
+                tags=(["#yalla90","#football"]+social.tags_for(evidence)+["#matchresult"])[:8]
+                body={"platform":platform,"language":language,"fixture":fixture,"campaign":social.REPORTS,
+                      "due":core.stamp(now+timedelta(minutes=10+6*slot)),"hashtags":tags,"media":media}
+                with backend.open() as db, core.atomic(db):
+                    social.transition(db,"draft",body,actor,health_root(),docs)
+                used+=1
+                slot+=1
+            except (core.Issue,sqlite3.Error,OSError,ValueError,KeyError) as error:
+                with suppress(core.Issue,sqlite3.Error):
+                    with backend.open() as db, core.atomic(db):
+                        task=core.create_task(db,{"role":"QA","title":"Social · report post stopped",
+                                                  "objective":f"{fixture} {platform}: {str(error)[:200]}"},actor,
+                                              occurrence=f"social:stopped:{fixture}:{platform}")
+                        db.execute("UPDATE tasks SET state='failed',updated=? WHERE id=?",(core.stamp(),task))
+
+
 MARKET_LANGUAGE={"brazil":"pt","portugal":"pt","spain":"es","argentina":"es","mexico":"es","colombia":"es","chile":"es",
     "france":"fr","turkey":"tr","saudi-arabia":"ar","saudi arabia":"ar","egypt":"ar","morocco":"ar","qatar":"ar","uae":"ar",
     "iran":"fa","indonesia":"id","india":"hi","iraq":"ku"}
@@ -652,9 +737,13 @@ def _ceo_prepare(backend,health_root,docs):
         data=json.loads(path.read_bytes())
     except (OSError,ValueError,ImportError):
         return
+    _report_posts(backend,health_root,docs,ready,data,now,actor)
+    ready=[r for r in ready if r["platform"] not in REPORT_CAP]       # TikTok (Buffer) keeps the elite-results clips
+    if not ready:
+        return
     since=core.stamp(now-timedelta(hours=24))
     with backend.open() as db:
-        today=db.execute("SELECT COUNT(*) FROM social_posts WHERE created>=? AND state<>'cancelled'",(core.stamp(now-timedelta(hours=24)),)).fetchone()[0]
+        today=db.execute("SELECT COUNT(*) FROM social_posts WHERE platform='buffer' AND created>=? AND state<>'cancelled'",(core.stamp(now-timedelta(hours=24)),)).fetchone()[0]
     for row in sorted(data.get("past",[]),key=lambda r:r.get("kickoff",""),reverse=True):
         if today>=10:      # up to 5 elite results a day on Facebook and Instagram
             break
@@ -719,7 +808,7 @@ def _ceo_tick(store,metrics,health_root):
         _ceo_prepare(backend,health_root,docs)
         with backend.open() as db:
             posts=[(r["id"],r["state"]) for r in db.execute(
-                "SELECT id,state FROM social_posts WHERE state IN ('draft','validated','reviewed') ORDER BY due LIMIT 6")]
+                "SELECT id,state FROM social_posts WHERE state IN ('draft','validated','reviewed') ORDER BY due LIMIT 30")]
         for ident,state in posts:
             try:
                 with backend.open() as db, core.atomic(db):
@@ -770,13 +859,14 @@ def _retire_stuck(backend,health_root,docs,ident):
             except core.Issue:
                 return      # waiting for the owner's publishing approval: repairing now would only loop
         fixture=core.decode(row["evidence"])["fixture"]
-        evidence=social.verified_event(health_root(),fixture)
+        reports=row["campaign"]==social.REPORTS
+        evidence=social.verified_event(health_root(),fixture,include_ids=reports,league=reports)
         media=None
         if core.decode(row["media"]):
-            supplied=_result_media(acct,{"id":fixture},health_root(),docs)
+            supplied=_report_media(fixture,row["language"],docs) if reports else _result_media(acct,{"id":fixture},health_root(),docs)
             media=social.media_check(row["platform"],supplied,docs)
         tags=core.decode(row["hashtags"])
-        text=social.caption(evidence,row["language"],tags)
+        text=social.caption(evidence,row["language"],tags,row["campaign"])
         with backend.open() as db, core.atomic(db):
             db.execute("UPDATE social_posts SET caption=?,media=?,fingerprint=?,due=?,state='draft',approval=NULL,updated=? "
                        "WHERE id=? AND state=?",

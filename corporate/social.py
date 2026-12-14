@@ -6,6 +6,7 @@ from pathlib import Path
 import json
 import os
 import re
+import sqlite3
 import shutil
 import struct
 import subprocess
@@ -84,7 +85,7 @@ def account(db, name):
     return db.execute("SELECT * FROM social_accounts WHERE platform=?",(platform_of(name),)).fetchone()
 
 
-def verified_event(root, fixture_id, now=None, *, include_ids=False):
+def verified_event(root, fixture_id, now=None, *, include_ids=False, league=False):
     now=now or core.clock()
     if not seo.MATCH_ID.fullmatch(fixture_id):
         raise core.Issue("Invalid football fixture")
@@ -110,7 +111,9 @@ def verified_event(root, fixture_id, now=None, *, include_ids=False):
                 "score":score,"kickoff":row["kickoff"],"terminal_status":settlement["status"],
                 **({"home_id":str(row["hk"]),"away_id":str(row["ak"])} if include_ids else {}),
                 **({"competition":str(row["league"])} if include_ids and
-                   str(row.get("league")) in data.get("leagues",{}) else {})}
+                   str(row.get("league")) in data.get("leagues",{}) else {}),
+                **({"league_name":core.short(str((data.get("leagues",{}).get(str(row.get("league"))) or {}).get("name") or ""),90)}
+                   if league else {})}
     except (OSError,ValueError,KeyError,TypeError):
         raise core.Issue("Only uniquely verified and settled public results can be drafted",409) from None
 
@@ -208,7 +211,53 @@ def media_check(platform, supplied, docs):
     return {"path":rel,"sha256":hashed.hexdigest(),"bytes":size,"buffer_asset":asset}
 
 
-def caption(evidence, language, tags):
+REPORTS="Match reports"      # campaign whose caption is the News report summary
+
+
+def report_summary(evidence, language):
+    """The News report summary for a verified result, rebuilt from the published report at every stage.
+    None unless the report exists, passed QA and matches the verified result exactly (teams by id and score)."""
+    import news
+    db_path=os.environ.get("DB_PATH")
+    if not db_path:
+        return None
+    try:
+        con=sqlite3.connect(f"file:{db_path}?mode=ro",uri=True,timeout=3)
+        con.row_factory=sqlite3.Row
+        try:
+            f=news.report(con,evidence["fixture"])
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return None
+    if not f or news.check(f) or list(f["score"])!=list(evidence["score"]):
+        return None
+    ids=(evidence.get("home_id"),evidence.get("away_id"))
+    if ids[0] and (str(f["home"]["id"]),str(f["away"]["id"]))!=(str(ids[0]),str(ids[1])):
+        return None
+    lines=["⚽ "+news.headline(f,language)]
+    story=news.story(f,language)
+    lines+=[x for x in story[1:] if "YALLA90" not in x and "%" not in x][:3]      # half-time, scorers, red cards
+    lines.append("📊 yalla90.app"+news.path(language,f))
+    return "\n\n".join(lines)
+
+
+def tags_for(evidence):
+    """Hashtags derived only from the verified result: the clubs and the competition."""
+    out=[]
+    for name in (evidence.get("home"),evidence.get("away"),evidence.get("league_name")):
+        tag="#"+re.sub(r"[^\w]","",str(name or ""),flags=re.UNICODE)
+        if 3<=len(tag)<=40 and tag not in out:
+            out.append(tag)
+    return out
+
+
+def caption(evidence, language, tags, campaign=None):
+    if campaign==REPORTS:
+        summary=report_summary(evidence,language)
+        if not summary:
+            raise core.Issue("The News report is missing or does not match the verified result",409)
+        return summary+("\n\n"+" ".join(tags) if tags else "")
     line=f'{WORDS[language]}\n{evidence["home"]} {evidence["score"][0]}–{evidence["score"][1]} {evidence["away"]}'
     return line+("\n"+" ".join(tags) if tags else "")
 
@@ -277,18 +326,19 @@ def draft(db,p,actor,root,docs):
         raise core.Issue("Unsupported content language")
     if db.execute("SELECT COUNT(*) FROM roles WHERE id IN ('CMO','EDITOR') AND enabled=1").fetchone()[0]!=2:
         raise core.Issue("Marketing and Editorial must be enabled",409)
-    evidence=verified_event(root,core.short(p.get("fixture"),64))
+    campaign=core.short(p.get("campaign","Match results"),90)
+    evidence=verified_event(root,core.short(p.get("fixture"),64),include_ids=campaign==REPORTS,league=campaign==REPORTS)
     event=core.digest(["api-football",evidence["fixture"],CATEGORY])
     due=core.instant(p.get("due"))
     if not core.stamp(core.clock()-timedelta(minutes=15))<=due<=core.stamp(core.clock()+timedelta(days=15)):
         raise core.Issue("Schedule must be near present time or within fifteen days")
     tags=p.get("hashtags",[])
-    if not isinstance(tags,list) or len(tags)>4 or any(type(tag) is not str or tag not in SAFE_TAGS for tag in tags):
+    allowed=SAFE_TAGS|(frozenset(tags_for(evidence)) if campaign==REPORTS else frozenset())
+    if not isinstance(tags,list) or len(tags)>8 or any(type(tag) is not str or tag not in allowed for tag in tags):
         raise core.Issue("Select supported hashtags")
-    tags=sorted(set(tags))
-    campaign=core.short(p.get("campaign","Match results"),90)
+    tags=list(dict.fromkeys(tags)) if campaign==REPORTS else sorted(set(tags))
     media=media_check(name,p.get("media"),docs) if p.get("media") else None
-    text=caption(evidence,language,tags)
+    text=caption(evidence,language,tags,campaign)
     fingerprint=core.digest([name,language,text,media])
     existing=db.execute("SELECT id FROM social_posts WHERE event=? AND platform=?",(event,name)).fetchone()
     if existing:
@@ -381,9 +431,9 @@ def transition(db,operation,p,actor,root,docs):
         step=STEPS.get(row["state"])
         if not step or p.get("confirm") is not True:
             raise core.Issue("Review cannot be recorded from this state",409)
-        evidence=verified_event(root,core.decode(row["evidence"])["fixture"])
+        evidence=verified_event(root,core.decode(row["evidence"])["fixture"],include_ids=row["campaign"]==REPORTS,league=row["campaign"]==REPORTS)
         media=media_check(name,dict(core.decode(row["media"]),authorized=True) if core.decode(row["media"]) else None,docs)
-        if core.digest([name,row["language"],caption(evidence,row["language"],core.decode(row["hashtags"])),media])!=row["fingerprint"]:
+        if core.digest([name,row["language"],caption(evidence,row["language"],core.decode(row["hashtags"]),row["campaign"]),media])!=row["fingerprint"]:
             raise core.Issue("The source evidence or asset changed",409)
         role,phase=step
         if not db.execute("SELECT enabled FROM roles WHERE id=?",(role,)).fetchone()[0]:
@@ -607,11 +657,11 @@ def _valid_dispatch(db,row,root,docs):
                            (approved.get("request"),)).fetchone()
         if not request or request["status"]!="consumed" or request["expires"]<=core.stamp():
             raise core.Issue("Owner approval expired",409)
-    evidence=verified_event(root,core.decode(row["evidence"])["fixture"])
+    evidence=verified_event(root,core.decode(row["evidence"])["fixture"],include_ids=row["campaign"]==REPORTS,league=row["campaign"]==REPORTS)
     media=core.decode(row["media"])
     if media:
         media=media_check(row["platform"],dict(media,authorized=True),docs)
-    if core.digest([row["platform"],row["language"],caption(evidence,row["language"],core.decode(row["hashtags"])),media])!=row["fingerprint"]:
+    if core.digest([row["platform"],row["language"],caption(evidence,row["language"],core.decode(row["hashtags"]),row["campaign"]),media])!=row["fingerprint"]:
         raise core.Issue("Publication evidence changed",409)
     return configured,media
 

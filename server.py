@@ -29,6 +29,7 @@ os.environ.setdefault("PUBLIC_DIR", os.path.join(HERE_, "private", "public"))   
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(HERE, "private", "site.db"))
+os.environ.setdefault("DB_PATH", DB_PATH)        # the Corporate Centre reads published News reports from here
 PREMIUM_FILE = os.path.join(HERE, "private", "premium.json")
 SECRET_KEY = os.environ.get("SECRET_KEY", "")
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "http://localhost:8000").rstrip("/")
