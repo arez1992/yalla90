@@ -39,8 +39,8 @@ class Intel(unittest.TestCase):
         pr = intel.profile(ROWS, "1", M["kickoff"])
         self.assertEqual(pr["n"], 10)
         self.assertEqual(pr["home"]["w"] + pr["home"]["l"] + pr["home"]["d"], pr["home"]["n"])
-        self.assertEqual(pr["home"]["w"], 6)          # always 2-0 for the home side
-        self.assertEqual(pr["away"]["l"], 6)
+        self.assertEqual(pr["home"]["w"], 5)          # always 2-0 for the home side; records cover the same 10 matches as the form
+        self.assertEqual(pr["home"]["n"] + pr["away"]["n"], 10)
 
     def test_locked_page_shows_facts_but_never_model_output(self):
         html = intel.pre_page("en", DATA, M, {"det": P["det"]}, False, "/#premium", "Unlock")

@@ -149,8 +149,8 @@ def profile(rows, team, kickoff):
     except ValueError:
         rest, busy = None, None
     n = len(last10)
-    return {"form10": "".join(res(g) for g in last10), "last10": last10, "home": rec([g for g in mine if g["home"]]),
-            "away": rec([g for g in mine if not g["home"]]), "l10": rec(last10), "unbeaten": unbeaten,
+    return {"form10": "".join(res(g) for g in last10), "last10": last10, "home": rec([g for g in last10 if g["home"]]),
+            "away": rec([g for g in last10 if not g["home"]]), "l10": rec(last10), "unbeaten": unbeaten,
             "gf": round(sum(g["gf"] for g in last10) / n, 2), "ga": round(sum(g["ga"] for g in last10) / n, 2),
             "scored": sum(g["gf"] > 0 for g in last10), "cs": sum(g["ga"] == 0 for g in last10), "n": n,
             "rest": rest, "busy": busy}
@@ -172,6 +172,15 @@ def build(data, m, p, names):
         v2 = None
     det = (p or {}).get("det") or {}
     return {"prof": prof, "v2": v2, "det": det, "names": names, "p": p or {}}
+
+
+def goals(info, i):
+    """(scored, conceded, clean-sheet share) per match — from the same matches as the form shown, else the model's stats."""
+    pr = info["prof"][i]
+    if pr:
+        return pr["gf"], pr["ga"], round(pr["cs"] / pr["n"], 2)
+    avg = (info["det"].get("avg") or [None, None])[i]
+    return (avg["gf"], avg["ga"], avg.get("cs")) if avg else (None, None, None)
 
 
 def strengths(lang, info, side):
@@ -246,15 +255,15 @@ def summary(lang, info, data, m, free):
         pH, pD, pA = p["pH"], p.get("pD", 0), p["pA"]
         lines.append(aa.t(lang, 4, h=h, p=pct(pH)) if pH >= .45 and pH > pA else
                      aa.t(lang, 5, a=a, p=pct(pA)) if pA >= .45 and pA > pH else aa.t(lang, 6, p=pct(pD)))
-    avg = det.get("avg") or [None, None]
-    if avg[0] and avg[1]:
-        if avg[0]["gf"] - avg[1]["ga"] >= .3 and avg[0]["gf"] >= avg[1]["gf"]:
-            lines.append(aa.t(lang, 25, t=h, gf=avg[0]["gf"], ga=avg[1]["ga"]))
-        elif avg[1]["gf"] - avg[0]["ga"] >= .3:
-            lines.append(aa.t(lang, 25, t=a, gf=avg[1]["gf"], ga=avg[0]["ga"]))
-        for name, s_ in ((h, avg[0]), (a, avg[1])):
-            if s_["ga"] <= .9:
-                lines.append(aa.t(lang, 26, t=name, ga=s_["ga"]))
+    g0, g1 = goals(info, 0), goals(info, 1)
+    if g0[0] is not None and g1[0] is not None:
+        if g0[0] - g1[1] >= .3 and g0[0] >= g1[0]:
+            lines.append(aa.t(lang, 25, t=h, gf=g0[0], ga=g1[1]))
+        elif g1[0] - g0[1] >= .3:
+            lines.append(aa.t(lang, 25, t=a, gf=g1[0], ga=g0[1]))
+        for name, g_ in ((h, g0), (a, g1)):
+            if g_[1] <= .9:
+                lines.append(aa.t(lang, 26, t=name, ga=g_[1]))
     for side in (0, 1):
         pos, neg = strengths(lang, info, side)
         if pos:
@@ -292,12 +301,11 @@ def form_section(lang, info, data, m):
     pos = det.get("pos") or [None, None]
     bars = []
     pr = info["prof"]
-    gf = lambda i: (avg[i] or {}).get("gf") if avg[i] else (pr[i] or {}).get("gf")
-    ga = lambda i: (avg[i] or {}).get("ga") if avg[i] else (pr[i] or {}).get("ga")
-    bars.append(bar(x(lang, "scored"), gf(0), gf(1)))
-    bars.append(bar(x(lang, "conceded"), ga(0), ga(1), invert=True))
+    g0, g1 = goals(info, 0), goals(info, 1)
+    bars.append(bar(x(lang, "scored"), g0[0], g1[0]))
+    bars.append(bar(x(lang, "conceded"), g0[1], g1[1], invert=True))
+    bars.append(bar(x(lang, "cs"), g0[2], g1[2], pct))
     if avg[0] and avg[1]:
-        bars.append(bar(x(lang, "cs"), avg[0].get("cs"), avg[1].get("cs"), pct))
         if avg[0].get("xgf") is not None and avg[1].get("xgf") is not None:
             bars.append(bar(x(lang, "xgf"), avg[0]["xgf"], avg[1]["xgf"]))
             bars.append(bar(x(lang, "xga"), avg[0]["xga"], avg[1]["xga"], invert=True))
@@ -314,6 +322,15 @@ def form_section(lang, info, data, m):
                        for r in h2h)
         out.append(f'<div class="in-card"><p class="in-eyebrow">{escape(aa.t(lang, 21))}</p><div class="in-rows">{rows}</div></div>')
     inj = det.get("inj")
+    if inj:
+        def once(xs):
+            seen, out_ = set(), []
+            for i in xs:
+                if i.get("n") not in seen:
+                    seen.add(i.get("n"))
+                    out_.append(i)
+            return out_
+        inj = [once(inj[0] or []), once(inj[1] if len(inj) > 1 else [])]
     if inj and (inj[0] or inj[1]):
         lst = lambda xs: "".join(f'<li>{escape(i["n"])}' + (f' <small style="color:var(--mute)">· {escape(i["r"])}</small>' if i.get("r") else "")
                                  + "</li>" for i in xs) or f'<li>{escape(aa.t(lang, 23))}</li>'
