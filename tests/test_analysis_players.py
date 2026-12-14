@@ -56,6 +56,12 @@ class DailySelection(unittest.TestCase):
         data = {"teams": teams, "matches": [{"id": str(100 + i), "hk": str(h), "ak": str(a), "league": l,
                                              "kickoff": f"2026-12-13T{10+i:02d}:00:00Z", "free": i == 6}
                                             for i, (h, a, l) in enumerate(pairs)]}
+        self.assertEqual((auto_analysis.DAILY, auto_analysis.FREE_PER_DAY), (10, 3))
+        self.assertEqual(len(auto_analysis.daily_picks(data)["2026-12-13"]), 7)      # ten a day: all seven
+        with patch.object(auto_analysis, "DAILY", 5), patch.object(auto_analysis, "FREE_PER_DAY", 2):
+            self._ranking(auto_analysis, data)
+
+    def _ranking(self, auto_analysis, data):
         picks = auto_analysis.daily_picks(data)["2026-12-13"]
         self.assertEqual(len(picks), 5)
         self.assertEqual(picks[:2], ["100", "101"])          # elite v elite first

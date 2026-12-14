@@ -15,7 +15,7 @@ import re
 from fastapi import Header, HTTPException
 from fastapi.responses import JSONResponse
 
-FREE_PER_DAY = 2
+FREE_PER_DAY = 3
 LANGS = ("en", "ar", "ku", "es", "pt", "fr", "tr", "fa", "id", "hi")
 
 # 0 pre-match 1 post-match 2 match analysis & prediction 3 post-match review 4 favourite home 5 favourite away
@@ -35,7 +35,7 @@ T = {
  "{t} is solid at the back, conceding only {ga} per match.","Both teams score and concede freely, so an open game is likely.",
  "Our main pick","Free","Premium","Unlock all analyses","The full analysis of this match is for Premium members.",
  "Final score","Our main pick was correct","Our main pick missed","Kick-off",
- "Five analyses every day on the biggest clubs and key players. Two are free; post-match reviews are always free.","No analyses for these days yet.",
+ "Ten analyses every day on the biggest clubs and key players. Three are free; post-match reviews are always free.","No analyses for these days yet.",
  "Predicted score","{h} or draw","{a} or draw","Over {n} goals","Under {n} goals","Log in","Read",
  "Few goals are expected; expect a cautious, tactical match."],
 "ar": ["تحليل ما قبل المباراة","تحليل ما بعد المباراة","{h} ضد {a}: تحليل وتوقع","{h} {s} {a}: مراجعة بعد المباراة",
@@ -47,7 +47,7 @@ T = {
  "دفاع {t} صلب ويستقبل {ga} هدف فقط لكل مباراة.","الفريقان يسجلان ويستقبلان كثيرًا، لذا يُتوقع لقاء مفتوح.",
  "توقعنا الرئيسي","مجاني","بريميوم","افتح كل التحليلات","التحليل الكامل لهذه المباراة لأعضاء بريميوم.",
  "النتيجة النهائية","توقعنا الرئيسي كان صحيحًا","توقعنا الرئيسي لم يصب","موعد الانطلاق",
- "خمسة تحليلات يوميًا لأكبر الأندية واللاعبين المؤثرين. اثنان منها مجانيان، ومراجعات ما بعد المباراة مجانية دائمًا.","لا توجد تحليلات لهذه الأيام بعد.",
+ "عشرة تحليلات يوميًا لأكبر الأندية واللاعبين المؤثرين. ثلاثة منها مجانية، ومراجعات ما بعد المباراة مجانية دائمًا.","لا توجد تحليلات لهذه الأيام بعد.",
  "النتيجة المتوقعة","فوز {h} أو تعادل","فوز {a} أو تعادل","أكثر من {n} هدف","أقل من {n} هدف","تسجيل الدخول","اقرأ",
  "يُتوقع عدد قليل من الأهداف ومباراة تكتيكية حذرة."],
 "ku": ["شیکاری پێش یاری","شیکاری دوای یاری","{h} بەرامبەر {a}: شیکاری و پێشبینی","{h} {s} {a}: پێداچوونەوەی دوای یاری",
@@ -59,7 +59,7 @@ T = {
  "بەرگریی {t} بەهێزە و تەنها {ga} گۆڵ لە هەر یارییەکدا وەردەگرێت.","هەردوو تیپ زۆر گۆڵ دەکەن و وەردەگرن، بۆیە یارییەکی کراوە چاوەڕوان دەکرێت.",
  "پێشبینیی سەرەکیمان","بەخۆڕایی","پریمیەم","کردنەوەی هەموو شیکارییەکان","شیکاریی تەواوی ئەم یارییە بۆ ئەندامانی پریمیەمە.",
  "ئەنجامی کۆتایی","پێشبینیی سەرەکیمان ڕاست بوو","پێشبینیی سەرەکیمان هەڵە بوو","کاتی دەستپێکردن",
- "ڕۆژانە پێنج شیکاری لەسەر یانە گەورەکان و یاریزانە کاریگەرەکان. دوانیان بەخۆڕایین، و پێداچوونەوەی دوای یاری هەمیشە بەخۆڕاییە.","هێشتا هیچ شیکارییەک بۆ ئەم ڕۆژانە نییە.",
+ "ڕۆژانە دە شیکاری لەسەر یانە گەورەکان و یاریزانە کاریگەرەکان. سیانیان بەخۆڕایین، و پێداچوونەوەی دوای یاری هەمیشە بەخۆڕاییە.","هێشتا هیچ شیکارییەک بۆ ئەم ڕۆژانە نییە.",
  "ئەنجامی پێشبینیکراو","بردنەوەی {h} یان یەکسان","بردنەوەی {a} یان یەکسان","زیاتر لە {n} گۆڵ","کەمتر لە {n} گۆڵ","چوونەژوورەوە","خوێندنەوە",
  "گۆڵی کەم چاوەڕوان دەکرێت؛ یارییەکی وریا و تاکتیکی دەبێت."],
 "es": ["Análisis previo","Análisis posterior","{h} vs {a}: análisis y pronóstico","{h} {s} {a}: análisis del partido",
@@ -71,7 +71,7 @@ T = {
  "{t} es sólido atrás y solo recibe {ga} por partido.","Ambos marcan y reciben mucho: se espera un partido abierto.",
  "Nuestro pronóstico","Gratis","Premium","Desbloquear todos los análisis","El análisis completo es para miembros Premium.",
  "Resultado final","Nuestro pronóstico acertó","Nuestro pronóstico falló","Inicio",
- "Cinco análisis al día sobre los grandes clubes y jugadores clave. Dos son gratis; los análisis posteriores siempre lo son.","Aún no hay análisis para estos días.",
+ "Diez análisis cada día sobre los grandes clubes y jugadores clave. Tres son gratis; las crónicas post-partido siempre son gratis.","Aún no hay análisis para estos días.",
  "Marcador previsto","{h} o empate","{a} o empate","Más de {n} goles","Menos de {n} goles","Iniciar sesión","Leer",
  "Se esperan pocos goles: partido táctico y prudente."],
 "pt": ["Análise pré-jogo","Análise pós-jogo","{h} x {a}: análise e palpite","{h} {s} {a}: análise pós-jogo",
@@ -83,7 +83,7 @@ T = {
  "{t} é sólido atrás e sofre só {ga} por jogo.","Os dois marcam e sofrem muito: jogo aberto à vista.",
  "Nosso palpite","Grátis","Premium","Desbloquear todas as análises","A análise completa é para membros Premium.",
  "Placar final","Nosso palpite acertou","Nosso palpite errou","Início",
- "Cinco análises por dia dos maiores clubes e jogadores-chave. Duas são grátis; as análises pós-jogo são sempre grátis.","Ainda não há análises para estes dias.",
+ "Dez análises por dia sobre os maiores clubes e jogadores-chave. Três são grátis; as análises pós-jogo são sempre grátis.","Ainda não há análises para estes dias.",
  "Placar previsto","{h} ou empate","{a} ou empate","Mais de {n} gols","Menos de {n} gols","Entrar","Ler",
  "Poucos gols esperados: jogo tático e cauteloso."],
 "fr": ["Analyse d’avant-match","Analyse d’après-match","{h} – {a} : analyse et pronostic","{h} {s} {a} : bilan du match",
@@ -95,7 +95,7 @@ T = {
  "{t} est solide derrière et n’encaisse que {ga} par match.","Les deux équipes marquent et encaissent beaucoup : match ouvert attendu.",
  "Notre pronostic","Gratuit","Premium","Débloquer toutes les analyses","L’analyse complète est réservée aux membres Premium.",
  "Score final","Notre pronostic était juste","Notre pronostic a échoué","Coup d’envoi",
- "Cinq analyses par jour sur les grands clubs et les joueurs clés. Deux sont gratuites ; les bilans d’après-match le sont toujours.","Pas encore d’analyses pour ces jours.",
+ "Dix analyses par jour sur les plus grands clubs et les joueurs clés. Trois sont gratuites ; les bilans d'après-match le sont toujours.","Pas encore d’analyses pour ces jours.",
  "Score prévu","{h} ou nul","{a} ou nul","Plus de {n} buts","Moins de {n} buts","Connexion","Lire",
  "Peu de buts attendus : match tactique et prudent."],
 "tr": ["Maç öncesi analiz","Maç sonrası analiz","{h} - {a}: analiz ve tahmin","{h} {s} {a}: maç sonrası değerlendirme",
@@ -107,7 +107,7 @@ T = {
  "{t} savunmada sağlam, maç başı yalnızca {ga} gol yiyor.","İki takım da çok gol atıp yiyor: açık bir maç bekleniyor.",
  "Ana tahminimiz","Ücretsiz","Premium","Tüm analizleri aç","Bu maçın tam analizi Premium üyeler içindir.",
  "Maç sonucu","Ana tahminimiz tuttu","Ana tahminimiz tutmadı","Başlama",
- "Her gün en büyük kulüpler ve kilit oyuncular üzerine beş analiz. İkisi ücretsiz; maç sonrası değerlendirmeler her zaman ücretsiz.","Bu günler için henüz analiz yok.",
+ "Her gün en büyük kulüpler ve kilit oyuncular üzerine on analiz. Üçü ücretsiz; maç sonu değerlendirmeleri her zaman ücretsiz.","Bu günler için henüz analiz yok.",
  "Tahmini skor","{h} veya beraberlik","{a} veya beraberlik","{n} üst","{n} alt","Giriş","Oku",
  "Az gol bekleniyor: temkinli, taktik bir maç."],
 "fa": ["تحلیل پیش از بازی","تحلیل پس از بازی","{h} - {a}: تحلیل و پیش‌بینی","{h} {s} {a}: مرور پس از بازی",
@@ -119,7 +119,7 @@ T = {
  "دفاع {t} محکم است و فقط {ga} گل در هر بازی می‌خورد.","هر دو تیم زیاد گل می‌زنند و می‌خورند؛ بازی باز است.",
  "پیش‌بینی اصلی ما","رایگان","پریمیوم","باز کردن همه تحلیل‌ها","تحلیل کامل این بازی برای اعضای پریمیوم است.",
  "نتیجه نهایی","پیش‌بینی اصلی ما درست بود","پیش‌بینی اصلی ما اشتباه بود","زمان شروع",
- "هر روز پنج تحلیل درباره بزرگ‌ترین باشگاه‌ها و بازیکنان کلیدی. دو تحلیل رایگان است و مرور پس از بازی همیشه رایگان است.","هنوز تحلیلی برای این روزها نیست.",
+ "هر روز ده تحلیل درباره بزرگ‌ترین باشگاه‌ها و بازیکنان کلیدی. سه تحلیل رایگان است و مرور پس از بازی همیشه رایگان است.","هنوز تحلیلی برای این روزها نیست.",
  "نتیجه پیش‌بینی‌شده","برد {h} یا تساوی","برد {a} یا تساوی","بیش از {n} گل","کمتر از {n} گل","ورود","خواندن",
  "گل کمی انتظار می‌رود؛ بازی محتاط و تاکتیکی."],
 "id": ["Analisis pra-laga","Analisis pasca-laga","{h} vs {a}: analisis & prediksi","{h} {s} {a}: ulasan pasca-laga",
@@ -131,7 +131,7 @@ T = {
  "{t} solid di belakang, hanya kebobolan {ga} per laga.","Kedua tim sering mencetak dan kebobolan: laga terbuka.",
  "Pilihan utama kami","Gratis","Premium","Buka semua analisis","Analisis lengkap laga ini untuk anggota Premium.",
  "Skor akhir","Pilihan utama kami tepat","Pilihan utama kami meleset","Kick-off",
- "Lima analisis setiap hari tentang klub besar dan pemain kunci. Dua gratis; ulasan pasca-laga selalu gratis.","Belum ada analisis untuk hari-hari ini.",
+ "Sepuluh analisis setiap hari tentang klub terbesar dan pemain kunci. Tiga gratis; ulasan pascalaga selalu gratis.","Belum ada analisis untuk hari-hari ini.",
  "Skor prediksi","{h} atau seri","{a} atau seri","Lebih dari {n} gol","Kurang dari {n} gol","Masuk","Baca",
  "Diprediksi sedikit gol: laga taktis dan hati-hati."],
 "hi": ["मैच से पहले विश्लेषण","मैच के बाद विश्लेषण","{h} बनाम {a}: विश्लेषण और पूर्वानुमान","{h} {s} {a}: मैच के बाद समीक्षा",
@@ -143,7 +143,7 @@ T = {
  "{t} की रक्षा मज़बूत है, प्रति मैच सिर्फ़ {ga} गोल खाती है।","दोनों टीमें खूब गोल करती और खाती हैं: खुला मैच संभव।",
  "हमारा मुख्य पूर्वानुमान","मुफ़्त","प्रीमियम","सभी विश्लेषण खोलें","इस मैच का पूरा विश्लेषण प्रीमियम सदस्यों के लिए है।",
  "अंतिम स्कोर","हमारा मुख्य पूर्वानुमान सही रहा","हमारा मुख्य पूर्वानुमान चूक गया","किक-ऑफ़",
- "हर दिन बड़े क्लबों और मुख्य खिलाड़ियों पर पाँच विश्लेषण। दो मुफ़्त हैं; मैच के बाद की समीक्षा हमेशा मुफ़्त है।","इन दिनों के लिए अभी कोई विश्लेषण नहीं।",
+ "हर दिन सबसे बड़े क्लबों और अहम खिलाड़ियों पर दस विश्लेषण। तीन मुफ़्त हैं; मैच के बाद की समीक्षा हमेशा मुफ़्त है।","इन दिनों के लिए अभी कोई विश्लेषण नहीं।",
  "पूर्वानुमानित स्कोर","{h} या ड्रॉ","{a} या ड्रॉ","{n} से अधिक गोल","{n} से कम गोल","लॉग इन","पढ़ें",
  "कम गोल की उम्मीद: सतर्क, रणनीतिक मैच।"],
 }
@@ -243,11 +243,11 @@ def instagram(ident):
             '<script async src="https://www.instagram.com/embed.js"></script>')
 
 
-DAILY = 5   # analyses per day, strongest clubs only (cost control)
+DAILY = 10   # analyses per day, strongest clubs first (cost control)
 
 
 def daily_picks(data):
-    """{day: [match ids]} — the five strongest fixtures of each day by club tier, elite clubs and table rank."""
+    """{day: [match ids]} — the strongest fixtures of each day (DAILY) by club tier, elite clubs and table rank."""
     import tiers
     teams = data.get("teams") or {}
     name = lambda k: ((teams.get(str(k)) or [""])[0])
@@ -267,7 +267,7 @@ def picked_ids(data):
 
 
 def free_ids(data):
-    """Two of each day's five analyses are free: public free picks first, then the strongest fixtures."""
+    """FREE_PER_DAY of each day's analyses are free: public free picks first, then the strongest fixtures."""
     rows = {str(m["id"]): m for m in data.get("matches", [])}
     out = set()
     for ids in daily_picks(data).values():

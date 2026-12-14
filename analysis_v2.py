@@ -257,7 +257,8 @@ def team_pack(team, games):
                 if not pl.get("id") or not games_.get("minutes"):
                     continue
                 seen.add(g["id"])
-                row = players.setdefault(pl["id"], {"name": pl.get("name") or "", "no": games_.get("number"),
+                row = players.setdefault(pl["id"], {"name": pl.get("name") or "", "no": games_.get("number"), "id": pl["id"],
+                                                   "photo": pl.get("photo") or f'https://media.api-sports.io/football/players/{pl["id"]}.png',
                                                    "apps": 0, "starts": 0, "g": 0, "a": 0, "sh": 0, "on": 0,
                                                    "kp": 0, "duels": 0, "drb": 0, "def": 0})
                 row["apps"] += 1
@@ -295,6 +296,16 @@ def danger(players):
     score = lambda r: r["g"] * 4 + r["a"] * 3 + r["on"] + r["kp"] * .8 + r["drb"] * .3
     best = max(players.values(), key=score, default=None)
     return best if best and score(best) > 0 else None
+
+
+def face(row, size=30):
+    """The player's photo (API-Football image service, same as the other analysis sections), or initials."""
+    url = row.get("photo") or (f'https://media.api-sports.io/football/players/{row["id"]}.png' if row.get("id") else "")
+    initials = "".join(w[0] for w in (row.get("name") or "?").replace(".", " ").split()[:2]).upper()
+    if url.startswith("https://media.api-sports.io/"):
+        return (f'<img class="v2-face" src="{escape(url, quote=True)}" alt="" width="{size}" height="{size}" loading="lazy" '
+                f'referrerpolicy="no-referrer" style="width:{size}px;height:{size}px">')
+    return f'<i class="v2-face" style="width:{size}px;height:{size}px">{escape(initials)}</i>'
 
 
 def label(row):
@@ -384,15 +395,22 @@ def section(lang, match, names, pitches=True):
             top = sorted((r for r in sd["players"].values() if r[key] > 0), key=lambda r: -r[key])[:3]
             if top:
                 out.append(f'<div class="v2-cat"><b>{escape(s(lang, i))}</b>' + "".join(
-                    f'<p><bdi>{escape(label(r))}</bdi><span>{r[key]}</span></p>' for r in top) + "</div>")
+                    f'<p class="{"top" if n == 0 else ""}">{face(r, 30)}<bdi>{escape(r["name"])}'
+                    + (f' <small>#{r["no"]}</small>' if r.get("no") else "") + f'</bdi><span>{r[key]}</span></p>'
+                    for n, r in enumerate(top)) + "</div>")
         out.append("</div>")
         best = danger(sd["players"])
         if best:
-            out.append(f'<div class="v2-star"><small>⚠️ {escape(s(lang, 8))}</small><p>{escape(s(lang, 9, p=label(best), g=best["g"], a=best["a"], s=best["sh"], o=best["on"], k=best["kp"], n=len(sd["games"])))}</p>')
+            chips = "".join(f'<span><b>{v}</b>{escape(t_)}</span>' for v, t_ in
+                            ((best["g"], "⚽"), (best["a"], "🅰"), (best["sh"], s(lang, 4)), (best["kp"], s(lang, 3).split(" (")[0])))
+            out.append(f'<div class="v2-star"><div class="v2-star-h">{face(best, 64)}<div><small>⚠️ {escape(s(lang, 8))}</small>'
+                       f'<strong><bdi>{escape(best["name"])}</bdi>' + (f' <em>#{best["no"]}</em>' if best.get("no") else "")
+                       + f'</strong></div></div><div class="v2-chips">{chips}</div>'
+                       f'<p>{escape(s(lang, 9, p=label(best), g=best["g"], a=best["a"], s=best["sh"], o=best["on"], k=best["kp"], n=len(sd["games"])))}</p>')
             sub = max((r for r in sd["players"].values() if r["apps"] >= 2 and r["starts"] * 2 <= r["apps"] and r["sh"] >= 3),
                       key=lambda r: r["sh"], default=None)
             if sub:
-                out.append(f'<p>{escape(s(lang, 10, p=label(sub), s=sub["sh"]))}</p>')
+                out.append(f'<p class="v2-sub">{face(sub, 30)}<span>{escape(s(lang, 10, p=label(sub), s=sub["sh"]))}</span></p>')
             out.append("</div>")
     for sd in (sides if pitches else ()):
         if sd["forms"]:
@@ -456,14 +474,28 @@ def desk(data, now=None):
 
 
 CSS = """
-.v2 h3.v2-team{font-size:15px;margin:16px 0 8px;color:var(--ink)}
-.v2-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
-.v2-cat{background:var(--sf2);border:1px solid var(--line);border-radius:12px;padding:10px}
-.v2-cat>b{display:block;font-size:12px;color:var(--mute);margin-bottom:6px}
-.v2-cat p{display:flex;justify-content:space-between;gap:8px;margin:3px 0;font-size:13px}
-.v2-cat p span{font-weight:800;color:var(--acc)}
-.v2-star{margin-top:10px;border:1px solid #f0c36d;background:#fff8e6;border-radius:12px;padding:10px 12px}
-.v2-star small{font-weight:800;color:#8a5a00}.v2-star p{margin:6px 0 0;font-size:14px;line-height:1.5}
+.v2 h3.v2-team{font-size:16px;margin:20px 0 10px;color:var(--ink);display:flex;align-items:center;gap:8px}
+.v2 h3.v2-team:before{content:"";width:4px;height:18px;border-radius:4px;background:var(--acc)}
+.v2-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.v2-cat{background:var(--sf2);border:1px solid var(--line);border-radius:16px;padding:12px 12px 6px}
+.v2-cat>b{display:block;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);margin-bottom:8px;font-weight:900}
+.v2-cat p{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin:0 0 6px;font-size:14px;padding:6px 8px;border-radius:12px}
+.v2-cat p.top{background:var(--sf);box-shadow:0 1px 0 var(--line)}
+.v2-cat p bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.v2-cat p bdi small{color:var(--mute);font-weight:700;font-size:11px}
+.v2-cat p span{font-weight:900;color:var(--acc);font-size:16px;min-width:28px;text-align:end}
+.v2-face{border-radius:50%;background:var(--sf);object-fit:cover;flex:none;display:grid;place-items:center;font-style:normal;
+ font-size:11px;font-weight:900;color:var(--mute);border:2px solid var(--line)}
+.v2-star{margin-top:12px;border:1px solid var(--gold,#c99a1e);background:linear-gradient(160deg,var(--goldbg,#fff4dc),var(--sf));
+ border-radius:18px;padding:14px 16px}
+.v2-star-h{display:flex;align-items:center;gap:14px}.v2-star-h .v2-face{border-color:var(--gold,#c99a1e);border-width:3px}
+.v2-star small{display:block;font-weight:900;color:var(--gold,#a06600);font-size:12px;letter-spacing:.04em}
+.v2-star strong{display:block;font-size:19px;margin-top:2px}.v2-star strong em{font-style:normal;color:var(--mute);font-size:13px}
+.v2-chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.v2-chips span{display:inline-flex;align-items:baseline;gap:5px;background:var(--sf);border:1px solid var(--line);border-radius:999px;
+ padding:5px 11px;font-size:12px;color:var(--mute);font-weight:700}.v2-chips b{color:var(--ink);font-size:15px}
+.v2-star p{margin:8px 0 0;font-size:14px;line-height:1.6}
+.v2-star p.v2-sub{display:flex;align-items:center;gap:10px;border-top:1px dashed var(--line);padding-top:10px}
 .v2-pitches{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
 .v2-pitch{margin:0;flex:0 0 150px}
 .v2-field{background:linear-gradient(#2f7d3b,#2a7035);border-radius:10px;border:2px solid #cfe8d3;height:200px;
@@ -474,7 +506,8 @@ CSS = """
 .v2-pitch figcaption{text-align:center;margin-top:6px;font-size:12px;display:grid;gap:2px}
 .v2-pitch figcaption small{color:var(--mute)}
 .v2-table{width:100%;border-collapse:collapse;font-size:14px}
-.v2-table td,.v2-table th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:center}
-.v2-table th{color:var(--mute);font-weight:600;font-size:12px}
-.v2-obs{margin:0;padding-inline-start:18px;display:grid;gap:6px;line-height:1.55}
+.v2-table td,.v2-table th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:center}
+.v2-table td{font-weight:800}.v2-table th{color:var(--mute);font-weight:600;font-size:12px}
+.v2-obs{margin:0;padding:0;list-style:none;display:grid;gap:8px;line-height:1.55}
+.v2-obs li{background:var(--sf2);border-radius:12px;padding:10px 12px;border-inline-start:3px solid var(--acc)}
 """

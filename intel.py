@@ -11,6 +11,26 @@ from html import escape
 
 from intel_text import x
 
+PREM_TAG = {"en": "★ Premium section · free in today's analysis", "ku": "★ بەشی Premium · لەم شیکارییەدا ئەمڕۆ بەخۆڕاییە",
+            "ar": "★ قسم بريميوم · مجاني اليوم في هذا التحليل", "es": "★ Sección Premium · gratis hoy en este análisis",
+            "pt": "★ Seção Premium · grátis hoje nesta análise", "fr": "★ Section Premium · gratuite aujourd'hui dans cette analyse",
+            "tr": "★ Premium bölüm · bu analizde bugün ücretsiz", "fa": "★ بخش پریمیوم · امروز در این تحلیل رایگان",
+            "id": "★ Bagian Premium · gratis hari ini di analisis ini", "hi": "★ प्रीमियम सेक्शन · इस विश्लेषण में आज मुफ़्त"}
+FREE_NOTE = {"en": "This is one of today's free analyses. Sections marked ★ are normally for Premium members only.",
+             "ku": "ئەمە یەکێکە لە شیکارییە بەخۆڕاییەکانی ئەمڕۆ. ئەو بەشانەی ★ یان لەسەرە بە شێوەی ئاسایی تەنها بۆ ئەندامانی Premium ن.",
+             "ar": "هذا أحد التحليلات المجانية اليوم. الأقسام المعلّمة بـ ★ مخصصة عادةً لأعضاء بريميوم فقط.",
+             "es": "Este es uno de los análisis gratuitos de hoy. Las secciones con ★ suelen ser solo para miembros Premium.",
+             "pt": "Esta é uma das análises gratuitas de hoje. As seções com ★ normalmente são só para membros Premium.",
+             "fr": "Ceci est l'une des analyses gratuites du jour. Les sections marquées ★ sont normalement réservées aux membres Premium.",
+             "tr": "Bu, bugünün ücretsiz analizlerinden biri. ★ işaretli bölümler normalde yalnızca Premium üyeler içindir.",
+             "fa": "این یکی از تحلیل‌های رایگان امروز است. بخش‌های دارای ★ معمولاً فقط برای اعضای پریمیوم است.",
+             "id": "Ini salah satu analisis gratis hari ini. Bagian bertanda ★ biasanya hanya untuk anggota Premium.",
+             "hi": "यह आज के मुफ़्त विश्लेषणों में से एक है। ★ वाले सेक्शन आम तौर पर सिर्फ़ प्रीमियम सदस्यों के लिए होते हैं।"}
+
+
+def ptag(lang, on):
+    return f'<span class="in-ptag">{escape(PREM_TAG.get(lang, PREM_TAG["en"]))}</span>' if on else ""
+
 CSS = """
 .in-nav{position:sticky;top:0;z-index:5;display:flex;gap:8px;overflow-x:auto;padding:10px 2px;margin:0 0 6px;
  background:var(--bg);scrollbar-width:none}.in-nav::-webkit-scrollbar{display:none}
@@ -62,6 +82,11 @@ CSS = """
 .in-lock{border:1px solid var(--gold,#c99a1e);background:linear-gradient(160deg,var(--goldbg,#fff4dc),var(--sf))}
 .in-lock ul{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}.in-lock li{font-weight:700}
 .in-lock li:before{content:"★ ";color:var(--gold,#c99a1e)}
+.in-ptag{display:inline-flex;margin:0 0 10px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;
+ color:var(--gold,#a06600);background:var(--goldbg,#fff4dc);border:1px solid var(--gold,#c99a1e)}
+.in-freebar{display:flex;gap:10px;align-items:center;background:var(--goldbg,#fff4dc);border:1px solid var(--gold,#c99a1e);border-radius:14px;
+ padding:10px 14px;margin:0 0 12px;font-size:13.5px;font-weight:600;line-height:1.5}.in-freebar b{color:var(--gold,#a06600);font-size:18px}
+.in-list li{background:var(--sf);border-radius:10px;padding:8px 10px}
 .in-desk{font-size:12px;color:var(--mute);text-align:center;margin:6px 0 16px}
 .in-score{display:flex;justify-content:center;align-items:center;gap:18px;font-weight:900;font-size:38px;margin:4px 0}
 .in-score small{font-size:13px;font-weight:700;color:var(--mute);display:block;text-align:center}
@@ -375,9 +400,9 @@ def _pitch(info):
     return html, shapes
 
 
-def tactics_section(lang, info, data, m):
+def tactics_section(lang, info, data, m, tag=False):
     h, a = info["names"]
-    out = ['<section class="in-sec" id="in-tac"><div class="in-card dark">'
+    out = ['<section class="in-sec" id="in-tac"><div class="in-card dark">' + ptag(lang, tag) +
            f'<p class="in-eyebrow">{escape(x(lang, "tac"))}</p>']
     pitch, shapes = _pitch(info)
     if pitch:
@@ -428,7 +453,7 @@ def tactics_section(lang, info, data, m):
     return "".join(out) if len(out) > 3 else ""
 
 
-def players_section(lang, info, data, m):
+def players_section(lang, info, data, m, tag=False):
     out = []
     try:
         import analysis_v2
@@ -441,10 +466,10 @@ def players_section(lang, info, data, m):
     except Exception:
         pass
     body = "".join(o for o in out if o)
-    return f'<section class="in-sec" id="in-pl">{body}</section>' if body else ""
+    return f'<section class="in-sec" id="in-pl">{ptag(lang, tag)}{body}</section>' if body else ""
 
 
-def model_section(lang, info, data, m):
+def model_section(lang, info, data, m, tag=False):
     import auto_analysis as aa
     p = info["p"]
     if p.get("pH") is None:
@@ -457,7 +482,7 @@ def model_section(lang, info, data, m):
     rows = "".join(f'<div><b>{escape(k)}</b><span><bdi dir="ltr">{escape(str(v))}</bdi></span></div>' for k, v in (
         (aa.t(lang, 11), f'{xh if xh is not None else "—"} – {xa if xa is not None else "—"}'),
         (aa.t(lang, 12), p.get("score") or "—"), (aa.t(lang, 13), pct(p.get("o25"))), (aa.t(lang, 14), pct(p.get("btts")))))
-    return (f'<section class="in-sec" id="in-model"><div class="in-card dark"><p class="in-eyebrow">{escape(x(lang, "model"))}</p>'
+    return (f'<section class="in-sec" id="in-model"><div class="in-card dark">{ptag(lang, tag)}<p class="in-eyebrow">{escape(x(lang, "model"))}</p>'
             f'<div class="aa-pick"><span>{escape(aa.t(lang, 28))}: {escape(aa.tip_label(lang, tip.get("k"), h, a))}</span><span>{pct(tip.get("p"))}</span></div>'
             f'<div class="aa-bar" style="margin-top:14px"><i style="width:{pH*100:.1f}%;background:var(--acc)"></i>'
             f'<i style="width:{pD*100:.1f}%;background:#8a94a0"></i><i style="width:{pA*100:.1f}%;background:#3b82f6"></i></div>'
@@ -468,8 +493,9 @@ def model_section(lang, info, data, m):
             f'{escape(x(lang, "unc_txt", p=pct(top)))}</p></div></section>')
 
 
-def premium_sections(lang, info, data, m):
-    return tactics_section(lang, info, data, m) + players_section(lang, info, data, m) + model_section(lang, info, data, m)
+def premium_sections(lang, info, data, m, tag=False):
+    return (tactics_section(lang, info, data, m, tag) + players_section(lang, info, data, m, tag)
+            + model_section(lang, info, data, m, tag))
 
 
 def lock_card(lang, ident, unlock_href, unlock_label):
@@ -489,8 +515,9 @@ def pre_page(lang, data, m, p, free, unlock_href, unlock_label):
     info = build(data, m, p, names)
     keys = ["over", "form", "tac", "pl", "model"]
     head = f"<style>{CSS}</style>" + nav(lang, keys)
-    body = summary(lang, info, data, m, free) + form_section(lang, info, data, m)
-    body += premium_sections(lang, info, data, m) if free else lock_card(lang, str(m["id"]), unlock_href, unlock_label)
+    body = (f'<p class="in-freebar"><b>★</b><span>{escape(FREE_NOTE.get(lang, FREE_NOTE["en"]))}</span></p>' if free else "")
+    body += summary(lang, info, data, m, free) + form_section(lang, info, data, m)
+    body += premium_sections(lang, info, data, m, tag=True) if free else lock_card(lang, str(m["id"]), unlock_href, unlock_label)
     return head + body + f'<p class="in-desk">{escape(x(lang, "desk"))}</p>'
 
 
