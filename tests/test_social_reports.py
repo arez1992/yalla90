@@ -39,6 +39,9 @@ class SocialReports(unittest.TestCase):
         tags = ["#yalla90", "#football"] + social.tags_for(self.ev)
         text = social.caption(self.ev, "en", tags, social.REPORTS)
         self.assertTrue(text.startswith("⚽ " + news.headline(self.f, "en")))
+        self.assertNotIn(news.headline(self.f, "ar"), text)          # English-language league: English only
+        both = social.caption(self.ev, "ar", [], social.REPORTS)
+        self.assertLess(both.index(news.headline(self.f, "en")), both.index(news.headline(self.f, "ar")))
         self.assertIn("yalla90.app/news/", text)
         self.assertIn("#SerieA", text)
         self.assertNotIn("YALLA90's", text)          # no prediction sentence on social media

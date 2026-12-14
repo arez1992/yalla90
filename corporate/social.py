@@ -235,11 +235,13 @@ def report_summary(evidence, language):
     ids=(evidence.get("home_id"),evidence.get("away_id"))
     if ids[0] and (str(f["home"]["id"]),str(f["away"]["id"]))!=(str(ids[0]),str(ids[1])):
         return None
-    lines=["⚽ "+news.headline(f,language)]
-    story=news.story(f,language)
-    lines+=[x for x in story[1:] if "YALLA90" not in x and "%" not in x][:3]      # half-time, scorers, red cards
-    lines.append("📊 yalla90.app"+news.path(language,f))
-    return "\n\n".join(lines)
+    def block(lang):
+        lines=["⚽ "+news.headline(f,lang)]
+        lines+=[x for x in news.story(f,lang)[1:] if "YALLA90" not in x and "%" not in x][:3]   # half-time, scorers, red cards
+        return "\n".join(lines)
+    # English first; the league's own language underneath (once only when the league is English-speaking)
+    parts=[block("en")]+([block(language)] if language!="en" else [])
+    return "\n\n".join(parts)+"\n\n📊 yalla90.app"+news.path(language,f)
 
 
 def tags_for(evidence):
