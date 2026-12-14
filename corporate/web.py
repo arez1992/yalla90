@@ -678,6 +678,9 @@ def _report_posts(backend,health_root,docs,ready,data,now,actor):
     finally:
         con.close()
     past={str(m.get("id")):m for m in data.get("past",[])}
+    if _first_try("status","reports",hours=1):
+        print(f"social: report posts check · accounts ready: {sorted(a['platform'] for a in ready)} · "
+              f"published reports (30h): {len(rows)} · in results archive: {sum(fx in past for fx in rows)}",flush=True)
     rows.sort(key=lambda fx:(tiers.match(data,past[fx]) if fx in past else 9))
     for acct in [a for a in ready if a["platform"] in REPORT_CAP]:
         platform=acct["platform"]
@@ -747,6 +750,8 @@ def _ceo_prepare(backend,health_root,docs):
     ready=[r for r in accounts if r["platform"] in ("facebook","instagram","buffer") and r["mode"] in ("manual","automatic")
            and social.CATEGORY in (core.decode(r["categories"]) or [])]
     if not ready:
+        if _first_try("status","accounts",hours=1):
+            print("social: no account has an active publishing policy: "+", ".join(f'{a["platform"]}={a["mode"]}' for a in accounts),flush=True)
         return
     try:
         import tiers
