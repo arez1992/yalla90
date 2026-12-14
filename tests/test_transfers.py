@@ -75,7 +75,7 @@ class TransferDesk(unittest.TestCase):
         html = transfers.article(s, "ku", [])
         self.assertNotIn("https://www.skysports.com/a1", html)       # outlets are credited, not linked
         self.assertIn("<b>Sky Sports</b>", html)
-        self.assertIn('rel="nofollow noopener noreferrer"', html)
+        self.assertNotIn('<a href="https://www.skysports', html)
         self.assertTrue(transfers.path("ar", s).startswith("/lang/ar/transfers/" + s["id"] + "-"))
 
     def test_qa_stops_invented_figures(self):
