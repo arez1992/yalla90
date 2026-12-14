@@ -1950,10 +1950,11 @@ def transfers_hub(language: str = "en", status: str | None = None):
     with closing(db()) as c, c:
         items = transfers.stories(c, 60, status=status)
         press = transfers.press(c, 20)
+        counts = dict(c.execute("SELECT status, COUNT(*) FROM transfer_stories GROUP BY status").fetchall())
     t = transfers.T[language]
     canonical = PUBLIC_URL + transfers.path(language)
     alts = [(l, PUBLIC_URL + transfers.path(l)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + transfers.path("en"))]
-    return analysis_release.page(language, t["hub"], canonical, transfers.hub(items, press, language, status), alts,
+    return analysis_release.page(language, t["hub"], canonical, transfers.hub(items, press, language, status, counts=counts), alts,
                                  active="transfers", show_title=False, description=t["sub"])
 
 
@@ -1977,7 +1978,7 @@ def transfers_article(ident: str, language: str = "en"):
     alts = [(l, PUBLIC_URL + transfers.path(l, s)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + transfers.path("en", s))]
     tx = transfers.text(s, language)
     head = f'<script type="application/ld+json">{seo.script_json(transfers.json_ld(s, language, PUBLIC_URL))}</script>'
-    return analysis_release.page(language, tx["headline"], canonical, transfers.article(s, language, related), alts,
+    return analysis_release.page(language, tx["headline"], canonical, transfers.article(s, language, related, public_snapshot()[0] or {}), alts,
                                  active="transfers", show_title=False, description=(tx.get("body") or [""])[0], head=head)
 
 

@@ -32,8 +32,10 @@ SOURCES = (
     ("ESPN", "https://www.espn.com/espn/rss/soccer/news"),
     ("BBC Sport", "https://feeds.bbci.co.uk/sport/football/rss.xml"),
     ("The Guardian", "https://www.theguardian.com/football/transfer-window/rss"),
+    ("The Independent", "https://www.independent.co.uk/sport/football/transfers/rss"),
+    ("Football365", "https://www.football365.com/feed"),
 )
-DEDICATED = {"The Guardian"}        # feeds that carry transfer stories only
+DEDICATED = {"The Guardian", "The Independent"}        # feeds that carry transfer stories only
 KEYWORDS = re.compile(r"\b(transfers?|sign(s|ed|ing|ings)?|loan(ed)?|bid|fee|deal|joins?|joined|move|contract|talks|target(s|ed)?|"
                       r"agree(s|d|ment)?|medical|swoop|release clause|window|exit|depart(s|ure)?|wants?|interest(ed)?|offer)\b", re.I)
 OFFICIAL = re.compile(r"\b(completes?|completed|signs|signed|joins|joined|confirm(s|ed)?|official(ly)?|announce(s|d)?|unveil(s|ed)?)\b", re.I)
@@ -45,9 +47,9 @@ CREATE TABLE IF NOT EXISTS transfer_stories(id TEXT PRIMARY KEY, key TEXT UNIQUE
   sources TEXT NOT NULL, text TEXT NOT NULL, created TEXT NOT NULL, updated TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS transfer_meta(name TEXT PRIMARY KEY, value TEXT);
 """
-AI_EVERY = 4 * 3600
+AI_EVERY = 2 * 3600
 FETCH_EVERY = 30 * 60
-PER_RUN = 2
+PER_RUN = 3
 
 T = {
  "en": dict(hub="Transfer News", sub="Confirmed deals and the latest reports from trusted outlets, checked by the YALLA90 transfer desk.",
@@ -572,7 +574,8 @@ def story(c, ident):
 
 def press(c, limit=20):
     ensure(c)
-    rows = c.execute("SELECT source,title,link,published FROM transfer_press ORDER BY published DESC LIMIT ?", (limit * 3,))
+    rows = c.execute("SELECT source,title,link,published FROM transfer_press WHERE story IS NULL ORDER BY published DESC LIMIT ?",
+                     (limit * 3,))            # headlines already written up as a story are not listed twice
     return [dict(r) for r in rows if r["source"] in DEDICATED or KEYWORDS.search(r["title"])][:limit]
 
 
@@ -582,51 +585,94 @@ def text(s, language):
 
 # ------------------------------------------------------------------ pages
 CSS = """
-.tr-hero{position:relative;overflow:hidden;border-radius:22px;padding:22px 18px;color:#eafff3;margin:8px 0 16px;
- background:radial-gradient(120% 140% at 100% 0%,#c8f04a22 0,transparent 40%),radial-gradient(120% 120% at 0% 0%,#1c6b4b 0,#0d2a20 55%,#07160f 100%);
- box-shadow:0 14px 40px #0b2a1f33}
-.tr-hero h1{margin:0 0 6px;font-size:clamp(24px,5vw,34px);font-weight:900}.tr-hero p{margin:0;color:#cfeadc;line-height:1.6}
-.tr-kpis{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.tr-kpis span{padding:6px 12px;border-radius:999px;background:#ffffff14;font-size:13px;font-weight:700}
-.tr-kpis b{color:#c8f04a}
-.tr-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none}
-.tr-chips a{flex:none;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--sf);font-weight:700;font-size:13px;color:var(--ink);text-decoration:none}
-.tr-chips a[aria-current]{background:var(--ink);color:var(--sf);border-color:var(--ink)}
+.tr-top{margin:6px 0 14px}.tr-top h1{margin:0 0 4px;font-size:clamp(24px,5vw,32px);font-weight:900;letter-spacing:-.01em}
+.tr-top p{margin:0;color:var(--mute);line-height:1.6}
+.tr-kpis{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tr-kpis span{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--sf);border:1px solid var(--line);
+ font-size:13px;font-weight:700;color:var(--mute)}.tr-kpis b{color:var(--ink);font-size:15px}
+.tr-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:none}.tr-chips::-webkit-scrollbar{display:none}
+.tr-chips a{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--sf);font-weight:700;font-size:13px;
+ color:var(--ink);text-decoration:none}
+.tr-chips a[aria-current]{background:var(--acc);color:#fff;border-color:var(--acc)}
 .tr-layout{display:grid;gap:16px}@media(min-width:960px){.tr-layout{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
-.tr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-content:start}
-.tr-card{display:grid;gap:10px;padding:16px;border-radius:18px;background:var(--sf);border:1px solid var(--line);color:var(--ink);text-decoration:none;
- transition:transform .15s,box-shadow .15s}.tr-card:hover{transform:translateY(-2px);box-shadow:0 10px 26px #0b2a1f1f}
-.tr-move{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px}
-.tr-crest{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;box-shadow:0 2px 8px #0002;
- font-weight:900;color:#0b2a1f}.tr-crest img{width:76%;height:76%;object-fit:contain}
-.tr-arrow{height:2px;background:linear-gradient(90deg,var(--line),var(--acc));position:relative;border-radius:2px}
-.tr-arrow::after{content:"";position:absolute;inset-inline-end:-2px;top:-4px;border:5px solid transparent;border-inline-start-color:var(--acc)}
-[dir=rtl] .tr-arrow{background:linear-gradient(270deg,var(--line),var(--acc))}
-.tr-player{font-weight:900;font-size:16px}.tr-head{font-size:14px;line-height:1.45;color:var(--mute)}
+.tr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;align-content:start}
+.tr-card{display:grid;gap:12px;padding:16px;border-radius:18px;background:var(--sf);border:1px solid var(--line);color:var(--ink);text-decoration:none;
+ transition:transform .15s,box-shadow .15s,border-color .15s}
+.tr-card:hover{transform:translateY(-2px);border-color:var(--acc);box-shadow:0 10px 26px #0000001a}
+.tr-move{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;background:var(--sf2);border-radius:14px;padding:12px 8px}
+.tr-club{display:grid;justify-items:center;gap:6px;text-align:center;font-size:12px;font-weight:700;color:var(--mute);min-width:0}
+.tr-club bdi{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-crest{width:46px;height:46px;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;
+ box-shadow:0 0 0 1px var(--line),0 3px 10px #00000014;font-weight:900;color:#0b2a1f;font-size:13px}
+.tr-crest img{width:74%;height:74%;object-fit:contain}
+.tr-arrow{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accbg,var(--sf));color:var(--acc);font-weight:900;font-size:16px}
+[dir=rtl] .tr-arrow{transform:scaleX(-1)}
+.tr-player{font-weight:900;font-size:17px;line-height:1.3}.tr-head{font-size:14px;line-height:1.5;color:var(--mute)}
 .tr-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--mute)}
-.tr-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800}
-.tr-badge.official{background:#1f9d6322;color:#1f9d63}.tr-badge.reported{background:#e0a72e22;color:#b7801a}.tr-badge.rumour{background:#8a94a022;color:#6b7580}
-.tr-card.feature{grid-column:1/-1;background:radial-gradient(120% 140% at 0 0,#1c6b4b,#0b2219);color:#eafff3;border:0;padding:22px}
-.tr-card.feature .tr-head{color:#cfeadc;font-size:16px}.tr-card.feature .tr-player{font-size:20px}.tr-card.feature .tr-crest{width:60px;height:60px}
+.tr-src-names{font-weight:700;color:var(--ink)}
+.tr-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800}
+.tr-badge.official{background:#1f9d6322;color:#1f9d63}.tr-badge.reported{background:#e0a72e26;color:#b7801a}.tr-badge.rumour{background:#8a94a026;color:var(--mute)}
+.tr-card.feature{grid-column:1/-1;padding:20px;border-width:2px;border-color:var(--acc);background:linear-gradient(160deg,var(--accbg,var(--sf2)),var(--sf) 60%)}
+.tr-card.feature .tr-player{font-size:22px}.tr-card.feature .tr-head{font-size:16px;color:var(--ink)}
+.tr-card.feature .tr-crest{width:64px;height:64px}.tr-card.feature .tr-move{background:var(--sf)}
+.tr-eyebrow{font-size:11.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
 .tr-side{display:grid;gap:14px;align-content:start}
-.tr-box{background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:16px}.tr-box h2{font-size:16px;margin:0 0 12px}
-.tr-press{list-style:none;margin:0;padding:0;display:grid;gap:10px}.tr-press li{display:grid;gap:2px;font-size:13.5px;line-height:1.4}
-.tr-press a{color:var(--ink);text-decoration:none;font-weight:600}.tr-press a:hover{text-decoration:underline}.tr-press small{color:var(--mute)}
-.tr-art h1{font-size:clamp(22px,4.6vw,32px);line-height:1.22;margin:6px 0 12px;font-weight:900}
-.tr-art .lead{font-size:17px;line-height:1.75}.tr-art p{line-height:1.75}
-.tr-big{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin:12px 0}
-.tr-big .side{display:grid;justify-items:center;gap:8px;text-align:center;font-weight:800}.tr-big .tr-crest{width:72px;height:72px}
-.tr-big .mid{display:grid;justify-items:center;gap:6px;font-weight:900;font-size:18px}
-.tr-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:0;font-size:14px}.tr-facts dt{color:var(--mute)}.tr-facts dd{margin:0;font-weight:700}
-.tr-src{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px}.tr-src a{color:var(--acc);font-weight:700}
-.tr-cta{display:inline-flex;padding:10px 16px;border-radius:999px;font-weight:800;text-decoration:none;background:var(--acc);color:light-dark(#fff,#0b120c);margin:8px 0}
+.tr-box{background:var(--sf);border:1px solid var(--line);border-radius:18px;padding:16px}.tr-box h2{font-size:16px;margin:0 0 12px}
+.tr-press{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.tr-press li{display:grid;gap:3px;font-size:13.5px;line-height:1.45;padding:10px 0;border-top:1px solid var(--line)}.tr-press li:first-child{border-top:0;padding-top:0}
+.tr-press a{color:var(--ink);text-decoration:none;font-weight:700}.tr-press a:hover{color:var(--acc)}.tr-press small{color:var(--mute)}
+.tr-legend{display:grid;gap:8px;font-size:13px;line-height:1.5;color:var(--mute)}.tr-legend div{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start}
+.tr-hero{background:var(--sf);border:1px solid var(--line);border-radius:22px;padding:20px 16px;margin:8px 0 16px}
+.tr-big{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.tr-big .side{display:grid;justify-items:center;gap:8px;text-align:center;font-weight:800}.tr-big .tr-crest{width:78px;height:78px}
+.tr-big .mid{display:grid;justify-items:center;gap:8px}
+.tr-meta{text-align:center;margin:14px 0 0;color:var(--mute);font-size:14px}.tr-meta b{color:var(--ink);font-size:18px;display:block}
+.tr-art{background:var(--sf);border:1px solid var(--line);border-radius:18px;padding:18px}
+.tr-art h1{font-size:clamp(22px,4.6vw,30px);line-height:1.25;margin:4px 0 12px;font-weight:900}
+.tr-art .lead{font-size:17px;line-height:1.8;font-weight:500}.tr-art p{line-height:1.8}
+.tr-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0;margin:0;font-size:14px}
+.tr-facts dt,.tr-facts dd{padding:9px 0;border-top:1px solid var(--line)}.tr-facts dt{color:var(--mute);padding-inline-end:14px}.tr-facts dd{margin:0;font-weight:800}
+.tr-src{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:14px}.tr-src a{color:var(--acc);font-weight:700}
+.tr-next{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--sf2);
+ text-decoration:none;color:var(--ink);margin-top:8px}.tr-next small{display:block;color:var(--mute);font-size:12px}
+.tr-cta{display:inline-flex;padding:10px 16px;border-radius:999px;font-weight:800;text-decoration:none;background:var(--acc);color:#fff;margin:10px 0 0}
 """
+
+
+EXTRA = {
+ "en": ("Official transfer records", "How we verify", "Next match", "Top story", "Analysis"),
+ "ku": ("تۆماری فەرمیی گواستنەوەکان", "چۆن پشتڕاستی دەکەینەوە", "یاریی داهاتوو", "هەواڵی سەرەکی", "شیکاری"),
+ "ar": ("سجلات الانتقالات الرسمية", "كيف نتحقق", "المباراة القادمة", "الخبر الرئيسي", "التحليل"),
+ "es": ("Registros oficiales de fichajes", "Cómo verificamos", "Próximo partido", "Noticia principal", "Análisis"),
+ "pt": ("Registros oficiais de transferências", "Como verificamos", "Próximo jogo", "Destaque", "Análise"),
+ "fr": ("Registres officiels des transferts", "Notre vérification", "Prochain match", "À la une", "Analyse"),
+ "tr": ("Resmî transfer kayıtları", "Nasıl doğruluyoruz", "Sıradaki maç", "Manşet", "Analiz"),
+ "fa": ("سوابق رسمی نقل‌وانتقالات", "چگونه تأیید می‌کنیم", "بازی بعدی", "خبر اصلی", "تحلیل"),
+ "id": ("Catatan transfer resmi", "Cara kami memverifikasi", "Laga berikutnya", "Berita utama", "Analisis"),
+ "hi": ("आधिकारिक ट्रांसफ़र रिकॉर्ड", "हम कैसे जाँचते हैं", "अगला मैच", "मुख्य ख़बर", "विश्लेषण"),
+}
+TRACKING = re.compile(r"(?:utm_[a-z]+|at_[a-z_]+|cmp|CMP|ito|intcmp|ns_[a-z]+|ocid)=[^&]*&?")
+
+
+def _e(language, i):
+    return EXTRA.get(language, EXTRA["en"])[i]
+
+
+def clean_link(url):
+    """Outlet links without tracking parameters."""
+    if "?" not in url:
+        return url
+    base, query = url.split("?", 1)
+    query = TRACKING.sub("", query).strip("&")
+    return base + ("?" + query if query else "")
 
 
 def _crest(name, logo):
     if logo:
         from league_seo import small
         return f'<span class="tr-crest"><img src="{escape(small(logo))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span>'
-    return f'<span class="tr-crest">{escape((name or "?")[:1].upper())}</span>'
+    initials = "".join(w[0] for w in (name or "?").split()[:2]).upper()
+    return f'<span class="tr-crest">{escape(initials)}</span>'
 
 
 def _badge(s, language):
@@ -641,6 +687,15 @@ def _count(s, language):
     return t["one"] if n == 1 else t["n"].format(n=n)
 
 
+def _source_names(s, language):
+    names = []
+    for x in s["sources"]:
+        name = _e(language, 0) if x["source"] == "API-Football" else x["source"]
+        if name not in names:
+            names.append(name)
+    return ", ".join(names[:3]) + (f" +{len(names) - 3}" if len(names) > 3 else "")
+
+
 def _ago(iso):
     try:
         d = datetime.fromisoformat(iso.replace("Z", "+00:00"))
@@ -649,60 +704,100 @@ def _ago(iso):
     return f"{d:%d.%m.%Y %H:%M} UTC"
 
 
+def _move(s):
+    return (f'<div class="tr-move"><div class="tr-club">{_crest(s["from_name"], s["from_logo"])}<bdi>{escape(s["from_name"] or "—")}</bdi></div>'
+            f'<span class="tr-arrow">→</span>'
+            f'<div class="tr-club">{_crest(s["to_name"], s["to_logo"])}<bdi>{escape(s["to_name"] or "—")}</bdi></div></div>')
+
+
 def card(s, language, feature=False):
     tx = text(s, language)
-    return (f'<a class="tr-card{" feature" if feature else ""}" href="{path(language, s)}">'
-            f'<div class="tr-move">{_crest(s["from_name"], s["from_logo"])}<span class="tr-arrow"></span>{_crest(s["to_name"], s["to_logo"])}</div>'
-            f'<div class="tr-player"><bdi>{escape(s["player"] or "")}</bdi></div><div class="tr-head">{escape(tx["headline"])}</div>'
-            f'<div class="tr-foot">{_badge(s, language)}<span>· {escape(_count(s, language))}</span><span>· {'<bdi dir="ltr">' + escape(_ago(s["updated"])) + '</bdi>'}</span></div></a>')
+    eyebrow = f'<span class="tr-eyebrow">{escape(_e(language, 3))}</span>' if feature else ""
+    return (f'<a class="tr-card{" feature" if feature else ""}" href="{path(language, s)}">{eyebrow}{_move(s)}'
+            f'<div><div class="tr-player"><bdi>{escape(s["player"] or "")}</bdi></div><div class="tr-head">{escape(tx["headline"])}</div></div>'
+            f'<div class="tr-foot">{_badge(s, language)}<span class="tr-src-names">{escape(_source_names(s, language))}</span>'
+            f'<span>· <bdi dir="ltr">{escape(_ago(s["updated"]))}</bdi></span></div></a>')
 
 
-def hub(items, press_items, language, current=None, reached=None):
+def legend(language):
+    t = T[language]
+    return (f'<section class="tr-box"><h2>🔎 {escape(_e(language, 1))}</h2><div class="tr-legend">'
+            f'<div>{_badge({"status": "official"}, language)}<span>{escape(t["why_off"])}</span></div>'
+            f'<div>{_badge({"status": "reported"}, language)}<span>{escape(t["why_rep"])}</span></div>'
+            f'<div>{_badge({"status": "rumour"}, language)}<span>{escape(t["why_rum"])}</span></div></div></section>')
+
+
+def hub(items, press_items, language, current=None, reached=None, counts=None):
     t = T[language]
     chips = '<nav class="tr-chips">' + "".join(
         f'<a href="{path(language)}{"" if not k else "?status=" + k}"{" aria-current=page" if current == k else ""}>{escape(label)}</a>'
         for k, label in ((None, t["all"]), ("official", "✅ " + t["official"]), ("reported", "📰 " + t["reported"]), ("rumour", "💬 " + t["rumour"]))) + '</nav>'
+    counts = counts or {}
     kpis = (f'<div class="tr-kpis"><span><b>{len(SOURCES) + 1}</b> {escape(t["monitored"])}</span>'
-            f'<span><b>{len(items)}</b> {escape(t["stories"])}</span></div>')
-    hero = f'<section class="tr-hero"><h1>🔁 {escape(t["hub"])}</h1><p>{escape(t["sub"])}</p>{kpis}</section>'
-    cards = "".join(card(s, language, feature=(i == 0)) for i, s in enumerate(items)) or f'<p class="tr-head">{escape(t["empty"])}</p>'
+            + "".join(f'<span>{icon} <b>{counts[k]}</b> {escape(t[k])}</span>' for k, icon in (("official", "✅"), ("reported", "📰"), ("rumour", "💬"))
+                      if counts.get(k)) + "</div>")
+    top = f'<header class="tr-top"><h1>🔁 {escape(t["hub"])}</h1><p>{escape(t["sub"])}</p>{kpis}</header>'
+    cards = "".join(card(s, language, feature=(i == 0 and not current)) for i, s in enumerate(items)) or \
+        f'<div class="tr-box"><p class="tr-head" style="margin:0">{escape(t["empty"])}</p></div>'
     press_html = ""
     if press_items:
         press_html = (f'<section class="tr-box"><h2>🗞️ {escape(t["press"])}</h2><ul class="tr-press">' + "".join(
-            f'<li><a href="{escape(p["link"], quote=True)}" target="_blank" rel="nofollow noopener noreferrer"><bdi>{escape(p["title"])}</bdi></a>'
-            f'<small>{escape(p["source"])} · {'<bdi dir="ltr">' + escape(_ago(p["published"])) + '</bdi>'}</small></li>' for p in press_items) + '</ul></section>')
+            f'<li><a href="{escape(clean_link(p["link"]), quote=True)}" target="_blank" rel="nofollow noopener noreferrer"><bdi>{escape(p["title"])}</bdi></a>'
+            f'<small>{escape(p["source"])} · <bdi dir="ltr">{escape(_ago(p["published"]))}</bdi></small></li>' for p in press_items) + '</ul></section>')
     desk = f'<section class="tr-box"><h2>🧑‍💼 {escape(t["desk"])}</h2><p class="tr-head" style="margin:0">{escape(t["desk_txt"])}</p></section>'
-    return (f'<style>{CSS}</style>{hero}{chips}<div class="tr-layout"><div class="tr-list">{cards}</div>'
-            f'<aside class="tr-side">{press_html}{desk}</aside></div>')
+    return (f'<style>{CSS}</style>{top}{chips}<div class="tr-layout"><div class="tr-list">{cards}</div>'
+            f'<aside class="tr-side">{legend(language)}{press_html}{desk}</aside></div>')
 
 
-def article(s, language, related):
+def next_matches(data, s, language):
+    """The clubs' next fixtures on YALLA90 (real schedule), linked to their match pages."""
+    import seo as _seo
+    teams = data.get("teams") or {}
+    out = []
+    for club in (s["to_name"], s["from_name"]):
+        if not club:
+            continue
+        ids = {k for k, row in teams.items() if row and str(row[0]).casefold() == club.casefold()}
+        if not ids:
+            continue
+        m = min((m for m in data.get("matches") or [] if str(m["hk"]) in ids or str(m["ak"]) in ids), key=lambda m: m["kickoff"], default=None)
+        if not m:
+            continue
+        name = lambda k: (teams.get(str(k)) or [str(k)])[0]
+        logo = lambda k: (lambda r: r[4] if len(r) > 4 else None)(teams.get(str(k)) or [])
+        out.append(f'<a class="tr-next" href="{escape(_seo.path(language, str(m["id"])), quote=True)}">{_crest(name(m["hk"]), logo(m["hk"]))}'
+                   f'<span><b><bdi>{escape(name(m["hk"]))}</bdi> – <bdi>{escape(name(m["ak"]))}</bdi></b>'
+                   f'<small><bdi dir="ltr">{escape(_ago(m["kickoff"]))}</bdi></small></span>{_crest(name(m["ak"]), logo(m["ak"]))}</a>')
+    return (f'<section class="tr-box"><h2>📅 {escape(_e(language, 2))}</h2>{"".join(out)}</section>') if out else ""
+
+
+def article(s, language, related, data=None):
     t = T[language]
     tx = text(s, language)
     body = tx.get("body") or []
-    explain = {"official": t["why_off"], "reported": t["why_rep"], "rumour": t["why_rum"]}[s["status"]]
     big = (f'<div class="tr-big"><div class="side">{_crest(s["from_name"], s["from_logo"])}<bdi>{escape(s["from_name"] or "—")}</bdi></div>'
-           f'<div class="mid"><span class="tr-arrow" style="width:70px"></span>{_badge(s, language)}</div>'
+           f'<div class="mid"><span class="tr-arrow">→</span>{_badge(s, language)}</div>'
            f'<div class="side">{_crest(s["to_name"], s["to_logo"])}<bdi>{escape(s["to_name"] or "—")}</bdi></div></div>')
-    hero = f'<section class="tr-hero">{big}<p style="text-align:center"><b><bdi>{escape(s["player"] or "")}</bdi></b> · {'<bdi dir="ltr">' + escape(_ago(s["updated"])) + '</bdi>'}</p></section>'
-    text_html = (f'<article class="tr-art"><h1>{escape(tx["headline"])}</h1>'
+    hero = (f'<section class="tr-hero">{big}<p class="tr-meta"><b><bdi>{escape(s["player"] or "")}</bdi></b>'
+            f'{escape(_source_names(s, language))} · <bdi dir="ltr">{escape(_ago(s["updated"]))}</bdi></p></section>')
+    text_html = (f'<article class="tr-art"><span class="tr-eyebrow">{escape(t["hub"])}</span><h1>{escape(tx["headline"])}</h1>'
                  + (f'<p class="lead">{escape(body[0])}</p>' if body else "") + "".join(f"<p>{escape(p)}</p>" for p in body[1:])
                  + f'<a class="tr-cta" href="{path(language)}">🔁 {escape(t["back"])}</a></article>')
     facts = [(t["player"], s["player"]), (t["fr"], s["from_name"]), (t["to"], s["to_name"]),
              (t["type"], _deal(s["fee"], language) if s["kind"] == "official" else s["fee"]),
              (t["date"], _date(s["moved"], language) if s["moved"] else None), (t["status"], t[s["status"]])]
     facts_html = (f'<section class="tr-box"><h2>📋 {escape(t["facts"])}</h2><dl class="tr-facts">'
-                  + "".join(f'<dt>{escape(k)}</dt><dd><bdi>{escape(str(v))}</bdi></dd>' for k, v in facts if v) + '</dl>'
-                  f'<p class="tr-head" style="margin:12px 0 0"><b>{escape(t["why"])}</b> {escape(explain)}</p></section>')
+                  + "".join(f'<dt>{escape(k)}</dt><dd><bdi>{escape(str(v))}</bdi></dd>' for k, v in facts if v) + '</dl></section>')
     src = (f'<section class="tr-box"><h2>🔗 {escape(t["sources"])} · {escape(_count(s, language))}</h2><ul class="tr-src">' + "".join(
-        (f'<li><b>{escape(x["source"])}</b> — <a href="{escape(x["link"], quote=True)}" target="_blank" rel="nofollow noopener noreferrer">'
-         f'<bdi>{escape(x["title"])}</bdi></a></li>') if x.get("link") else f'<li><b>{escape(x["source"])}</b> — {escape(t["official"])}</li>'
+        (f'<li><b>{escape(x["source"])}</b> — <a href="{escape(clean_link(x["link"]), quote=True)}" target="_blank" rel="nofollow noopener noreferrer">'
+         f'<bdi>{escape(x["title"])}</bdi></a></li>') if x.get("link") else f'<li><b>{escape(_e(language, 0))}</b> · API-Football</li>'
         for x in s["sources"]) + '</ul></section>')
     desk = f'<section class="tr-box"><h2>🧑‍💼 {escape(t["desk"])}</h2><p class="tr-head" style="margin:0">{escape(t["desk_txt"])}</p></section>'
-    more = (f'<section style="margin-top:22px"><h2 style="font-size:18px">🔁 {escape(t["related"])}</h2><div class="tr-list">'
+    more = (f'<section style="margin-top:22px"><h2 style="font-size:19px">🔁 {escape(t["related"])}</h2><div class="tr-list">'
             + "".join(card(r, language) for r in related) + '</div></section>') if related else ""
+    nxt = next_matches(data or {}, s, language)
     return (f'<style>{CSS}</style>{hero}<div class="tr-layout"><div>{text_html}</div>'
-            f'<aside class="tr-side">{facts_html}{src}{desk}</aside></div>{more}')
+            f'<aside class="tr-side">{facts_html}{nxt}{src}{legend(language)}{desk}</aside></div>{more}')
 
 
 def json_ld(s, language, origin):

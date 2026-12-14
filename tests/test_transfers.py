@@ -53,7 +53,7 @@ class TransferDesk(unittest.TestCase):
 
     def test_collects_only_transfer_headlines_and_rejects_dtd(self):
         added, reached = transfers.collect_press(self.c, DATA, self.feeds, now=NOW)
-        self.assertEqual((added, reached), (2, 4))
+        self.assertEqual((added, reached), (2, len(transfers.SOURCES)))
         rows = self.c.execute("SELECT source,clubs FROM transfer_press ORDER BY source").fetchall()
         self.assertEqual([r["source"] for r in rows], ["ESPN", "Sky Sports"])
         self.assertIn("Real Madrid", rows[1]["clubs"])
