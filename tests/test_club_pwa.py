@@ -169,3 +169,13 @@ class RewardsPolicy(unittest.TestCase):
         c.execute("DELETE FROM fan_reward_ledger")
         c.execute("INSERT INTO settings VALUES('premium_rewards','0')")
         self.assertFalse(rewards_policy.allow(c, "fan", 7, now))
+
+
+class LegalPoliciesApi(ClubPwaRoutes):
+    def test_policies_endpoint(self):
+        r = self.client.get("/api/legal/policies?lang=ckb")
+        self.assertEqual(r.status_code, 200)
+        j = r.json()
+        self.assertIn("renew_notice", j)
+        self.assertIn("links", j)
+        self.assertIn("window.POLICIES=policies", self.client.get("/team/50-manchester-city").text + open("template.html").read())

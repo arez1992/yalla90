@@ -2341,6 +2341,19 @@ def _follow_button(language, tid):
     return f'<button type="button" class="y9-follow cp-follow" data-follow="{tid}">🔕 <span></span></button>'
 
 
+@app.get("/api/legal/policies", include_in_schema=False)
+def legal_policies(lang: str = "en"):
+    """Current terms version, consent text and links (used by the fan pages to renew consent in place)."""
+    import legal
+    lang = "ku" if lang == "ckb" else lang
+    if lang not in seo.LANGUAGES:
+        lang = "en"
+    with closing(db()) as c:
+        published = legal.publication(c)
+    copy = (published["copy"] if published else legal.COPY)[lang]
+    return JSONResponse(seo.policy_client(lang, published, copy), headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/home/slides", include_in_schema=False)
 def home_slides_api(lang: str = "en"):
     import home_slides

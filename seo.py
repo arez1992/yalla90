@@ -280,15 +280,7 @@ def render(origin, language, data, match_id=None, verification="", published=Non
         "/*__I18N__*/": TRANSLATIONS,
         "/*__DATA__*/null": script_json(data),
         "<!--LEGAL_LINKS-->": legal_links(language),
-        "/*__LEGAL__*/null": script_json({
-            "version": published["version"] if published else None,
-            **policy_copy["ui"],
-            **{k: policy_copy["labels"][k] for k in ("draft", "renew", "renew_notice", "reload")},
-            "links": {
-                key: [legal.url(language, key) + ("?v=" + published["version"] if published else ""), doc["title"]]
-                for key, doc in policy_copy["pages"].items()
-            },
-        }),
+        "/*__LEGAL__*/null": script_json(policy_client(language, published, policy_copy)),
     }
     if match:
         import league_seo
@@ -316,6 +308,19 @@ def render(origin, language, data, match_id=None, verification="", published=Non
     if ads_disclosed(published):
         page = page.replace("window.ADS_LIVE=0", "window.ADS_LIVE=1", 1)
     return page
+
+
+def policy_client(language, published, policy_copy):
+    """What the browser needs for sign-up consent and terms renewal (also served at /api/legal/policies)."""
+    return {
+        "version": published["version"] if published else None,
+        **policy_copy["ui"],
+        **{k: policy_copy["labels"][k] for k in ("draft", "renew", "renew_notice", "reload")},
+        "links": {
+            key: [legal.url(language, key) + ("?v=" + published["version"] if published else ""), doc["title"]]
+            for key, doc in policy_copy["pages"].items()
+        },
+    }
 
 
 def ads_disclosed(published):

@@ -335,7 +335,7 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
 
   const errorText=(detail)=>{
     const known={
-      'policies_unpublished':x[39],'legal_renewal_required':(typeof policies!=='undefined'&&policies?.renew_notice)||'⚠️',
+      'policies_unpublished':x[39],'legal_renewal_required':window.POLICIES?.renew_notice||'⚠️ …',
       'An immutable prediction already exists':x[40],'Predictions are closed':x[2],
       'Fresh official fixture timing is required':x[3],'Verified kickoff is required':x[3],
       'discussion_opens_later':x[5],'discussion_closed':x[6],'discussion_unverified':x[7],
@@ -357,9 +357,13 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
     return payload;
   }
   // Updated site terms: let a signed-in member accept them right here, then try again.
-  function renewPrompt(){
-    const P=(typeof policies!=='undefined')?policies:null;
+  async function renewPrompt(){
+    if(document.querySelector('.fan-renew'))return;
+    let P=window.POLICIES||null;
+    if(!P||!P.version){try{const r=await fetch('/api/legal/policies?lang='+encodeURIComponent(lang),{cache:'no-store'});if(r.ok)P=await r.json()}catch(_){}}
     if(!P||!P.version||document.querySelector('.fan-renew'))return;
+    window.POLICIES=window.POLICIES||P;
+    document.querySelectorAll('.fan-note').forEach(n=>{if(n.textContent==='⚠️ …')n.textContent=P.renew_notice||''});
     const pre=lang==='en'?'':'/lang/'+lang;
     const esc2=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     const link=k=>{const l=(P.links||{})[k]||[pre+'/legal/'+k,k];return `<a href="${esc2(l[0])}" target="_blank" rel="noopener">${esc2(l[1])}</a>`};
