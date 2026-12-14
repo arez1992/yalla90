@@ -734,6 +734,11 @@ def _report_posts(backend,health_root,docs,ready,data,now,actor):
     if _first_try("status","reports",hours=1):
         print(f"social: report posts check · accounts ready: {sorted(a['platform'] for a in ready)} · "
               f"published reports (30h): {len(rows)} · in results archive: {sum(fx in past for fx in rows)}",flush=True)
+        with suppress(sqlite3.Error), backend.open() as db:
+            for r in db.execute("SELECT platform,campaign,state,COUNT(*) n,MAX(error) e FROM social_posts WHERE created>=? "
+                                "GROUP BY platform,campaign,state",(core.stamp(now-timedelta(hours=24)),)):
+                print(f"social: posts 24h · {r['platform']} · {r['campaign']} · {r['state']}: {r['n']}"
+                      +(f" · last error: {str(r['e'])[:160]}" if r["e"] else ""),flush=True)
     rows.sort(key=lambda fx:(tiers.match(data,past[fx]) if fx in past else 9))
     for acct in [a for a in ready if a["platform"] in REPORT_CAP and social.CATEGORY in (core.decode(a["categories"]) or [])]:
         platform=acct["platform"]
