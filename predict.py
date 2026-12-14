@@ -134,7 +134,8 @@ def build(data, now, source):
         if k not in teams:
             nm = (tmeta.get(k) or {}).get("name") or fallback
             short, code, c1, c2 = team_info(nm)
-            teams[k] = [short, code, c1, c2, (tmeta.get(k) or {}).get("logo")]
+            logo = (tmeta.get(k) or {}).get("logo") or (f"https://media.api-sports.io/football/teams/{k}.png" if str(k).isdigit() else None)
+            teams[k] = [short, code, c1, c2, logo]
     pub = []
     for m in upcoming:
         mid = str(m["id"])

@@ -238,6 +238,11 @@ a.mr{color:inherit;text-decoration:none}
 .sum p{margin:0;font-size:14px}
 .sum small{display:block;margin-top:6px;color:var(--mute);font-size:12px}
 .tps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mr>.tps{grid-column:2/-1;margin-top:-2px}
+.tp,.fanl{min-height:28px;border-radius:999px;padding:3px 11px}
+@media(max-width:560px){.mr>.tps{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:2px}
+ .mr>.tps .tp{grid-column:1/-1;width:auto;justify-content:center}.mr>.tps .fanl{justify-content:center}
+ .mr>.tps .fanl:only-of-type{grid-column:1/-1}.mr{row-gap:10px}}
 .lday{display:flex;gap:6px;margin:4px 0 12px}.lday button{min-height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--sf);font-weight:700;font-size:14px;color:var(--ink)}.lday button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .fanl{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--ink);background:var(--sf2);border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;white-space:nowrap}
 .fanl:hover,.fanl:focus-visible{border-color:var(--acc);color:var(--acc);outline:none}
@@ -651,8 +656,9 @@ function row(m){
     const tmc=on?`<span class="badge lv">${esc(L.liveL)}</span><span class="lvm n">${lv.st==='HT'?esc(L.htL):lv.el!=null?nu(lv.el)+"'":''}</span>`:fin?`<span class="badge ft">${esc(L.ft)}</span>`:(m.free?`<span class="badge">${esc(L.free)}</span>`:'');
     const g=x=>(on||fin)&&x!=null?`<b class="gs n${on?' lv':''}">${nu(x)}</b>`:'';
     return `<span class="tm n">${hm(m.kickoff)}${tmc}</span>
-  <span class="tt"><span class="tn ${f==='H'?'fav':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi>${g(lv&&lv.hg)}</span><span class="tn ${f==='A'?'fav':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi>${g(lv&&lv.ag)}</span>`})()}<span class="tps">${ok?`<span class="tp" title="${esc(L.prim)}">${star}<span>${esc(tipLabel(m))} · ${pct(tipOf(m).p)}</span></span>`:''}${fanLink(m)}</span></span>
-  ${odds}${chev}</a>${o?det(m):''}</div>`;
+  <span class="tt"><span class="tn ${f==='H'?'fav':''}">${crest(m.hk)}<bdi>${nm(m.hk)}</bdi>${g(lv&&lv.hg)}</span><span class="tn ${f==='A'?'fav':''}">${crest(m.ak)}<bdi>${nm(m.ak)}</bdi>${g(lv&&lv.ag)}</span></span>`})()}
+  ${odds}${chev}${(()=>{const t=ok?`<span class="tp" title="${esc(L.prim)}">${star}<span>${esc(tipLabel(m))} · ${pct(tipOf(m).p)}</span></span>`:'',fl=fanLink(m);
+    return t||fl?`<span class="tps">${t}${fl}</span>`:''})()}</a>${o?det(m):''}</div>`;
 }
 function renderList(){
   $('list').dataset.ready=1;

@@ -1948,7 +1948,7 @@ def transfers_hub(language: str = "en", status: str | None = None):
         raise HTTPException(404)
     status = status if status in ("official", "reported", "rumour") else None
     with closing(db()) as c, c:
-        items = transfers.stories(c, 60, status=status)
+        items = transfers.fill_logos(transfers.stories(c, 60, status=status), public_snapshot()[0] or {})
         press = transfers.press(c, 20)
         counts = dict(c.execute("SELECT status, COUNT(*) FROM transfer_stories GROUP BY status").fetchall())
     t = transfers.T[language]
@@ -1971,7 +1971,8 @@ def transfers_article(ident: str, language: str = "en"):
         s = transfers.story(c, sid)
         if not s:
             raise HTTPException(404)
-        related = transfers.stories(c, 6, exclude=sid)
+        related = transfers.fill_logos(transfers.stories(c, 6, exclude=sid), public_snapshot()[0] or {})
+        transfers.fill_logos([s], public_snapshot()[0] or {})
     if ident != transfers.path("en", s).rsplit("/", 1)[1]:
         return RedirectResponse(transfers.path(language, s), status_code=308)
     canonical = PUBLIC_URL + transfers.path(language, s)
@@ -2258,7 +2259,7 @@ def _feature_bg():
 def _transfer_items(language):
     import transfers
     with closing(db()) as c:
-        rows = transfers.stories(c, limit=12)
+        rows = transfers.fill_logos(transfers.stories(c, limit=12), public_snapshot()[0] or {})
     out = []
     for s in rows:
         from html import escape

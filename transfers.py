@@ -713,6 +713,16 @@ def _move(s):
             f'<div class="tr-club">{_crest(s["to_name"], s["to_logo"])}<bdi>{escape(s["to_name"] or "—")}</bdi></div></div>')
 
 
+def fill_logos(items, data):
+    """Crests for clubs named only in headlines (API-Football logos, matched by name)."""
+    import club_logos
+    for s in items:
+        for side in ("from", "to"):
+            if s.get(side + "_name") and not s.get(side + "_logo"):
+                s[side + "_logo"] = club_logos.find(s[side + "_name"], data or {})
+    return items
+
+
 def card(s, language, feature=False):
     tx = text(s, language)
     eyebrow = f'<span class="tr-eyebrow">{escape(_e(language, 3))}</span>' if feature else ""

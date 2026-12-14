@@ -84,6 +84,15 @@ def load_snapshot(filename, revision):
             key: value for key, value in row.items() if key in identity
         } for row in parsed["matches"]]
         data = script_json(parsed).encode()
+    # Every club gets its API-Football crest: the image service serves /football/teams/{id}.png for every team id.
+    teams = parsed.get("teams") if isinstance(parsed.get("teams"), dict) else {}
+    missing = [k for k, row in teams.items() if str(k).isdigit() and isinstance(row, list) and not (len(row) > 4 and row[4])]
+    if missing:
+        for k in missing:
+            row = teams[k]
+            row.extend([None] * (5 - len(row)))
+            row[4] = f"https://media.api-sports.io/football/teams/{k}.png"
+        data = script_json(parsed).encode()
     return parsed, data
 
 

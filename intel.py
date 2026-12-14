@@ -101,15 +101,29 @@ CSS = """
 .in-feat .txt{position:relative;display:block;padding:132px 18px 18px}
 .in-feat .txt small{color:#c8f04a;font-weight:900;letter-spacing:.06em;font-size:12px;text-transform:uppercase}
 .in-feat .txt b{display:block;font-size:22px;line-height:1.3;margin:4px 0}.in-feat .txt em{font-style:normal;color:#ffffffc0;font-size:13px}
-.in-items{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.in-item a{display:grid;grid-template-columns:1fr 104px;gap:12px;align-items:center;background:var(--sf);border:1px solid var(--line);
- border-radius:16px;padding:12px;text-decoration:none;color:var(--ink)}
-.in-item small{display:block;font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
-.in-item small.prem{color:var(--gold,#c99a1e)}.in-item small.tr{color:#3b82f6}
-.in-item b{display:block;font-size:15px;line-height:1.35;margin:3px 0}.in-item em{font-style:normal;color:var(--mute);font-size:12px}
-.in-thumb{height:78px;border-radius:12px;background:linear-gradient(150deg,#0b3a26,#06140e);display:flex;align-items:center;justify-content:center;gap:4px}
-.in-thumb span{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:10px;font-weight:900;color:#0b1410}
-.in-thumb img{width:24px;height:24px;object-fit:contain}.in-thumb.tr{background:linear-gradient(150deg,#123a6b,#07121f)}
+.in-items{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.in-item a{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:14px;align-items:center;background:var(--sf);
+ border:1px solid var(--line);border-radius:18px;padding:14px 14px 14px 16px;text-decoration:none;color:var(--ink);overflow:hidden;
+ transition:border-color .15s,transform .15s,box-shadow .15s}
+.in-item a:before{content:"";position:absolute;inset-block:14px;inset-inline-start:0;width:4px;border-radius:0 4px 4px 0;background:var(--acc)}
+[dir=rtl] .in-item a:before{border-radius:4px 0 0 4px}
+.in-item[data-k~=prem] a:before{background:var(--gold,#c99a1e)}.in-item[data-k~=transfer] a:before{background:#3b82f6}
+.in-item[data-k~=post] a:before{background:var(--mute)}
+.in-item a:hover{border-color:var(--acc);transform:translateY(-2px);box-shadow:0 10px 24px #0000001a}
+.in-item small{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;
+ color:var(--acc);background:var(--accbg,var(--sf2));border-radius:999px;padding:3px 9px}
+.in-item small.prem{color:var(--gold,#a06600);background:var(--goldbg,#fff4dc)}.in-item small.tr{color:#2f6fd6;background:#3b82f61a}
+.in-item b{display:block;font-size:15.5px;line-height:1.35;margin:8px 0 6px;font-weight:800}
+.in-item em{font-style:normal;color:var(--mute);font-size:12.5px}
+.in-thumb{position:relative;height:84px;border-radius:16px;display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(120% 120% at 50% 0%,var(--accbg,var(--sf2)),var(--sf2) 70%);border:1px solid var(--line)}
+.in-thumb.tr{background:radial-gradient(120% 120% at 50% 0%,#3b82f61f,var(--sf2) 70%)}
+.in-thumb span{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:10px;font-weight:900;color:#0b1410;
+ box-shadow:0 0 0 2px var(--sf),0 3px 10px #0000001f;position:relative}
+.in-thumb span+span{margin-inline-start:-8px}
+.in-thumb img{width:28px;height:28px;object-fit:contain}
+.in-thumb:after{content:"VS";position:absolute;bottom:6px;font-size:9px;font-weight:900;letter-spacing:.08em;color:var(--mute)}
+.in-thumb.tr:after{content:"→"}
 """
 
 
