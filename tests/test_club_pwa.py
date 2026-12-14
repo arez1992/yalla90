@@ -141,3 +141,31 @@ class QaChecksAreNotVisitors(ClubPwaRoutes):
             c.execute("CREATE TABLE IF NOT EXISTS metric_counts(kind TEXT, key TEXT, day TEXT, n INTEGER)")
             n = c.execute("SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='section'").fetchone()[0]
         self.assertEqual(n, 0)
+
+
+class BackupDrill(ClubPwaRoutes):
+    def test_restore_drill_proves_backup_opens(self):
+        import os
+        bdir = os.path.join(self.tmp.name, "backups")
+        with patch.object(server, "BACKUP_DIR", bdir):
+            server.daily_backup()
+            with closing(sqlite3.connect(server.DB_PATH)) as c:
+                chk = json.loads(c.execute("SELECT value FROM settings WHERE key='backup_check'").fetchone()[0])
+        self.assertTrue(chk["ok"], chk)
+        self.assertEqual(chk["integrity"], "ok")
+
+
+class RewardsPolicy(unittest.TestCase):
+    def test_switch_and_monthly_cap(self):
+        import rewards_policy
+        from datetime import datetime, timezone
+        c = sqlite3.connect(":memory:")
+        c.executescript("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT);"
+                        "CREATE TABLE fan_reward_ledger(days INT, granted_at TEXT);CREATE TABLE referral_rewards(days INT, granted TEXT);")
+        now = datetime(2026, 12, 14, tzinfo=timezone.utc)
+        self.assertTrue(rewards_policy.allow(c, "fan", 7, now))
+        c.execute("INSERT INTO fan_reward_ledger VALUES(115,'2026-12-10')")
+        self.assertFalse(rewards_policy.allow(c, "referral", 7, now))
+        c.execute("DELETE FROM fan_reward_ledger")
+        c.execute("INSERT INTO settings VALUES('premium_rewards','0')")
+        self.assertFalse(rewards_policy.allow(c, "fan", 7, now))

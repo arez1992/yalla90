@@ -298,7 +298,8 @@ def auto_award(c, now, period):
     """Owner-approved automatic reward: the single top-ranked fan of the closed window
     (points, then exact scores, then accuracy; disqualified fans excluded) gets Premium days.
     Idempotent per window via fan_reward_ledger; waits while an appeal is open."""
-    if c.execute("SELECT value FROM settings WHERE key='fan_auto_rewards'").fetchone() in (("0",),):
+    import rewards_policy
+    if not rewards_policy.allow(c, "fan", {"week": 7, "month": 30}.get(period, 30), now):
         return 0
     starts, ends = closed_window(now, period)
     if now < ends + AUTO_GRACE:

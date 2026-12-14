@@ -52,11 +52,11 @@ class WebPushTests(unittest.TestCase):
         w = self.w
         ua = ec.generate_private_key(ec.SECP256R1())
         pub = w.b64u(ua.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
-        good = {"subscription": {"endpoint": "https://push.example.com/abc", "keys": {"p256dh": pub, "auth": w.b64u(os.urandom(16))}},
+        good = {"subscription": {"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "keys": {"p256dh": pub, "auth": w.b64u(os.urandom(16))}},
                 "teams": ["50", "x", "40"]}
         with closing(sqlite3.connect(os.environ["DB_PATH"])) as c, c:
             self.assertEqual(w.subscribe(c, good, "ku", "2026-12-14T10:00:00Z"), ["40", "50"])
-            for bad in ("http://push.example.com/a", "https://127.0.0.1/a", "https://localhost/a"):
+            for bad in ("http://fcm.googleapis.com/a", "https://127.0.0.1/a", "https://localhost/a", "https://evil.example/a", "https://fcm.googleapis.com.evil.io/a", "https://fcm.googleapis.com:8443/a"):
                 with self.assertRaises(ValueError):
                     w.subscribe(c, {**good, "subscription": {**good["subscription"], "endpoint": bad}}, "en", "now")
         calls = []

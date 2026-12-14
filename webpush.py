@@ -102,12 +102,14 @@ def encrypt(payload: bytes, p256dh: str, auth: str) -> bytes:
 
 def send(sub, message, subject, ttl=3600):
     """POST one notification; returns the HTTP status (0 on network error)."""
+    if not valid_endpoint(sub.get("endpoint")):
+        return 410                                   # unknown host: drop the subscription, never call it
     data = encrypt(json.dumps(message, ensure_ascii=False).encode(), sub["p256dh"], sub["auth"])
     req = urllib.request.Request(sub["endpoint"], data=data, method="POST", headers={
         "TTL": str(ttl), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "Urgency": "high",
         "Authorization": vapid_header(sub["endpoint"], subject)})
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with _OPENER.open(req, timeout=10) as r:
             return r.status
     except urllib.error.HTTPError as e:
         return e.code
@@ -122,10 +124,24 @@ def ensure(c):
     c.execute("CREATE TABLE IF NOT EXISTS push_sent(key TEXT PRIMARY KEY, at TEXT)")
 
 
+# Only the browsers' own push services (SEC-01): the server never sends a request to any other host.
+PUSH_HOSTS = ("fcm.googleapis.com", "android.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com")
+PUSH_SUFFIXES = (".push.apple.com", ".notify.windows.com", ".push.services.mozilla.com")
+
+
 def valid_endpoint(endpoint):
     u = urllib.parse.urlsplit(endpoint or "")
-    return u.scheme == "https" and bool(u.hostname) and len(endpoint) < 1024 and not u.hostname.endswith((".local", "localhost")) \
-        and not u.hostname.replace(".", "").isdigit()
+    host = (u.hostname or "").lower()
+    return (u.scheme == "https" and len(endpoint) < 1024 and u.port in (None, 443) and not u.username and not u.password
+            and (host in PUSH_HOSTS or host.endswith(PUSH_SUFFIXES)))
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def subscribe(c, body, lang, now):

@@ -87,7 +87,8 @@ def settle(c, now):
                               (referrer_id, referrer_created, net)).fetchone()
         c.execute("UPDATE referrals SET qualified=?, counted=? WHERE user_id=? AND account_created=?",
                   (now.isoformat(), int(bool(exists) and not duplicate), user_id, created))
-    if paused and paused[0] == "0":
+    import rewards_policy
+    if not rewards_policy.enabled(c, "referral"):
         return 0
     granted = 0
     for referrer_id, referrer_created, counted in c.execute(
@@ -100,7 +101,7 @@ def settle(c, now):
         member = c.execute("SELECT premium_until FROM users WHERE id=? AND created=?", (referrer_id, referrer_created)).fetchone()
         if not member:
             continue
-        while done < earned and recent < MAX_PER_MONTH:
+        while done < earned and recent < MAX_PER_MONTH and rewards_policy.allow(c, "referral", REWARD_DAYS, now):
             prior = member[0]
             start = now
             if prior:

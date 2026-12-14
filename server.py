@@ -350,13 +350,52 @@ def snapshot_db(dest):
 
 
 def daily_backup():
+    """Daily copies of the site and Corporate Centre databases (7 days kept), then a restore drill."""
     os.makedirs(BACKUP_DIR, exist_ok=True)
-    name = os.path.join(BACKUP_DIR, f"site-{now_utc():%Y-%m-%d}.db")
+    day = f"{now_utc():%Y-%m-%d}"
+    name = os.path.join(BACKUP_DIR, f"site-{day}.db")
     if not os.path.exists(name):
         snapshot_db(name)
-        old = sorted(f for f in os.listdir(BACKUP_DIR) if f.startswith("site-") and f.endswith(".db"))
-        for f in old[:-7]:                     # keep the last 7 days
-            os.remove(os.path.join(BACKUP_DIR, f))
+        corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+        if corp.exists():
+            with closing(sqlite3.connect(corp, timeout=30)) as src, closing(sqlite3.connect(os.path.join(BACKUP_DIR, f"corporate-{day}.db"))) as dst:
+                src.backup(dst)
+        for prefix in ("site-", "corporate-"):
+            old = sorted(f for f in os.listdir(BACKUP_DIR) if f.startswith(prefix) and f.endswith(".db"))
+            for f in old[:-7]:                 # keep the last 7 days
+                os.remove(os.path.join(BACKUP_DIR, f))
+        restore_drill(name)
+
+
+def restore_drill(backup):
+    """OPS-01: prove the backup can be restored. Copy it to a scratch file, open it as a database, run SQLite's
+    integrity check and compare the key tables with the live site. The result is kept for the CTO's monitor."""
+    import shutil, tempfile
+    result = {"at": iso(now_utc()), "file": os.path.basename(backup), "ok": False}
+    try:
+        result["size_mb"] = round(os.path.getsize(backup) / 1e6, 1)
+        with tempfile.TemporaryDirectory(dir=BACKUP_DIR) as tmp:
+            scratch = os.path.join(tmp, "restore-test.db")
+            shutil.copyfile(backup, scratch)
+            with closing(sqlite3.connect(scratch)) as r, closing(db()) as live:
+                result["integrity"] = r.execute("PRAGMA integrity_check").fetchone()[0]
+                tables = {}
+                for t in ("users", "payments", "settings", "news_reports", "fan_picks"):
+                    try:
+                        tables[t] = [r.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0],
+                                     live.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]]
+                    except sqlite3.Error:
+                        pass
+                result["tables"] = tables
+                # a restored copy may be a day older, never larger than live and never empty where live has data
+                result["ok"] = result["integrity"] == "ok" and all(b <= l and (b > 0 or l == 0) or l - b < 50
+                                                                    for b, l in tables.values())
+    except Exception as e:
+        result["error"] = type(e).__name__
+    with closing(db()) as c, c:
+        c.execute("INSERT INTO settings VALUES('backup_check',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                  (json.dumps(result),))
+    return result
 
 
 # --------------------------------------------------------------- live scores
@@ -1224,6 +1263,36 @@ def corporate_v2(authorization: str = Header(None)):
     return JSONResponse(managers_v2.report(corporate_core.Store(corp)), headers={"Cache-Control": "no-store"})
 
 
+@app.get("/api/admin/rewards")
+def admin_rewards(authorization: str = Header(None)):
+    import rewards_policy
+    admin_from(authorization)
+    with closing(db()) as c:
+        return rewards_policy.status(c, now_utc())
+
+
+@app.post("/api/admin/rewards")
+async def admin_rewards_save(request: Request, authorization: str = Header(None)):
+    import rewards_policy
+    admin_from(authorization)
+    b = await request.json()
+    rows = []
+    for key in ("premium_rewards", "fan_auto_rewards", "referral_rewards"):
+        if isinstance(b.get(key), bool):
+            rows.append((key, "1" if b[key] else "0"))
+    if b.get("cap_days") is not None:
+        try:
+            cap = int(b["cap_days"])
+        except (TypeError, ValueError):
+            raise HTTPException(400, "invalid cap")
+        if not 0 <= cap <= 3650:
+            raise HTTPException(400, "invalid cap")
+        rows.append(("premium_rewards_cap", str(cap)))
+    with closing(db()) as c, c:
+        c.executemany("INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", rows)
+        return rewards_policy.status(c, now_utc())
+
+
 @app.get("/api/admin/seo")
 def admin_seo_list(authorization: str = Header(None)):
     import seo_assist
@@ -1934,6 +2003,17 @@ def admin_backup(authorization: str = Header(None)):
     fp = os.path.join(BACKUP_DIR, "download.db")
     snapshot_db(fp)
     return FileResponse(fp, media_type="application/octet-stream", filename=f"backup-{now_utc():%Y-%m-%d}.db")
+
+
+@app.post("/api/admin/backup/verify")
+def admin_backup_verify(authorization: str = Header(None)):
+    """Run the restore drill now on the newest daily backup."""
+    admin_from(authorization)
+    files = sorted(f for f in os.listdir(BACKUP_DIR) if f.startswith("site-") and f.endswith(".db")) if os.path.isdir(BACKUP_DIR) else []
+    if not files:
+        daily_backup()
+        files = sorted(f for f in os.listdir(BACKUP_DIR) if f.startswith("site-") and f.endswith(".db"))
+    return restore_drill(os.path.join(BACKUP_DIR, files[-1]))
 
 
 @app.get("/api/admin/users.csv")

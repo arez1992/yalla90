@@ -38,12 +38,18 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(any("SEO" in t for t in titles))
         again = growth_engine.run(self.c, self.store, {}, NOW)
         self.assertEqual(again["assigned"], 0)                                 # one assignment per finding per week
+        # an assignment that was never carried out is not credited with growth (GRO-01)
+        with self.store.open() as db, db:
+            db.execute("UPDATE tasks SET state='completed' WHERE title LIKE 'Growth · %SEO%'")
         # a week later the query moved up: the SEO assignment is evaluated as improved
         q = {"keys": ["napoli milan prediction"], "clicks": 9, "impressions": 200, "ctr": 4.5, "position": 6.0}
         growth.store(self.c, "2026-12-21", "gsc", {"queries": [q], "queries_prev": [], "pages": [], "daily": [], "countries": [], "devices": [], "query_country": []})
         later = growth_engine.run(self.c, self.store, {}, NOW + timedelta(days=7, hours=1))
         self.assertGreater(later["evaluated"], 0)
         self.assertEqual(later["learned"]["seo"]["improved"], 1)
+        self.assertTrue(all(o in ("not-executed", "improved", "no-data", "unchanged", "worse")
+                            for (o,) in self.c.execute("SELECT outcome FROM growth_engine WHERE evaluated IS NOT NULL")))
+        self.assertGreater(self.c.execute("SELECT COUNT(*) FROM growth_engine WHERE outcome='not-executed'").fetchone()[0], 0)
         rep = growth_engine.report(self.c, NOW)
         self.assertTrue(any(a["outcome_ku"] == "باشتر بوو" for a in rep["assignments"]))
 

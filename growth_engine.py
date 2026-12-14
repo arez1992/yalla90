@@ -22,7 +22,8 @@ EVALUATE_AFTER = timedelta(days=7)
 KIND_KU = {"seo": "SEO (لاپەڕەی ٢)", "ctr": "ناونیشانی کلیک‌کەم", "trend": "ترێندی گەڕان", "audience": "وڵات و زمان",
            "funnel": "ڕێگای کڕین", "goal": "ئامانجی دواکەوتوو", "speed": "خێرایی", "alert": "ئاگاداری",
            "retention": "گەڕانەوەی ئەندامان", "competitor": "چاودێریی ڕکابەر", "market": "بازاڕی جیهانی"}
-OUTCOME_KU = {"improved": "باشتر بوو", "unchanged": "نەگۆڕا", "worse": "خراپتر بوو", "no-data": "داتا نییە"}
+OUTCOME_KU = {"improved": "باشتر بوو", "unchanged": "نەگۆڕا", "worse": "خراپتر بوو", "no-data": "داتا نییە",
+              "not-executed": "جێبەجێ نەکرا"}
 
 
 def ensure(c):
@@ -80,6 +81,27 @@ def measure(c, metric, goals):
         value = retention(c, datetime.now(timezone.utc))["returning_members_7d"]
         return float(value) if value is not None else None
     return None
+
+
+def _compare(before, after):
+    """Changes within ±5% are noise, not success or failure."""
+    if after > before * 1.05 + 0.01:
+        return "improved"
+    if after < before * 0.95 - 0.01:
+        return "worse"
+    return "unchanged"
+
+
+def _executed(store, task):
+    """True only when the Corporate task behind the finding was actually completed (or was an owner-approved action)."""
+    if not task or store is None:
+        return False
+    try:
+        with store.open() as db:
+            row = db.execute("SELECT state FROM tasks WHERE id=?", (task,)).fetchone()
+        return bool(row) and row[0] in ("completed", "approved")
+    except Exception:
+        return False
 
 
 def learned(c):
@@ -156,24 +178,26 @@ def run(c, store, data, now=None):
 
     # evaluate assignments that are a week old
     evaluated = 0
-    for row in c.execute("SELECT key,metric,baseline FROM growth_engine WHERE evaluated IS NULL AND created<=?",
+    for row in c.execute("SELECT key,metric,baseline,task FROM growth_engine WHERE evaluated IS NULL AND created<=?",
                          ((now - EVALUATE_AFTER).isoformat(timespec="seconds"),)).fetchall():
         value = measure(c, row[1], goals)
-        if value is None or row[2] is None:
+        if not _executed(store, row[3]):
+            outcome = "not-executed"          # GRO-01: a task nobody carried out is never credited with growth
+        elif value is None or row[2] is None:
             outcome = "no-data"
         else:
-            outcome = "improved" if value > row[2] else "worse" if value < row[2] else "unchanged"
+            outcome = _compare(row[2], value)
         c.execute("UPDATE growth_engine SET evaluated=?,result=?,outcome=? WHERE key=?",
                   (now.isoformat(timespec="seconds"), value, outcome, row[0]))
         evaluated += 1
         _lesson(c, store, row[0], outcome, row[2], value, 7)
 
     # second measurement after 28 days: did the improvement last?
-    for row in c.execute("SELECT key,metric,baseline FROM growth_engine WHERE outcome28 IS NULL AND evaluated IS NOT NULL AND created<=?",
+    for row in c.execute("SELECT key,metric,baseline FROM growth_engine WHERE outcome28 IS NULL AND evaluated IS NOT NULL "
+                         "AND outcome<>'not-executed' AND created<=?",
                          ((now - timedelta(days=28)).isoformat(timespec="seconds"),)).fetchall():
         value = measure(c, row[1], goals)
-        outcome = ("no-data" if value is None or row[2] is None else
-                   "improved" if value > row[2] else "worse" if value < row[2] else "unchanged")
+        outcome = "no-data" if value is None or row[2] is None else _compare(row[2], value)
         c.execute("UPDATE growth_engine SET result28=?,outcome28=? WHERE key=?", (value, outcome, row[0]))
         _lesson(c, store, row[0], outcome, row[2], value, 28)
 

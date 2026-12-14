@@ -317,6 +317,23 @@ def _site_sections(c, data, ctx, now):
                          "لینکی ناوی یاریزانان بەبێ ئەم لیستە کار ناکات." if not players else f"دوایین نوێکردنەوە {round(age / 3600, 1)} کاتژمێر لەمەوبەر."))
     except Exception:
         pass
+    # CTO — backups must be restorable (OPS-01: daily restore drill)
+    try:
+        row = c.execute("SELECT value FROM settings WHERE key='backup_check'").fetchone()
+        chk = json.loads(row[0]) if row else None
+    except (sqlite3.Error, ValueError):
+        chk = None
+    has_settings = _q(c, "SELECT COUNT(*) FROM sqlite_master WHERE name='settings'") > 0
+    if not chk and has_settings and _q(c, "SELECT COUNT(*) FROM sqlite_master WHERE name='users'") > 0 and \
+            _q(c, "SELECT COUNT(*) FROM settings WHERE key='backup_check'") == 0 and _q(c, "SELECT COUNT(*) FROM users") > 0:
+        S.append(sig("CTO", "backup", "warn", "تاقیکردنەوەی گەڕاندنەوەی Backup هێشتا نەکراوە", "یەکەم Backup ی ڕۆژانە تاقیکردنەوەی گەڕاندنەوە دەکات."))
+    elif chk:
+        age_h = (now - datetime.fromisoformat(chk["at"].replace("Z", "+00:00"))).total_seconds() / 3600
+        K.append(kpi("CTO", "backup", "Backup ی گەڕێنراوە و تاقیکراوە (MB)", chk.get("size_mb", 0), None))
+        if not chk.get("ok") or age_h > 36:
+            S.append(sig("CTO", "backup", "critical" if not chk.get("ok") else "warn",
+                         "Backup نەتوانرا بگەڕێنرێتەوە" if not chk.get("ok") else "Backup ی ڕۆژانە کۆنە",
+                         f'فایل {chk.get("file")} · integrity {chk.get("integrity")} · {chk.get("error", "")} · {round(age_h)} کاتژمێر لەمەوبەر'))
     # CPO — follows and push notifications (retention)
     subs = _q(c, "SELECT COUNT(*) FROM push_subs")
     K.append(kpi("CPO", "push", "بەشداربووی ئاگادارکردنەوە (Push)", subs, None))

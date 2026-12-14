@@ -202,6 +202,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
     <div id="corporate-provider-settings"></div>
     <div class="card" id="cardBg"></div>
     <div class="card" id="seoCard"></div>
+    <div class="card" id="rewardCard"></div>
   </section>
   <section id="v-corp" hidden></section>
   <section id="v-ap" hidden></section>
@@ -354,10 +355,22 @@ $('out').addEventListener('click',e=>{e.preventDefault();try{localStorage.remove
 // ---- tabs
 const views=['ov','us','su','pa','se','legal','st','corp','ap','gr','mg'];
 function show(v){views.forEach(x=>{$('v-'+x).hidden=x!==v});$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:()=>{loadSet();loadCardBg();loadSeo()},legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth(),mg:()=>window.loadManagers&&window.loadManagers()})[v]();
+  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,se:()=>{loadSet();loadCardBg();loadSeo();loadRewards()},legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth(),mg:()=>window.loadManagers&&window.loadManagers()})[v]();
   document.dispatchEvent(new CustomEvent('corporate:section',{detail:v}))}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
 
+
+
+// ---- automatic Premium rewards: one owner switch + monthly cap (FIN-01)
+async function loadRewards(){
+  const box=$('rewardCard');if(!box)return;let r;try{r=await api('/api/admin/rewards')}catch(e){box.innerHTML='<h3>🎁 Premium rewards</h3><p class="hint">'+esc(e.message)+'</p>';return}
+  const sw=(k,on,t)=>'<label style="display:flex;gap:10px;align-items:center;margin:8px 0"><input type="checkbox" data-rw="'+k+'" '+(on?'checked':'')+'> '+t+'</label>';
+  box.innerHTML='<h3>🎁 خەڵاتی Premium ی ئۆتۆماتیکی</h3><p class="hint">هەموو خەڵاتە ئۆتۆماتیکییەکان تەنها بەم ڕێکخستنانە کار دەکەن. لە ٣٠ ڕۆژی ڕابردوودا '+r.granted_30d+' ڕۆژ Premium وەک خەڵات دراوە (سنوور: '+r.cap_days+').</p>'+
+    sw('premium_rewards',r.premium_rewards,'<b>سویچی سەرەکی</b> — هەموو خەڵاتەکان')+sw('fan_auto_rewards',r.fan,'باشترین پێشبینیکەری هەفتە/مانگ')+sw('referral_rewards',r.referral,'بانگهێشتکردنی هاوڕێ (٣ هاوڕێ = ٧ ڕۆژ)')+
+    '<label class="hint">سنووری ڕۆژی Premium لە ٣٠ ڕۆژدا: <input type="number" id="rwCap" min="0" max="3650" value="'+r.cap_days+'" style="width:90px"></label> <button class="btn sm" type="button" id="rwSave">پاشەکەوت</button> <span class="hint" id="rwMsg"></span>';
+  box.querySelector('#rwSave').onclick=async()=>{const b={cap_days:+$('rwCap').value};box.querySelectorAll('[data-rw]').forEach(x=>b[x.dataset.rw]=x.checked);
+    try{await api('/api/admin/rewards',{method:'POST',body:JSON.stringify(b)});$('rwMsg').textContent='✓'}catch(e){$('rwMsg').textContent=e.message}};
+}
 
 // ---- EDITOR's SEO assistant: owner approves each new Google title/description
 const SEOST={proposed:'چاوەڕێی ڕەزامەندی',live:'لەسەر ماڵپەڕە',kept:'هێڵرایەوە (باش بوو)',reverted:'گەڕێنرایەوە (خراپتر بوو)',rejected:'ڕەتکرایەوە',rejected_qa:'QA ڕەتی کردەوە'};
