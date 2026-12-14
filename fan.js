@@ -335,7 +335,7 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
 
   const errorText=(detail)=>{
     const known={
-      'policies_unpublished':x[39],'legal_renewal_required':(typeof policies!=='undefined'&&policies?.renew_notice)||x[39],
+      'policies_unpublished':x[39],'legal_renewal_required':(typeof policies!=='undefined'&&policies?.renew_notice)||'⚠️',
       'An immutable prediction already exists':x[40],'Predictions are closed':x[2],
       'Fresh official fixture timing is required':x[3],'Verified kickoff is required':x[3],
       'discussion_opens_later':x[5],'discussion_closed':x[6],'discussion_unverified':x[7],
@@ -350,8 +350,40 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
       body:body===undefined?undefined:JSON.stringify(body),
     });
     let payload=null; try { payload=await res.json(); } catch(e) {}
-    if (!res.ok) { const err=new Error(errorText(payload?.detail)); err.code=payload?.detail; err.status=res.status; throw err; }
+    if (!res.ok) {
+      if (payload?.detail==='legal_renewal_required') renewPrompt();
+      const err=new Error(errorText(payload?.detail)); err.code=payload?.detail; err.status=res.status; throw err;
+    }
     return payload;
+  }
+  // Updated site terms: let a signed-in member accept them right here, then try again.
+  function renewPrompt(){
+    const P=(typeof policies!=='undefined')?policies:null;
+    if(!P||!P.version||document.querySelector('.fan-renew'))return;
+    const pre=lang==='en'?'':'/lang/'+lang;
+    const esc2=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const link=k=>{const l=(P.links||{})[k]||[pre+'/legal/'+k,k];return `<a href="${esc2(l[0])}" target="_blank" rel="noopener">${esc2(l[1])}</a>`};
+    const box=document.createElement('div');box.className='fan-renew';box.setAttribute('role','dialog');
+    box.innerHTML=`<style>.fan-renew{position:fixed;inset:auto 12px calc(12px + env(safe-area-inset-bottom)) 12px;z-index:80;background:var(--sf,#fff);color:var(--ink,#111);
+      border:1px solid var(--line,#e6e9ed);border-radius:18px;padding:16px;box-shadow:0 18px 50px #0004;max-width:520px;margin:0 auto;font-size:14px;line-height:1.5}
+      .fan-renew label{display:flex;gap:10px;align-items:flex-start;margin:10px 0}.fan-renew input{width:20px;height:20px;flex:none;margin-top:2px}
+      .fan-renew .go{width:100%;padding:12px;border:0;border-radius:12px;background:var(--acc,#00875a);color:#fff;font-weight:800;font-size:15px}
+      .fan-renew .x{float:inline-end;border:0;background:none;font-size:20px;line-height:1;color:var(--mute,#666)}.fan-renew .m{color:#c0392b;min-height:1em;margin:6px 0 0}</style>
+      <button class="x" type="button" aria-label="×">×</button><b></b><label><input type="checkbox"><span class="t"></span></label>
+      <button class="go" type="button"></button><p class="m"></p>`;
+    box.querySelector('b').textContent=P.renew_notice||'';
+    box.querySelector('.t').innerHTML=String(P.register||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/\{(terms|privacy|refunds)\}/g,(_,k)=>link(k));
+    box.querySelector('.go').textContent=P.renew||'OK';
+    box.querySelector('.x').onclick=()=>box.remove();
+    box.querySelector('.go').onclick=async e=>{
+      const cb=box.querySelector('input');if(!cb.checked){box.querySelector('.m').textContent=P.register_error||'';cb.focus();return}
+      e.target.disabled=true;
+      try{const r=await fetch('/api/legal/renew',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},
+            body:JSON.stringify({consent:{accepted:true,version:P.version,language:lang==='ckb'?'ku':lang}})});
+        if(!r.ok)throw 0;box.remove();document.querySelectorAll('.fan-note.err,.fan-note.bad').forEach(n=>n.textContent='');}
+      catch(_){e.target.disabled=false;box.querySelector('.m').textContent=x[34]||''}
+    };
+    document.body.appendChild(box);
   }
   const login=()=>{ const b=document.querySelector('#accBtn'); if(b) return b.click(); const a=document.querySelector('.site-nav a'); location.href=(a?a.getAttribute('href'):'/')+'#login'; };
   const note=()=>h('p',{class:'fan-note',role:'status','aria-live':'polite'});
