@@ -512,6 +512,31 @@ def _intel_tick(data):
         logging.getLogger("yalla90").exception("intelligence desk failed")
 
 
+_V2_LAST = [0.0]
+
+
+def _v2_tick(data):
+    """Managers V2: every 30 minutes each manager checks its part of YALLA90 from real data."""
+    import managers_v2
+    if time.time() - _V2_LAST[0] < 1800:
+        return
+    _V2_LAST[0] = time.time()
+    try:
+        from corporate import core as corporate_core
+        corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+        if not corp.exists():
+            return
+        base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
+        pages = managers_v2.check_pages(base, ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/sitemap.xml", "/ads.txt"])
+        ctx = {"pages": pages, "ticks": {"News": (_NEWS_LAST[0], 300), "Transfers": (_TRANSFERS_LAST[0], 600)}}
+        with closing(db()) as c:
+            out = managers_v2.run(c, corporate_core.Store(corp), data or {}, ctx)
+        if out["opened"] or out["closed"]:
+            print(f"managers v2: {out['opened']} new signals, {out['closed']} resolved", file=sys.stderr)
+    except Exception:
+        logging.getLogger("yalla90").exception("managers v2 failed")
+
+
 def _news_tick(data):
     """Match reports: every 5 minutes, write reports for newly finished matches (EDITOR writes, QA checks)."""
     import news
@@ -546,6 +571,7 @@ def match_collection_loop():
                 _news_tick(data)
                 _transfers_tick(data)
                 _intel_tick(data)
+                _v2_tick(data)
                 if forecast_evidence.enabled():
                     forecast_evidence.reconcile(forecast_evidence.default_path(), match_data.path())
                 instagram_embeds(data)
@@ -1056,6 +1082,17 @@ def referral_status(authorization: str = Header(None)):
     user = user_from(authorization)
     with closing(db()) as c, c:
         return JSONResponse(referral.status(c, user, PUBLIC_URL), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/admin/corporate/v2")
+def corporate_v2(authorization: str = Header(None)):
+    import managers_v2
+    from corporate import core as corporate_core
+    admin_from(authorization)
+    corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+    if not corp.exists():
+        raise HTTPException(503, "Corporate Centre is not set up")
+    return JSONResponse(managers_v2.report(corporate_core.Store(corp)), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/admin/card-backgrounds")

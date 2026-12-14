@@ -18,9 +18,10 @@
     busy = true;
     try {
       const h = { cache: 'no-store', headers: { Authorization: 'Bearer ' + token() } };
-      const [r, g] = await Promise.all([fetch('/api/admin/corporate/daily' + (day ? '?day=' + day : ''), h), fetch('/api/admin/growth/goals', h).catch(() => null)]);
+      const [r, g, v] = await Promise.all([fetch('/api/admin/corporate/daily' + (day ? '?day=' + day : ''), h), fetch('/api/admin/growth/goals', h).catch(() => null),
+        fetch('/api/admin/corporate/v2', h).catch(() => null)]);
       if (!r.ok) throw Error('هەڵە ' + r.status);
-      render(host, await r.json(), g && g.ok ? await g.json() : null);
+      render(host, await r.json(), g && g.ok ? await g.json() : null, v && v.ok ? await v.json() : null);
     } catch (e) {
       host.replaceChildren(controls(), Object.assign(card('نەتوانرا ڕاپۆرتەکە بهێنرێت'), {}), el('p', e.message, 'empty'));
     } finally { busy = false; }
@@ -38,7 +39,7 @@
     c.append(row); return c;
   }
 
-  function render(host, d, goals) {
+  function render(host, d, goals, v2) {
     const t = d.totals, co = d.collaboration;
     const head = controls();
     head.append(el('p', 'ڕۆژی ' + d.day + ' (کاتی بەغدا) · دوایین نوێکردنەوە ' + new Date(d.generated).toLocaleTimeString('en-GB', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' }), 'hint'));
@@ -101,7 +102,71 @@
       time.append(ol);
     } else time.append(el('p', 'هیچ چالاکییەک نییە.', 'empty'));
 
-    host.replaceChildren(head, ...(goals ? growthCards(goals) : []), aiCard(d), sum, top, collab, people, time);
+    host.replaceChildren(head, ...(v2 ? v2Cards(v2) : []), ...(goals ? growthCards(goals) : []), aiCard(d), sum, top, collab, people, time);
+  }
+
+
+  // ---- Managers V2: monitors, alerts, incidents, KPIs, scores, permissions
+  const ICON = { CEO: '👑', COO: '⚙️', CFO: '💼', CTO: '🛠️', CMO: '📣', CDO: '🗄️', CCO: '📜', CPO: '🧩', CRO: '🛡️', EDITOR: '📰', QA: '✅', BD: '🤝' };
+  const LV = { critical: ['گرنگ', '#d0553b'], warn: ['ئاگاداری', '#c98a00'], info: ['زانیاری', '#3b82c4'] };
+  const tone = s => s == null ? 'var(--mute)' : s >= 80 ? '#1f9d63' : s >= 60 ? '#c98a00' : '#d0553b';
+  const when = iso => iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Baghdad', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  function v2Cards(v) {
+    const out = [];
+    const top = card('🚀 بەڕێوەبەرانی V2', 'هەر ٣٠ خولەک هەموو بەڕێوەبەران بەشەکەی خۆیان لە داتای ڕاستەقینەوە دەپشکنن. کێشەکان دەبنە ئەرک، کێشەی گرنگ ڕووداو دەکاتەوە و بەڕێوەبەرانی پەیوەندیدار پێکەوە لێکۆڵینەوە دەکەن. هیچ شتێک بڵاو ناکەنەوە و پارە خەرج ناکەن بێ ڕەزامەندی تۆ.');
+    const crit = v.alerts.filter(a => a.level === 'critical').length;
+    top.append(grid([
+      tile('نمرەی کۆمپانیا', v.company == null ? '—' : v.company + '/100', null, tone(v.company)),
+      tile('کێشەی گرنگ', n(crit), null, crit ? '#d0553b' : '#1f9d63'),
+      tile('ئاگاداری', n(v.alerts.length - crit), null, v.alerts.length - crit ? '#c98a00' : ''),
+      tile('ڕووداوی کراوە', n(v.incidents.filter(i => !i.closed).length)),
+      tile('دوایین پشکنین', v.last_run ? when(v.last_run.at) : 'هێشتا نەکراوە', v.last_run ? v.last_run.checks + ' پشکنین' : ''),
+    ], 140));
+    out.push(top);
+
+    const alerts = card('🔔 ئاگادارییە زیرەکەکان', 'تەنها ئەو کێشانەی پێویستیان بە سەرنجە. کاتێک چارەسەر دەبن خۆیان لادەچن و لە بیرگەدا دەمێننەوە.');
+    if (v.alerts.length) v.alerts.forEach(a => { const [lab, col] = LV[a.level] || LV.info;
+      const row = el('div'); row.style.cssText = `border-inline-start:4px solid ${col};background:var(--sf2);border-radius:10px;padding:10px 12px;margin-top:8px`;
+      const h = el('b', `${ICON[a.role] || ''} ${a.role} · ${a.title}`); const tag = el('span', ' ' + lab, 'hint'); tag.style.color = col; h.append(tag);
+      row.append(h, el('div', a.detail, 'hint'), el('div', 'لە ' + when(a.first_seen) + 'ەوە', 'hint')); alerts.append(row); });
+    else alerts.append(el('p', '✓ ئێستا هیچ کێشەیەک نییە.', 'empty'));
+    out.push(alerts);
+
+    const team = card('👥 بەڕێوەبەران — نمرە، پێوەر و ئەرک');
+    team.append(grid(v.roles.map(r => {
+      const c = el('div'); c.style.cssText = 'background:var(--sf2);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:6px;align-content:start';
+      const head = el('div'); head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px';
+      head.append(el('b', `${ICON[r.role]} ${r.role} V2 · ${r.name}`));
+      const sc = el('b', r.score == null ? '—' : String(r.score)); sc.style.cssText = `font-size:20px;color:${tone(r.score)}`; head.append(sc);
+      c.append(head);
+      if (r.trend.length > 1) { const t = el('div'); t.style.cssText = 'display:flex;gap:2px;align-items:end;height:22px;direction:ltr'; t.title = 'نمرەی ٧ ڕۆژ';
+        r.trend.forEach(x => { const i = el('i'); i.style.cssText = `display:block;width:8px;height:${Math.max(2, x * .22)}px;background:${tone(x)};border-radius:2px`; t.append(i); }); c.append(t); }
+      r.kpis.forEach(k => { const good = k.target == null ? null : (k.better === 'down' ? k.value <= k.target : k.value >= k.target);
+        const line = el('div'); line.style.cssText = 'display:flex;justify-content:space-between;gap:8px;font-size:12.5px';
+        const val = el('b', (k.value == null ? '—' : n(k.value)) + (k.target != null ? ' / ' + n(k.target) : '')); if (good != null) val.style.color = good ? '#1f9d63' : '#d0553b';
+        line.append(el('span', k.label), val); c.append(line); });
+      r.signals.forEach(x => { const [lab, col] = LV[x.level] || LV.info; const p = el('div', '● ' + x.title, 'hint'); p.style.color = col; c.append(p); });
+      const d = el('details'); d.append(el('summary', 'ئەرکەکان'), ...r.duties.map(x => el('div', '✓ ' + x, 'hint'))); c.append(d);
+      return c;
+    }), 250));
+    out.push(team);
+
+    const inc = card('🤝 ڕووداو و هاوکاری', 'کاتێک کێشەیەکی گرنگ دەردەکەوێت (وەک کەمبوونەوەی سەردانیکەر)، بەڕێوەبەرانی پەیوەندیدار بەشەکانی خۆیان دەپشکنن و CEO بڕیار دەدات. بڕیاری گرنگ بۆ تۆ دەمێنێتەوە.');
+    if (v.incidents.length) v.incidents.forEach(i => { const box = el('div'); box.style.cssText = 'background:var(--sf2);border-radius:12px;padding:12px;margin-top:8px';
+      box.append(el('b', (i.closed ? '✓ ' : '🔴 ') + i.title), el('div', 'کرایەوە ' + when(i.opened) + (i.closed ? ' · داخرا ' + when(i.closed) : ''), 'hint'));
+      Object.entries(i.findings).forEach(([role, f]) => box.append(el('div', `${ICON[role] || ''} ${role}: ${f.join(' · ')}`, 'hint')));
+      const c = el('p', '👑 CEO: ' + i.conclusion); c.style.cssText = 'margin:6px 0 0;font-weight:600'; box.append(c); inc.append(box); });
+    else inc.append(el('p', 'هیچ ڕووداوێک تا ئێستا.', 'empty'));
+    if (v.resolved.length) { inc.append(el('h3', 'دوایین کێشە چارەسەرکراوەکان (بیرگە)'));
+      v.resolved.slice(0, 6).forEach(x => inc.append(el('div', `✓ ${x.role} · ${x.title} — ${when(x.first_seen)} → ${when(x.resolved)}`, 'hint'))); }
+    out.push(inc);
+
+    const perm = card('🔐 دەسەڵاتی بەڕێوەبەران', 'هەموو بەڕێوەبەران بە هەمان خشتە سنووردارن.');
+    perm.append(grid([['✅ خۆیان دەیکەن', v.permissions.auto, '#1f9d63'], ['⏳ تەنها بە ڕەزامەندی تۆ', v.permissions.approval, '#c98a00'], ['⛔ هەرگیز', v.permissions.never, '#d0553b']].map(([t, xs, col]) => {
+      const c = el('div'); c.style.cssText = `background:var(--sf2);border-radius:12px;padding:12px;border-top:3px solid ${col}`; c.append(el('b', t)); xs.forEach(x => c.append(el('div', '• ' + x, 'hint'))); return c; }), 200));
+    const caps = el('details'); caps.append(el('summary', 'هەشت تواناکەی V2'), ...v.capabilities.map(([a, b]) => el('div', `${a} — ${b}`, 'hint'))); perm.append(caps);
+    out.push(perm);
+    return out;
   }
 
   const STATUS = { ahead: ['لە پێش ئامانج', '#1f9d63'], 'on-track': ['گەشە دەکات', '#3b82c4'], behind: ['لە دواوە', '#d0553b'], 'no-data': ['داتا نییە', 'var(--mute)'] };

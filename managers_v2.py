@@ -1,0 +1,443 @@
+"""Corporate Centre managers, level V2.
+
+V1: managers run their scheduled jobs and write reports.
+V2: every manager also *watches* its own part of YALLA90 from real data, every 30 minutes:
+
+  Real-time intelligence   role monitors read the site database, the match data, Search Console / PageSpeed snapshots,
+                           AdSense, the AI ledger, payments, the newsroom and the live pages themselves
+  Persistent memory        every signal is stored with when it started, when it ended and what was done
+  Decision engine          a signal becomes a recommendation with a severity; safe internal work becomes a task,
+                           anything with cost or public effect waits for the owner
+  Manager collaboration    a critical signal opens an incident: the related managers attach their own findings and the
+                           CEO writes the conclusion (traffic drop → CMO, CTO, CDO, EDITOR, QA …)
+  KPI monitoring           2–3 KPIs per manager with a target, kept per day
+  Self-evaluation          a daily score per manager from open signals, KPIs on target and failed work
+  Smart alerts             only warnings and critical signals reach the owner, once, until they are resolved
+  Permission control       a fixed matrix of what each manager may do alone, with approval, or never
+
+Nothing here spends money, publishes, changes settings or contacts anyone. The Growth Engine (growth_engine.py) still
+owns growth findings; V2 does not duplicate them."""
+import json
+import sqlite3
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS mgr_signals(key TEXT PRIMARY KEY, role TEXT NOT NULL, level TEXT NOT NULL, title TEXT NOT NULL,
+  detail TEXT NOT NULL, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, resolved TEXT, incident TEXT);
+CREATE TABLE IF NOT EXISTS mgr_kpis(day TEXT NOT NULL, role TEXT NOT NULL, key TEXT NOT NULL, label TEXT NOT NULL,
+  value REAL, target REAL, better TEXT NOT NULL, PRIMARY KEY(day, role, key));
+CREATE TABLE IF NOT EXISTS mgr_scores(day TEXT NOT NULL, role TEXT NOT NULL, score INTEGER NOT NULL, detail TEXT NOT NULL,
+  PRIMARY KEY(day, role));
+CREATE TABLE IF NOT EXISTS mgr_incidents(id TEXT PRIMARY KEY, trigger TEXT NOT NULL, title TEXT NOT NULL, opened TEXT NOT NULL,
+  closed TEXT, roles TEXT NOT NULL, findings TEXT NOT NULL, conclusion TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS mgr_runs(at TEXT PRIMARY KEY, checks INTEGER NOT NULL, open INTEGER NOT NULL, seconds REAL NOT NULL);
+"""
+
+ROLES = ("CEO", "COO", "CFO", "CTO", "CMO", "CDO", "CCO", "CPO", "CRO", "EDITOR", "QA", "BD")
+DUTIES = {
+    "CEO": ["هەڵسەنگاندنی گشتیی YALLA90", "کۆکردنەوەی ئەنجامی بەڕێوەبەران و بڕیاری کۆتایی لە ڕووداوەکاندا", "نمرەی ڕۆژانەی هەموو بەڕێوەبەران"],
+    "COO": ["چاودێریی هەموو کارە ئۆتۆماتیکییەکان", "دۆزینەوەی کاری شکستخواردوو و گیرخواردوو", "دڵنیابوون لە کارکردنی بەشی هەواڵ و گواستنەوە و شیکاری"],
+    "CFO": ["چاودێریی داهاتی AdSense و Premium", "چاودێریی خەرجیی AI بەرامبەر بودجە", "ڕێگای کڕین: دەستپێکراو بەرامبەر تەواوبوو"],
+    "CTO": ["خێرایی سایت (PageSpeed)", "هەڵەکانی پەیوەندی بە Google", "تەندروستیی پەڕە سەرەکییەکان"],
+    "CMO": ["سەردانیکەرانی ڕۆژانە بەرامبەر هەفتەی پێشوو", "کلیکی Google (Search Console)", "دۆزینەوەی کەمبوونەوەی سەردان"],
+    "CDO": ["تازەیی پێشبینی و داتا", "ئەنجامی یاری کە نەگەیشتووە", "سنووری API-Football"],
+    "CCO": ["سیاسەتە یاسایییەکان بڵاوکراونەتەوە", "ئاشکراکردنی ڕیکلام (AdSense)", "پاراستنی مافی چاپ لە هەواڵەکاندا"],
+    "CPO": ["گۆڕینی سەردانیکەر بۆ ئەندام", "گەڕانەوەی ئەندامان", "بەشی بەسوود و لاواز"],
+    "CRO": ["تۆماری خەرجیی ناڕوون لە AI", "ڕەزامەندییە چاوەڕوانکراوەکان", "پارەدانی گیرخواردوو"],
+    "EDITOR": ["ڕاپۆرت بۆ هەموو یارییە تەواوبووەکان", "ڕاپۆرتی ڕاگیراو لەلایەن QA", "هەواڵی گواستنەوە"],
+    "QA": ["پشکنینی پەڕە سەرەکییەکان (Broken Links)", "دروستیی ژمارەکانی شیکاری", "پشکنینی ڕاپۆرتەکان"],
+    "BD": ["Media Kit ی هەفتانە بە ژمارە ڕاستەقینەکان", "بازاڕە بەهێزەکان بۆ هاوبەشی", "سەرچاوەی داهاتی نوێ"],
+}
+# what a manager may do alone / only with the owner's approval / never
+PERMISSIONS = {
+    "auto": ["خوێندنەوەی داتا", "دروستکردنی ئەرک بۆ بەڕێوەبەرێکی تر", "نووسینی بیرگە", "ناردنی ئاگادارکردنەوە بۆ خاوەن"],
+    "approval": ["بڵاوکردنەوە لە سۆشیاڵ میدیا", "خەرجکردنی پارە یان بودجەی AI ی زیاتر", "گۆڕینی ڕێکخستنەکانی سایت", "پەیوەندی بە کەسانی دەرەوە"],
+    "never": ["دەستکاریی پارەدان و Premium", "بینین یان گۆڕینی کلیل و وشەی نهێنی", "قبوڵکردنی ڕێککەوتنی یاسایی", "سڕینەوەی داتای بەکارهێنەران"],
+}
+ROLE_ACTIONS = {r: {"read", "task", "memory", "alert"} for r in ROLES}
+
+
+def allowed(role, action):
+    """Permission control: V2 code asks before every write."""
+    return action in ROLE_ACTIONS.get(role, set())
+
+
+PLAYBOOKS = {   # trigger prefix -> managers who investigate
+    "CMO:traffic": ("CTO", "CDO", "EDITOR", "QA"),
+    "CDO:fresh": ("CTO", "COO"),
+    "QA:pages": ("CTO", "COO"),
+    "CFO:ai": ("COO", "CRO"),
+    "CCO:legal": ("CRO",),
+}
+LEVELS = {"critical": 3, "warn": 2, "info": 1, "ok": 0}
+
+
+def ensure(db):
+    db.executescript(SCHEMA)
+
+
+def _iso(dt):
+    return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _q(c, sql, args=(), default=0):
+    try:
+        row = c.execute(sql, args).fetchone()
+        return row[0] if row and row[0] is not None else default
+    except sqlite3.Error:
+        return default
+
+
+def sig(role, key, level, title, detail):
+    return {"role": role, "key": f"{role}:{key}", "level": level, "title": title, "detail": detail}
+
+
+def kpi(role, key, label, value, target, better="up"):
+    return {"role": role, "key": key, "label": label, "value": value, "target": target, "better": better}
+
+
+# ------------------------------------------------------------------ monitors (real data only)
+def monitors(c, db, data, ctx, now):
+    """Run every role's checks. c: site database, db: corporate database. Returns (signals, kpis)."""
+    import growth
+    S, K = [], []
+    day = lambda n: (now - timedelta(days=n)).strftime("%Y-%m-%d")
+
+    # CMO — visitors and Google clicks
+    visits = [_q(c, "SELECT COUNT(*) FROM visits WHERE day=?", (day(n),)) for n in range(1, 9)]
+    yesterday, prev = visits[0], visits[1:8]
+    avg7 = round(sum(prev) / 7, 1)
+    K.append(kpi("CMO", "visitors", "سەردانیکەری دوێنێ", yesterday, round(avg7 * 1.05)))
+    if avg7 >= 20 and yesterday < avg7 * .65:
+        S.append(sig("CMO", "traffic", "critical", "کەمبوونەوەی سەردانیکەر",
+                     f"دوێنێ {yesterday} سەردانیکەر بوو، تێکڕای ٧ ڕۆژی پێشوو {avg7}. ({round((1 - yesterday / avg7) * 100)}٪ کەمتر)"))
+    elif avg7 >= 20 and yesterday < avg7 * .8:
+        S.append(sig("CMO", "traffic", "warn", "سەردانیکەر کەم بووەتەوە", f"دوێنێ {yesterday}، تێکڕای ٧ ڕۆژ {avg7}."))
+    gsc = growth.latest(c, "gsc") or {}
+    rows = sorted(((r.get("keys") or [""])[0], r.get("clicks") or 0) for r in gsc.get("daily") or [])
+    if len(rows) >= 14:
+        last, before = sum(v for _, v in rows[-7:]), sum(v for _, v in rows[-14:-7])
+        K.append(kpi("CMO", "gsc_clicks", "کلیکی Google لە ٧ ڕۆژدا", last, round(before * 1.1)))
+        if before >= 20 and last < before * .75:
+            S.append(sig("CMO", "gsc", "warn", "کلیکی Google کەم بووەتەوە", f"٧ ڕۆژی دوایی {last} کلیک، ٧ ڕۆژی پێشتر {before}."))
+
+    # CTO — speed and Google connections
+    psi = growth.latest(c, "psi") or {}
+    site = [r for r in psi.get("site") or [] if isinstance(r, dict) and r.get("score") is not None]
+    if site:
+        score = site[0]["score"]
+        K.append(kpi("CTO", "speed", "خێرایی مۆبایل (PageSpeed)", score, 90))
+        if score < 60:
+            S.append(sig("CTO", "speed", "critical", "سایت لە مۆبایل زۆر خاوە", f"نمرەی PageSpeed {score} ە (ئامانج ٩٠)."))
+        elif score < 75:
+            S.append(sig("CTO", "speed", "warn", "خێرایی مۆبایل کەمە", f"نمرەی PageSpeed {score} ە (ئامانج ٩٠)."))
+    errors = growth.latest(c, "errors") or {}
+    if errors:
+        S.append(sig("CTO", "google", "warn", "هەڵە لە پەیوەندی بە Google",
+                     " · ".join(f"{k}: {str(v)[:120]}" for k, v in errors.items())))
+
+    # CDO — freshness, missing results, API quota
+    gen = data.get("generated")
+    if gen:
+        try:
+            age = (now - datetime.fromisoformat(gen.replace("Z", "+00:00"))).total_seconds() / 3600
+            K.append(kpi("CDO", "fresh", "تەمەنی پێشبینییەکان (کاتژمێر)", round(age, 1), 3, "down"))
+            if age > 8:
+                S.append(sig("CDO", "fresh", "critical", "پێشبینییەکان نوێ نابنەوە", f"دوایین نوێکردنەوە {round(age)} کاتژمێر لەمەوبەر بوو."))
+            elif age > 4:
+                S.append(sig("CDO", "fresh", "warn", "پێشبینییەکان درەنگ نوێ دەبنەوە", f"دوایین نوێکردنەوە {round(age, 1)} کاتژمێر لەمەوبەر."))
+        except ValueError:
+            pass
+    cutoff = _iso(now - timedelta(hours=4)).replace("+00:00", "Z")
+    missing = [m for m in data.get("past") or [] if m.get("hg") is None and m.get("kickoff", "9") < cutoff]
+    if missing:
+        S.append(sig("CDO", "results", "warn", "ئەنجامی یاری نەگەیشتووە",
+                     f"{len(missing)} یاری زیاتر لە ٤ کاتژمێر تەواو بووە بەڵام ئەنجامەکەی تۆمار نەکراوە."))
+    try:
+        import match_data
+        md = sqlite3.connect(f"file:{match_data.path()}?mode=ro", uri=True, timeout=2)
+        try:
+            q = md.execute("SELECT attempts,remaining FROM quota WHERE day=?", (now.strftime("%Y-%m-%d"),)).fetchone()
+        finally:
+            md.close()
+        if q:
+            K.append(kpi("CDO", "quota", "داواکاریی ماوەی API-Football", q[1], 500))
+            if q[1] is not None and q[1] < 300:
+                S.append(sig("CDO", "quota", "warn", "سنووری API-Football نزیکە", f"تەنها {q[1]} داواکاری بۆ ئەمڕۆ ماوە."))
+    except Exception:
+        pass
+
+    # CFO — payments funnel, AI budget, AdSense
+    since = _iso(now - timedelta(days=7))
+    started = _q(c, "SELECT COUNT(*) FROM payments WHERE created>=?", (since,))
+    paid = _q(c, "SELECT COUNT(*) FROM payments WHERE created>=? AND credited=1", (since,))
+    K.append(kpi("CFO", "paid", "پارەدانی سەرکەوتوو لە ٧ ڕۆژدا", paid, max(1, round(started * .3))))
+    if started >= 3 and paid == 0:
+        S.append(sig("CFO", "payments", "warn", "پارەدان دەست پێدەکات بەڵام تەواو نابێت",
+                     f"لە ٧ ڕۆژدا {started} پارەدان دەستی پێکرد و هیچیان تەواو نەبوو. CPO ڕێگای کڕین بپشکنێت."))
+    month = now.strftime("%Y-%m")
+    spent = _q(db, "SELECT COALESCE(SUM(COALESCE(actual,reserved)),0) FROM usage WHERE month=?", (month,))
+    try:
+        from corporate import core
+        budget = core.config(db).get("monthly") or 0
+    except Exception:
+        budget = 0
+    if budget:
+        share = round(spent * 100 / budget)
+        K.append(kpi("CFO", "ai_budget", "خەرجیی AI ی ئەم مانگە ٪", share, 80, "down"))
+        if share >= 100:
+            S.append(sig("CFO", "ai", "critical", "بودجەی مانگانەی AI تەواو بوو", f"${spent / 1e6:.2f} لە ${budget / 1e6:.2f} خەرج کراوە."))
+        elif share >= 80:
+            S.append(sig("CFO", "ai", "warn", "بودجەی AI نزیکی تەواوبوونە", f"{share}٪ ی بودجەی مانگانە خەرج کراوە."))
+    try:
+        ads = growth.adsense(c) if ctx.get("adsense", True) else {}
+        week = ((ads.get("periods") or {}).get("last_7_days") or {})
+        if week.get("earnings") is not None:
+            K.append(kpi("CFO", "adsense", f'داهاتی AdSense لە ٧ ڕۆژدا ({week.get("currency") or ""})', week["earnings"], None))
+    except Exception:
+        pass
+
+    # CPO — conversion and retention
+    regs = _q(c, "SELECT COUNT(*) FROM users WHERE created>=?", (since,))
+    vis7 = sum(visits[:7])
+    conv = round(regs * 100 / vis7, 2) if vis7 else 0
+    K.append(kpi("CPO", "conversion", "سەردانیکەر → ئەندام ٪ (٧ ڕۆژ)", conv, 2))
+    K.append(kpi("CPO", "registrations", "ئەندامی نوێ لە ٧ ڕۆژدا", regs, None))
+    if vis7 >= 300 and conv < .5:
+        S.append(sig("CPO", "conversion", "warn", "کەم سەردانیکەر دەبێتە ئەندام", f"{regs} ئەندامی نوێ لە {vis7} سەردانیکەر ({conv}٪)."))
+
+    # CCO — legal pages and copyright posture
+    published = _q(c, "SELECT COUNT(*) FROM legal_publications")
+    K.append(kpi("CCO", "legal", "سیاسەتی یاسایی بڵاوکراو", published, 1))
+    if not published:
+        S.append(sig("CCO", "legal", "critical", "سیاسەتە یاسایییەکان بڵاو نەکراونەتەوە", "AdSense و یاساکانی تایبەتمەندی پێویستیان پێیەتی."))
+
+    # CRO — ledger, approvals, stuck payments
+    stale = _q(db, "SELECT COUNT(*) FROM usage WHERE status IN ('reserved','uncertain') AND created<?", (_iso(now - timedelta(hours=1)),))
+    if stale:
+        S.append(sig("CRO", "ledger", "warn", "خەرجیی AI ی ناڕوون", f"{stale} تۆماری خەرجی زیاتر لە کاتژمێرێکە ڕوون نەکراوەتەوە."))
+    expiring = _q(db, "SELECT COUNT(*) FROM approvals WHERE status='pending' AND expires<?", (_iso(now + timedelta(hours=6)),))
+    pending = _q(db, "SELECT COUNT(*) FROM approvals WHERE status='pending'")
+    K.append(kpi("CRO", "approvals", "ڕەزامەندیی چاوەڕوانکراو", pending, 0, "down"))
+    if expiring:
+        S.append(sig("CRO", "approvals", "warn", "ڕەزامەندی بەسەردەچێت", f"{expiring} داواکاری ڕەزامەندی لە ٦ کاتژمێری داهاتوودا بەسەردەچن."))
+
+    # EDITOR — newsroom coverage
+    fin = [m for m in data.get("past") or [] if m.get("hg") is not None and _iso(now - timedelta(hours=30)) <= m.get("kickoff", "").replace("Z", "+00:00") <= _iso(now - timedelta(hours=3))]
+    if fin:
+        ids = [str(m["id"]) for m in fin]
+        done = _q(c, f"SELECT COUNT(*) FROM news_reports WHERE status='published' AND fixture IN ({','.join('?' * len(ids))})", ids)
+        cover = round(done * 100 / len(ids))
+        K.append(kpi("EDITOR", "coverage", "ڕاپۆرت بۆ یارییە تەواوبووەکان ٪", cover, 90))
+        if cover < 70:
+            S.append(sig("EDITOR", "coverage", "warn", "هەندێک یاری ڕاپۆرتی نییە", f"{done} لە {len(ids)} یاری تەواوبوو ڕاپۆرتیان هەیە."))
+    held = _q(c, "SELECT COUNT(*) FROM news_reports WHERE status='held'")
+    if held:
+        S.append(sig("EDITOR", "held", "info", "ڕاپۆرتی ڕاگیراو لەلایەن QA", f"{held} ڕاپۆرت بەهۆی ناڕێکی ژمارەکان بڵاو نەکراونەتەوە."))
+
+    # QA — live pages
+    pages = ctx.get("pages") or {}
+    if pages:
+        bad = {p: s for p, s in pages.items() if s != 200}
+        K.append(kpi("QA", "pages", "پەڕەی سەرەکیی کارا", len(pages) - len(bad), len(pages)))
+        if bad:
+            level = "critical" if "/" in bad else "warn"
+            S.append(sig("QA", "pages", level, "پەڕەی شکاو", " · ".join(f"{p} → {s}" for p, s in bad.items())))
+    failed_intel = _q(db, "SELECT COUNT(*) FROM tasks WHERE role='QA' AND title='Intelligence · figures checked' AND state='failed' AND updated>=?",
+                      (_iso(now - timedelta(hours=24)),))
+    if failed_intel:
+        S.append(sig("QA", "intel", "warn", "ژمارەی ناڕێک لە شیکارییەکاندا", "پشکنینی ڕۆژانەی QA کێشەی دۆزیوەتەوە (بڕوانە ئەرکەکانی QA)."))
+
+    # COO — operations
+    failed = _q(db, "SELECT COUNT(*) FROM tasks WHERE state='failed' AND updated>=?", (_iso(now - timedelta(hours=24)),))
+    stuck = _q(db, "SELECT COUNT(*) FROM tasks WHERE state IN ('running','queued') AND updated<?", (_iso(now - timedelta(hours=48)),))
+    done24 = _q(db, "SELECT COUNT(*) FROM tasks WHERE state='completed' AND updated>=?", (_iso(now - timedelta(hours=24)),))
+    K.append(kpi("COO", "done", "کاری تەواوکراو لە ٢٤ کاتژمێردا", done24, 20))
+    K.append(kpi("COO", "failed", "کاری سەرنەکەوتوو لە ٢٤ کاتژمێردا", failed, 0, "down"))
+    if failed > 3:
+        S.append(sig("COO", "failed", "warn", "کاری سەرنەکەوتوو زۆرە", f"{failed} کار لە ٢٤ کاتژمێری ڕابردوودا سەرنەکەوتوون."))
+    if stuck:
+        S.append(sig("COO", "stuck", "warn", "کاری گیرخواردوو", f"{stuck} کار زیاتر لە ٤٨ کاتژمێرە لە ڕیزدان."))
+    for name, (last, every) in (ctx.get("ticks") or {}).items():
+        if last and time.time() - last > every * 4:
+            S.append(sig("COO", "tick:" + name, "warn", f"بەشی «{name}» کار ناکات", f"دوایین کار {round((time.time() - last) / 60)} خولەک لەمەوبەر بوو."))
+
+    # BD — market size for partners (Media Kit numbers)
+    v30 = _q(c, "SELECT COUNT(*) FROM visits WHERE day>=?", (day(30),))
+    K.append(kpi("BD", "visitors30", "سەردانیکەر لە ٣٠ ڕۆژدا", v30, None))
+    return S, K
+
+
+# ------------------------------------------------------------------ memory, incidents, scores
+def _remember(db, role, kind, title, body):
+    from corporate import core
+    if allowed(role, "memory"):
+        core.memory(db, {"kind": kind, "role": role, "title": title[:180], "body": body[:4000]}, f"{role} (V2)")
+
+
+def _task(db, role, title, objective, ok=True):
+    from corporate import core
+    if not allowed(role, "task"):
+        return None
+    t = core.create_task(db, {"role": role, "title": title, "objective": objective[:1400]}, f"{role} (V2)",
+                         occurrence="v2:" + sha256((title + objective).encode()).hexdigest()[:20])
+    db.execute("UPDATE tasks SET state=?,updated=? WHERE id=?", ("completed" if ok else "failed", core.stamp(), t))
+    return t
+
+
+def media_kit(c, now):
+    lang = c.execute("SELECT lang, COUNT(*) FROM visits WHERE day>=? AND lang IS NOT NULL GROUP BY lang ORDER BY 2 DESC LIMIT 5",
+                     ((now - timedelta(days=30)).strftime("%Y-%m-%d"),)).fetchall() if c else []
+    v30 = _q(c, "SELECT COUNT(*) FROM visits WHERE day>=?", ((now - timedelta(days=30)).strftime("%Y-%m-%d"),))
+    pv = _q(c, "SELECT COALESCE(SUM(n),0) FROM pageviews WHERE day>=?", ((now - timedelta(days=30)).strftime("%Y-%m-%d"),))
+    members = _q(c, "SELECT COUNT(*) FROM users")
+    prem = _q(c, "SELECT COUNT(*) FROM users WHERE premium_until>?", (now.isoformat(),))
+    return (f"YALLA90 Media Kit · {now:%Y-%m-%d}\nسەردانیکەری ٣٠ ڕۆژ: {v30}\nپەڕەی بینراو ٣٠ ڕۆژ: {pv}\nئەندام: {members} (Premium: {prem})\n"
+            "زمانە سەرەکییەکان: " + ", ".join(f"{l} {n}" for l, n in lang) + "\n١٠ زمان · پێشبینی، شیکاری، هەواڵ، گواستنەوە")
+
+
+def score(signals, kpis, failed):
+    crit = sum(s["level"] == "critical" for s in signals)
+    warn = sum(s["level"] == "warn" for s in signals)
+    hit = [k for k in kpis if k["target"] is not None and k["value"] is not None]
+    good = sum((k["value"] >= k["target"]) if k["better"] == "up" else (k["value"] <= k["target"]) for k in hit)
+    value = 100 - 30 * crit - 12 * warn - min(20, 5 * failed) + (5 if hit and good == len(hit) else 0)
+    detail = {"critical": crit, "warn": warn, "kpis_on_target": f"{good}/{len(hit)}", "failed_tasks": failed}
+    return max(0, min(100, value)), detail
+
+
+def run(c, store, data, ctx=None, now=None):
+    """One V2 pass. c: site database; store: Corporate Centre store."""
+    from corporate import core
+    ctx = ctx or {}
+    now = now or datetime.now(timezone.utc)
+    t0 = time.time()
+    with store.open() as db:
+        ensure(db)
+        signals, kpis = monitors(c, db, data or {}, ctx, now)
+    today, stamp = now.strftime("%Y-%m-%d"), _iso(now)
+    opened, closed, alerts = [], [], []
+    with store.open() as db, core.atomic(db):
+        ensure(db)
+        current = {s["key"]: s for s in signals}
+        before = {r["key"]: dict(r) for r in db.execute("SELECT * FROM mgr_signals WHERE resolved IS NULL")}
+        for key, s in current.items():
+            if key in before:
+                db.execute("UPDATE mgr_signals SET level=?,title=?,detail=?,last_seen=? WHERE key=? AND resolved IS NULL",
+                           (s["level"], s["title"], s["detail"], stamp, key))
+            else:
+                db.execute("INSERT OR REPLACE INTO mgr_signals(key,role,level,title,detail,first_seen,last_seen) VALUES(?,?,?,?,?,?,?)",
+                           (key, s["role"], s["level"], s["title"], s["detail"], stamp, stamp))
+                opened.append(s)
+                if s["level"] in ("warn", "critical") and allowed(s["role"], "alert"):
+                    alerts.append(s)
+                    _task(db, s["role"], "V2 · " + s["title"], s["detail"], ok=True)
+        for key, row in before.items():
+            if key not in current:
+                db.execute("UPDATE mgr_signals SET resolved=? WHERE key=?", (stamp, key))
+                closed.append(row)
+                _remember(db, row["role"], "decision", "V2 · چارەسەر بوو: " + row["title"],
+                          f'{row["detail"]}\nدەستیپێکرد {row["first_seen"]} · کۆتایی هات {stamp}')
+                if row.get("incident"):
+                    db.execute("UPDATE mgr_incidents SET closed=? WHERE id=? AND closed IS NULL", (stamp, row["incident"]))
+        # collaboration: a new critical signal opens an incident with the related managers' findings
+        for s in opened:
+            if s["level"] != "critical":
+                continue
+            team = next((roles for prefix, roles in PLAYBOOKS.items() if s["key"].startswith(prefix)), ("CTO", "COO"))
+            findings = {}
+            for role in team:
+                mine = [x for x in signals if x["role"] == role and x["level"] in ("warn", "critical")]
+                findings[role] = [f'{x["title"]}: {x["detail"]}' for x in mine] or ["لە بەشی من هیچ کێشەیەک نەدۆزرایەوە."]
+                _task(db, role, "V2 · لێکۆڵینەوە: " + s["title"], "\n".join(findings[role]))
+            causes = [r for r, f in findings.items() if not f[0].startswith("لە بەشی من")]
+            conclusion = (("هۆکاری ئەگەری لە ناوەوە: " + ", ".join(causes) + ". سەرەتا ئەمانە چارەسەر بکرێن.") if causes else
+                          "هیچ هۆکارێکی ناوخۆیی نەدۆزرایەوە: ئەگەری هەیە هۆکارەکە دەرەکی بێت (Google، وەرز، ڕکابەر). CMO چاودێری بەردەوام بکات.")
+            ident = sha256((s["key"] + stamp).encode()).hexdigest()[:16]
+            db.execute("INSERT INTO mgr_incidents VALUES(?,?,?,?,?,?,?,?)",
+                       (ident, s["key"], s["title"], stamp, None, json.dumps([s["role"], *team]), json.dumps(findings, ensure_ascii=False), conclusion))
+            db.execute("UPDATE mgr_signals SET incident=? WHERE key=?", (ident, s["key"]))
+            _task(db, "CEO", "V2 · بڕیاری ڕووداو: " + s["title"], conclusion)
+            _remember(db, "CEO", "incident", "V2 · ڕووداو: " + s["title"], s["detail"] + "\n" + conclusion)
+        # KPIs and self-evaluation
+        for k in kpis:
+            db.execute("INSERT OR REPLACE INTO mgr_kpis VALUES(?,?,?,?,?,?,?)",
+                       (today, k["role"], k["key"], k["label"], k["value"], k["target"], k["better"]))
+        scores = {}
+        for role in ROLES:
+            failed = _q(db, "SELECT COUNT(*) FROM tasks WHERE role=? AND state='failed' AND updated>=?", (role, _iso(now - timedelta(hours=24))))
+            mine = [s for s in signals if s["role"] == role]
+            if role == "CEO":
+                mine = [s for s in signals if s["level"] == "critical"]
+            value, detail = score(mine, [k for k in kpis if k["role"] == role], failed)
+            scores[role] = value
+            db.execute("INSERT OR REPLACE INTO mgr_scores VALUES(?,?,?,?)", (today, role, value, json.dumps(detail)))
+        # once a day: CEO review and BD's media kit (Mondays)
+        if not db.execute("SELECT 1 FROM memory WHERE title=?", (f"V2 · پێداچوونەوەی ڕۆژانەی CEO · {today}",)).fetchone():
+            weak = sorted(scores.items(), key=lambda kv: kv[1])[:3]
+            body = (f"نمرەی گشتیی کۆمپانیا: {round(sum(scores.values()) / len(scores))}/100\n"
+                    f"کێشە کراوەکان: {sum(s['level'] == 'critical' for s in signals)} گرنگ · {sum(s['level'] == 'warn' for s in signals)} ئاگاداری\n"
+                    "پێویستیان بە یارمەتی هەیە: " + ", ".join(f"{r} ({v})" for r, v in weak))
+            _remember(db, "CEO", "report", f"V2 · پێداچوونەوەی ڕۆژانەی CEO · {today}", body)
+            if now.weekday() == 0:
+                _remember(db, "BD", "report", f"V2 · Media Kit · {today}", media_kit(c, now))
+        db.execute("INSERT OR REPLACE INTO mgr_runs VALUES(?,?,?,?)", (stamp, len(signals) + len(kpis),
+                                                                    len(current), round(time.time() - t0, 2)))
+        db.execute("DELETE FROM mgr_runs WHERE at<?", (_iso(now - timedelta(days=7)),))
+    return {"signals": len(signals), "opened": len(opened), "closed": len(closed), "alerts": alerts, "scores": scores}
+
+
+def check_pages(base, paths, timeout=8):
+    """QA: fetch the main pages from the running server itself."""
+    out = {}
+    for p in paths:
+        try:
+            req = urllib.request.Request(base + p, headers={"User-Agent": "YALLA90-QA/1"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                out[p] = r.status
+        except urllib.error.HTTPError as e:
+            out[p] = e.code
+        except Exception:
+            out[p] = 0
+    return out
+
+
+def report(store, now=None):
+    """Everything the admin shows for V2."""
+    from corporate import daily
+    now = now or datetime.now(timezone.utc)
+    today = now.strftime("%Y-%m-%d")
+    with store.open() as db:
+        ensure(db)
+        sigs = [dict(r) for r in db.execute("SELECT * FROM mgr_signals WHERE resolved IS NULL ORDER BY last_seen DESC")]
+        resolved = [dict(r) for r in db.execute("SELECT * FROM mgr_signals WHERE resolved IS NOT NULL ORDER BY resolved DESC LIMIT 15")]
+        kp = [dict(r) for r in db.execute("SELECT * FROM mgr_kpis WHERE day=(SELECT MAX(day) FROM mgr_kpis)")]
+        sc = {r["role"]: (r["score"], json.loads(r["detail"])) for r in db.execute("SELECT * FROM mgr_scores WHERE day=(SELECT MAX(day) FROM mgr_scores)")}
+        week = {}
+        for r in db.execute("SELECT role,day,score FROM mgr_scores WHERE day>=? ORDER BY day", ((now - timedelta(days=7)).strftime("%Y-%m-%d"),)):
+            week.setdefault(r["role"], []).append(r["score"])
+        inc = [dict(r, roles=json.loads(r["roles"]), findings=json.loads(r["findings"]))
+               for r in db.execute("SELECT * FROM mgr_incidents ORDER BY opened DESC LIMIT 8")]
+        last = db.execute("SELECT * FROM mgr_runs ORDER BY at DESC LIMIT 1").fetchone()
+    roles = []
+    for role in ROLES:
+        s, detail = sc.get(role, (None, {}))
+        roles.append({"role": role, "name": daily.NAMES.get(role, role), "level": "V2", "score": s, "detail": detail, "trend": week.get(role, []),
+                      "duties": DUTIES[role], "kpis": [k for k in kp if k["role"] == role],
+                      "signals": [x for x in sigs if x["role"] == role]})
+    company = [r["score"] for r in roles if r["score"] is not None]
+    return {"generated": _iso(now), "last_run": dict(last) if last else None, "company": round(sum(company) / len(company)) if company else None,
+            "roles": roles, "alerts": [x for x in sigs if x["level"] in ("critical", "warn")], "resolved": resolved,
+            "incidents": inc, "permissions": PERMISSIONS, "capabilities": [
+                ["Real-Time Intelligence", "هەر ٣٠ خولەک هەموو بەڕێوەبەران داتای ڕاستەقینە دەپشکنن"],
+                ["Persistent Memory", "هەر کێشەیەک کەی دەستیپێکرد و کەی چارەسەر بوو، و بڕیارەکان لە بیرگەدا"],
+                ["Decision Engine", "کێشە دەبێتە ئەرک بۆ بەرپرسەکەی؛ هەرچی تێچوو یان بڵاوکردنەوەی هەبێت چاوەڕێی تۆ دەکات"],
+                ["Manager Collaboration", "کێشەی گرنگ ڕووداوێک دەکاتەوە، بەڕێوەبەرانی پەیوەندیدار لێکۆڵینەوە دەکەن، CEO بڕیار دەدات"],
+                ["KPI Monitoring", "هەر بەڕێوەبەرێک ٢–٣ پێوەری هەیە لەگەڵ ئامانج"],
+                ["Self-Evaluation", "نمرەی ڕۆژانە لە ١٠٠ و ڕەوتی ٧ ڕۆژ"],
+                ["Smart Alerts", "تەنها ئاگاداری و کێشە گرنگەکان، یەکجار تا چارەسەر دەبن"],
+                ["Permission Control", "خشتەی ئەوەی بەڕێوەبەر خۆی دەیکات، بە ڕەزامەندی، یان هەرگیز"]]}
