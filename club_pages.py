@@ -241,13 +241,20 @@ def team_link(lang, tid, name, inner):
     return f'<a class="y9-tm" href="{escape(team_path(lang, tid, name), quote=True)}" style="color:inherit;text-decoration:none">{inner}</a>'
 
 
+def _rebuild():
+    try:
+        _INDEX["players"], _INDEX["teams"] = build_index()
+        _INDEX["at"] = time.time()
+    finally:
+        _INDEX["lock"].release()
+
+
 def index():
-    if time.time() - _INDEX["at"] > 3600 and _INDEX["lock"].acquire(blocking=not _INDEX["players"]):
-        try:
-            _INDEX["players"], _INDEX["teams"] = build_index()
-            _INDEX["at"] = time.time()
-        finally:
-            _INDEX["lock"].release()
+    """Never blocks a page: the hourly rebuild runs in a background thread; until the first build is ready,
+    names are shown without profile links."""
+    if time.time() - _INDEX["at"] > 3600 and _INDEX["lock"].acquire(blocking=False):
+        _INDEX["at"] = max(_INDEX["at"], time.time() - 3600 + 300)   # retry in 5 minutes if the build fails
+        threading.Thread(target=_rebuild, daemon=True).start()
     return _INDEX["players"], _INDEX["teams"]
 
 
@@ -340,11 +347,12 @@ def _row(data, lang, m, me):
     score = f'{m["hg"]} – {m["ag"]}' if done else datetime.fromisoformat(m["kickoff"].replace("Z", "+00:00")).strftime("%H:%M")
     when = m["kickoff"][:10]
     import seo
-    return (f'<a class="cp-row{" me" if me else ""}" href="{escape(seo.path(lang, str(m["id"])), quote=True)}">'
+    linked = str(m["id"]) in seo.fixtures(data)
+    return (f'<{"a" if linked else "div"} class="cp-row{" me" if me else ""}"' + (f' href="{escape(seo.path(lang, str(m["id"])), quote=True)}"' if linked else "") + '>'
             f'<span class="t r"><bdi class="{"me" if h == me else ""}">{escape(name(h))}</bdi>{img(crest_url(h, data), 20)}</span>'
             f'<span class="sc"><bdi dir="ltr">{escape(score)}</bdi></span>'
             f'<span class="t">{img(crest_url(a, data), 20)}<bdi class="{"me" if a == me else ""}">{escape(name(a))}</bdi></span>'
-            f'<small><bdi dir="ltr">{when[8:10]}.{when[5:7]}</bdi></small></a>')
+            f'<small><bdi dir="ltr">{when[8:10]}.{when[5:7]}</bdi></small></{"a" if linked else "div"}>')
 
 
 def team_page(data, lang, tid, conn, follow_html=""):
@@ -368,6 +376,7 @@ def team_page(data, lang, tid, conn, follow_html=""):
     past = sorted((m for m in data.get("past", []) if tid in (str(m["hk"]), str(m["ak"])) and m.get("hg") is not None),
                   key=lambda m: m["kickoff"], reverse=True)
     recent = played[::-1][:10] if played else past[:10]
+    known = set(seo.fixtures(data))
     out = [f"<style>{CSS}</style><div class='cp'>"]
     league_link = (f'<a href="{escape(league_seo.path(lang, lid), quote=True)}">{img(meta.get("logo"), 18)}<bdi>{escape(meta.get("name", ""))}</bdi></a>'
                    if lid else "")
@@ -403,8 +412,8 @@ def team_page(data, lang, tid, conn, follow_html=""):
             gf, ga = (r["hg"], r["ag"]) if home else (r["ag"], r["hg"])
             res = "W" if gf > ga else "D" if gf == ga else "L"
             opp = str(r["ak"] if home else r["hk"])
-            chips.append(f'<a class="{res}" href="{escape(seo.path(lang, str(r["id"])), quote=True)}" title="{gf}-{ga}">'
-                         f'<i>{res}</i>{img(crest_url(opp, data), 18)}</a>')
+            chips.append((f'<a class="{res}" href="{escape(seo.path(lang, str(r["id"])), quote=True)}" title="{gf}-{ga}">' if str(r["id"]) in known
+                          else f'<a class="{res}" title="{gf}-{ga}">') + f'<i>{res}</i>{img(crest_url(opp, data), 18)}</a>')
         left.append(f'<section class="cp-card"><h2>{escape(t(lang, "form"))}</h2><div class="cp-form">{"".join(chips)}</div></section>')
         left.append(f'<section class="cp-card"><h2>{escape(t(lang, "results"))}</h2><div class="cp-rows">'
                     + "".join(_row(data, lang, r, tid) for r in recent) + "</div></section>")

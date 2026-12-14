@@ -189,7 +189,8 @@ def facts_for(data, match, record):
         if not code:
             continue
         events.append({"min": _minute(e), "code": code, "side": side.get(str((e.get("team") or {}).get("id")), ""),
-                       "player": (e.get("player") or {}).get("name") or "", "assist": (e.get("assist") or {}).get("name") or ""})
+                       "player": (e.get("player") or {}).get("name") or "", "assist": (e.get("assist") or {}).get("name") or "",
+                       "pid": (e.get("player") or {}).get("id"), "aid": (e.get("assist") or {}).get("id")})
     stats = {}
     for block in record.get("statistics") or []:
         s = side.get(str((block.get("team") or {}).get("id")))
@@ -206,13 +207,15 @@ def facts_for(data, match, record):
             except (TypeError, ValueError):
                 continue
             if rating and (not best or rating > best["rating"]):
-                best = {"name": (p.get("player") or {}).get("name"), "rating": round(rating, 1), "side": s}
+                best = {"name": (p.get("player") or {}).get("name"), "rating": round(rating, 1), "side": s,
+                        "id": (p.get("player") or {}).get("id"), "photo": (p.get("player") or {}).get("photo")}
     fx = record.get("fixture") or {}
     sc = record.get("score") or {}
     goals = record.get("goals") or {}
     lineups = [{"side": side.get(str((l.get("team") or {}).get("id")), ""), "formation": l.get("formation"),
                 "coach": (l.get("coach") or {}).get("name"),
-                "xi": [(p.get("player") or {}).get("name") for p in l.get("startXI") or []][:11]} for l in record.get("lineups") or []]
+                "xi": [(p.get("player") or {}).get("name") for p in l.get("startXI") or []][:11],
+                "ids": [(p.get("player") or {}).get("id") for p in l.get("startXI") or []][:11]} for l in record.get("lineups") or []]
     league = data.get("leagues", {}).get(str(match["league"]), {})
     tip = match.get("tip") or {}
     return {
@@ -462,6 +465,31 @@ CSS = """
 .nw-chips a{flex:none;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--sf);font-weight:700;font-size:13px;
  color:var(--ink);text-decoration:none}.nw-chips a[aria-current]{background:var(--ink);color:var(--sf);border-color:var(--ink)}
 .nw-sub{color:var(--mute);margin:-4px 0 14px}
+.nw-card{box-shadow:0 4px 18px #0b2a1f0d}
+.nw-crest{width:76px;height:76px}
+.nw-ft{display:block;width:max-content;margin:0 auto 8px;padding:3px 10px;border-radius:999px;background:#c8f04a;color:#0b2219;font-size:12px;letter-spacing:.06em}
+.nw-score{font-size:50px}
+.nw-tl2-h{display:flex;justify-content:space-between;gap:10px;margin:-4px 0 12px;font-size:12.5px;font-weight:800;color:var(--mute)}
+.nw-tl2-h span{display:flex;align-items:center;gap:6px;min-width:0}
+.nw-tl2{list-style:none;margin:0;padding:0;display:grid;gap:4px;position:relative}
+.nw-tl2:before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--line)}
+.nw-tl2 li{display:grid;grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr);align-items:center;gap:8px;position:relative}
+.nw-tl2 .m{justify-self:center;min-width:40px;text-align:center;padding:4px 0;border-radius:999px;background:var(--sf2,#f3f6f4);border:1px solid var(--line);
+ font-weight:800;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--mute);position:relative;z-index:1}
+.nw-tl2 li.g .m{background:var(--acc);border-color:var(--acc);color:#fff}
+.nw-tl2 li>.ev:first-child{text-align:end;justify-items:end}
+.nw-tl2 .ev{display:grid;gap:2px;padding:6px 10px;border-radius:12px;min-width:0}
+.nw-tl2 .ev.big{background:linear-gradient(135deg,var(--accbg,#e3f5ec),transparent)}
+.nw-tl2 li>.ev:first-child.big{background:linear-gradient(225deg,var(--accbg,#e3f5ec),transparent)}
+.nw-tl2 .ev b{font-size:14px;display:flex;align-items:center;gap:8px}.nw-tl2 li>.ev:first-child b{justify-content:flex-end}
+.nw-tl2 .ev b a{display:inline-flex;align-items:center;gap:8px}.nw-tl2 .ev small{color:var(--mute);font-size:12px}
+.nw-tl2 a{color:inherit;text-decoration:none}
+.nw-stat .l span:first-child,.nw-stat .l span:last-child{font-weight:900;font-size:14px}
+.nw-motm{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:linear-gradient(135deg,var(--accbg,#e3f5ec),var(--sf2,#f4f7f5))}
+.nw-motm>div{display:grid;gap:4px;flex:1;min-width:0}.nw-motm b{font-size:16px}.nw-motm small{display:flex;align-items:center;gap:6px;color:var(--mute);font-weight:700}
+.nw-motm a{color:inherit;text-decoration:none}
+.nw-rate{flex:none;min-width:46px;text-align:center;padding:8px 6px;border-radius:12px;background:var(--acc);color:#fff;font-weight:900;font-size:18px}
+.nw-xi ol{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:5px}.nw-xi li a,.nw-xi li{display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;font-weight:600}
 """
 
 
@@ -469,7 +497,8 @@ def _crest(url, size=64):
     if not url:
         return '<span class="nw-crest"></span>'
     from league_seo import small
-    return f'<span class="nw-crest"><img src="{escape(small(url))}" alt="" width="{size}" height="{size}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span>'
+    st = "" if size == 64 else f' style="width:{size}px;height:{size}px;box-shadow:none;border:1px solid var(--line)"'
+    return f'<span class="nw-crest"{st}><img src="{escape(small(url))}" alt="" width="{size}" height="{size}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span>'
 
 
 def _icon(code):
@@ -487,14 +516,47 @@ def card(f, language, feature=False):
             f'<span class="h">{escape(headline(f, language))}</span></a>')
 
 
+def _with_ids(f):
+    """Older reports were saved without player ids: take them from the stored official fixture record (read-only)."""
+    if any(e.get("pid") for e in f.get("events") or []) or not f.get("fixture"):
+        return f
+    try:
+        import match_data
+        rec = (match_data.read("fixtures", {"id": str(f["fixture"])}) or [{}])[0]
+    except Exception:
+        return f
+    ids = {}
+    for e in rec.get("events") or []:
+        for k in ("player", "assist"):
+            x = e.get(k) or {}
+            if x.get("name") and x.get("id"):
+                ids[x["name"]] = x["id"]
+    for l in rec.get("lineups") or []:
+        for item in l.get("startXI") or []:
+            x = item.get("player") or {}
+            if x.get("name") and x.get("id"):
+                ids[x["name"]] = x["id"]
+    if not ids:
+        return f
+    f = json.loads(json.dumps(f))
+    for e in f.get("events") or []:
+        e["pid"], e["aid"] = ids.get(e.get("player")), ids.get(e.get("assist"))
+    for l in f.get("lineups") or []:
+        l["ids"] = [ids.get(n) for n in l.get("xi") or []]
+    if f.get("best") and not f["best"].get("id"):
+        f["best"]["id"] = ids.get(f["best"].get("name"))
+    return f
+
+
 def article(f, language, related):
+    f = _with_ids(f)
     t = T[language]
     h, a = f["home"]["name"], f["away"]["name"]
     paragraphs = story(f, language)
     board = (f'<section class="nw-hero"><div class="nw-comp">🏆 <bdi>{escape(f["league"]["name"] or "")}</bdi>'
              + (f' · <bdi>{escape(f["league"]["round"])}</bdi>' if f["league"].get("round") else "") + '</div>'
              f'<div class="nw-board"><div class="nw-team">{_crest(f["home"]["logo"])}<a href="{_team_link(language, f["home"])}" style="color:inherit;text-decoration:none"><bdi>{escape(h)}</bdi></a></div>'
-             f'<div class="nw-score"><bdi>{f["score"][0]} – {f["score"][1]}</bdi>'
+             f'<div class="nw-score"><span class="nw-ft">FT</span><bdi>{f["score"][0]} – {f["score"][1]}</bdi>'
              + (f'<small>{escape(t["ht_l"])} {f["ht"][0]}–{f["ht"][1]}</small>' if None not in f["ht"] else "") +
              f'</div><div class="nw-team">{_crest(f["away"]["logo"])}<a href="{_team_link(language, f["away"])}" style="color:inherit;text-decoration:none"><bdi>{escape(a)}</bdi></a></div></div>'
              f'<div class="nw-meta"><span>📅 {_date(f, language)}</span>'
@@ -504,13 +566,23 @@ def article(f, language, related):
             '<div class="nw-body">' + "".join(f"<p>{escape(p)}</p>" for p in paragraphs[1:]) + '</div>')
     key = [e for e in f["events"] if e["code"] != "sub"]
     timeline = ""
+    import club_pages
+    from match_center import face
+    who = lambda name, pid, size=0: club_pages.player_link(language, pid, (face({"id": pid, "name": name}, size) if size and pid else "")
+                                                         + f"<bdi>{escape(name or '')}</bdi>")
     if key:
         label = {"goal": t["goal"], "pen": t["pen"], "own": t["own"], "miss": t["miss"], "yellow": t["yellow"], "red": t["red"], "var": t["var"]}
-        timeline = ('<section class="nw-card"><h2>⏱️ ' + escape(t["key"]) + '</h2><ol class="nw-tl">' + "".join(
-            f'<li><span class="m">{escape(e["min"])}\'</span><span class="i">{_icon(e["code"])}</span>'
-            f'<span><b><bdi>{escape(e["player"])}</bdi></b> <small>· {escape(label[e["code"]])} · <bdi>{escape(h if e["side"] == "home" else a)}</bdi>'
-            + (f' · <bdi>{escape(e["assist"])}</bdi>' if e["code"] in ("goal",) and e["assist"] else "") + '</small></span></li>'
-            for e in key) + '</ol></section>')
+        items = []
+        for e in key:
+            big = e["code"] in ("goal", "pen", "own")
+            cell = (f'<div class="ev{" big" if big else ""}"><b>{who(e["player"], e.get("pid"), 30 if big else 0)}</b>'
+                    f'<small>{_icon(e["code"])} {escape(label[e["code"]])}'
+                    + (f' · 🅰 {who(e["assist"], e.get("aid"))}' if e["code"] == "goal" and e["assist"] else "") + '</small></div>')
+            home = e["side"] == "home"
+            items.append(f'<li class="{"g" if big else ""}">{cell if home else "<div></div>"}<span class="m">{escape(e["min"])}\'</span>'
+                         f'{cell if not home else "<div></div>"}</li>')
+        timeline = (f'<section class="nw-card"><h2>⏱️ {escape(t["key"])}</h2><div class="nw-tl2-h"><span>{_crest(f["home"]["logo"], 22)}<bdi>{escape(h)}</bdi></span>'
+                    f'<span>{_crest(f["away"]["logo"], 22)}<bdi>{escape(a)}</bdi></span></div><ol class="nw-tl2">{"".join(items)}</ol></section>')
     stats = ""
     rows = []
     for _, k in STAT_KEYS:
@@ -525,7 +597,8 @@ def article(f, language, related):
                         f'<span>{escape(str(v["away"]))}</span></div><div class="nw-bar"><i style="width:{x * 100 / total:.1f}%"></i>'
                         f'<i style="width:{y * 100 / total:.1f}%"></i></div></div>')
     if rows:
-        stats = f'<section class="nw-card"><h2>📊 {escape(t["stats"])}</h2>{"".join(rows)}</section>'
+        stats = (f'<section class="nw-card"><h2>📊 {escape(t["stats"])}</h2><div class="nw-tl2-h"><span>{_crest(f["home"]["logo"], 22)}<bdi>{escape(h)}</bdi></span>'
+                 f'<span>{_crest(f["away"]["logo"], 22)}<bdi>{escape(a)}</bdi></span></div>{"".join(rows)}</section>')
     side = []
     tip = _tip(f, language)
     if tip and "tip_hit" in f:
@@ -533,8 +606,10 @@ def article(f, language, related):
                     f'<span class="nw-badge {"ok" if f["tip_hit"] else "bad"}">{escape(t["correct"] if f["tip_hit"] else t["wrong"])}</span></div></section>')
     if f.get("best"):
         b = f["best"]
-        side.append(f'<section class="nw-card"><h2>⭐ {escape(t["motm"])}</h2><div class="nw-pred"><b><bdi>{escape(b["name"] or "")}</bdi></b>'
-                    f'<span class="nw-badge ok">{b["rating"]}</span><small><bdi>{escape(h if b["side"] == "home" else a)}</bdi></small></div></section>')
+        side.append(f'<section class="nw-card"><h2>⭐ {escape(t["motm"])}</h2><div class="nw-motm">'
+                    + (face({"id": b.get("id"), "photo": b.get("photo"), "name": b["name"]}, 58) if b.get("id") else "")
+                    + f'<div><b>{who(b["name"], b.get("id"))}</b><small>{_crest((f["home"] if b["side"] == "home" else f["away"])["logo"], 18)}'
+                    f'<bdi>{escape(h if b["side"] == "home" else a)}</bdi></small></div><span class="nw-rate">{b["rating"]}</span></div></section>')
     facts = [(t["round"], f["league"].get("round")), (t["venue"], f.get("venue")), (t["ref"], f.get("referee"))]
     facts = [(k, v) for k, v in facts if v]
     if facts:
@@ -544,7 +619,8 @@ def article(f, language, related):
         sides = sorted(f["lineups"], key=lambda l: l["side"] != "home")
         side.append(f'<section class="nw-card"><h2>👥 {escape(t["lineups"])}</h2><div class="nw-xi">' + "".join(
             f'<div><b><bdi>{escape(h if l["side"] == "home" else a)}</bdi></b> <small>{escape(l.get("formation") or "")}</small>'
-            f'<ol>{"".join(f"<li><bdi>{escape(p or "")}</bdi></li>" for p in l["xi"])}</ol></div>' for l in sides) + '</div></section>')
+            '<ol>' + "".join(f'<li>{who(p, (l.get("ids") or [None] * 11)[i] if i < len(l.get("ids") or []) else None, 26)}</li>'
+                             for i, p in enumerate(l["xi"])) + '</ol></div>' for l in sides) + '</div></section>')
     cta = (f'<div class="nw-cta"><a href="{seo.path(language, f["fixture"])}">⚽ {escape(t["full"])}</a>'
            f'<a class="ghost" href="/share/analysis/{escape(f["fixture"])}.png?lang={language}" download="yalla90-{escape(f["fixture"])}.png">📤 Share card</a></div>')
     more = (f'<section style="margin-top:22px"><h2 style="font-size:18px">📰 {escape(t["related"])}</h2><div class="nw-list">'

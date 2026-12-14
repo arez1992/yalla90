@@ -228,7 +228,13 @@ CSS = """.rr{display:grid;gap:14px}.rr a{color:inherit}.rr-hero{background:var(-
 .rr-tbl img{width:18px;height:18px;object-fit:contain}.up{color:#1f9d55;font-weight:800}.dn{color:#e5484d;font-weight:800}
 .rr-motr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:10px;background:linear-gradient(135deg,var(--accbg,var(--sf2)),var(--sf2));border-radius:16px;padding:14px;text-decoration:none;margin-bottom:10px}
 .rr-motr span{display:grid;justify-items:center;gap:6px;font-weight:800}.rr-motr img{width:46px;height:46px;object-fit:contain}.rr-motr small{color:var(--mute);font-weight:700}
-.rr-list{display:grid;gap:10px}.rr-list a{display:flex;gap:12px;align-items:center;background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:12px 14px;text-decoration:none}
+.rr-list{display:grid;gap:10px}.rr-list a{display:flex;gap:12px;align-items:center;background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:12px 14px;text-decoration:none;color:var(--ink,inherit)}
+.rr-strip .rr-list{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:10px;padding-bottom:2px}
+.rr-strip .rr-list::-webkit-scrollbar{display:none}
+.rr-strip .rr-list a{flex:0 0 min(78%,300px);scroll-snap-align:start;flex-direction:column;align-items:flex-start;gap:10px;padding:14px;
+ background:linear-gradient(160deg,var(--accbg,#e3f5ec),var(--sf,#fff) 60%);box-shadow:0 4px 16px #0b2a1f0f}
+.rr-strip .rr-list b{font-size:15px;line-height:1.35}.rr-strip .rr-list small{display:inline-block;margin-top:4px;font-size:12px}
+.rr-strip .rr-list i{font-style:normal;font-weight:800;font-size:12.5px;color:var(--acc)}
 .rr-list img{width:34px;height:34px;object-fit:contain}.rr-list b{display:block}.rr-list small{color:var(--mute);font-weight:600}"""
 
 
@@ -249,6 +255,7 @@ def page(r, lang, data, published_reports, picked):
     out = [f"<style>{CSS}</style><div class='rr'><section class='rr-hero'><a class='lg' href='{escape(league_seo.path(lang, r['league']), quote=True)}'>"
            f"{_img(f.get('league_logo'), 26)}<bdi>{escape(f['league_name'])}</bdi></a><h1><bdi>{escape(title(r, lang))}</bdi></h1>"
            f"<p>{escape(t(lang, 'desc', l=f['league_name'], r=rn))}</p></section><div class='rr-grid'><div class='rr'>"]
+    known = set(seo.fixtures(data or {}))
     games = []
     for g in f["games"]:
         hl = g["id"] in (f["biggest"], f["most"])
@@ -256,10 +263,12 @@ def page(r, lang, data, published_reports, picked):
         links = []
         if g["id"] in published_reports:
             links.append(f'<a href="{escape(news.path(lang, published_reports[g["id"]]), quote=True)}">📰 {escape(t(lang, "report"))}</a>')
-        games.append(f'<a class="rr-g{" hl" if hl else ""}" href="{escape(seo.path(lang, g["id"]), quote=True)}">'
+        open_, close_ = ((f'<a class="rr-g{" hl" if hl else ""}" href="{escape(seo.path(lang, g["id"]), quote=True)}">', "</a>") if g["id"] in known
+                         else (f'<div class="rr-g{" hl" if hl else ""}">', "</div>"))
+        games.append(open_ +
                      f'<span class="t r{"" if hw or not aw else " w"}"><bdi>{escape(g["home"])}</bdi>{crest(g["hk"], g["hlogo"])}</span>'
                      f'<span class="sc"><bdi dir="ltr">{g["hg"]} – {g["ag"]}</bdi></span>'
-                     f'<span class="t{"" if aw or not hw else " w"}">{crest(g["ak"], g["alogo"])}<bdi>{escape(g["away"])}</bdi></span></a>'
+                     f'<span class="t{"" if aw or not hw else " w"}">{crest(g["ak"], g["alogo"])}<bdi>{escape(g["away"])}</bdi></span>' + close_
                      + (f'<div class="rr-links">{"".join(links)}</div>' if links else ""))
     out.append(f'<section class="rr-card"><h2>{escape(t(lang, "results"))} · <bdi>{escape(rn)}</bdi></h2>{"".join(games)}</section>')
     s, n = f["stats"], len(f["games"])
@@ -278,13 +287,14 @@ def page(r, lang, data, published_reports, picked):
         motr = ""
         if m:
             when = datetime.fromisoformat(m["kickoff"].replace("Z", "+00:00"))
-            motr = (f'<a class="rr-motr" href="{escape(seo.path(lang, m["id"]), quote=True)}"><span>{_img(m["hlogo"], 46)}<bdi>{escape(m["home"])}</bdi></span>'
+            motr = (f'<a class="rr-motr" href="{escape(seo.path(lang, m["id"]) if m["id"] in known else league_seo.path(lang, r["league"]), quote=True)}"><span>{_img(m["hlogo"], 46)}<bdi>{escape(m["home"])}</bdi></span>'
                     f'<span><small>{escape(t(lang, "motr"))}</small><b dir="ltr">{when:%d.%m · %H:%M}</b></span><span>{_img(m["alogo"], 46)}<bdi>{escape(m["away"])}</bdi></span></a>')
         rows = []
         for g in f["next"]:
             when = datetime.fromisoformat(g["kickoff"].replace("Z", "+00:00"))
-            rows.append(f'<a class="rr-g" href="{escape(seo.path(lang, g["id"]), quote=True)}"><span class="t r"><bdi>{escape(g["home"])}</bdi>{crest(g["hk"], g["hlogo"])}</span>'
-                        f'<span class="sc"><bdi dir="ltr">{when:%d.%m %H:%M}</bdi></span><span class="t">{crest(g["ak"], g["alogo"])}<bdi>{escape(g["away"])}</bdi></span></a>'
+            tag = (f'a class="rr-g" href="{escape(seo.path(lang, g["id"]), quote=True)}"', "a") if g["id"] in known else ('div class="rr-g"', "div")
+            rows.append(f'<{tag[0]}><span class="t r"><bdi>{escape(g["home"])}</bdi>{crest(g["hk"], g["hlogo"])}</span>'
+                        f'<span class="sc"><bdi dir="ltr">{when:%d.%m %H:%M}</bdi></span><span class="t">{crest(g["ak"], g["alogo"])}<bdi>{escape(g["away"])}</bdi></span></{tag[1]}>'
                         + (f'<div class="rr-links"><a href="{"" if lang == "en" else "/lang/" + lang}/analysis/match/{g["id"]}">📊 {escape(t(lang, "analysis"))}</a></div>'
                            if g["id"] in picked else ""))
         out.append(f'<section class="rr-card"><h2>{escape(t(lang, "next"))} · <bdi>{escape(round_name(f["next_round"], lang))}</bdi></h2>{motr}{"".join(rows)}'
@@ -308,9 +318,10 @@ def strip(reports, lang):
     """Compact list for the News hub."""
     if not reports:
         return ""
-    return (f"<style>{CSS}</style><section class='rr-card' style='margin-bottom:14px'><h2>{escape(t(lang, 'hub'))}</h2><div class='rr-list'>" + "".join(
+    return (f"<style>{CSS}</style><section class='rr-card rr-strip' style='margin-bottom:14px'><h2>{escape(t(lang, 'hub'))}</h2><div class='rr-list'>" + "".join(
         f'<a href="{escape(path(lang, r), quote=True)}">{_img(r["facts"].get("league_logo"), 34)}<span><b><bdi>{escape(title(r, lang))}</bdi></b>'
-        f'<small>{escape(r["published"][:10])}</small></span></a>' for r in reports[:6]) + "</div></section>")
+        f'<small>⚽ {r["facts"]["stats"]["goals"]} · {escape(t(lang, "gpm"))} {r["facts"]["stats"]["gpm"]}</small></span>'
+        f'<i>{escape(r["published"][:10])} ›</i></a>' for r in reports[:8]) + "</div></section>")
 
 
 def json_ld(r, lang, origin):

@@ -2267,6 +2267,13 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
                       published=published, tab=tab,
                       live=tracked)
     if page is None:
+        if match_id:
+            # Older matches drop out of the live window: send visitors to the match report when we have one.
+            import news
+            with closing(db()) as c, c:
+                f = news.report(c, match_id)
+            if f:
+                return RedirectResponse(news.path(language, f), status_code=302)
         raise HTTPException(404)
     count_visit(request)
     if community.release_enabled():
@@ -2354,7 +2361,11 @@ def latest_page(request: Request, language: str = "en"):
              'body[data-view=latest] #rH,body[data-view=latest] #rH+p,body[data-view=latest] nav.strip,body[data-view=latest] #more{display:none!important}</style>')
     head = (f'<h1 style="margin:0 0 4px;font-size:24px">{_esc(title)}</h1>'
             f'<p style="margin:0 0 12px;color:var(--mute)">{_esc(site_nav.LATEST_SUB[language])}</p>')
-    page = page.replace('<section class="card" aria-labelledby="rH">', style + '<section class="card" aria-labelledby="rH">' + head, 1)
+    style = style.replace("</style>", "body[data-view=latest] #hsTop,body[data-view=latest] #hsDots{display:none!important}"
+                          "body[data-view=latest] .hs{height:auto!important;overflow:visible}</style>")
+    marker = re.search(r'<section class="card[^"]*" aria-labelledby="rH">', page)
+    if marker:
+        page = page[:marker.start()] + style + marker.group(0) + head + page[marker.end():]
     return Response(page, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
@@ -2419,6 +2430,13 @@ def legal_page(request: Request, page: str, language: str = "en", v: str | None 
     if v or published is None:
         headers["X-Robots-Tag"] = "noindex"
     return Response(seo.render_legal(PUBLIC_URL, language, page, published), media_type="text/html", headers=headers)
+
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+@app.get("/apple-touch-icon-precomposed.png", include_in_schema=False)
+@app.get("/apple-touch-icon-{size}.png", include_in_schema=False)
+def apple_touch_icon(size: str = ""):
+    return FileResponse(Path(HERE) / "pwa" / "apple-touch-icon.png", media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
 
 
 @app.get("/favicon.ico", include_in_schema=False)

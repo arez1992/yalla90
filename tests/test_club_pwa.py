@@ -109,3 +109,15 @@ class PlayerLinks(unittest.TestCase):
                 body, p = club_pages.player_page({"teams": {}}, "en", "12")
                 self.assertIn("Knee Injury", body)
                 self.assertNotIn('class="cp-kpis"', body)
+
+
+class LatestAndIcons(ClubPwaRoutes):
+    def test_latest_page_keeps_its_own_view(self):
+        r = self.client.get("/latest")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('data-view="latest"', r.text)
+        self.assertIn("body[data-view=latest] main", r.text)
+
+    def test_apple_touch_icons(self):
+        for u in ("/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/apple-touch-icon-167x167.png"):
+            self.assertEqual(self.client.get(u).status_code, 200)

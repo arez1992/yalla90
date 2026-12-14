@@ -1003,7 +1003,7 @@ const _ra=renderAll;renderAll=function(){_ra();supStatic();if(!$('supW').hidden)
 supStatic();
 
 // ---- home slider: latest predictions + big-league tables + top scorers
-(()=>{const box=$('hs');if(!box)return;let loaded=0,cur=0;
+(()=>{const box=$('hs');if(!box||window.__LATEST)return;let loaded=0,cur=0;
  const slides=()=>[...box.children],fit=()=>{const s=slides()[cur];if(s)box.style.height=s.offsetHeight+'px'};
  const ro=window.ResizeObserver?new ResizeObserver(fit):null;
  function go(i,smooth=true){const ss=slides();if(!ss.length)return;cur=Math.max(0,Math.min(ss.length-1,i));box.scrollTo({left:(document.documentElement.dir==='rtl'?-1:1)*cur*box.clientWidth,behavior:smooth?'smooth':'auto'});paint()}
