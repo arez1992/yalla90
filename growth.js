@@ -201,7 +201,9 @@
     if (!m) { body.append(empty('…')); return; }
     const f = card('🌍 Global Market Intelligence', 'سایتەکە بە ١٠ زمانە. هەر بازاڕێک بە پێی داتای ڕاستەقینە: سەردانی ٧ ڕۆژ (ژمارەکانی سایت) و دەرکەوتن/کلیک لە گووگڵ (٢٨ ڕۆژ).');
     if (m.focus.length) f.append(el('p', '🎯 بازاڕە پێشنیارکراوەکان بۆ ئەم هەفتە: ' + m.focus.map(x => `${x.name} (${x.language_ku})`).join('، '), 'sub'));
-    f.append(table(['بازاڕ', 'زمان', 'سەردان ٧ ڕۆژ', 'دەرکەوتن لە گووگڵ', 'کلیک', 'قۆناغ'], m.markets.map(x => [x.code + ' · ' + x.name, x.language_ku, n(x.visitors_7d), n(x.google_impressions), n(x.google_clicks), x.stage])));
+    f.append(el('p', 'سەردانکەری ڕاستەقینە = وێبگەڕێکی ڕاستەقینە پەڕەکەی بۆ چەند چرکەیەک نیشان داوە (bot و سێرڤەر نایژمێرن). چالاک = ڕاستەقینە و ٢ پەڕە یان زیاتر.', 'sub'));
+    f.append(table(['بازاڕ', 'زمان', 'سەردان ٧ ڕۆژ', 'ڕاستەقینە', 'چالاک', 'دەرکەوتن لە گووگڵ', 'کلیک', 'قۆناغ'], m.markets.map(x => [x.code + ' · ' + x.name, x.language_ku, n(x.visitors_7d),
+      x.real_7d == null ? '…' : n(x.real_7d) + (x.real_share != null ? ' (' + x.real_share + '٪)' : ''), x.engaged_7d == null ? '…' : n(x.engaged_7d), n(x.google_impressions), n(x.google_clicks), x.stage])));
     body.append(f);
     const l = card('🗣️ زمانی سەردانیکەران (٧ ڕۆژ)');
     const langs = Object.entries(m.languages_7d || {}).sort((a, b) => b[1] - a[1]);

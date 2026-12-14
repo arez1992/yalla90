@@ -354,7 +354,11 @@ def _site_sections(c, data, ctx, now):
         pass
     # CEO — growth phases (average daily visitors of the last 7 days)
     days7 = [(now - timedelta(days=n)).strftime("%Y-%m-%d") for n in range(1, 8)]
-    avg = round(sum(_q(c, "SELECT COUNT(*) FROM visits WHERE day=?", (d,)) for d in days7) / 7)
+    real_days = [d for d in days7 if _q(c, "SELECT COUNT(*) FROM visit_quality WHERE day=? AND js=1", (d,)) > 0]
+    if len(real_days) >= 3:          # real visitors (browser-confirmed) once that signal has a few days of data
+        avg = round(sum(_q(c, "SELECT COUNT(*) FROM visit_quality WHERE day=? AND js=1", (d,)) for d in real_days) / len(real_days))
+    else:
+        avg = round(sum(_q(c, "SELECT COUNT(*) FROM visits WHERE day=?", (d,)) for d in days7) / 7)
     phases = (1000, 5000, 10000, 25000, 50000, 100000)
     phase = next((i for i, t in enumerate(phases) if avg < t), len(phases) - 1)
     K.append(kpi("CEO", "phase", f"قۆناغی {phase + 1} — سەردانیکەری ڕۆژانە (تێکڕای ٧ ڕۆژ)", avg, phases[phase]))

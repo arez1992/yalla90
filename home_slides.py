@@ -3,7 +3,10 @@ player photos). The 'Latest predictions' list stays the first slide; these slide
 import time
 from html import escape
 
-BIG = ("39", "140", "135", "78", "61")   # Premier League, La Liga, Serie A, Bundesliga, Ligue 1
+BIG = ("39", "140", "135", "78", "61", "253")   # Premier League, La Liga, Serie A, Bundesliga, Ligue 1, MLS
+# competitions shown first for visitors from these countries
+LOCAL = {"US": ("253",), "CA": ("253",), "ES": ("140",), "IT": ("135",), "DE": ("78",), "AT": ("78",), "FR": ("61",),
+         "GB": ("39",), "MX": ("253",)}
 
 L = {
  "en": ("Table", "Top scorers", "Predictions", "Full table", "P", "GD", "Pts", "Goals", "Assists", "Top assists"),
@@ -58,11 +61,22 @@ def table_slide(lang, lid, s, data):
         return ""
     lg = rows[0]["league"]
     t = labels(lang)
+    if len(groups) > 1:            # conferences (MLS): one table per conference on the same slide
+        return "".join(_table_slide_group(lang, lid, lg, g, t) for g in groups[:2] if g)
+    return _table_slide_group(lang, lid, lg, groups[0], t)
+
+
+def _table_slide_group(lang, lid, lg, group, t):
+    import club_pages
+    import league_seo
+    sub = (group[0].get("group") or "") if group else ""
+    sub = sub.replace(lg.get("name") or "", "").strip(" -:") if sub and sub != lg.get("name") else ""
     body = "".join(
         f'<tr><td class="r">{x.get("rank")}</td><td class="n">{club_pages.team_link(lang, (x.get("team") or {}).get("id"), (x.get("team") or {}).get("name"), _img((x.get("team") or {}).get("logo"), 20) + "<bdi>" + escape((x.get("team") or {}).get("name") or "") + "</bdi>")}</td>'
         f'<td>{(x.get("all") or {}).get("played", "")}</td><td dir="ltr">{x.get("goalsDiff", 0):+d}</td><td><b>{x.get("points")}</b></td></tr>'
-        for x in groups[0][:10] if isinstance(x.get("goalsDiff"), int))
-    return (f'<div class="hs-s" data-g="t"><h2>{_img(lg.get("logo"), 24, "hs-lg")}<span><bdi>{escape(lg.get("name") or "")}</bdi><small>{escape(t[0])}</small></span></h2>'
+        for x in group[:10] if isinstance(x.get("goalsDiff"), int))
+    return (f'<div class="hs-s" data-g="t"><h2>{_img(lg.get("logo"), 24, "hs-lg")}<span><bdi>{escape(lg.get("name") or "")}</bdi><small>{escape(t[0])}'
+            + (f' · <bdi>{escape(sub)}</bdi>' if sub else "") + '</small></span></h2>'
             f'<table class="hs-t"><thead><tr><th>#</th><th></th><th>{escape(t[4])}</th><th>{escape(t[5])}</th><th>{escape(t[6])}</th></tr></thead><tbody>{body}</tbody></table>'
             f'<a class="hs-more" href="{escape(league_seo.path(lang, lid), quote=True)}">{escape(t[3])} ›</a></div>')
 
@@ -92,13 +106,18 @@ def scorers_slide(lang, lid, s):
             f'<ol class="hs-sc">{"".join(items)}</ol></div>')
 
 
-def slides(lang, data):
-    key = lang
+def slides(lang, data, country=""):
+    first = LOCAL.get((country or "").upper(), ())
+    key = lang + "|" + ",".join(first)
     hit = _CACHE.get(key)
     if hit and time.time() - hit[0] < 600:
         return hit[1]
     tables, scorers = [], []
-    for lid, s in seasons().items():
+    order = sorted(BIG, key=lambda lid: (lid not in first, BIG.index(lid)))
+    for lid in order:
+        s = season(lid)
+        if not s:
+            continue
         tables.append(table_slide(lang, lid, s, data))
         scorers.append(scorers_slide(lang, lid, s))
     html = "".join(x for x in tables if x) + "".join(x for x in scorers if x)

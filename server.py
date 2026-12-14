@@ -76,6 +76,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS analysis_media(fixture TEXT PRIMARY KEY, url TEXT NOT NULL, added_by INTEGER NOT NULL, added TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS visits(day TEXT NOT NULL, h TEXT NOT NULL, lang TEXT, PRIMARY KEY(day, h));
+        CREATE TABLE IF NOT EXISTS visit_quality(day TEXT NOT NULL, h TEXT NOT NULL, pages INTEGER NOT NULL DEFAULT 0,
+                                                 js INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day, h));
         CREATE TABLE IF NOT EXISTS pageviews(day TEXT PRIMARY KEY, n INTEGER NOT NULL);
         """)
         import metrics, referral
@@ -2066,6 +2068,11 @@ def client_country(request):
 BOT = re.compile(r"bot|crawl|spider|slurp|preview|monitor|curl|wget|python|headless|yalla90-qa|lighthouse|pagespeed", re.I)
 
 
+def visitor_hash(request, day):
+    ua = request.headers.get("user-agent", "")
+    return hashlib.sha256(f"{day}|{client_ip(request)}|{ua}|{SECRET_KEY}".encode()).hexdigest()[:20]
+
+
 def count_visit(request):
     """Privacy-friendly counting: no cookies, IP is only used inside a daily hash that cannot be reversed."""
     ua = request.headers.get("user-agent", "")
@@ -2073,12 +2080,14 @@ def count_visit(request):
         return
     day = now_utc().strftime("%Y-%m-%d")
     ip = client_ip(request)
-    h = hashlib.sha256(f"{day}|{ip}|{ua}|{SECRET_KEY}".encode()).hexdigest()[:20]
+    h = visitor_hash(request, day)
     lang = (request.headers.get("accept-language", "").split(",")[0].split(";")[0].strip() or "?")[:12]
     cc = client_country(request)
     try:
         with closing(db()) as c, c:
             c.execute("INSERT OR IGNORE INTO visits(day,h,lang,country) VALUES(?,?,?,?)", (day, h, lang, cc))
+            c.execute("INSERT INTO visit_quality(day,h,pages,js) VALUES(?,?,1,0) "
+                      "ON CONFLICT(day,h) DO UPDATE SET pages=pages+1", (day, h))
             c.execute("INSERT INTO pageviews(day,n) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET n=n+1", (day,))
             import metrics
             metrics.page(c, request.url.path, request.headers.get("referer", ""), request.url.query,
@@ -2341,6 +2350,23 @@ def _follow_button(language, tid):
     return f'<button type="button" class="y9-follow cp-follow" data-follow="{tid}">🔕 <span></span></button>'
 
 
+@app.post("/api/v/seen", include_in_schema=False)
+def visit_seen(request: Request):
+    """A real browser showed the page for a few seconds (sent by pwa.js). Scripts and most bots never send this,
+    so 'real visitors' = visitors confirmed by this signal. No cookie, no data stored beyond the daily hash."""
+    ua = request.headers.get("user-agent", "")
+    if not ua or BOT.search(ua):
+        return Response(status_code=204)
+    day = now_utc().strftime("%Y-%m-%d")
+    h = visitor_hash(request, day)
+    try:
+        with closing(db()) as c, c:
+            c.execute("UPDATE visit_quality SET js=1 WHERE day=? AND h=?", (day, h))
+    except sqlite3.Error:
+        pass
+    return Response(status_code=204)
+
+
 @app.get("/api/legal/policies", include_in_schema=False)
 def legal_policies(lang: str = "en"):
     """Current terms version, consent text and links (used by the fan pages to renew consent in place)."""
@@ -2355,13 +2381,13 @@ def legal_policies(lang: str = "en"):
 
 
 @app.get("/api/home/slides", include_in_schema=False)
-def home_slides_api(lang: str = "en"):
+def home_slides_api(request: Request, lang: str = "en"):
     import home_slides
     lang = "ku" if lang == "ckb" else lang
     if lang not in seo.LANGUAGES:
         lang = "en"
-    html = home_slides.slides(lang, public_snapshot()[0] or {})
-    return JSONResponse({"html": html, "labels": home_slides.labels(lang)[:3]}, headers={"Cache-Control": "public, max-age=300"})
+    html = home_slides.slides(lang, public_snapshot()[0] or {}, client_country(request) or "")
+    return JSONResponse({"html": html, "labels": home_slides.labels(lang)[:3]}, headers={"Cache-Control": "private, max-age=300"})
 
 
 @app.get("/news-sitemap.xml", include_in_schema=False)

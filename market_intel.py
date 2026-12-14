@@ -101,10 +101,15 @@ def competitors(c):
 def markets(c):
     """Visitors by country and language (7 days, our counters) and Google demand by country (28 days)."""
     since = (datetime.now(timezone.utc) - timedelta(days=6)).strftime("%Y-%m-%d")
-    site, langs = {}, {}
+    site, langs, real, engaged = {}, {}, {}, {}
     try:
         for country, n in c.execute("SELECT UPPER(COALESCE(country,'?')),COUNT(*) FROM visits WHERE day>=? GROUP BY 1", (since,)):
             site[country] = n
+        # real = a browser really showed the page (beacon); engaged = real and 2+ pages that day
+        for country, r_, e_ in c.execute(
+                "SELECT UPPER(COALESCE(v.country,'?')),SUM(q.js),SUM(q.js AND q.pages>=2) FROM visits v "
+                "JOIN visit_quality q ON q.day=v.day AND q.h=v.h WHERE v.day>=? GROUP BY 1", (since,)):
+            real[country], engaged[country] = r_ or 0, e_ or 0
         for lang, n in c.execute("SELECT COALESCE(lang,'?'),COUNT(*) FROM visits WHERE day>=? GROUP BY 1", (since,)):
             langs[lang] = n
     except sqlite3.Error:
@@ -123,13 +128,19 @@ def markets(c):
         if not visitors and not g and code not in MARKETS:
             continue
         lang_visits = langs.get(lang, 0) if lang else None
-        score = visitors * 3 + g.get("impressions", 0) * 0.2 + g.get("clicks", 0) * 5
+        measured = bool(real)
+        base = real.get(code, 0) if measured else visitors
+        score = base * 3 + engaged.get(code, 0) * 2 + g.get("impressions", 0) * 0.2 + g.get("clicks", 0) * 5
         out.append({"code": code, "name": name, "language": lang, "language_ku": LANG_KU.get(lang, "—"),
-                    "visitors_7d": visitors, "google_impressions": g.get("impressions", 0), "google_clicks": g.get("clicks", 0),
+                    "visitors_7d": visitors, "real_7d": real.get(code) if measured else None,
+                    "engaged_7d": engaged.get(code) if measured else None,
+                    "real_share": round(real.get(code, 0) * 100 / visitors) if measured and visitors else None,
+                    "google_impressions": g.get("impressions", 0), "google_clicks": g.get("clicks", 0),
                     "language_visits_7d": lang_visits, "score": round(score, 1)})
     out.sort(key=lambda r: -r["score"])
     for r in out:
-        r["stage"] = ("گەشەکردوو" if r["visitors_7d"] >= 100 else "سەرەتایی" if r["visitors_7d"] >= 10 or r["google_impressions"] >= 50
+        v = r["real_7d"] if r["real_7d"] is not None else r["visitors_7d"]
+        r["stage"] = ("گەشەکردوو" if v >= 100 else "سەرەتایی" if v >= 10 or r["google_impressions"] >= 50
                       else "دەرفەت" if r["code"] in MARKETS else "بچووک")
     focus = [r for r in out if r["code"] in MARKETS][:3]
     return {"markets": out[:25], "focus": focus, "languages_7d": langs}

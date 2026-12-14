@@ -64,6 +64,8 @@ padding:10px 12px 10px 14px;border-radius:999px;background:#0b0f14;color:#fff;fo
 .y9-tip{position:fixed;inset-inline:14px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:60;background:#0b0f14;color:#fff;padding:12px 14px;border-radius:14px;font:600 13.5px/1.4 system-ui}
 .y9-follow{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:999px;border:1px solid var(--acc,#00875a);background:var(--acc,#00875a);color:#fff;font-weight:800;font-size:13.5px;cursor:pointer}
 .y9-follow.on{background:transparent;color:var(--acc,#00875a)}.y9-follow small{display:block;font-weight:600;font-size:11px;opacity:.8}`;document.head.appendChild(css);
+let seen=0;const beacon=()=>{if(seen||document.visibilityState!=="visible")return;seen=1;try{navigator.sendBeacon("/api/v/seen")}catch(e){}};
+addEventListener("load",()=>setTimeout(beacon,3000));document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")setTimeout(beacon,3000)});
 let reg=null;if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").then(r=>reg=r).catch(()=>{}));
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;let deferred=null;
 function chip(onClick){if(standalone||ls.get("y90_inst_x")||document.querySelector(".y9-inst"))return;const d=document.createElement("div");d.className="y9-inst";
