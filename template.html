@@ -324,6 +324,25 @@ a.rc:hover{background:var(--sf2)}.rcc{display:flex}.rcc .crest{width:26px;height
 footer a{color:inherit}
 .legalLinks{margin-block-start:8px;line-height:1.85}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:12px;padding:18px 0 28px}
+.hs-card{overflow:hidden}.hs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:flex-start;transition:height .25s;margin:0 -2px}
+.hs::-webkit-scrollbar{display:none}.hs-s{flex:0 0 100%;scroll-snap-align:start;padding:0 2px;min-width:0}
+.hs-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.hs-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.hs-chips button{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:800;background:var(--sf2,#f3f5f7);color:var(--mute);white-space:nowrap}
+.hs-chips button[aria-selected=true]{background:var(--acc);color:#fff}.hs-nav{display:flex;gap:6px;flex:none}
+.hs-nav button{all:unset;cursor:pointer;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);font-size:18px;font-weight:800;color:var(--ink,inherit)}
+[dir=rtl] .hs-nav button{transform:scaleX(-1)}
+.hs-dots{display:flex;justify-content:center;gap:5px;margin-top:12px}.hs-dots i{width:6px;height:6px;border-radius:6px;background:var(--line);transition:.2s;cursor:pointer}.hs-dots i.on{width:18px;background:var(--acc)}
+.hs-s h2{display:flex;align-items:center;gap:10px}.hs-s h2 small{display:block;color:var(--mute);font-size:12px;font-weight:700}.hs-lg{width:28px;height:28px;object-fit:contain}
+.hs-t{width:100%;border-collapse:collapse;font-size:13.5px}.hs-t th{color:var(--mute);font-size:11px;font-weight:700;padding:4px}.hs-t td{padding:7px 4px;border-top:1px solid var(--line);text-align:center}
+.hs-t td.r{color:var(--mute);font-weight:700;width:22px}.hs-t td.n{text-align:start;max-width:0;width:60%}.hs-t td.n a,.hs-t td.n>span{display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;font-weight:700}
+.hs-t td.n bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hs-t img{width:20px;height:20px;object-fit:contain;flex:none}.hs-t tr:nth-child(-n+4) td.r{color:var(--acc)}
+.hs-more{display:block;text-align:center;margin-top:10px;font-weight:800;font-size:13px;color:var(--acc);text-decoration:none}
+.hs-sc{list-style:none;margin:0;padding:0;display:grid;gap:6px}.hs-sc li{display:flex;align-items:center;gap:10px;padding:8px;border-radius:14px;background:var(--sf2,#f6f7f9)}
+.hs-sc li.top{background:linear-gradient(135deg,var(--accbg,#e3f5ec),var(--sf2,#f6f7f9))}.hs-sc li>i{font-style:normal;font-weight:900;color:var(--mute);width:16px;text-align:center}
+.hs-sc li>a,.hs-sc li>.hs-who-wrap{display:flex;align-items:center;gap:10px;flex:1;min-width:0;color:inherit;text-decoration:none}
+.hs-face{width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none;background:var(--sf);border:2px solid var(--line)}.hs-face img{width:100%;height:100%;object-fit:cover}
+.hs-who{display:grid;min-width:0}.hs-who b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hs-who small{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:11.5px}
+.hs-who small img{width:16px;height:16px;object-fit:contain}.hs-g{display:grid;justify-items:end;flex:none}.hs-g b{font-size:20px;font-weight:900;color:var(--acc);line-height:1}.hs-g small{color:var(--mute);font-size:10.5px}
 </style>
 <!--HOME_ONLY_START--><aside>
   <section class="card" id="acc" aria-labelledby="accH">
@@ -332,11 +351,15 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:12px;padding
     <div class="big"><b class="n" id="accB"></b><span id="accL" style="color:var(--mute);font-size:13px"></span></div>
     <div class="bars" id="bars"></div>
   </section>
-  <section class="card" aria-labelledby="rH">
+  <section class="card hs-card" aria-labelledby="rH">
+    <div class="hs-top" id="hsTop" hidden><div class="hs-chips" id="hsChips" role="tablist"></div><div class="hs-nav"><button type="button" id="hsPrev" aria-label="‹">‹</button><button type="button" id="hsNext" aria-label="›">›</button></div></div>
+    <div class="hs" id="hs"><div class="hs-s" data-g="p">
     <h2 id="rH" data-t="recentH"></h2>
     <p data-t="recentP"></p>
     <div id="recent" style="margin-top:8px"></div>
     <button class="more" id="more" type="button" data-t="more"></button>
+    </div></div>
+    <div class="hs-dots" id="hsDots"></div>
   </section>
   <section class="card" aria-labelledby="hH">
     <h2 id="hH" data-t="howH"></h2>
@@ -978,6 +1001,27 @@ $('supF').addEventListener('submit',async e=>{
 });
 const _ra=renderAll;renderAll=function(){_ra();supStatic();if(!$('supW').hidden){supBody();supForm();chLastId=0;chPoll()}};
 supStatic();
+
+// ---- home slider: latest predictions + big-league tables + top scorers
+(()=>{const box=$('hs');if(!box)return;let loaded=0,cur=0;
+ const slides=()=>[...box.children],fit=()=>{const s=slides()[cur];if(s)box.style.height=s.offsetHeight+'px'};
+ const ro=window.ResizeObserver?new ResizeObserver(fit):null;
+ function go(i,smooth=true){const ss=slides();if(!ss.length)return;cur=Math.max(0,Math.min(ss.length-1,i));box.scrollTo({left:(document.documentElement.dir==='rtl'?-1:1)*cur*box.clientWidth,behavior:smooth?'smooth':'auto'});paint()}
+ function paint(){const ss=slides();$('hsDots').innerHTML=ss.length>1?ss.map((_,i)=>`<i class="${i===cur?'on':''}" data-i="${i}"></i>`).join(''):'';
+  const g=ss[cur]?.dataset.g;$('hsChips').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.g===g));
+  if(ro){ro.disconnect();ss[cur]&&ro.observe(ss[cur])}fit()}
+ box.addEventListener('scroll',()=>{clearTimeout(box._t);box._t=setTimeout(()=>{const w=box.clientWidth||1,i=Math.round(Math.abs(box.scrollLeft)/w);if(i!==cur){cur=i;paint()}},80)},{passive:true});
+ $('hsDots').addEventListener('click',e=>{const d=e.target.closest('[data-i]');if(d)go(+d.dataset.i)});
+ $('hsPrev').onclick=()=>go(cur-1);$('hsNext').onclick=()=>go(cur+1);
+ $('hsChips').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const i=slides().findIndex(s=>s.dataset.g===b.dataset.g);if(i>=0)go(i)});
+ async function load(){if(loaded)return;loaded=1;try{const l=(document.documentElement.lang||'en').split('-')[0];
+  const r=await fetch('/api/home/slides?lang='+encodeURIComponent(l));if(!r.ok)return;const j=await r.json();if(!j.html)return;
+  box.insertAdjacentHTML('beforeend',j.html);const [tl,sl,pl]=j.labels,has=g=>slides().some(s=>s.dataset.g===g);
+  $('hsChips').innerHTML=[['p',pl],['t',tl],['s',sl]].filter(([g])=>has(g)).map(([g,t])=>`<button type="button" role="tab" data-g="${g}">${esc(t)}</button>`).join('');
+  $('hsTop').hidden=false;paint()}catch(e){}}
+ const start=()=>('requestIdleCallback'in window?requestIdleCallback(load,{timeout:3000}):setTimeout(load,1500));
+ if(document.readyState==='complete')start();else addEventListener('load',start);
+ addEventListener('resize',()=>go(cur,false));paint()})();
 boot().then(()=>{if(location.hash==='#support')openSup();else chPoll();livePoll()});
 }
 </script>

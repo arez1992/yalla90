@@ -638,6 +638,11 @@ def match_collection_loop():
                     match_data.PLAYER_FIXTURES = auto_analysis.picked_ids(data)
                 except Exception:
                     match_data.PLAYER_FIXTURES = set()
+                try:
+                    import home_slides
+                    match_data.LEAGUE_SEASONS = home_slides.seasons()
+                except Exception:
+                    match_data.LEAGUE_SEASONS = {}
                 match_data.collect(setting("api_football_key"), seo.fixtures(data).values())
                 _news_tick(data)
                 _transfers_tick(data)
@@ -2146,6 +2151,16 @@ def club_sitemaps(request: Request):
 
 def _follow_button(language, tid):
     return f'<button type="button" class="y9-follow cp-follow" data-follow="{tid}">🔕 <span></span></button>'
+
+
+@app.get("/api/home/slides", include_in_schema=False)
+def home_slides_api(lang: str = "en"):
+    import home_slides
+    lang = "ku" if lang == "ckb" else lang
+    if lang not in seo.LANGUAGES:
+        lang = "en"
+    html = home_slides.slides(lang, public_snapshot()[0] or {})
+    return JSONResponse({"html": html, "labels": home_slides.labels(lang)[:3]}, headers={"Cache-Control": "public, max-age=300"})
 
 
 @app.get("/news-sitemap.xml", include_in_schema=False)

@@ -17,7 +17,8 @@ import sys
 
 RESERVE = 1700
 URGENCY = {}   # fixture id -> 0 live/just finished, 1 near, 2 other
-PLAYER_FIXTURES = set()   # the day's analysed fixtures; set by the server from auto_analysis.picked_ids
+PLAYER_FIXTURES = set()
+LEAGUE_SEASONS = {}   # big leagues -> current season, for the home tables and top-scorer slides (set by the server)   # the day's analysed fixtures; set by the server from auto_analysis.picked_ids
 CAP = 4500     # daily attempts; RESERVE still protects the main prediction quota
 BACKGROUND_CAP = 2400   # of which enrichment (not live / just finished) may use, spread over the day
 MAX_DB = 512 * 1024 * 1024
@@ -26,7 +27,7 @@ MAX_PAYLOAD = 4 * 1024 * 1024
 RECEIPT_PAGES_HEADROOM = 2 * 1024 * 1024
 RETENTION = 7 * 86400
 PRIORITY = ("fixtures", "fixtures/lineups", "fixtures/events", "fixtures/statistics",
-            "fixtures/players", "injuries", "fixtures/headtohead", "standings", "players", "transfers")
+            "fixtures/players", "injuries", "fixtures/headtohead", "standings", "players", "transfers", "players/topscorers")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS responses (
     key TEXT PRIMARY KEY, received INTEGER NOT NULL, data BLOB NOT NULL
@@ -108,6 +109,13 @@ def fetch(key, endpoint, params):
 
 def jobs(matches, now):
     """Small active/recent window. Detailed refresh needs no visitor signal."""
+    yield from _match_jobs(matches, now)
+    for lid, season in LEAGUE_SEASONS.items():
+        yield "standings", {"league": str(lid), "season": season}, 6 * 3600
+        yield "players/topscorers", {"league": str(lid), "season": season}, 12 * 3600
+
+
+def _match_jobs(matches, now):
     historical_jobs = 0
     for row in sorted(matches, key=lambda m: m["kickoff"], reverse=True):
         mid, lid = str(row["id"]), str(row["league"])
