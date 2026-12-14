@@ -470,6 +470,11 @@ def render(origin, data, language, lid, matches):
         f'<bdi class="intel-result-score">{escape(m["tip"]["k"])} · {m["tip"]["p"]:.0%}</bdi></div>'
         for m in pending if m.get("free") is True and m.get("tip")]
     table = result_table(language, history, data) if history and meta.get("kind") == "league" else ""
+    try:
+        import home_slides
+        table += home_slides.leaders_html(language, lid, home_slides.season(lid))
+    except Exception:
+        pass
     available = history or finished
     stats = (f'<div class="intel-statline"><span>{escape(played)} <strong>{len(available)}</strong></span>'
              f'<span>{escape(goals)} <strong>{sum(m["hg"] + m["ag"] for m in available)}</strong></span></div>'

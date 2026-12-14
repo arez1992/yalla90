@@ -640,7 +640,7 @@ def match_collection_loop():
                     match_data.PLAYER_FIXTURES = set()
                 try:
                     import home_slides
-                    match_data.LEAGUE_SEASONS = home_slides.seasons()
+                    match_data.LEAGUE_SEASONS = home_slides.seasons(data)
                 except Exception:
                     match_data.LEAGUE_SEASONS = {}
                 match_data.collect(setting("api_football_key"), seo.fixtures(data).values())

@@ -6,16 +6,16 @@ from html import escape
 BIG = ("39", "140", "135", "78", "61")   # Premier League, La Liga, Serie A, Bundesliga, Ligue 1
 
 L = {
- "en": ("Table", "Top scorers", "Predictions", "Full table", "P", "GD", "Pts", "Goals", "Assists"),
- "ku": ("خشتە", "باشترین گۆڵکاران", "پێشبینییەکان", "خشتەی تەواو", "ی", "+/-", "خاڵ", "گۆڵ", "ئەسیست"),
- "ar": ("الترتيب", "الهدافون", "التوقعات", "الترتيب الكامل", "لعب", "+/-", "نقاط", "أهداف", "صناعة"),
- "es": ("Clasificación", "Goleadores", "Predicciones", "Tabla completa", "PJ", "DG", "Pts", "Goles", "Asist."),
- "pt": ("Classificação", "Artilheiros", "Previsões", "Tabela completa", "J", "SG", "Pts", "Gols", "Assist."),
- "fr": ("Classement", "Buteurs", "Pronostics", "Classement complet", "J", "Diff", "Pts", "Buts", "Passes"),
- "tr": ("Puan durumu", "Gol krallığı", "Tahminler", "Tüm tablo", "O", "AV", "P", "Gol", "Asist"),
- "fa": ("جدول", "گلزنان برتر", "پیش‌بینی‌ها", "جدول کامل", "ب", "+/-", "امتیاز", "گل", "پاس گل"),
- "id": ("Klasemen", "Top skor", "Prediksi", "Klasemen lengkap", "M", "SG", "Poin", "Gol", "Assist"),
- "hi": ("तालिका", "टॉप स्कोरर", "भविष्यवाणियाँ", "पूरी तालिका", "मै", "+/-", "अंक", "गोल", "असिस्ट"),
+ "en": ("Table", "Top scorers", "Predictions", "Full table", "P", "GD", "Pts", "Goals", "Assists", "Top assists"),
+ "ku": ("خشتە", "باشترین گۆڵکاران", "پێشبینییەکان", "خشتەی تەواو", "ی", "+/-", "خاڵ", "گۆڵ", "ئەسیست", "زۆرترین ئەسیست"),
+ "ar": ("الترتيب", "الهدافون", "التوقعات", "الترتيب الكامل", "لعب", "+/-", "نقاط", "أهداف", "صناعة", "صناع الأهداف"),
+ "es": ("Clasificación", "Goleadores", "Predicciones", "Tabla completa", "PJ", "DG", "Pts", "Goles", "Asist.", "Máximos asistentes"),
+ "pt": ("Classificação", "Artilheiros", "Previsões", "Tabela completa", "J", "SG", "Pts", "Gols", "Assist.", "Líderes em assistências"),
+ "fr": ("Classement", "Buteurs", "Pronostics", "Classement complet", "J", "Diff", "Pts", "Buts", "Passes", "Meilleurs passeurs"),
+ "tr": ("Puan durumu", "Gol krallığı", "Tahminler", "Tüm tablo", "O", "AV", "P", "Gol", "Asist", "Asist krallığı"),
+ "fa": ("جدول", "گلزنان برتر", "پیش‌بینی‌ها", "جدول کامل", "ب", "+/-", "امتیاز", "گل", "پاس گل", "بیشترین پاس گل"),
+ "id": ("Klasemen", "Top skor", "Prediksi", "Klasemen lengkap", "M", "SG", "Poin", "Gol", "Assist", "Top assist"),
+ "hi": ("तालिका", "टॉप स्कोरर", "भविष्यवाणियाँ", "पूरी तालिका", "मै", "+/-", "अंक", "गोल", "असिस्ट", "सबसे ज़्यादा असिस्ट"),
 }
 _CACHE = {}
 
@@ -34,8 +34,10 @@ def season(lid):
     return None
 
 
-def seasons():
-    return {lid: s for lid in BIG if (s := season(lid))}
+def seasons(data=None):
+    """Big leagues (home slider) plus every competition on the site (league pages' scorer and assist lists)."""
+    ids = list(BIG) + [k for k in ((data or {}).get("leagues") or {}) if str(k).isdecimal() and k not in BIG]
+    return {lid: s for lid in ids if (s := season(lid))}
 
 
 def _img(url, size, cls=""):
@@ -102,3 +104,47 @@ def slides(lang, data):
     html = "".join(x for x in tables if x) + "".join(x for x in scorers if x)
     _CACHE[key] = (time.time(), html)
     return html
+
+
+LEAD_CSS = """<style>.ld{display:grid;gap:14px}@media(min-width:760px){.ld{grid-template-columns:1fr 1fr}}
+.ld h2{display:flex;align-items:center;gap:8px;font-size:17px;margin:0 0 10px}.ld ol{list-style:none;margin:10px 12px 12px;padding:0;display:grid;gap:6px}
+.ld li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:var(--sf2,#f6f7f9)}
+.ld li.top{background:linear-gradient(135deg,var(--accbg,#e3f5ec),var(--sf2,#f6f7f9))}.ld li>i{font-style:normal;font-weight:900;color:var(--mute,#647);width:18px;text-align:center}
+.ld li>a,.ld li>span.p{display:flex;align-items:center;gap:10px;flex:1;min-width:0;color:inherit;text-decoration:none}
+.ld .f{width:42px;height:42px;border-radius:50%;overflow:hidden;flex:none;background:var(--sf,#fff);border:2px solid var(--line,#e6e9ed)}.ld .f img{width:100%;height:100%;object-fit:cover}
+.ld .w{display:grid;min-width:0}.ld .w b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.ld .w small{display:flex;align-items:center;gap:5px;color:var(--mute,#647);font-size:12px}.ld .w small img{width:16px;height:16px;object-fit:contain}
+.ld .n{display:grid;justify-items:end;flex:none}.ld .n b{font-size:21px;font-weight:900;color:var(--acc,#00875a);line-height:1}.ld .n small{font-size:10.5px;color:var(--mute,#647)}</style>"""
+
+
+def _leader_list(lang, rows, key, title):
+    import club_pages
+    t = labels(lang)
+    items = []
+    for r in rows[:10]:
+        pl, st = r.get("player") or {}, (r.get("statistics") or [{}])[0]
+        team, goals = st.get("team") or {}, st.get("goals") or {}
+        value = goals.get("total" if key == "g" else "assists")
+        if not pl.get("id") or not value:
+            continue
+        other = goals.get("assists") if key == "g" else goals.get("total")
+        who = (f'<span class="f">{_img(pl.get("photo"), 42)}</span><span class="w"><b><bdi>{escape(pl.get("name") or "")}</bdi></b>'
+               f'<small>{_img(team.get("logo"), 16)}<bdi>{escape(team.get("name") or "")}</bdi></small></span>')
+        sub = (t[8] if key == "g" else t[7]) + (f" {other}" if other else "")
+        link = club_pages.player_link(lang, pl["id"], who)
+        items.append(f'<li class="{"top" if not items else ""}"><i>{len(items) + 1}</i>{link if link != who else "<span class=p>" + who + "</span>"}'
+                     f'<span class="n"><b>{value}</b><small>{escape(t[7] if key == "g" else t[8])}{" · " + escape(sub) if other else ""}</small></span></li>')
+    return f'<section><h2>{"⚽" if key == "g" else "🅰️"} {escape(title)}</h2><ol>{"".join(items)}</ol></section>' if items else ""
+
+
+def leaders_html(lang, lid, s):
+    """Top scorers and top assists of a competition (league page, under the results table)."""
+    import match_data
+    if not s:
+        return ""
+    t = labels(lang)
+    scorers = _leader_list(lang, match_data.read("players/topscorers", {"league": str(lid), "season": s}) or [], "g", t[1])
+    assists = _leader_list(lang, match_data.read("players/topassists", {"league": str(lid), "season": s}) or [], "a", t[9])
+    if not (scorers or assists):
+        return ""
+    return f'{LEAD_CSS}<section class="intel-card intel-wide"><div class="ld">{scorers}{assists}</div></section>'

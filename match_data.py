@@ -27,7 +27,7 @@ MAX_PAYLOAD = 4 * 1024 * 1024
 RECEIPT_PAGES_HEADROOM = 2 * 1024 * 1024
 RETENTION = 7 * 86400
 PRIORITY = ("fixtures", "fixtures/lineups", "fixtures/events", "fixtures/statistics",
-            "fixtures/players", "injuries", "fixtures/headtohead", "standings", "players", "transfers", "players/topscorers")
+            "fixtures/players", "injuries", "fixtures/headtohead", "standings", "players", "transfers", "players/topscorers", "players/topassists")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS responses (
     key TEXT PRIMARY KEY, received INTEGER NOT NULL, data BLOB NOT NULL
@@ -113,6 +113,7 @@ def jobs(matches, now):
     for lid, season in LEAGUE_SEASONS.items():
         yield "standings", {"league": str(lid), "season": season}, 6 * 3600
         yield "players/topscorers", {"league": str(lid), "season": season}, 12 * 3600
+        yield "players/topassists", {"league": str(lid), "season": season}, 12 * 3600
 
 
 def _match_jobs(matches, now):
