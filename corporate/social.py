@@ -858,7 +858,18 @@ def scheduler_tick(store,root,docs,origin):
     for ident in pending:
         try:
             dispatch(store,ident,"social scheduler",root,docs,origin)
-        except core.Issue:
+        except core.Issue as error:
+            reason=str(error)
+            print(f"social: dispatch of {ident[:10]} held: {reason[:160]}",flush=True)
+            with store.open() as db, core.atomic(db):
+                if "changed" in reason or "expired" in reason:
+                    # scheduled under an older approval: back to compliance-reviewed, the CEO schedules it again
+                    # under the current policy (and every check runs again); a stale post never blocks the queue
+                    db.execute("UPDATE social_posts SET state='reviewed',approval=NULL,updated=? WHERE id=? AND state='scheduled'",
+                               (core.stamp(),ident))
+                else:
+                    db.execute("UPDATE social_posts SET retry_at=?,updated=? WHERE id=?",
+                               (core.stamp(core.clock()+timedelta(minutes=20)),core.stamp(),ident))
             continue
     if os.environ.get("CORPORATE_SOCIAL_CONNECTIVITY")!="1":
         return
