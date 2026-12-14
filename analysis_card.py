@@ -86,7 +86,9 @@ def _row(d, y, label, a, b, rtl, fmt=lambda v: f"{v:g}"):
     left, right = (b, a) if rtl else (a, b)
     d.text((120, y), fmt(left), font=font(40), fill=WHITE, anchor="lm")
     d.text((W - 120, y), fmt(right), font=font(40), fill=WHITE, anchor="rm")
-    total = (left or 0) + (right or 0) or 1
+    total = (left or 0) + (right or 0)
+    if not total:                       # nothing to compare: an even split
+        left, right, total = 1, 1, 2
     x0, x1, yb = 120, W - 120, y + 34
     split = x0 + (x1 - x0) * (left or 0) / total
     d.rounded_rectangle([x0, yb, x1, yb + 12], radius=6, fill=(255, 255, 255, 30))

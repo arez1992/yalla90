@@ -33,6 +33,7 @@ SOURCES = (
     ("BBC Sport", "https://feeds.bbci.co.uk/sport/football/rss.xml"),
     ("The Guardian", "https://www.theguardian.com/football/transfer-window/rss"),
 )
+DEDICATED = {"The Guardian"}        # feeds that carry transfer stories only
 KEYWORDS = re.compile(r"\b(transfers?|sign(s|ed|ing|ings)?|loan(ed)?|bid|fee|deal|joins?|joined|move|contract|talks|target(s|ed)?|"
                       r"agree(s|d|ment)?|medical|swoop|release clause|window|exit|depart(s|ure)?|wants?|interest(ed)?|offer)\b", re.I)
 OFFICIAL = re.compile(r"\b(completes?|completed|signs|signed|joins|joined|confirm(s|ed)?|official(ly)?|announce(s|d)?|unveil(s|ed)?)\b", re.I)
@@ -275,8 +276,8 @@ def collect_press(c, data, fetch=fetch_feed, sources=SOURCES, now=None):
             continue
         reached += 1
         for title, link, published, excerpt in parse_feed(raw, name):
-            if not KEYWORDS.search(title + " " + excerpt):
-                continue
+            if not (KEYWORDS.search(title) or (name in DEDICATED and KEYWORDS.search(excerpt))):
+                continue        # general football feeds: the headline itself must be about a transfer
             if published < _iso(now - timedelta(days=7)):
                 continue
             ident = hashlib.sha256(link.encode()).hexdigest()[:16]
@@ -571,7 +572,8 @@ def story(c, ident):
 
 def press(c, limit=20):
     ensure(c)
-    return [dict(r) for r in c.execute("SELECT source,title,link,published FROM transfer_press ORDER BY published DESC LIMIT ?", (limit,))]
+    rows = c.execute("SELECT source,title,link,published FROM transfer_press ORDER BY published DESC LIMIT ?", (limit * 3,))
+    return [dict(r) for r in rows if r["source"] in DEDICATED or KEYWORDS.search(r["title"])][:limit]
 
 
 def text(s, language):
