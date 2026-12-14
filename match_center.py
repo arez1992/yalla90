@@ -60,8 +60,39 @@ STYLE = """<style>
 .mc-period{text-align:center;background:var(--sf2);border-radius:8px;padding:8px;font-weight:700;font-size:13px;color:var(--mute)}
 .mc-event-score{color:var(--acc);font-size:14px;font-variant-numeric:tabular-nums}
 .mc-team-label{display:inline-flex;align-items:center;gap:6px}
+.mc-face{position:relative;display:inline-grid;place-items:center;flex:none;border-radius:50%;overflow:hidden;background:var(--sf2,#eef1f4);border:2px solid var(--line,#e6e9ed)}
+.mc-face:before{content:attr(data-i);font-size:11px;font-weight:800;color:var(--mute,#647)}.mc-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--sf2,#eef1f4)}
+.mc-absent-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.mc-absent{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mc-absent>a,.mc-absent>.y9-pl{display:inline-flex;align-items:center;gap:10px;font-weight:700}
+.mc-absent>small{color:var(--mute,#647);background:var(--sf,#fff);border:1px solid var(--line,#e6e9ed);border-radius:999px;padding:2px 9px;font-size:12px}
 @media(max-width:460px){.match-details .top .lang{overflow:hidden;border-radius:999px}.match-details .top .lang select{max-width:min(130px,31vw);text-overflow:ellipsis}}
 </style>"""
+
+
+FULL_TIME = {"en": "Full-time", "ar": "نهاية المباراة", "ku": "کۆتایی یاری", "es": "Final", "pt": "Final", "fr": "Fin du match",
+             "tr": "Maç sonu", "fa": "پایان بازی", "id": "Akhir laga", "hi": "फ़ुल टाइम"}
+NO_LINEUPS = {"en": "The official line-ups for this match are not available from our data provider.",
+              "ar": "التشكيلات الرسمية لهذه المباراة غير متوفرة لدى مزود البيانات.",
+              "ku": "لاینئەپی فەرمیی ئەم یارییە لە دابینکەری داتاکانمان بەردەست نییە.",
+              "es": "Las alineaciones oficiales de este partido no están disponibles en nuestro proveedor de datos.",
+              "pt": "As escalações oficiais desta partida não estão disponíveis no nosso provedor de dados.",
+              "fr": "Les compositions officielles de ce match ne sont pas disponibles chez notre fournisseur de données.",
+              "tr": "Bu maçın resmi kadroları veri sağlayıcımızda mevcut değil.",
+              "fa": "ترکیب رسمی این بازی در منبع داده ما موجود نیست.",
+              "id": "Susunan pemain resmi laga ini tidak tersedia dari penyedia data kami.",
+              "hi": "इस मैच की आधिकारिक लाइन-अप हमारे डेटा प्रदाता के पास उपलब्ध नहीं है।"}
+
+
+def face(player, size):
+    """Round player photo (API-Football image service) or initials."""
+    pid = player.get("id")
+    url = player.get("photo") or (f"https://media.api-sports.io/football/players/{pid}.png" if isinstance(pid, int) else "")
+    initials = "".join(w[:1] for w in str(player.get("name") or "?").replace(".", " ").split()[:2]).upper()
+    if isinstance(url, str) and url.startswith("https://media.api-sports.io/"):
+        return (f'<span class="mc-face" style="width:{size}px;height:{size}px" data-i="{escape(initials, quote=True)}">'
+                f'<img src="{escape(url, quote=True)}" alt="" width="{size}" height="{size}" loading="lazy" decoding="async" '
+                f'referrerpolicy="no-referrer" onerror="this.remove()"></span>')
+    return f'<span class="mc-face" style="width:{size}px;height:{size}px" data-i="{escape(initials, quote=True)}"></span>'
 
 
 ABSENT = {"en": "Injuries and suspensions", "ar": "الإصابات والإيقافات", "ku": "برینداری و سزادراوەکان", "es": "Lesiones y sanciones",
@@ -330,7 +361,7 @@ def lineups(rows, match, language, player_rows=(), events=()):
         if games.get("rating") is not None:
             badges.append(str(games["rating"]))
         import club_pages
-        return club_pages.player_link(language, ident, f'{league.image(meta.get("photo"), 22)}<bdi>{text(shirt)} {text(player.get("name"))}</bdi>'
+        return club_pages.player_link(language, ident, face({"id": ident, "photo": meta.get("photo"), "name": player.get("name")}, 26) + f'<bdi>{text(shirt)} {text(player.get("name"))}</bdi>'
                 + (f'<small><bdi>{text(" · ".join(badges))}</bdi></small>' if badges else ""))
 
     output = []
@@ -413,12 +444,12 @@ def render(data, language, match, tab, existing_details):
             groups = []
             for team in (match["hk"], match["ak"]):
                 import club_pages
-                entries = [f'<li>{club_pages.player_link(language, (r.get("player") or {}).get("id"), "<bdi>" + text((r.get("player") or {}).get("name")) + "</bdi>")}'
-                           f' <small>· {text((r.get("player") or {}).get("reason") or (r.get("player") or {}).get("type"))}</small></li>'
+                entries = [f'<li class="mc-absent">{club_pages.player_link(language, (r.get("player") or {}).get("id"), face((r.get("player") or {}), 34) + "<bdi>" + text((r.get("player") or {}).get("name")) + "</bdi>")}'
+                           f' <small>{text((r.get("player") or {}).get("reason") or (r.get("player") or {}).get("type"))}</small></li>'
                            for r in injuries if str((r.get("team") or {}).get("id")) == str(team)]
                 if entries:
                     groups.append(f'<section class="mc-side"><h3>' + club_pages.team_link(language, team, league.names(data, team),
-                                  f'{league.team_image(data,team,24)}<bdi>{text(league.names(data,team))}</bdi>') + '</h3><ul style="margin:6px 0 0;padding-inline-start:18px">'
+                                  f'{league.team_image(data,team,24)}<bdi>{text(league.names(data,team))}</bdi>') + '</h3><ul class="mc-absent-list">'
                                   + "".join(entries) + "</ul></section>")
             if groups:
                 content += f'<h3 style="margin:14px 0 8px">🚑 {text(ABSENT.get(language, ABSENT["en"]))}</h3><div class="mc-pair">{"".join(groups)}</div>'
@@ -436,6 +467,10 @@ def render(data, language, match, tab, existing_details):
     elif tab == "summary":
         half = score((record.get("score") or {}).get("halftime"))
         content = f"<p>{text(words[12])} · <bdi>{half}</bdi></p>" if half else ""
+        done = ((record.get("fixture") or {}).get("status") or {}).get("short") in ("FT", "AET", "PEN")
+        full = score((record.get("score") or {}).get("fulltime"))
+        if done and full:
+            content += f"<p>{text(FULL_TIME.get(language, FULL_TIME['en']))} · <b><bdi>{full}</bdi></b></p>"
         if params:
             events = fixture_detail(record,observed,"fixtures/events",params)
             final = score((record.get("score") or {}).get("fulltime")) if (record.get("fixture") or {}).get("status", {}).get("short") == "FT" else ""
@@ -456,7 +491,9 @@ def render(data, language, match, tab, existing_details):
                           fixture_detail(record, observed, "fixtures/players", params),
                           fixture_detail(record, observed, "fixtures/events", params))
         if not content:
-            content = f'<p>{text(labels(language)["lineups_pending"])}</p>'
+            finished = ((record.get("fixture") or {}).get("status") or {}).get("short") in ("FT", "AET", "PEN")
+            content = (f'<p>{text(NO_LINEUPS.get(language, NO_LINEUPS["en"]))}</p>' if finished
+                       else f'<p>{text(labels(language)["lineups_pending"])}</p>')
     elif tab == "h2h":
         home, away = match["hk"], match["ak"]
         published = seo.fixtures(data)

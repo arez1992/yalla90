@@ -120,7 +120,8 @@ def build_index():
     try:
         uri = match_data.path().resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True, timeout=3)) as db:
-            rows = db.execute("SELECT key,data FROM responses WHERE key LIKE 'fixtures/players?fixture=%'").fetchall()
+            rows = db.execute("SELECT key,data FROM responses WHERE key LIKE 'fixtures/players?fixture=%' "
+                              "OR key LIKE 'fixtures?id=%'").fetchall()
     except Exception:
         return players, by_team
     seen = set()
@@ -128,11 +129,19 @@ def build_index():
         fixture = key.rsplit("=", 1)[-1]
         if fixture in seen:
             continue
-        seen.add(fixture)
         try:
             blocks = json.loads(zlib.decompress(blob))
         except (ValueError, zlib.error):
             continue
+        if key.startswith("fixtures?id="):
+            # complete fixture records carry the same player statistics inline (finished matches only)
+            rec = blocks[0] if isinstance(blocks, list) and blocks else {}
+            if ((rec.get("fixture") or {}).get("status") or {}).get("short") not in ("FT", "AET", "PEN"):
+                continue
+            blocks = rec.get("players") or []
+        if not blocks:
+            continue
+        seen.add(fixture)
         for block in blocks if isinstance(blocks, list) else []:
             team = block.get("team") or {}
             tid = team.get("id")

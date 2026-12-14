@@ -165,6 +165,73 @@ def jobs(matches, now):
                             yield "players", {"team": str(team), "season": leagues[0]["season"], "page": page}, 86400
 
 
+FINAL = {"FT", "AET", "PEN", "AWD", "WO", "CANC", "PST", "ABD"}
+BATCH = 20          # API-Football fixtures?ids= returns up to 20 complete fixtures (events, line-ups, statistics, players)
+BATCHES_PER_PASS = 2
+
+
+def _complete(fixture, received, kickoff):
+    """True when a stored fixture record no longer needs a refresh."""
+    status = ((fixture.get("fixture") or {}).get("status") or {}).get("short")
+    if status not in FINAL:
+        return False
+    if status in ("PST", "CANC", "ABD", "AWD", "WO"):
+        return True
+    has_detail = bool(fixture.get("events")) and bool(fixture.get("lineups"))
+    # Fetched after the final whistle with full details, or the provider has had 6 hours to publish them.
+    return has_detail or received >= kickoff + 8 * 3600
+
+
+def batch_targets(db, matches, now):
+    """Fixture ids whose stored record is missing, unfinished or lacks events/line-ups (finished in the last 3 days),
+    plus matches starting within 75 minutes that still have no line-ups."""
+    clock, out = stamp(), []
+    for row in matches:
+        mid = str(row.get("id", ""))
+        if not mid.isdecimal():
+            continue
+        try:
+            kick = datetime.fromisoformat(row["kickoff"].replace("Z", "+00:00"))
+        except (KeyError, ValueError):
+            continue
+        age, ko = (now - kick).total_seconds(), int(kick.timestamp())
+        stored = db.execute("SELECT data,received FROM responses WHERE key=?", (cache_key("fixtures", {"id": mid}),)).fetchone()
+        record, received = {}, 0
+        if stored:
+            try:
+                items = json.loads(zlib.decompress(stored[0]))
+                record, received = (items[0] if items else {}), stored[1]
+            except (ValueError, zlib.error, IndexError, TypeError):
+                pass
+        if 2 * 3600 <= age <= 3 * 86400:
+            if not _complete(record, received, ko) and clock - received >= 1200:
+                out.append((0 if age < 12 * 3600 else 1, -ko, mid))
+        elif -75 * 60 <= age < 0 and not record.get("lineups") and clock - received >= 600:
+            out.append((0, ko, mid))
+    out.sort()
+    ids = list(dict.fromkeys(mid for *_, mid in out))
+    return [ids[i:i + BATCH] for i in range(0, len(ids), BATCH)][:BATCHES_PER_PASS]
+
+
+def store_fixtures(db, payload, wanted):
+    """Save each fixture of a fixtures?ids= answer under its own fixtures?id= key (with its receipt)."""
+    saved = 0
+    for item in payload if isinstance(payload, list) else []:
+        fid = str(((item or {}).get("fixture") or {}).get("id", ""))
+        if fid not in wanted:
+            continue
+        encoded = json.dumps([item], ensure_ascii=False, separators=(",", ":")).encode()
+        packed = zlib.compress(encoded)
+        cache_id = cache_key("fixtures", {"id": fid})
+        received = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+        checksum = sha256(encoded).hexdigest()
+        identifier = sha256(f"{cache_id}|{received}|{checksum}".encode()).hexdigest()
+        db.execute("INSERT OR IGNORE INTO receipts VALUES(?,?,?,?,?)", (identifier, cache_id, received, checksum, packed))
+        db.execute("INSERT OR REPLACE INTO responses VALUES(?,?,?)", (cache_id, stamp(), packed))
+        saved += 1
+    return saved
+
+
 def collect(key, matches, transport=fetch):
     """One bounded pass. Persist quota before networking and fail closed on errors."""
     if not key:
@@ -204,6 +271,8 @@ def collect_locked(db, key, matches, transport):
     with db:
         db.execute("DELETE FROM responses WHERE received < ?", (clock-RETENTION,))
         db.execute("DELETE FROM quota WHERE day < ?", (today,))
+    matches = list(matches)
+    batches = batch_targets(db, matches, now)
     candidates = {}
     for endpoint, params, ttl in jobs(matches, now):
         cache_id = cache_key(endpoint, params)
@@ -212,7 +281,7 @@ def collect_locked(db, key, matches, transport):
         row = db.execute("SELECT received FROM responses WHERE key=?", (cache_id,)).fetchone()
         if not row or clock-row[0] >= ttl:
             candidates[cache_id] = (row[0] if row else 0, endpoint, params)
-    if not candidates:
+    if not candidates and not batches:
         return 0
     row = db.execute("SELECT attempts,remaining,resume FROM quota WHERE day=?", (today,)).fetchone()
     attempts, balance, resume = row or (0, None, 0)
@@ -238,13 +307,18 @@ def collect_locked(db, key, matches, transport):
     ranked = sorted(candidates.items(), key=lambda x: (urgency(x[1][2]), PRIORITY.index(x[1][1]), x[1][0]))
     if not background_open:
         ranked = [job for job in ranked if urgency(job[1][2]) == 0]
-        if not ranked:
+        if not ranked and not batches:
             return 0
+    # Finished and about-to-start matches: one fixtures?ids= request refreshes up to 20 complete fixtures, so every
+    # match gets its events, line-ups, statistics and player ratings (not only the few the per-fixture jobs reach).
+    batch_jobs = [(cache_key("fixtures", {"ids": "-".join(ids)}), (0, "fixtures", {"ids": "-".join(ids)})) for ids in batches]
+    ranked = [job for job in ranked if not (job[1][1] == "fixtures" and any(str(job[1][2].get("id")) in ids for ids in batches))]
     fixture_jobs = [job for job in ranked if job[1][1] == "fixtures"]
     detail_jobs = [job for job in ranked if job[1][1] != "fixtures"]
     work = fixture_jobs[:3] + detail_jobs[:7]
     chosen = {key for key, _ in work}
     work.extend([job for job in ranked if job[0] not in chosen][:10-len(work)])
+    work = batch_jobs + work
     if balance is None:
         work.insert(0, ("", (0, "status", {})))
         balance = RESERVE+1
@@ -263,7 +337,12 @@ def collect_locked(db, key, matches, transport):
             if type(daily) is not int or daily < 0:
                 raise ValueError("Invalid quota reading")
             balance = daily if endpoint == "status" else min(balance-1, daily)
-            if endpoint != "status":
+            if endpoint == "fixtures" and "ids" in params:
+                with db:
+                    if used_pages_bytes(db) > MAX_DB-RECEIPT_PAGES_HEADROOM:
+                        raise ValueError("Receipt store near capacity")
+                    successes += store_fixtures(db, payload, set(params["ids"].split("-")))
+            elif endpoint != "status":
                 encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
                 if len(encoded) > MAX_PAYLOAD:
                     raise ValueError("Payload limit exceeded")
