@@ -425,7 +425,7 @@ def result_table(language, rows, data=None):
             t[3] += conceded
     order = sorted(totals, key=lambda k: (-totals[k][0], totals[k][3] - totals[k][2], -totals[k][2], names_by_id[k]))
     head = "".join(f'<th scope="col">{escape(label)}</th>' for label in (team, played, points, goals))
-    body = "".join(f'<tr><th scope="row"><span class="league-team-cell"><small>{order.index(k)+1}</small>{team_image(data or {}, k, 20)}<bdi>{escape(names_by_id[k])}</bdi></span></th><td>{n}</td>'
+    body = "".join(f'<tr><th scope="row"><span class="league-team-cell"><small>{order.index(k)+1}</small>{team_image(data or {}, k, 20)}<a href="{__import__("club_pages").team_path(language, k, names_by_id[k])}" style="color:inherit;text-decoration:none"><bdi>{escape(names_by_id[k])}</bdi></a></span></th><td>{n}</td>'
                    f'<td>{p}</td><td><bdi>{gf}–{ga}</bdi></td></tr>'
                    for k in order for p, n, gf, ga in [totals[k]])
     return f'<section class="intel-card intel-wide"><h2>{escape(title)}</h2><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></section>'

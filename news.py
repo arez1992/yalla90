@@ -156,6 +156,11 @@ def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:70] or "match"
 
 
+def _team_link(language, side):
+    import club_pages
+    return escape(club_pages.team_path(language, side["id"], side["name"]), quote=True)
+
+
 def path(language, facts=None):
     if not facts:
         return prefix(language) + "/news"
@@ -488,10 +493,10 @@ def article(f, language, related):
     paragraphs = story(f, language)
     board = (f'<section class="nw-hero"><div class="nw-comp">🏆 <bdi>{escape(f["league"]["name"] or "")}</bdi>'
              + (f' · <bdi>{escape(f["league"]["round"])}</bdi>' if f["league"].get("round") else "") + '</div>'
-             f'<div class="nw-board"><div class="nw-team">{_crest(f["home"]["logo"])}<bdi>{escape(h)}</bdi></div>'
+             f'<div class="nw-board"><div class="nw-team">{_crest(f["home"]["logo"])}<a href="{_team_link(language, f["home"])}" style="color:inherit;text-decoration:none"><bdi>{escape(h)}</bdi></a></div>'
              f'<div class="nw-score"><bdi>{f["score"][0]} – {f["score"][1]}</bdi>'
              + (f'<small>{escape(t["ht_l"])} {f["ht"][0]}–{f["ht"][1]}</small>' if None not in f["ht"] else "") +
-             f'</div><div class="nw-team">{_crest(f["away"]["logo"])}<bdi>{escape(a)}</bdi></div></div>'
+             f'</div><div class="nw-team">{_crest(f["away"]["logo"])}<a href="{_team_link(language, f["away"])}" style="color:inherit;text-decoration:none"><bdi>{escape(a)}</bdi></a></div></div>'
              f'<div class="nw-meta"><span>📅 {_date(f, language)}</span>'
              + (f'<span>🏟️ <bdi>{escape(f["venue"])}</bdi></span>' if f.get("venue") else "")
              + (f'<span>🧑‍⚖️ <bdi>{escape(f["referee"])}</bdi></span>' if f.get("referee") else "") + '</div></section>')

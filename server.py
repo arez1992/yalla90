@@ -855,7 +855,8 @@ def _sitemap_urls():
         news_groups = news.sitemap_groups(c)
         transfer_groups = transfers.sitemap_groups(c)
     for body in (seo.sitemap(PUBLIC_URL, raw, published, groups), seo.sitemap_sections(PUBLIC_URL, raw, now_utc().strftime("%Y-%m-%d")),
-                 seo.urlset(PUBLIC_URL, news_groups), seo.urlset(PUBLIC_URL, transfer_groups)):
+                 seo.urlset(PUBLIC_URL, news_groups), seo.urlset(PUBLIC_URL, transfer_groups),
+                 __import__("club_pages").sitemap(PUBLIC_URL, json.loads(raw) if raw else {}, "teams")):
         for loc in ET.fromstring(body).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc"):
             urls.append(loc.text)
     return urls
@@ -1985,6 +1986,65 @@ def transfers_article(ident: str, language: str = "en"):
                                  active="transfers", show_title=False, description=(tx.get("body") or [""])[0], head=head)
 
 
+@app.get("/team/{ident}")
+@app.get("/lang/{language}/team/{ident}")
+def team_page(ident: str, language: str = "en"):
+    import club_pages
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    tid = ident.split("-", 1)[0]
+    data, _ = public_snapshot()
+    data = data or {}
+    row = (data.get("teams") or {}).get(tid)
+    if not tid.isdecimal() or not row:
+        raise HTTPException(404)
+    if ident != club_pages.team_path("en", tid, row[0]).rsplit("/", 1)[1]:
+        return RedirectResponse(club_pages.team_path(language, tid, row[0]), status_code=308)
+    with closing(db()) as c:
+        body = club_pages.team_page(data, language, tid, c, follow_html=_follow_button(language, tid))
+    canonical = PUBLIC_URL + club_pages.team_path(language, tid, row[0])
+    alts = [(l, PUBLIC_URL + club_pages.team_path(l, tid, row[0])) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + club_pages.team_path("en", tid, row[0]))]
+    head = f'<script type="application/ld+json">{seo.script_json(club_pages.team_schema(data, language, tid, PUBLIC_URL))}</script>'
+    return analysis_release.page(language, club_pages.t(language, "team_t", t=row[0]), canonical, body, alts, active="home",
+                                 show_title=False, description=club_pages.t(language, "team_d", t=row[0]), head=head)
+
+
+@app.get("/player/{ident}")
+@app.get("/lang/{language}/player/{ident}")
+def player_page(ident: str, language: str = "en"):
+    import club_pages
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    pid = ident.split("-", 1)[0]
+    if not pid.isdecimal():
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    body, p = club_pages.player_page(data or {}, language, pid)
+    if not p:
+        raise HTTPException(404)
+    if ident != club_pages.player_path("en", p["id"], p["name"]).rsplit("/", 1)[1]:
+        return RedirectResponse(club_pages.player_path(language, p["id"], p["name"]), status_code=308)
+    canonical = PUBLIC_URL + club_pages.player_path(language, p["id"], p["name"])
+    alts = [(l, PUBLIC_URL + club_pages.player_path(l, p["id"], p["name"])) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + club_pages.player_path("en", p["id"], p["name"]))]
+    head = f'<script type="application/ld+json">{seo.script_json(club_pages.player_schema(data or {}, language, p, PUBLIC_URL))}</script>'
+    return analysis_release.page(language, club_pages.t(language, "player_t", p=p["name"]), canonical, body, alts, active="home",
+                                 show_title=False, description=club_pages.t(language, "player_t", p=p["name"]), head=head,
+                                 image=p.get("photo"))
+
+
+@app.get("/sitemap-teams.xml", include_in_schema=False)
+@app.get("/sitemap-players.xml", include_in_schema=False)
+def club_sitemaps(request: Request):
+    import club_pages
+    kind = "teams" if "teams" in request.url.path else "players"
+    return Response(club_pages.sitemap(PUBLIC_URL, public_snapshot()[0] or {}, kind), media_type="application/xml",
+                    headers={"Cache-Control": "public, max-age=3600"})
+
+
+def _follow_button(language, tid):
+    return ""
+
+
 @app.get("/sitemap-transfers.xml", include_in_schema=False)
 def transfers_sitemap():
     import transfers
@@ -2012,7 +2072,7 @@ def ads_txt():
 def seo_robots():
     rules = "User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /private/\n"
     if os.environ.get("SEO_NOINDEX") != "1":
-        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\nSitemap: {PUBLIC_URL}/sitemap-transfers.xml\n"
+        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\nSitemap: {PUBLIC_URL}/sitemap-transfers.xml\nSitemap: {PUBLIC_URL}/sitemap-teams.xml\nSitemap: {PUBLIC_URL}/sitemap-players.xml\n"
     return Response(rules, media_type="text/plain")
 
 
