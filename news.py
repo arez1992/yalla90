@@ -548,7 +548,7 @@ def _with_ids(f):
     return f
 
 
-def article(f, language, related):
+def article(f, language, related, match_page=True):
     f = _with_ids(f)
     t = T[language]
     h, a = f["home"]["name"], f["away"]["name"]
@@ -621,7 +621,7 @@ def article(f, language, related):
             f'<div><b><bdi>{escape(h if l["side"] == "home" else a)}</bdi></b> <small>{escape(l.get("formation") or "")}</small>'
             '<ol>' + "".join(f'<li>{who(p, (l.get("ids") or [None] * 11)[i] if i < len(l.get("ids") or []) else None, 26)}</li>'
                              for i, p in enumerate(l["xi"])) + '</ol></div>' for l in sides) + '</div></section>')
-    cta = (f'<div class="nw-cta"><a href="{seo.path(language, f["fixture"])}">⚽ {escape(t["full"])}</a>'
+    cta = (f'<div class="nw-cta">' + (f'<a href="{seo.path(language, f["fixture"])}">⚽ {escape(t["full"])}</a>' if match_page else "") +
            f'<a class="ghost" href="/share/analysis/{escape(f["fixture"])}.png?lang={language}" download="yalla90-{escape(f["fixture"])}.png">📤 Share card</a></div>')
     more = (f'<section style="margin-top:22px"><h2 style="font-size:18px">📰 {escape(t["related"])}</h2><div class="nw-list">'
             + "".join(card(r, language) for r in related) + '</div></section>') if related else ""

@@ -60,6 +60,8 @@ STYLE = """<style>
 .mc-period{text-align:center;background:var(--sf2);border-radius:8px;padding:8px;font-weight:700;font-size:13px;color:var(--mute)}
 .mc-event-score{color:var(--acc);font-size:14px;font-variant-numeric:tabular-nums}
 .mc-team-label{display:inline-flex;align-items:center;gap:6px}
+.mc-compare-head{display:flex;justify-content:space-between;gap:10px;margin:16px 0 8px;font-weight:800;font-size:13px}
+.mc-compare-head span{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .mc-face{position:relative;display:inline-grid;place-items:center;flex:none;border-radius:50%;overflow:hidden;background:var(--sf2,#eef1f4);border:2px solid var(--line,#e6e9ed)}
 .mc-face:before{content:attr(data-i);font-size:11px;font-weight:800;color:var(--mute,#647)}.mc-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--sf2,#eef1f4)}
 .mc-absent-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
@@ -244,8 +246,9 @@ def success(data, match, prior, language):
     return f'<div class="mc-pair">{"".join(sections)}</div>' if sections else ""
 
 
-def comparison(rows, match):
+def comparison(rows, match, data=None):
     index = {str(r.get("team", {}).get("id")): r.get("statistics", []) for r in rows}
+    names = {str(r.get("team", {}).get("id")): (r.get("team") or {}).get("name") for r in rows}
     sides = []
     for team in (match["hk"], match["ak"]):
         sides.append({r["type"]: r["value"] for r in index.get(str(team), [])
@@ -264,7 +267,11 @@ def comparison(rows, match):
                if math.isfinite(x) and math.isfinite(y) and min(x, y) >= 0 and x+y > 0 else "")
         out.append(f'<div class="mc-compare"><div class="mc-nums"><bdi>{text(left) or "—"}</bdi>'
                    f'<bdi>{text(key)}</bdi><bdi>{text(right) or "—"}</bdi></div>{bar}</div>')
-    return "".join(out)
+    if not out:
+        return ""
+    head = "".join(f'<span>{league.team_image(data or {}, str(t), 20)}<bdi>{text(names.get(str(t)) or league.names(data or {}, str(t)))}</bdi></span>'
+                   for t in (match["hk"], match["ak"]))
+    return f'<div class="mc-compare-head">{head}</div>' + "".join(out)
 
 
 def timeline(rows, match, half="", half_label="Half-time", final="", language="en"):
@@ -476,7 +483,7 @@ def render(data, language, match, tab, existing_details):
             final = score((record.get("score") or {}).get("fulltime")) if (record.get("fixture") or {}).get("status", {}).get("short") == "FT" else ""
             if events:
                 content = timeline(events, match, half, words[12], final, language) or content
-            content += comparison(fixture_detail(record,observed,"fixtures/statistics",params), match)
+            content += comparison(fixture_detail(record,observed,"fixtures/statistics",params), match, data)
     elif tab == "power":
         endpoint = f"/api/match-center/{match['id']}/power?language={language}"
         content = (f'<div id="mc-power"><p>{text(words[9])}</p></div>'

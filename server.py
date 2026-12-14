@@ -598,8 +598,26 @@ def _v2_tick(data):
         if not corp.exists():
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
-        pages = managers_v2.check_pages(base, ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/sitemap.xml", "/ads.txt"])
-        ctx = {"pages": pages, "ticks": {"News": (_NEWS_LAST[0], 300), "Transfers": (_TRANSFERS_LAST[0], 600)}}
+        paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js"]
+        # one club, one player and one round report, so the profile pages are checked too
+        try:
+            import club_pages, round_reports
+            teams = club_pages.known_teams(data or {})
+            if teams:
+                paths.append(f"/team/{teams[0]}")
+            ps = [p for p in club_pages._INDEX["players"].values() if p.get("apps")]
+            if ps:
+                paths.append(f"/player/{ps[0]['id']}")
+            with closing(db()) as c:
+                rr = round_reports.recent(c, 1)
+            if rr:
+                paths.append(round_reports.path("en", rr[0]))
+        except Exception:
+            pass
+        pages = managers_v2.check_pages(base, paths)
+        ctx = {"pages": pages, "ticks": {"News": (_NEWS_LAST[0], 300), "Transfers": (_TRANSFERS_LAST[0], 600),
+                                         "Round reports": (_ROUNDS_LAST[0], 3600)}}
         with closing(db()) as c:
             out = managers_v2.run(c, corporate_core.Store(corp), data or {}, ctx)
         if out["opened"] or out["closed"]:
@@ -2045,7 +2063,7 @@ def news_article(ident: str, language: str = "en"):
     canonical = PUBLIC_URL + news.path(language, f)
     alts = [(l, PUBLIC_URL + news.path(l, f)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + news.path("en", f))]
     head = f'<script type="application/ld+json">{seo.script_json(news.json_ld(f, language, PUBLIC_URL))}</script>'
-    return analysis_release.page(language, news.headline(f, language), canonical, news.article(f, language, related), alts,
+    return analysis_release.page(language, news.headline(f, language), canonical, news.article(f, language, related, str(f["fixture"]) in seo.fixtures(public_snapshot()[0] or {})), alts,
                                  active="news", show_title=False, description=news.story(f, language)[0], head=head,
                                  image=f"{PUBLIC_URL}/share/analysis/{f['fixture']}.png?lang={language}")
 

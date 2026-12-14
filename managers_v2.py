@@ -40,17 +40,17 @@ CREATE TABLE IF NOT EXISTS mgr_runs(at TEXT PRIMARY KEY, checks INTEGER NOT NULL
 ROLES = ("CEO", "COO", "CFO", "CTO", "CMO", "CDO", "CCO", "CPO", "CRO", "EDITOR", "QA", "BD")
 DUTIES = {
     "CEO": ["هەڵسەنگاندنی گشتیی YALLA90", "کۆکردنەوەی ئەنجامی بەڕێوەبەران و بڕیاری کۆتایی لە ڕووداوەکاندا", "نمرەی ڕۆژانەی هەموو بەڕێوەبەران"],
-    "COO": ["چاودێریی هەموو کارە ئۆتۆماتیکییەکان", "دۆزینەوەی کاری شکستخواردوو و گیرخواردوو", "دڵنیابوون لە کارکردنی بەشی هەواڵ و گواستنەوە و شیکاری"],
+    "COO": ["کاری ئۆتۆماتیکیی ڕاپۆرتی گەڕ و نوێکردنەوەی داتای یارییەکان", "چاودێریی هەموو کارە ئۆتۆماتیکییەکان", "دۆزینەوەی کاری شکستخواردوو و گیرخواردوو", "دڵنیابوون لە کارکردنی بەشی هەواڵ و گواستنەوە و شیکاری"],
     "CFO": ["چاودێریی داهاتی AdSense و Premium", "چاودێریی خەرجیی AI بەرامبەر بودجە", "ڕێگای کڕین: دەستپێکراو بەرامبەر تەواوبوو"],
-    "CTO": ["خێرایی سایت (PageSpeed)", "هەڵەکانی پەیوەندی بە Google", "تەندروستیی پەڕە سەرەکییەکان"],
-    "CMO": ["سەردانیکەرانی ڕۆژانە بەرامبەر هەفتەی پێشوو", "کلیکی Google (Search Console)", "دۆزینەوەی کەمبوونەوەی سەردان"],
-    "CDO": ["تازەیی پێشبینی و داتا", "ئەنجامی یاری کە نەگەیشتووە", "سنووری API-Football"],
+    "CTO": ["پەڕەکانی تیم و یاریزان خێرا و بێ هەڵە بن (Player index، PWA، Web Push)", "خێرایی سایت (PageSpeed)", "هەڵەکانی پەیوەندی بە Google", "تەندروستیی پەڕە سەرەکییەکان"],
+    "CMO": ["Sitemap ی تیم، یاریزان و Google News — ژمارەی پەڕەکان بۆ Google", "سەردانیکەرانی ڕۆژانە بەرامبەر هەفتەی پێشوو", "کلیکی Google (Search Console)", "دۆزینەوەی کەمبوونەوەی سەردان"],
+    "CDO": ["تەواوبوونی داتای یارییەکان (ڕووداو، لاینئەپ، ئامار) و خشتە/گۆڵکارانی خولەکان", "تازەیی پێشبینی و داتا", "ئەنجامی یاری کە نەگەیشتووە", "سنووری API-Football"],
     "CCO": ["سیاسەتە یاسایییەکان بڵاوکراونەتەوە", "ئاشکراکردنی ڕیکلام (AdSense)", "پاراستنی مافی چاپ لە هەواڵەکاندا"],
-    "CPO": ["گۆڕینی سەردانیکەر بۆ ئەندام", "گەڕانەوەی ئەندامان", "بەشی بەسوود و لاواز"],
+    "CPO": ["فۆڵۆکردنی تیمەکان و ئاگادارکردنەوەی Push (گەڕانەوەی بەکارهێنەر)", "گۆڕینی سەردانیکەر بۆ ئەندام", "گەڕانەوەی ئەندامان", "بەشی بەسوود و لاواز"],
     "CRO": ["تۆماری خەرجیی ناڕوون لە AI", "ڕەزامەندییە چاوەڕوانکراوەکان", "پارەدانی گیرخواردوو"],
-    "EDITOR": ["ڕاپۆرت بۆ هەموو یارییە تەواوبووەکان", "ڕاپۆرتی ڕاگیراو لەلایەن QA", "هەواڵی گواستنەوە"],
-    "QA": ["پشکنینی پەڕە سەرەکییەکان (Broken Links)", "دروستیی ژمارەکانی شیکاری", "پشکنینی ڕاپۆرتەکان"],
-    "BD": ["Media Kit ی هەفتانە بە ژمارە ڕاستەقینەکان", "بازاڕە بەهێزەکان بۆ هاوبەشی", "سەرچاوەی داهاتی نوێ"],
+    "EDITOR": ["ڕاپۆرتی هەفتانەی گەڕەکان بۆ هەر خولێک", "ڕاپۆرت بۆ هەموو یارییە تەواوبووەکان", "ڕاپۆرتی ڕاگیراو لەلایەن QA", "هەواڵی گواستنەوە"],
+    "QA": ["پشکنینی پەڕەی تیم، یاریزان، ڕاپۆرتی گەڕ و لینکی شکاو", "پشکنینی پەڕە سەرەکییەکان (Broken Links)", "دروستیی ژمارەکانی شیکاری", "پشکنینی ڕاپۆرتەکان"],
+    "BD": ["ژمارەی پرۆفایلی یانە و یاریزان بۆ Media Kit", "Media Kit ی هەفتانە بە ژمارە ڕاستەقینەکان", "بازاڕە بەهێزەکان بۆ هاوبەشی", "سەرچاوەی داهاتی نوێ"],
 }
 # what a manager may do alone / only with the owner's approval / never
 PERMISSIONS = {
@@ -266,6 +266,10 @@ def monitors(c, db, data, ctx, now):
         if last and time.time() - last > every * 4:
             S.append(sig("COO", "tick:" + name, "warn", f"بەشی «{name}» کار ناکات", f"دوایین کار {round((time.time() - last) / 60)} خولەک لەمەوبەر بوو."))
 
+    S2, K2 = _site_sections(c, data, ctx, now)
+    S += S2
+    K += K2
+
     # BD — market size for partners (Media Kit numbers)
     v30 = _q(c, "SELECT COUNT(*) FROM visits WHERE day>=?", (day(30),))
     K.append(kpi("BD", "visitors30", "سەردانیکەر لە ٣٠ ڕۆژدا", v30, None))
@@ -273,6 +277,69 @@ def monitors(c, db, data, ctx, now):
 
 
 # ------------------------------------------------------------------ memory, incidents, scores
+def _site_sections(c, data, ctx, now):
+    """Checks for the newer parts of the site: club and player profiles, match data completeness, round reports,
+    league tables and scorers, Google sitemaps, PWA and push notifications."""
+    S, K = [], []
+    # CDO — every finished match should carry events and line-ups (batch refresh via fixtures?ids)
+    try:
+        import match_data, zlib
+        fin = [m for m in data.get("past") or [] if m.get("hg") is not None
+               and _iso(now - timedelta(days=2)) <= m.get("kickoff", "").replace("Z", "+00:00") <= _iso(now - timedelta(hours=10))]
+        if fin:
+            full = 0
+            for m in fin:
+                rec = (match_data.read("fixtures", {"id": str(m["id"])}) or [{}])[0]
+                full += bool(rec.get("events")) and bool(rec.get("lineups"))
+            share = round(full * 100 / len(fin))
+            K.append(kpi("CDO", "match_detail", "یاری تەواوبوو بە ڕووداو و لاینئەپەوە ٪", share, 90))
+            if share < 60:
+                S.append(sig("CDO", "match_detail", "warn", "داتای یارییەکان ناتەواوە",
+                             f"تەنها {full} لە {len(fin)} یاریی تەواوبوو ڕووداو و لاینئەپیان هەیە. نوێکردنەوەی fixtures?ids بپشکنە."))
+        missing = []
+        for lid, season in (match_data.LEAGUE_SEASONS or {}).items():
+            if lid in ("39", "140", "135", "78", "61"):
+                for ep in ("standings", "players/topscorers"):
+                    if not match_data.read(ep, {"league": lid, "season": season}):
+                        missing.append(f"{lid}:{ep}")
+        if missing:
+            S.append(sig("CDO", "leaders", "info", "خشتە یان گۆڵکاران هێشتا نەهاتوون", " · ".join(missing[:10])))
+    except Exception:
+        pass
+    # CTO — player/club profiles index
+    try:
+        import club_pages
+        players, teams = club_pages._INDEX["players"], club_pages._INDEX["teams"]
+        K.append(kpi("CTO", "profiles", "پرۆفایلی یاریزان", len(players), None))
+        age = time.time() - (club_pages._INDEX["at"] or 0)
+        if not players or age > 3 * 3600:
+            S.append(sig("CTO", "profiles", "warn", "لیستی پرۆفایلی یاریزانان نوێ نابێتەوە",
+                         "لینکی ناوی یاریزانان بەبێ ئەم لیستە کار ناکات." if not players else f"دوایین نوێکردنەوە {round(age / 3600, 1)} کاتژمێر لەمەوبەر."))
+    except Exception:
+        pass
+    # CPO — follows and push notifications (retention)
+    subs = _q(c, "SELECT COUNT(*) FROM push_subs")
+    K.append(kpi("CPO", "push", "بەشداربووی ئاگادارکردنەوە (Push)", subs, None))
+    sent = _q(c, "SELECT COUNT(*) FROM push_sent WHERE at>=?", (_iso(now - timedelta(days=1)).replace("+00:00", "Z"),))
+    K.append(kpi("CPO", "push_sent", "ئاگادارکردنەوەی نێردراو لە ٢٤ کاتژمێردا", sent, None))
+    # EDITOR — weekly round reports
+    rounds = _q(c, "SELECT COUNT(*) FROM round_reports WHERE published>=?", (_iso(now - timedelta(days=7)).replace("+00:00", "Z"),))
+    K.append(kpi("EDITOR", "rounds", "ڕاپۆرتی گەڕ لە ٧ ڕۆژدا", rounds, 5))
+    if rounds == 0 and any((m.get("hg") is not None) for m in data.get("past") or []):
+        S.append(sig("EDITOR", "rounds", "warn", "هیچ ڕاپۆرتێکی گەڕ بڵاو نەکراوەتەوە", "لە ٧ ڕۆژی ڕابردوودا هیچ گەڕێکی خول ڕاپۆرتی نییە."))
+    # CMO — what Google can index
+    teams_n = len({str(m.get(k)) for m in [*(data.get("matches") or []), *(data.get("past") or [])] for k in ("hk", "ak")})
+    K.append(kpi("CMO", "team_pages", "پەڕەی تیم (sitemap)", teams_n, None))
+    try:
+        import club_pages
+        K.append(kpi("CMO", "player_pages", "پەڕەی یاریزان (sitemap)", sum(1 for p in club_pages._INDEX["players"].values() if p.get("min", 0) >= 90), None))
+    except Exception:
+        pass
+    news48 = _q(c, "SELECT COUNT(*) FROM news_reports WHERE status='published' AND updated>=?", (_iso(now - timedelta(hours=48)),))
+    K.append(kpi("CMO", "gnews", "هەواڵ لە Google News sitemap (٤٨ کاتژمێر)", news48, 20))
+    return S, K
+
+
 def _remember(db, role, kind, title, body):
     from corporate import core
     if allowed(role, "memory"):
