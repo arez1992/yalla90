@@ -298,6 +298,11 @@ def danger(players):
     return best if best and score(best) > 0 else None
 
 
+def _pl(lang, row, inner):
+    import club_pages
+    return club_pages.player_link(lang, row.get("id"), inner)
+
+
 def face(row, size=30):
     """The player's photo (API-Football image service, same as the other analysis sections), or initials."""
     url = row.get("photo") or (f'https://media.api-sports.io/football/players/{row["id"]}.png' if row.get("id") else "")
@@ -395,16 +400,16 @@ def section(lang, match, names, pitches=True):
             top = sorted((r for r in sd["players"].values() if r[key] > 0), key=lambda r: -r[key])[:3]
             if top:
                 out.append(f'<div class="v2-cat"><b>{escape(s(lang, i))}</b>' + "".join(
-                    f'<p class="{"top" if n == 0 else ""}">{face(r, 30)}<bdi>{escape(r["name"])}'
-                    + (f' <small>#{r["no"]}</small>' if r.get("no") else "") + f'</bdi><span>{r[key]}</span></p>'
+                    f'<p class="{"top" if n == 0 else ""}">' + _pl(lang, r, f'{face(r, 30)}<bdi>{escape(r["name"])}'
+                    + (f' <small>#{r["no"]}</small>' if r.get("no") else "") + '</bdi>') + f'<span>{r[key]}</span></p>'
                     for n, r in enumerate(top)) + "</div>")
         out.append("</div>")
         best = danger(sd["players"])
         if best:
             chips = "".join(f'<span><b>{v}</b>{escape(t_)}</span>' for v, t_ in
                             ((best["g"], "⚽"), (best["a"], "🅰"), (best["sh"], s(lang, 4)), (best["kp"], s(lang, 3).split(" (")[0])))
-            out.append(f'<div class="v2-star"><div class="v2-star-h">{face(best, 64)}<div><small>⚠️ {escape(s(lang, 8))}</small>'
-                       f'<strong><bdi>{escape(best["name"])}</bdi>' + (f' <em>#{best["no"]}</em>' if best.get("no") else "")
+            out.append(f'<div class="v2-star"><div class="v2-star-h">{_pl(lang, best, face(best, 64))}<div><small>⚠️ {escape(s(lang, 8))}</small>'
+                       f'<strong>{_pl(lang, best, "<bdi>" + escape(best["name"]) + "</bdi>")}' + (f' <em>#{best["no"]}</em>' if best.get("no") else "")
                        + f'</strong></div></div><div class="v2-chips">{chips}</div>'
                        f'<p>{escape(s(lang, 9, p=label(best), g=best["g"], a=best["a"], s=best["sh"], o=best["on"], k=best["kp"], n=len(sd["games"])))}</p>')
             sub = max((r for r in sd["players"].values() if r["apps"] >= 2 and r["starts"] * 2 <= r["apps"] and r["sh"] >= 3),
@@ -479,7 +484,7 @@ CSS = """
 .v2-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .v2-cat{background:var(--sf2);border:1px solid var(--line);border-radius:16px;padding:12px 12px 6px}
 .v2-cat>b{display:block;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);margin-bottom:8px;font-weight:900}
-.v2-cat p{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin:0 0 6px;font-size:14px;padding:6px 8px;border-radius:12px}
+.v2-cat p a.y9-pl{display:contents}.v2-cat p{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin:0 0 6px;font-size:14px;padding:6px 8px;border-radius:12px}
 .v2-cat p.top{background:var(--sf);box-shadow:0 1px 0 var(--line)}
 .v2-cat p bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .v2-cat p bdi small{color:var(--mute);font-weight:700;font-size:11px}

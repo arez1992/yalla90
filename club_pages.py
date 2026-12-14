@@ -84,6 +84,9 @@ def prefix(lang):
     return "" if lang == "en" else f"/lang/{lang}"
 
 
+PLAYER_IMG = "https://media.api-sports.io/football/players/%s.png"
+
+
 def team_path(lang, tid, name):
     return f"{prefix(lang)}/team/{tid}-{news.slug(name)}"
 
@@ -161,7 +164,72 @@ def build_index():
     for r in players.values():
         r["rating"] = round(sum(r["ratings"]) / len(r["ratings"]), 2) if r["ratings"] else None
         del r["ratings"]
+    _add_squad_players(players, by_team)
     return players, by_team
+
+
+def _blank(pid, name, team, team_name, pos=None, no=None):
+    return {"id": pid, "name": name, "photo": PLAYER_IMG % pid, "team": team, "team_name": team_name, "pos": pos, "no": no,
+            "apps": 0, "min": 0, "g": 0, "a": 0, "sh": 0, "on": 0, "kp": 0, "yc": 0, "rc": 0, "rating": None, "fixtures": []}
+
+
+def _add_squad_players(players, by_team):
+    """Players named in line-ups and injury lists get a profile too (team, position, shirt, availability), so every
+    name on a match page can open a page. Their statistics stay empty until they play a tracked match."""
+    import match_data
+    try:
+        uri = match_data.path().resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=3)) as db:
+            rows = db.execute("SELECT key,data FROM responses WHERE key LIKE 'fixtures/lineups?%' OR key LIKE 'injuries?%' "
+                              "OR key LIKE 'fixtures?%id=%'").fetchall()
+    except Exception:
+        return
+    rows.sort(key=lambda r: r[0])
+    for key, blob in rows:
+        try:
+            items = json.loads(zlib.decompress(blob))
+        except (ValueError, zlib.error):
+            continue
+        if not isinstance(items, list):
+            continue
+        if key.startswith("injuries?"):
+            for r in items:
+                pl, team = r.get("player") or {}, r.get("team") or {}
+                if not (isinstance(pl.get("id"), int) and pl.get("name") and team.get("id")):
+                    continue
+                row = players.get(pl["id"])
+                if row is None:
+                    row = players[pl["id"]] = _blank(pl["id"], pl["name"], team["id"], team.get("name"))
+                    by_team[str(team["id"])].add(pl["id"])
+                if pl.get("type") or pl.get("reason"):
+                    row["injury"] = [pl.get("type"), pl.get("reason"), ((r.get("fixture") or {}).get("date") or "")[:10]]
+            continue
+        blocks = items if key.startswith("fixtures/lineups?") else [b for f in items for b in (f.get("lineups") or [])]
+        for block in blocks:
+            team = block.get("team") or {}
+            for item in [*(block.get("startXI") or []), *(block.get("substitutes") or [])]:
+                pl = (item or {}).get("player") or {}
+                if not (isinstance(pl.get("id"), int) and pl.get("name") and team.get("id")) or pl["id"] in players:
+                    continue
+                players[pl["id"]] = _blank(pl["id"], pl["name"], team["id"], team.get("name"), pl.get("pos"), pl.get("number"))
+                by_team[str(team["id"])].add(pl["id"])
+
+
+def player_link(lang, pid, inner):
+    """Wrap a player's name in a link to their profile when we have one."""
+    try:
+        p = index()[0].get(int(pid))
+    except (TypeError, ValueError):
+        p = None
+    if not p:
+        return inner
+    return f'<a class="y9-pl" href="{escape(player_path(lang, p["id"], p["name"]), quote=True)}" style="color:inherit;text-decoration:none">{inner}</a>'
+
+
+def team_link(lang, tid, name, inner):
+    if not str(tid).isdecimal() or not name:
+        return inner
+    return f'<a class="y9-tm" href="{escape(team_path(lang, tid, name), quote=True)}" style="color:inherit;text-decoration:none">{inner}</a>'
 
 
 def index():
@@ -335,12 +403,12 @@ def team_page(data, lang, tid, conn, follow_html=""):
         left.append(f'<section class="cp-card"><h2>{escape(t(lang, "upcoming"))}</h2><div class="cp-rows">'
                     + "".join(_row(data, lang, m, tid) for m in upcoming[:6]) + "</div></section>")
     players, by_team = index()
-    squad = sorted((players[p] for p in by_team.get(tid, ())), key=lambda r: (-(r["g"] * 3 + r["a"] * 2 + r["kp"]), -r["min"]))[:8]
+    squad = sorted((players[p] for p in by_team.get(tid, ()) if players[p]["apps"]), key=lambda r: (-(r["g"] * 3 + r["a"] * 2 + r["kp"]), -r["min"]))[:8]
     if squad:
         cards = "".join(
             f'<a class="cp-p" href="{escape(player_path(lang, p["id"], p["name"]), quote=True)}">{img(p.get("photo") or "", 58)}'
             f'<b><bdi>{escape(p["name"])}</bdi></b><small>{escape(t(lang, (p.get("pos") or "M")[:1] if (p.get("pos") or "M")[:1] in "GDMF" else "M"))}</small>'
-            f'<em>⚽ {p["g"]} · 🅰 {p["a"]}</em></a>' for p in squad)
+            + (f'<em>⚽ {p["g"]} · 🅰 {p["a"]}</em>' if p["apps"] else "") + '</a>' for p in squad)
         left.append(f'<section class="cp-card"><h2>{escape(t(lang, "players"))}</h2><div class="cp-pl">{cards}</div>'
                     f'<p class="cp-note">{escape(t(lang, "stats_note"))}</p></section>')
     if table and mine:
@@ -402,14 +470,19 @@ def player_page(data, lang, pid):
         sub.append(f"<span>#{p['no']}</span>")
     kp = (("apps", p["apps"]), ("min", p["min"]), ("gf", p["g"]), ("ast", p["a"]), ("sh", p["sh"]), ("on", p["on"]),
           ("kp", p["kp"]), ("rating", p["rating"] if p["rating"] is not None else "—"), ("cards", f'{p["yc"]} / {p["rc"]}'))
-    kpis = '<div class="cp-kpis">' + "".join(f'<div class="cp-kpi"><small>{escape(t(lang, k))}</small><b>{escape(str(v))}</b></div>' for k, v in kp) + "</div>"
+    kpis = ('<div class="cp-kpis">' + "".join(f'<div class="cp-kpi"><small>{escape(t(lang, k))}</small><b>{escape(str(v))}</b></div>' for k, v in kp) + "</div>"
+            if p["apps"] else "")
+    if p.get("injury"):
+        kind, reason, day = p["injury"]
+        kpis += (f'<p class="cp-sub" style="margin-top:14px">🚑 <bdi>{escape(" · ".join(x for x in (kind, reason) if x))}</bdi>'
+                 + (f' <small dir="ltr">({escape(day)})</small>' if day else "") + "</p>")
     out = [f"<style>{CSS}</style><div class='cp'>",
            f'<section class="cp-hero"><div class="cp-hero-in"><span class="cp-badge ph">{img(p.get("photo") or "", 96)}</span>'
            f'<div><h1><bdi>{escape(p["name"])}</bdi></h1><p class="cp-sub">{" · ".join(sub)}</p></div></div>{kpis}'
-           f'<p class="cp-note">{escape(t(lang, "stats_note"))}</p></section>']
+           + (f'<p class="cp-note">{escape(t(lang, "stats_note"))}</p>' if p["apps"] else "") + '</section>']
     games = [m for m in [*data.get("past", [])] if str(m.get("id")) in set(p["fixtures"])]
     games.sort(key=lambda m: m["kickoff"], reverse=True)
-    mates = sorted((players[x] for x in by_team.get(tid, ()) if x != p["id"]), key=lambda r: -(r["g"] * 3 + r["a"] * 2 + r["kp"]))[:6]
+    mates = sorted((players[x] for x in by_team.get(tid, ()) if x != p["id"]), key=lambda r: (-(r["g"] * 3 + r["a"] * 2 + r["kp"]), -r["min"]))[:6]
     left = []
     if games:
         left.append(f'<section class="cp-card"><h2>{escape(t(lang, "recent"))}</h2><div class="cp-rows">'
@@ -417,7 +490,7 @@ def player_page(data, lang, pid):
     if mates:
         left.append(f'<section class="cp-card"><h2>{escape(t(lang, "players"))} · <bdi>{escape(p["team_name"] or "")}</bdi></h2><div class="cp-pl">' + "".join(
             f'<a class="cp-p" href="{escape(player_path(lang, x["id"], x["name"]), quote=True)}">{img(x.get("photo") or "", 58)}'
-            f'<b><bdi>{escape(x["name"])}</bdi></b><em>⚽ {x["g"]} · 🅰 {x["a"]}</em></a>' for x in mates) + "</div></section>")
+            f'<b><bdi>{escape(x["name"])}</bdi></b>' + (f'<em>⚽ {x["g"]} · 🅰 {x["a"]}</em>' if x["apps"] else "") + '</a>' for x in mates) + "</div></section>")
     out.append("".join(left) + "</div>")
     return "".join(out), p
 

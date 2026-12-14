@@ -81,3 +81,31 @@ class ClubPwaRoutes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlayerLinks(unittest.TestCase):
+    def test_lineup_and_injury_players_get_profiles_and_links(self):
+        import zlib, match_data, match_center
+        with tempfile.TemporaryDirectory() as d:
+            dbp = Path(d) / "m.sqlite"
+            with closing(sqlite3.connect(dbp)) as c, c:
+                c.execute("CREATE TABLE responses(key TEXT PRIMARY KEY, data BLOB)")
+                put = lambda k, v: c.execute("INSERT INTO responses VALUES(?,?)", (k, zlib.compress(json.dumps(v).encode())))
+                put("fixtures/lineups?fixture=5", [{"team": {"id": 50, "name": "Manchester City"},
+                    "startXI": [{"player": {"id": 11, "name": "Rodri", "number": 16, "pos": "M"}}], "substitutes": []}])
+                put("injuries?fixture=5", [{"player": {"id": 12, "name": "J. Gvardiol", "type": "Missing Fixture", "reason": "Knee Injury"},
+                                            "team": {"id": 50, "name": "Manchester City"}, "fixture": {"date": "2026-12-14T20:00:00+00:00"}}])
+            with patch.object(match_data, "path", lambda: dbp):
+                players, teams = club_pages.build_index()
+            self.assertEqual(players[11]["pos"], "M")
+            self.assertEqual(players[12]["injury"][1], "Knee Injury")
+            with patch.dict(club_pages._INDEX, {"at": 9e12, "players": players, "teams": teams}):
+                self.assertIn('href="/lang/ku/player/11-rodri"', club_pages.player_link("ku", 11, "Rodri"))
+                self.assertEqual(club_pages.player_link("en", 99, "X"), "X")
+                html = match_center.timeline([{"time": {"elapsed": 10}, "team": {"id": 50}, "type": "Goal", "detail": "Normal Goal",
+                                               "player": {"id": 11, "name": "Rodri"}, "assist": {"id": None, "name": None}}],
+                                             {"hk": "50", "ak": "40"}, language="en")
+                self.assertIn('/player/11-rodri', html)
+                body, p = club_pages.player_page({"teams": {}}, "en", "12")
+                self.assertIn("Knee Injury", body)
+                self.assertNotIn('class="cp-kpis"', body)

@@ -236,7 +236,9 @@ def comparison(rows, match):
     return "".join(out)
 
 
-def timeline(rows, match, half="", half_label="Half-time", final=""):
+def timeline(rows, match, half="", half_label="Half-time", final="", language="en"):
+    import club_pages
+    pl = lambda who, name: club_pages.player_link(language, (who or {}).get("id"), name) if name else name
     ids = {str(match["hk"]): "home", str(match["ak"]): "away"}
     out = []
     goals = {"home": 0, "away": 0}
@@ -251,6 +253,7 @@ def timeline(rows, match, half="", half_label="Half-time", final=""):
         kind, detail = row.get("type") or "", row.get("detail") or ""
         player = text((row.get("player") or {}).get("name"))
         assist = text((row.get("assist") or {}).get("name"))
+        player, assist = pl(row.get("player"), player), pl(row.get("assist"), assist)
         icon, style = "•", "other"
         if kind == "Goal":
             icon, style = ("×", "miss") if detail == "Missed Penalty" else ("⚽", "goal")
@@ -326,7 +329,8 @@ def lineups(rows, match, language, player_rows=(), events=()):
             badges.append("⇄")
         if games.get("rating") is not None:
             badges.append(str(games["rating"]))
-        return (f'{league.image(meta.get("photo"), 22)}<bdi>{text(shirt)} {text(player.get("name"))}</bdi>'
+        import club_pages
+        return club_pages.player_link(language, ident, f'{league.image(meta.get("photo"), 22)}<bdi>{text(shirt)} {text(player.get("name"))}</bdi>'
                 + (f'<small><bdi>{text(" · ".join(badges))}</bdi></small>' if badges else ""))
 
     output = []
@@ -348,7 +352,8 @@ def lineups(rows, match, language, player_rows=(), events=()):
         reserve = (f'<details><summary>{text(words["subs"])}</summary><ul>' +
                    "".join(f"<li>{name}</li>" for name in bench) + "</ul></details>") if bench else ""
         coach = (row.get("coach") or {}).get("name")
-        output.append(f'<section><h3><bdi>{text(team.get("name"))} {text(row.get("formation"))}</bdi></h3>'
+        import club_pages
+        output.append(f'<section><h3>{club_pages.team_link(language, team.get("id"), team.get("name"), "<bdi>" + text(team.get("name")) + "</bdi>")} <bdi>{text(row.get("formation"))}</bdi></h3>'
                       + (f'<p>{text(words["coach"])} · <bdi>{text(coach)}</bdi></p>' if coach else "")
                       + eleven + reserve + "</section>")
     return f'<div class="mc-pair">{"".join(output)}</div>' if output else ""
@@ -375,7 +380,7 @@ def standings(rows, match, language, season):
                 team, totals = item.get("team") or {}, item[side]
                 goals = totals.get("goals") or {}
                 cols = (item.get("rank") if side == "all" else None,
-                        f'{league.image(team.get("logo"),21)} <bdi>{text(team.get("name"))}</bdi>',
+                        __import__("club_pages").team_link(language, team.get("id"), team.get("name"), f'{league.image(team.get("logo"),21)} <bdi>{text(team.get("name"))}</bdi>'),
                         totals.get("played"), totals.get("win"), totals.get("draw"), totals.get("lose"),
                         goals.get("for"), goals.get("against"), item.get("goalsDiff") if side == "all" else None,
                         item.get("points") if side == "all" else None)
@@ -407,12 +412,13 @@ def render(data, language, match, tab, existing_details):
             injuries = source("injuries", **params)
             groups = []
             for team in (match["hk"], match["ak"]):
-                entries = [f'<li><bdi>{text((r.get("player") or {}).get("name"))}</bdi>'
+                import club_pages
+                entries = [f'<li>{club_pages.player_link(language, (r.get("player") or {}).get("id"), "<bdi>" + text((r.get("player") or {}).get("name")) + "</bdi>")}'
                            f' <small>· {text((r.get("player") or {}).get("reason") or (r.get("player") or {}).get("type"))}</small></li>'
                            for r in injuries if str((r.get("team") or {}).get("id")) == str(team)]
                 if entries:
-                    groups.append(f'<section class="mc-side"><h3>{league.team_image(data,team,24)}'
-                                  f'<bdi>{text(league.names(data,team))}</bdi></h3><ul style="margin:6px 0 0;padding-inline-start:18px">'
+                    groups.append(f'<section class="mc-side"><h3>' + club_pages.team_link(language, team, league.names(data, team),
+                                  f'{league.team_image(data,team,24)}<bdi>{text(league.names(data,team))}</bdi>') + '</h3><ul style="margin:6px 0 0;padding-inline-start:18px">'
                                   + "".join(entries) + "</ul></section>")
             if groups:
                 content += f'<h3 style="margin:14px 0 8px">🚑 {text(ABSENT.get(language, ABSENT["en"]))}</h3><div class="mc-pair">{"".join(groups)}</div>'
@@ -434,7 +440,7 @@ def render(data, language, match, tab, existing_details):
             events = fixture_detail(record,observed,"fixtures/events",params)
             final = score((record.get("score") or {}).get("fulltime")) if (record.get("fixture") or {}).get("status", {}).get("short") == "FT" else ""
             if events:
-                content = timeline(events, match, half, words[12], final) or content
+                content = timeline(events, match, half, words[12], final, language) or content
             content += comparison(fixture_detail(record,observed,"fixtures/statistics",params), match)
     elif tab == "power":
         endpoint = f"/api/match-center/{match['id']}/power?language={language}"

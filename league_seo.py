@@ -401,7 +401,10 @@ def match_panel(origin, data, language, match, live=None):
                if observed else '<time data-mc-fresh hidden></time>')
     badge = (f'<a class="mc-team-label" href="{path(language, lid)}">{image(league.get("logo"), 20)}'
              f'<bdi>{escape(league["name"])}</bdi></a>' if matches else "")
-    sides = [f'<div class="intel-team">{team_image(data, key, 46)}<bdi>{escape(names(data, key))}</bdi></div>'
+    import club_pages
+    sides = [f'<a class="intel-team" href="{escape(club_pages.team_path(language, key, names(data, key)), quote=True)}" '
+             f'style="color:inherit;text-decoration:none">{team_image(data, key, 46)}<bdi>{escape(names(data, key))}</bdi></a>'
+             if str(key).isdecimal() else f'<div class="intel-team">{team_image(data, key, 46)}<bdi>{escape(names(data, key))}</bdi></div>'
              for key in team_ids]
     panel = (f'<article class="intel">{visible_crumb(items)}<div class="intel-hero">'
              f'{badge}<h1 class="intel-match-name"><bdi>{escape(name)}</bdi></h1>'
