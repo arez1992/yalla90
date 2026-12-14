@@ -36,6 +36,14 @@ class RoundReportTests(unittest.TestCase):
         self.assertTrue(all(x["p"] == 2 for x in f["table"]))
         self.assertTrue(any(c["up"] > 0 for c in f["climbers"]))
 
+    def test_rescheduled_leftover_round_is_skipped(self):
+        recs = records()
+        recs[1]["fixture"]["date"] = (NOW - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S+00:00")  # round 1 game replayed late
+        recs.append(dict(recs[2]))  # duplicate record of the same fixture
+        out = round_reports.build("39", {"name": "Premier League"}, recs, NOW)
+        self.assertEqual([r[0] for r in out], ["Regular Season - 2"])
+        self.assertEqual(len(out[0][2]["games"]), 2)
+
     def test_incomplete_round_is_not_published(self):
         recs = records()
         recs[3]["fixture"]["status"]["short"] = "NS"

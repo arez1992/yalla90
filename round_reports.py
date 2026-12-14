@@ -121,7 +121,12 @@ def build(lid, meta, records, now):
     """Return [(round, facts)] for completed rounds whose last match ended in the last 7 days."""
     season = None
     rows = defaultdict(list)
+    seen = set()
     for f in records:
+        fid = ((f or {}).get("fixture") or {}).get("id")
+        if fid in seen:
+            continue
+        seen.add(fid)
         try:
             if f["league"]["id"] != int(lid):
                 continue
@@ -142,23 +147,30 @@ def build(lid, meta, records, now):
         games = [g for g in rows[rnd] if g["st"] not in SKIP]
         if len(games) < 2 or any(g["hg"] is None for g in games):
             continue
-        end = max(datetime.fromisoformat(g["kickoff"].replace("Z", "+00:00")) for g in games) + timedelta(hours=2)
-        if not (now - timedelta(days=7) <= end <= now):
+        kicks = [datetime.fromisoformat(g["kickoff"].replace("Z", "+00:00")) for g in games]
+        start, end = min(kicks), max(kicks) + timedelta(hours=2)
+        # a normal round: played within one week and finished in the last 7 days (rescheduled leftovers are skipped)
+        if not (now - timedelta(days=7) <= end <= now) or end - start > timedelta(days=6):
             continue
-        played_before = [g for r in order[:i] for g in rows[r] if g["hg"] is not None]
-        before, after = _table(played_before), _table(played_before + games)
+        ids = {g["id"] for g in games}
+        finished = [g for r in order for g in rows[r] if g["hg"] is not None and g["id"] not in ids]
+        played_before = [g for g in finished if g["kickoff"] < min(x["kickoff"] for x in games)]
+        played_by_end = [g for g in finished if g["kickoff"] <= max(x["kickoff"] for x in games)]
+        before, after = _table(played_before), _table(played_by_end + games)
         goals = sum(g["hg"] + g["ag"] for g in games)
         biggest = max(games, key=lambda g: (abs(g["hg"] - g["ag"]), g["hg"] + g["ag"]))
         most = max(games, key=lambda g: (g["hg"] + g["ag"], abs(g["hg"] - g["ag"])))
         climbers = sorted(((before[k][0] - after[k][0], k) for k in after if k in before and before[k][0] - after[k][0] > 0), reverse=True)[:3]
         names = {g[s + "k"]: (g["home"] if s == "h" else g["away"]) for g in rows[rnd] for s in "ha"}
         names.update({g[s + "k"]: (g["home"] if s == "h" else g["away"]) for r in order for g in rows[r] for s in "ha"})
-        nxt = next((order[j] for j in range(i + 1, len(order)) if any(g["hg"] is None and g["st"] not in SKIP for g in rows[order[j]])), None)
-        upcoming = sorted((g for g in rows.get(nxt, []) if g["hg"] is None and g["st"] not in SKIP), key=lambda g: g["kickoff"]) if nxt else []
+        future = lambda g: g["st"] == "NS" and g["kickoff"] > end.isoformat()
+        pending = [r for r in order if r != rnd and any(future(g) for g in rows[r])]
+        nxt = min(pending, key=lambda r: min(g["kickoff"] for g in rows[r] if future(g))) if pending else None
+        upcoming = sorted((g for g in rows.get(nxt, []) if future(g)), key=lambda g: g["kickoff"]) if nxt else []
         motr = min(upcoming, key=lambda g: after.get(g["hk"], (99,))[0] + after.get(g["ak"], (99,))[0]) if upcoming else None
         table = sorted(after.items(), key=lambda kv: kv[1][0])
         out.append((rnd, season, {
-            "league_name": meta["name"], "league_logo": meta.get("logo"), "country": meta.get("country"), "end": end.isoformat(),
+            "v": 2, "league_name": meta["name"], "league_logo": meta.get("logo"), "country": meta.get("country"), "end": end.isoformat(),
             "games": sorted(games, key=lambda g: g["kickoff"]),
             "stats": {"goals": goals, "gpm": round(goals / len(games), 2), "hw": sum(g["hg"] > g["ag"] for g in games),
                       "d": sum(g["hg"] == g["ag"] for g in games), "aw": sum(g["hg"] < g["ag"] for g in games),
@@ -176,6 +188,7 @@ def run(c, data, now=None):
     import league_seo
     now = now or datetime.now(timezone.utc)
     ensure(c)
+    c.execute("""DELETE FROM round_reports WHERE facts NOT LIKE '%"v": 2%'""")
     made = 0
     for lid, meta in (data.get("leagues") or {}).items():
         if meta.get("kind") != "league" or not str(lid).isdecimal():
