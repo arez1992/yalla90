@@ -340,6 +340,8 @@ def collect_official(c, data, read=None, now=None):
                 to, fr = teams.get("in") or {}, teams.get("out") or {}
                 if str(to.get("id")) != team or not player.get("name") or not to.get("name"):
                     continue
+                if str(fr.get("id")) == str(to.get("id")) or (fr.get("name") or "").casefold() == to["name"].casefold():
+                    continue        # QA: a "move" to the same club (loan return, youth promotion) is not transfer news
                 if not (_iso(now - timedelta(days=45))[:10] <= moved[:10] <= _iso(now)[:10]):
                     continue
                 key = f'official:{player.get("id")}:{to.get("id")}:{moved[:10]}'
@@ -529,6 +531,7 @@ def run(c, data, store=None, *, fetch=fetch_feed, call=None, now=None, read=None
         for player, club in official:
             _record(store, "CMO", "Transfers · official move for social", f"{player} → {club}",
                     note="Official transfer confirmed by data: share the card on social media")
+    c.execute("DELETE FROM transfer_stories WHERE kind='official' AND lower(coalesce(from_name,''))=lower(coalesce(to_name,''))")
     out = {"published": [], "rejected": []}
     if store is not None and now.timestamp() - float(_meta(c, "written") or 0) >= AI_EVERY:
         if c.execute("SELECT 1 FROM transfer_press WHERE story IS NULL AND published>=? LIMIT 1",
