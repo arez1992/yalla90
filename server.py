@@ -493,6 +493,25 @@ def _transfers_tick(data):
         logging.getLogger("yalla90").exception("transfer desk failed")
 
 
+_INTEL_DAY = [None]
+
+
+def _intel_tick(data):
+    """Football Intelligence desk: once a day CDO audits the data, QA checks the figures, EDITOR confirms publication."""
+    import intel
+    day = now_utc().date().isoformat()
+    if _INTEL_DAY[0] == day or now_utc().hour < 6:
+        return
+    _INTEL_DAY[0] = day
+    try:
+        from corporate import core as corporate_core
+        corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+        if corp.exists():
+            intel.desk(corporate_core.Store(corp), data or {}, auto_analysis.premium_loader(PREMIUM_FILE)(), now_utc())
+    except Exception:
+        logging.getLogger("yalla90").exception("intelligence desk failed")
+
+
 def _news_tick(data):
     """Match reports: every 5 minutes, write reports for newly finished matches (EDITOR writes, QA checks)."""
     import news
@@ -526,6 +545,7 @@ def match_collection_loop():
                 match_data.collect(setting("api_football_key"), seo.fixtures(data).values())
                 _news_tick(data)
                 _transfers_tick(data)
+                _intel_tick(data)
                 if forecast_evidence.enabled():
                     forecast_evidence.reconcile(forecast_evidence.default_path(), match_data.path())
                 instagram_embeds(data)
@@ -2191,6 +2211,29 @@ def _analysis_media(fixture):
 
 
 auto_analysis.MEDIA = _analysis_media
+def _feature_bg():
+    import card_backgrounds
+    name = card_backgrounds._state(Path(DB_PATH).parent).get("analysis")
+    return f"/card-bg/{name}" if name else None
+
+
+def _transfer_items(language):
+    import transfers
+    with closing(db()) as c:
+        rows = transfers.stories(c, limit=12)
+    out = []
+    for s in rows:
+        from html import escape
+        logo = lambda u: (f'<img src="{escape(u, quote=True)}" alt="" loading="lazy" referrerpolicy="no-referrer">'
+                          if u and str(u).startswith("https://") else "")
+        out.append({"title": transfers.text(s, language).get("headline") or s.get("player") or "",
+                    "sub": (s.get("updated") or "")[:10], "href": transfers.path(language, s),
+                    "crests": [logo(s.get("from_logo")), logo(s.get("to_logo"))]})
+    return out
+
+
+auto_analysis.FEATURE_BG = _feature_bg
+auto_analysis.TRANSFERS = _transfer_items
 analysis_release.AUTO_INDEX = auto_analysis.install(
     app, analysis_release.page, _site_nav.prefix, public_snapshot, auto_analysis.premium_loader(PREMIUM_FILE),
     _analysis_premium, lambda: PUBLIC_URL, analysis_release.enabled, now_utc)

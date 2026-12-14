@@ -276,7 +276,7 @@ def install(app, db, snapshot, clock, origin):
         links="".join(f'<li><a href="{path(language,row["slug"])}">{escape(row["title"])}'
                       f'<small>{escape(str(row["public_at"])[:10])}</small></a></li>' for row in rows)
         auto=AUTO_INDEX(language) if AUTO_INDEX else ""
-        return page(language,LABELS[language],origin()+path(language),auto_alternates=True,
+        return page(language,LABELS[language],origin()+path(language),auto_alternates=True,show_title=not auto,
                     description=INDEX_DESC.get(language,INDEX_DESC["en"]),content=
                     auto+f'<div class="an-chips"><a href="{path(language)}/daily-model-performance">{escape(words[0])}</a>'
                     f'<a href="{member_path}">★ {escape(words[8])}</a></div>'

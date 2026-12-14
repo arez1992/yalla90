@@ -411,6 +411,18 @@ LINK_BACK = {"en": "Read the full match analysis", "ku": "شیکاری تەوا�
              "tr": "Maçın tam analizini oku", "fa": "تحلیل کامل بازی را بخوانید", "id": "Baca analisis lengkap laga", "hi": "मैच का पूरा विश्लेषण पढ़ें"}
 
 
+def _post_intel(data, m, lang):
+    try:
+        import intel
+        return intel.post_page(lang, data, m)
+    except Exception:
+        return ""
+
+
+FEATURE_BG = None    # () -> URL of the chosen AI analysis background, set by the server
+TRANSFERS = None     # (lang) -> [{title, sub, href, crests}] latest transfer stories, set by the server
+
+
 def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, enabled, clock):
     """page(language,title,canonical,content) renders the site shell."""
 
@@ -450,10 +462,35 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
                 return ""
             return f'<span class="aa-tag {"free" if good else ""}" style="{"" if good else "color:#e5484d"}">{"✓" if good else "✕"} {m["hg"]}-{m["ag"]}</span>'
         reviews = "".join(list_item(data, m, f'{base(lang)}/review/{str(m["id"]).lstrip("p")}', tag(m), kickoff_text(m["kickoff"])) for m in past)
-        empty = f'<p class="aa-note">{escape(t(lang, 38))}</p>'
-        return (f'<style>{CSS}</style><p class="aa-note">{escape(t(lang, 37))}</p>'
-                f'<h2>{escape(t(lang, 0))}</h2>' + (f'<ul class="aa-list">{items}</ul>' if items else empty) +
-                f'<h2>{escape(t(lang, 1))}</h2>' + (f'<ul class="aa-list">{reviews}</ul>' if reviews else empty))
+        import intel
+        def entry(m, href, kind, prem, sub):
+            h, _, _ = team(data, m["hk"])
+            a, _, _ = team(data, m["ak"])
+            title = t(lang, 2, h=h, a=a) if kind == "pre" else t(lang, 3, h=h, a=a, s=f'{m["hg"]}-{m["ag"]}')
+            return {"kind": kind, "prem": prem, "title": title, "sub": sub, "href": href,
+                    "crests": [intel.crest(data, m["hk"]), intel.crest(data, m["ak"])]}
+        pre = [entry(m, f'{base(lang)}/match/{m["id"]}', "pre", str(m["id"]) not in free,
+                     ("🔥 " if tiers.match(data, m) == 1 else "") + tier_name(tiers.match(data, m)) + " · " + kickoff_text(m["kickoff"]))
+               for m in upcoming[:60]]
+        post = [entry(m, f'{base(lang)}/review/{str(m["id"]).lstrip("p")}', "post", False, kickoff_text(m["kickoff"])) for m in past]
+        trans = []
+        try:
+            trans = [dict(it, kind="transfer", prem=False) for it in (TRANSFERS(lang) if TRANSFERS else [])][:12]
+        except Exception:
+            trans = []
+        featured = next((it for it in pre if not it["prem"]), pre[0] if pre else None)
+        items = [it for it in pre if it is not featured]
+        merged, queues = [], [items, post, trans]
+        while any(queues):                       # mix the kinds so the list reads like a magazine
+            for q in queues:
+                if q:
+                    merged.append(q.pop(0))
+        bg = None
+        try:
+            bg = FEATURE_BG() if FEATURE_BG else None
+        except Exception:
+            bg = None
+        return intel.hub(lang, featured, merged, bg) + f'<p class="aa-note" style="margin-top:14px">{escape(t(lang, 37))}</p>'
 
     def match_link(language, m):
         """Internal link back to the full match page (predictions, line-ups, stats)."""
@@ -502,16 +539,14 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         a, _, _ = team(data, m["ak"])
         title = t(language, 2, h=h, a=a)
         top = hero(data, m, language, f'<span>VS</span><small>{escape(kickoff_text(m["kickoff"]))}</small>')
-        if ident in free_ids(data):
-            p = m if m.get("pH") is not None else (premium_matches().get(ident) or {})
-            body = pre_body(data, m, p, language) if p else ""
-        else:
-            body = (f'<div id="aa-premium" data-src="/api/analysis/match/{ident}?lang={language}" class="aa-card aa-lock">'
-                    f'<p style="font-size:28px;margin:0">★</p><p class="aa-lead">{escape(t(language, 32))}</p>'
-                    f'<a class="btn" href="{prefix(language) or "/"}#premium">{escape(t(language, 31))}</a></div>'
-                    "<script>(async()=>{const b=document.getElementById('aa-premium');let tok=null;try{tok=localStorage.getItem('kp_tok')}catch(e){}"
-                    "if(!tok)return;try{const r=await fetch(b.dataset.src,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});"
-                    "if(r.ok){const j=await r.json();b.outerHTML=j.html;}}catch(e){}})()</script>")
+        import intel
+        full = premium_matches().get(ident) or {}
+        free = ident in free_ids(data)
+        if free:
+            p = dict(full, **{k: v for k, v in m.items() if k in ("pH", "pD", "pA", "tip") and v is not None}) if full else m
+        else:      # free tier: facts only (form, table, goals, head to head, absences) — no model output
+            p = {"det": full.get("det") or m.get("det") or {}}
+        body = intel.pre_page(language, data, m, p, free, f'{prefix(language) or "/"}#premium', t(language, 31))
         url = origin() + f"{base(language)}/match/{ident}"
         share = __import__("league_seo").share_button(language, m, "/share/analysis/")
         return page(language, title, url, f"<style>{CSS}</style>{top}{share}{instagram(ident)}{body}{match_link(language, m)}",
@@ -532,7 +567,7 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         top = hero(data, m, language, f'<span style="display:flex;gap:8px;justify-content:center"><span>{m["hg"]}</span><span>–</span><span>{m["ag"]}</span></span><small>{escape(kickoff_text(m["kickoff"]))}</small>')
         url = origin() + f"{base(language)}/review/{ident}"
         share = __import__("league_seo").share_button(language, m, "/share/analysis/")
-        return page(language, title, url, f"<style>{CSS}</style>{top}{share}{instagram(ident)}{post_body(data, m, language)}{match_link(language, m)}",
+        return page(language, title, url, f"<style>{CSS}</style>{top}{share}{_post_intel(data, m, language)}{instagram(ident)}{post_body(data, m, language)}{match_link(language, m)}",
                     **seo_extras(data, m, language, title, url, h, a, True))
 
     @app.get("/api/analysis/match/{ident}")
@@ -546,7 +581,8 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         p = premium_matches().get(ident)
         if not m or not p or ident not in picked_ids(data):
             raise HTTPException(404)
-        return JSONResponse({"html": pre_body(data, m, p, lang)}, headers={"Cache-Control": "no-store"})
+        import intel
+        return JSONResponse({"html": intel.premium_html(lang, data, m, p)}, headers={"Cache-Control": "no-store"})
 
     return index_html
 

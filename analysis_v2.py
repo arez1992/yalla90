@@ -367,7 +367,7 @@ def build(match, names):
     return sides
 
 
-def section(lang, match, names):
+def section(lang, match, names, pitches=True):
     sides = build(match, names)
     if not sides:
         return ""
@@ -394,7 +394,7 @@ def section(lang, match, names):
             if sub:
                 out.append(f'<p>{escape(s(lang, 10, p=label(sub), s=sub["sh"]))}</p>')
             out.append("</div>")
-    for sd in sides:
+    for sd in (sides if pitches else ()):
         if sd["forms"]:
             k = stability(sd["forms"])
             out.append(f'<h3 class="v2-team">{escape(sd["name"])} · {escape(s(lang, 11))}</h3>'
