@@ -1971,15 +1971,16 @@ def transfers_article(ident: str, language: str = "en"):
         s = transfers.story(c, sid)
         if not s:
             raise HTTPException(404)
-        related = transfers.fill_logos(transfers.stories(c, 6, exclude=sid), public_snapshot()[0] or {})
+        related = transfers.fill_logos(transfers.stories(c, 20, exclude=sid), public_snapshot()[0] or {})
         transfers.fill_logos([s], public_snapshot()[0] or {})
+        press_more = transfers.press(c, 12)
     if ident != transfers.path("en", s).rsplit("/", 1)[1]:
         return RedirectResponse(transfers.path(language, s), status_code=308)
     canonical = PUBLIC_URL + transfers.path(language, s)
     alts = [(l, PUBLIC_URL + transfers.path(l, s)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + transfers.path("en", s))]
     tx = transfers.text(s, language)
     head = f'<script type="application/ld+json">{seo.script_json(transfers.json_ld(s, language, PUBLIC_URL))}</script>'
-    return analysis_release.page(language, tx["headline"], canonical, transfers.article(s, language, related, public_snapshot()[0] or {}), alts,
+    return analysis_release.page(language, tx["headline"], canonical, transfers.article(s, language, related, public_snapshot()[0] or {}, press_more), alts,
                                  active="transfers", show_title=False, description=(tx.get("body") or [""])[0], head=head)
 
 

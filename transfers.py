@@ -612,7 +612,7 @@ CSS = """
 [dir=rtl] .tr-arrow{transform:scaleX(-1)}
 .tr-player{font-weight:900;font-size:17px;line-height:1.3}.tr-head{font-size:14px;line-height:1.5;color:var(--mute)}
 .tr-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--mute)}
-.tr-src-names{font-weight:700;color:var(--ink)}
+.tr-src-names{font-weight:700;color:var(--ink)}.tr-when{flex-basis:100%}
 .tr-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800}
 .tr-badge.official{background:#1f9d6322;color:#1f9d63}.tr-badge.reported{background:#e0a72e26;color:#b7801a}.tr-badge.rumour{background:#8a94a026;color:var(--mute)}
 .tr-card.feature{grid-column:1/-1;padding:20px;border-width:2px;border-color:var(--acc);background:linear-gradient(160deg,var(--accbg,var(--sf2)),var(--sf) 60%)}
@@ -638,6 +638,20 @@ CSS = """
 .tr-src{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:14px}.tr-src a{color:var(--acc);font-weight:700}
 .tr-next{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--sf2);
  text-decoration:none;color:var(--ink);margin-top:8px}.tr-next small{display:block;color:var(--mute);font-size:12px}
+.tr-more{margin-top:24px}.tr-more-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.tr-more-h h2{font-size:19px;margin:0}.tr-more-h small{font-size:12px;color:var(--mute);background:var(--sf);border:1px solid var(--line);
+ border-radius:999px;padding:2px 9px;vertical-align:middle}
+.tr-snav{display:flex;gap:6px}.tr-sbtn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--sf);color:var(--ink);
+ font-size:22px;line-height:1;cursor:pointer}.tr-sbtn:hover{border-color:var(--acc);color:var(--acc)}
+[dir=rtl] .tr-sbtn{transform:scaleX(-1)}
+.tr-slides{display:grid;grid-auto-flow:column;grid-auto-columns:min(82%,300px);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;
+ scroll-padding:0 2px;padding:2px 2px 10px;scrollbar-width:none;overscroll-behavior-x:contain}.tr-slides::-webkit-scrollbar{display:none}
+.tr-slides>.tr-card{scroll-snap-align:start;align-content:start}
+.tr-slides .tr-crest{width:40px;height:40px}.tr-slides .tr-player{font-size:15.5px}
+.tr-pslide{background:linear-gradient(160deg,var(--sf2),var(--sf));align-content:space-between!important;min-height:200px}
+.tr-pslide .tr-player{font-size:15px;line-height:1.45}
+.tr-dots{display:flex;justify-content:center;gap:6px;margin-top:4px}.tr-dots i{width:7px;height:7px;border-radius:99px;background:var(--line);transition:all .2s}
+.tr-dots i.on{width:20px;background:var(--acc)}
 .tr-cta{display:inline-flex;padding:10px 16px;border-radius:999px;font-weight:800;text-decoration:none;background:var(--acc);color:#fff;margin:10px 0 0}
 """
 
@@ -729,7 +743,31 @@ def card(s, language, feature=False):
     return (f'<a class="tr-card{" feature" if feature else ""}" href="{path(language, s)}">{eyebrow}{_move(s)}'
             f'<div><div class="tr-player"><bdi>{escape(s["player"] or "")}</bdi></div><div class="tr-head">{escape(tx["headline"])}</div></div>'
             f'<div class="tr-foot">{_badge(s, language)}<span class="tr-src-names">{escape(_source_names(s, language))}</span>'
-            f'<span>· <bdi dir="ltr">{escape(_ago(s["updated"]))}</bdi></span></div></a>')
+            f'<span class="tr-when">🕒 <bdi dir="ltr">{escape(_ago(s["updated"]))}</bdi></span></div></a>')
+
+
+def slider(related, press_items, language):
+    """"More transfer news": a swipeable row of our stories, then the latest headlines from the outlets."""
+    t = T[language]
+    slides = [card(r, language) for r in related]
+    for p_ in press_items:
+        slides.append(f'<a class="tr-card tr-pslide" href="{escape(clean_link(p_["link"]), quote=True)}" target="_blank" rel="nofollow noopener noreferrer">'
+                      f'<span class="tr-eyebrow">🗞️ {escape(p_["source"])}</span><div class="tr-player"><bdi>{escape(p_["title"])}</bdi></div>'
+                      f'<div class="tr-foot"><span class="tr-badge rumour">↗ {escape(p_["source"])}</span>'
+                      f'<span><bdi dir="ltr">{escape(_ago(p_["published"]))}</bdi></span></div></a>')
+    if not slides:
+        return ""
+    nav = ('<div class="tr-snav"><button type="button" class="tr-sbtn" data-d="-1" aria-label="‹">‹</button>'
+           '<button type="button" class="tr-sbtn" data-d="1" aria-label="›">›</button></div>') if len(slides) > 1 else ""
+    return (f'<section class="tr-more"><div class="tr-more-h"><h2>🔁 {escape(t["related"])} <small>{len(slides)}</small></h2>{nav}</div>'
+            f'<div class="tr-slides" tabindex="0">{"".join(slides)}</div><div class="tr-dots"></div></section>'
+            "<script>(()=>{const r=document.currentScript.previousElementSibling,s=r.querySelector('.tr-slides'),d=r.querySelector('.tr-dots');"
+            "if(!s)return;const n=s.children.length,rtl=getComputedStyle(s).direction==='rtl';"
+            "for(let i=0;i<Math.min(n,12);i++){const b=document.createElement('i');d.append(b)}"
+            "const step=()=>s.children[0].getBoundingClientRect().width+12;"
+            "r.querySelectorAll('.tr-sbtn').forEach(b=>b.onclick=()=>s.scrollBy({left:(+b.dataset.d)*step()*(rtl?-1:1),behavior:'smooth'}));"
+            "const dot=()=>{const i=Math.min(d.children.length-1,Math.round(Math.abs(s.scrollLeft)/step()));"
+            "[...d.children].forEach((x,k)=>x.classList.toggle('on',k===i))};s.addEventListener('scroll',dot,{passive:true});dot()})()</script>")
 
 
 def legend(language):
@@ -784,7 +822,7 @@ def next_matches(data, s, language):
     return (f'<section class="tr-box"><h2>📅 {escape(_e(language, 2))}</h2>{"".join(out)}</section>') if out else ""
 
 
-def article(s, language, related, data=None):
+def article(s, language, related, data=None, press_items=None):
     t = T[language]
     tx = text(s, language)
     body = tx.get("body") or []
@@ -806,8 +844,7 @@ def article(s, language, related, data=None):
          f'<bdi>{escape(x["title"])}</bdi></a></li>') if x.get("link") else f'<li><b>{escape(_e(language, 0))}</b> · API-Football</li>'
         for x in s["sources"]) + '</ul></section>')
     desk = f'<section class="tr-box"><h2>🧑‍💼 {escape(t["desk"])}</h2><p class="tr-head" style="margin:0">{escape(t["desk_txt"])}</p></section>'
-    more = (f'<section style="margin-top:22px"><h2 style="font-size:19px">🔁 {escape(t["related"])}</h2><div class="tr-list">'
-            + "".join(card(r, language) for r in related) + '</div></section>') if related else ""
+    more = slider(related, press_items or [], language)
     nxt = next_matches(data or {}, s, language)
     return (f'<style>{CSS}</style>{hero}<div class="tr-layout"><div>{text_html}</div>'
             f'<aside class="tr-side">{facts_html}{nxt}{src}{legend(language)}{desk}</aside></div>{more}')
