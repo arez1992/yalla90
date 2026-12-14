@@ -20,25 +20,25 @@ HOME, AWAY = (64, 214, 150), (255, 184, 77)
 
 COPY = {
  "en": ("MATCH ANALYSIS", "MATCH REVIEW", "Last 5 matches", "Expected goals (xG)", "Shots", "Shots on target", "Possession",
-        "Players to watch", "Full time", "Analysis · Stats · Live scores", "Match statistics", "Win chance", "Draw"),
+        "Players to watch", "Full time", "Analysis · Stats · Live scores", "Match statistics", "Win chance", "Draw", "Goals scored (avg)", "Goals conceded (avg)", "Head-to-head", "WDL"),
  "ku": ("شیکاری یاری", "هەڵسەنگاندنی یاری", "دوایین ٥ یاری", "گۆڵی چاوەڕوانکراو (xG)", "شوت", "شوت بۆ ناو گۆڵ", "دەستگرتن بە تۆپ",
-        "یاریزانانی سەرنجڕاکێش", "کۆتایی یاری", "شیکاری · ئامار · ئەنجامی ڕاستەوخۆ", "ئاماری یاری", "ئەگەری بردنەوە", "یەکسان"),
+        "یاریزانانی سەرنجڕاکێش", "کۆتایی یاری", "شیکاری · ئامار · ئەنجامی ڕاستەوخۆ", "ئاماری یاری", "ئەگەری بردنەوە", "یەکسان", "گۆڵی کراو (تێکڕا)", "گۆڵی لێکراو (تێکڕا)", "ڕووبەڕووبوونەوەکان", "بید"),
  "ar": ("تحليل المباراة", "مراجعة المباراة", "آخر 5 مباريات", "الأهداف المتوقعة (xG)", "التسديدات", "على المرمى", "الاستحواذ",
-        "لاعبون للمتابعة", "نهاية المباراة", "تحليل · إحصائيات · نتائج مباشرة", "إحصائيات المباراة", "فرص الفوز", "تعادل"),
+        "لاعبون للمتابعة", "نهاية المباراة", "تحليل · إحصائيات · نتائج مباشرة", "إحصائيات المباراة", "فرص الفوز", "تعادل", "الأهداف المسجلة (معدل)", "الأهداف المستقبلة (معدل)", "المواجهات المباشرة", "فتخ"),
  "es": ("ANÁLISIS DEL PARTIDO", "RESUMEN DEL PARTIDO", "Últimos 5 partidos", "Goles esperados (xG)", "Tiros", "Tiros a puerta", "Posesión",
-        "Jugadores a seguir", "Final", "Análisis · Estadísticas · Resultados en vivo", "Estadísticas del partido", "Probabilidad de victoria", "Empate"),
+        "Jugadores a seguir", "Final", "Análisis · Estadísticas · Resultados en vivo", "Estadísticas del partido", "Probabilidad de victoria", "Empate", "Goles a favor (media)", "Goles en contra (media)", "Cara a cara", "VED"),
  "pt": ("ANÁLISE DA PARTIDA", "RESUMO DA PARTIDA", "Últimos 5 jogos", "Gols esperados (xG)", "Finalizações", "No alvo", "Posse de bola",
-        "Jogadores para ficar de olho", "Fim de jogo", "Análise · Estatísticas · Resultados ao vivo", "Estatísticas da partida", "Chance de vitória", "Empate"),
+        "Jogadores para ficar de olho", "Fim de jogo", "Análise · Estatísticas · Resultados ao vivo", "Estatísticas da partida", "Chance de vitória", "Empate", "Gols marcados (média)", "Gols sofridos (média)", "Confronto direto", "VED"),
  "fr": ("ANALYSE DU MATCH", "BILAN DU MATCH", "5 derniers matchs", "Buts attendus (xG)", "Tirs", "Tirs cadrés", "Possession",
-        "Joueurs à suivre", "Fin du match", "Analyse · Stats · Scores en direct", "Statistiques du match", "Chances de victoire", "Nul"),
+        "Joueurs à suivre", "Fin du match", "Analyse · Stats · Scores en direct", "Statistiques du match", "Chances de victoire", "Nul", "Buts marqués (moy.)", "Buts encaissés (moy.)", "Face-à-face", "VND"),
  "tr": ("MAÇ ANALİZİ", "MAÇ DEĞERLENDİRMESİ", "Son 5 maç", "Beklenen gol (xG)", "Şut", "İsabetli şut", "Topa sahip olma",
-        "Takip edilecek oyuncular", "Maç sonu", "Analiz · İstatistik · Canlı skor", "Maç istatistikleri", "Kazanma şansı", "Beraberlik"),
+        "Takip edilecek oyuncular", "Maç sonu", "Analiz · İstatistik · Canlı skor", "Maç istatistikleri", "Kazanma şansı", "Beraberlik", "Atılan gol (ort.)", "Yenilen gol (ort.)", "Aralarındaki maçlar", "GBM"),
  "fa": ("تحلیل بازی", "مرور بازی", "۵ بازی اخیر", "گل مورد انتظار (xG)", "شوت", "شوت در چارچوب", "مالکیت توپ",
-        "بازیکنان مهم", "پایان بازی", "تحلیل · آمار · نتایج زنده", "آمار بازی", "شانس برد", "تساوی"),
+        "بازیکنان مهم", "پایان بازی", "تحلیل · آمار · نتایج زنده", "آمار بازی", "شانس برد", "تساوی", "گل زده (میانگین)", "گل خورده (میانگین)", "رو در رو", "بمش"),
  "id": ("ANALISIS LAGA", "ULASAN LAGA", "5 laga terakhir", "Gol harapan (xG)", "Tembakan", "Tepat sasaran", "Penguasaan bola",
-        "Pemain yang patut diwaspadai", "Selesai", "Analisis · Statistik · Skor langsung", "Statistik laga", "Peluang menang", "Seri"),
+        "Pemain yang patut diwaspadai", "Selesai", "Analisis · Statistik · Skor langsung", "Statistik laga", "Peluang menang", "Seri", "Gol dicetak (rata-rata)", "Gol kebobolan (rata-rata)", "Head-to-head", "MSK"),
  "hi": ("मैच विश्लेषण", "मैच समीक्षा", "पिछले 5 मैच", "अपेक्षित गोल (xG)", "शॉट", "निशाने पर", "गेंद पर कब्ज़ा",
-        "इन खिलाड़ियों पर नज़र", "मैच समाप्त", "विश्लेषण · आँकड़े · लाइव स्कोर", "मैच आँकड़े", "जीत की संभावना", "ड्रॉ"),
+        "इन खिलाड़ियों पर नज़र", "मैच समाप्त", "विश्लेषण · आँकड़े · लाइव स्कोर", "मैच आँकड़े", "जीत की संभावना", "ड्रॉ", "किए गए गोल (औसत)", "खाए गोल (औसत)", "आमने-सामने", "जडह"),
 }
 
 
@@ -101,6 +101,45 @@ def _num(v):
         return None
 
 
+def form(data, team, kickoff, n=5):
+    """The club's last n results we know of before kick-off, newest first: [(gf, ga), ...]."""
+    rows = []
+    for m in data.get("past") or []:
+        if m.get("hg") is None or m.get("kickoff", "") >= kickoff:
+            continue
+        if str(m.get("hk")) == str(team):
+            rows.append((m["kickoff"], m["hg"], m["ag"]))
+        elif str(m.get("ak")) == str(team):
+            rows.append((m["kickoff"], m["ag"], m["hg"]))
+    rows.sort(reverse=True)
+    return [(gf, ga) for _, gf, ga in rows[:n]]
+
+
+def h2h(data, home, away, kickoff):
+    """(home wins, draws, away wins) in earlier meetings we know of."""
+    out = [0, 0, 0]
+    for m in data.get("past") or []:
+        if m.get("hg") is None or m.get("kickoff", "") >= kickoff:
+            continue
+        pair = (str(m.get("hk")), str(m.get("ak")))
+        if pair not in ((str(home), str(away)), (str(away), str(home))):
+            continue
+        gh, ga = (m["hg"], m["ag"]) if pair[0] == str(home) else (m["ag"], m["hg"])
+        out[0 if gh > ga else 1 if gh == ga else 2] += 1
+    return out
+
+
+def _form_dots(d, cx, results, letters, rtl=False):
+    size, gap = 46, 10
+    x = cx - (len(results) * (size + gap) - gap) / 2
+    for gf, ga in (results if rtl else list(reversed(results))):   # newest last in reading order
+        k = 0 if gf > ga else 1 if gf == ga else 2
+        col = ((64, 214, 150), (150, 166, 158), (240, 90, 90))[k]
+        d.rounded_rectangle([x, 614, x + size, 614 + size], radius=12, fill=col)
+        d.text((x + size / 2, 614 + size / 2), letters[k], font=font(26), fill=INK, anchor="mm")
+        x += size + gap
+
+
 def render(data, match, lang, cache, facts=None):
     """facts: a finished match's report facts (news.facts_for); None before kick-off."""
     cache = Path(cache)
@@ -108,7 +147,7 @@ def render(data, match, lang, cache, facts=None):
     import card_backgrounds
     done = facts is not None or match.get("hg") is not None
     tag, bg = card_backgrounds.chosen(cache.parent, "report" if done else "analysis")
-    key = f'a3|{match["id"]}|{lang}|{match.get("hg")}|{match.get("ag")}|{bool(facts)}|{tag}'
+    key = f'a4|{match["id"]}|{lang}|{match.get("hg")}|{match.get("ag")}|{bool(facts)}|{tag}'
     out = cache / ("analysis-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".png")
     if out.exists() and time.time() - out.stat().st_mtime < TTL:
         return out
@@ -169,25 +208,45 @@ def render(data, match, lang, cache, facts=None):
             sidesv2 = analysis_v2.build(match, names) or []
         except Exception:
             sidesv2 = []
+        caption = c[2]
+        pct = lambda x: f"{x:g}%"
+        num = lambda x: f"{x:g}"
+        if match.get("pH") is not None:                     # free match: our public win chances
+            rows.append((f'{c[11]} · {c[12]} \u2066{round(match.get("pD", 0) * 100)}%\u2069',
+                         round(match["pH"] * 100), round(match["pA"] * 100), pct))
+        fh, fa = form(data, match["hk"], match["kickoff"]), form(data, match["ak"], match["kickoff"])
+        if len(sidesv2) == 2:                                # fall back to the competition's own results
+            for i, side in enumerate(sidesv2):
+                if len([fh, fa][i]) < 3 and side.get("games"):
+                    (fh if i == 0 else fa)[:] = [(g["gf"], g["ga"]) for g in side["games"][:5]]
+        for team, cx in sides:
+            res = fh if str(team) == str(match["hk"]) else fa
+            if res:
+                _form_dots(d, cx, res, c[16], rtl)
+        if fh and fa:
+            avg = lambda res, i: round(sum(r[i] for r in res) / len(res), 1)
+            rows.append((c[13], avg(fh, 0), avg(fa, 0), num))
+            rows.append((c[14], avg(fh, 1), avg(fa, 1), num))
         if len(sidesv2) == 2:
             ha, aa = sidesv2[0]["avg"], sidesv2[1]["avg"]
-            for k, label in (("xg", c[3]), ("sh", c[4]), ("on", c[5]), ("pos", c[6])):
-                if ha.get(k) is not None and aa.get(k) is not None:
-                    rows.append((label, ha[k], aa[k], (lambda x: f"{x:g}%") if k == "pos" else (lambda x: f"{x:g}")))
-            for side, s in zip(("home", "away"), sidesv2):
-                best = analysis_v2.danger(s["players"])
+            for k, label in (("xg", c[3]), ("on", c[5]), ("pos", c[6]), ("sh", c[4])):
+                if len(rows) < 4 and ha.get(k) is not None and aa.get(k) is not None:
+                    rows.append((label, ha[k], aa[k], pct if k == "pos" else num))
+            for side, sv in zip(("home", "away"), sidesv2):
+                best = analysis_v2.danger(sv["players"])
                 if best:
                     watch.append((side, f'{best["name"]}  ·  {best["g"]}G  {best["a"]}A'))
-        caption = c[2]
-        if not rows and match.get("pH") is not None:          # public match: win chances instead
-            caption = c[11]
-            pct = lambda x: f"{x:g}%"
-            rows = [(f'{c[12]} {round(match.get("pD", 0) * 100)}%', round(match["pH"] * 100), round(match["pA"] * 100), pct)]
+        meet = h2h(data, match["hk"], match["ak"], match["kickoff"])
+        if sum(meet) and len(rows) < 4:
+            rows.append((f"{c[15]} · {c[12]} {meet[1]}", meet[0], meet[2], num))
 
+    if watch and not facts:
+        rows = rows[:3]
     panel_h = 70 + max(1, len(rows)) * 104
     lines = max(sum(1 for s_, _ in watch if s_ == "home"), sum(1 for s_, _ in watch if s_ == "away"))
     block = panel_h + (28 + (0 if facts else 44) + 46 * lines if watch else 0)
-    top = 650 + max(0, (520 - block) // 2)                # centre the content between the teams and the footer
+    start = 650 if done else 690
+    top = start + max(0, (1170 - start - block) // 2)                # centre the content between the teams and the footer
     _glass(img, [70, top, W - 70, top + panel_h])
     d = ImageDraw.Draw(img, "RGBA")
     d.text((W / 2, top + 40), caption, font=font(30), fill=LIME, anchor="mm")

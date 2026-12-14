@@ -26,7 +26,7 @@ MAX_PAYLOAD = 4 * 1024 * 1024
 RECEIPT_PAGES_HEADROOM = 2 * 1024 * 1024
 RETENTION = 7 * 86400
 PRIORITY = ("fixtures", "fixtures/lineups", "fixtures/events", "fixtures/statistics",
-            "fixtures/players", "injuries", "fixtures/headtohead", "standings", "players")
+            "fixtures/players", "injuries", "fixtures/headtohead", "standings", "players", "transfers")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS responses (
     key TEXT PRIMARY KEY, received INTEGER NOT NULL, data BLOB NOT NULL
@@ -135,6 +135,11 @@ def jobs(matches, now):
                 yield endpoint, {"fixture": mid}, 300 if live else RETENTION if historical else 7200
         if age < 0:
             yield "injuries", {"fixture": mid}, 7200
+        if age < 0:
+            # Transfer News desk: each club's completed moves, refreshed every 3 days for clubs playing soon.
+            for team in (row["hk"], row["ak"]):
+                if str(team).isdecimal():
+                    yield "transfers", {"team": str(team)}, 3 * 86400
         if str(row["hk"]).isdecimal() and str(row["ak"]).isdecimal():
             yield "fixtures/headtohead", {"h2h": f"{row['hk']}-{row['ak']}", "last": 5}, 86400
         # Use the season verified by this fixture response rather than calendar inference.

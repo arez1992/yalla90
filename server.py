@@ -472,6 +472,27 @@ def instagram_embeds(data):
 _NEWS_LAST = [0.0]
 
 
+_TRANSFERS_LAST = [0.0]
+
+
+def _transfers_tick(data):
+    """Transfer News desk: every 10 minutes check whether sources, official data or the editor are due."""
+    import transfers
+    if time.time() - _TRANSFERS_LAST[0] < 600:
+        return
+    _TRANSFERS_LAST[0] = time.time()
+    try:
+        from corporate import core as corporate_core
+        corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+        with closing(db()) as c:
+            out = transfers.run(c, data or {}, corporate_core.Store(corp) if corp.exists() else None)
+            c.commit()
+        if out["published"]:
+            print(f"transfers: {len(out['published'])} stories published", file=sys.stderr)
+    except Exception:
+        logging.getLogger("yalla90").exception("transfer desk failed")
+
+
 def _news_tick(data):
     """Match reports: every 5 minutes, write reports for newly finished matches (EDITOR writes, QA checks)."""
     import news
@@ -504,6 +525,7 @@ def match_collection_loop():
                     match_data.PLAYER_FIXTURES = set()
                 match_data.collect(setting("api_football_key"), seo.fixtures(data).values())
                 _news_tick(data)
+                _transfers_tick(data)
                 if forecast_evidence.enabled():
                     forecast_evidence.reconcile(forecast_evidence.default_path(), match_data.path())
                 instagram_embeds(data)
@@ -781,10 +803,12 @@ def _sitemap_urls():
         groups = analysis_release.sitemap_groups(c)
     urls = []
     import news
+    import transfers
     with closing(db()) as c, c:
         news_groups = news.sitemap_groups(c)
+        transfer_groups = transfers.sitemap_groups(c)
     for body in (seo.sitemap(PUBLIC_URL, raw, published, groups), seo.sitemap_sections(PUBLIC_URL, raw, now_utc().strftime("%Y-%m-%d")),
-                 seo.urlset(PUBLIC_URL, news_groups)):
+                 seo.urlset(PUBLIC_URL, news_groups), seo.urlset(PUBLIC_URL, transfer_groups)):
         for loc in ET.fromstring(body).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc"):
             urls.append(loc.text)
     return urls
@@ -1859,6 +1883,55 @@ def news_article(ident: str, language: str = "en"):
                                  image=f"{PUBLIC_URL}/share/analysis/{f['fixture']}.png?lang={language}")
 
 
+@app.get("/transfers")
+@app.get("/lang/{language}/transfers")
+def transfers_hub(language: str = "en", status: str | None = None):
+    import transfers
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    status = status if status in ("official", "reported", "rumour") else None
+    with closing(db()) as c, c:
+        items = transfers.stories(c, 60, status=status)
+        press = transfers.press(c, 20)
+    t = transfers.T[language]
+    canonical = PUBLIC_URL + transfers.path(language)
+    alts = [(l, PUBLIC_URL + transfers.path(l)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + transfers.path("en"))]
+    return analysis_release.page(language, t["hub"], canonical, transfers.hub(items, press, language, status), alts,
+                                 active="transfers", show_title=False, description=t["sub"])
+
+
+@app.get("/transfers/{ident}")
+@app.get("/lang/{language}/transfers/{ident}")
+def transfers_article(ident: str, language: str = "en"):
+    import transfers
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    sid = ident.split("-", 1)[0]
+    if not re.fullmatch(r"[0-9a-f]{10}", sid):
+        raise HTTPException(404)
+    with closing(db()) as c, c:
+        s = transfers.story(c, sid)
+        if not s:
+            raise HTTPException(404)
+        related = transfers.stories(c, 6, exclude=sid)
+    if ident != transfers.path("en", s).rsplit("/", 1)[1]:
+        return RedirectResponse(transfers.path(language, s), status_code=308)
+    canonical = PUBLIC_URL + transfers.path(language, s)
+    alts = [(l, PUBLIC_URL + transfers.path(l, s)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + transfers.path("en", s))]
+    tx = transfers.text(s, language)
+    head = f'<script type="application/ld+json">{seo.script_json(transfers.json_ld(s, language, PUBLIC_URL))}</script>'
+    return analysis_release.page(language, tx["headline"], canonical, transfers.article(s, language, related), alts,
+                                 active="transfers", show_title=False, description=(tx.get("body") or [""])[0], head=head)
+
+
+@app.get("/sitemap-transfers.xml", include_in_schema=False)
+def transfers_sitemap():
+    import transfers
+    with closing(db()) as c, c:
+        groups = transfers.sitemap_groups(c)
+    return Response(seo.urlset(PUBLIC_URL, groups), media_type="application/xml", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/sitemap-news.xml", include_in_schema=False)
 def news_sitemap():
     import news
@@ -1878,7 +1951,7 @@ def ads_txt():
 def seo_robots():
     rules = "User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /private/\n"
     if os.environ.get("SEO_NOINDEX") != "1":
-        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\n"
+        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\nSitemap: {PUBLIC_URL}/sitemap-transfers.xml\n"
     return Response(rules, media_type="text/plain")
 
 

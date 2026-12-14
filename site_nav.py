@@ -14,6 +14,8 @@ LATEST_SUB = {"en": "Our predictions against the real final results", "ar": "ت�
 
 NEWS = {"en": "News", "ar": "الأخبار", "ku": "هەواڵ", "es": "Noticias", "pt": "Notícias", "fr": "Actualités",
         "tr": "Haberler", "fa": "اخبار", "id": "Berita", "hi": "समाचार"}
+TRANSFERS = {"en": "Transfers", "ar": "الانتقالات", "ku": "گواستنەوەکان", "es": "Fichajes", "pt": "Transferências",
+             "fr": "Mercato", "tr": "Transferler", "fa": "نقل و انتقالات", "id": "Transfer", "hi": "ट्रांसफ़र"}
 LEADER = {"en": "Leaderboard", "ar": "الترتيب", "ku": "ڕیزبەندی", "es": "Clasificación", "pt": "Classificação",
           "fr": "Classement", "tr": "Sıralama", "fa": "رده‌بندی", "id": "Peringkat", "hi": "लीडरबोर्ड"}
 PROFILE = {"en": "Profile", "ar": "الملف الشخصي", "ku": "پرۆفایل", "es": "Perfil", "pt": "Perfil", "fr": "Profil",
@@ -24,6 +26,7 @@ ICONS = {
     "home": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     "analysis": '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',
     "news": '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7 9h7M7 13h7M7 17h4"/>',
+    "transfers": '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
     "latest": '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
 }
 
@@ -70,6 +73,7 @@ def nav(language, active="", analysis_label=None):
     if analysis_label:
         items.append(("analysis", prefix(language) + "/analysis", analysis_label))
     items.append(("news", prefix(language) + "/news", NEWS.get(language, NEWS["en"])))
+    items.append(("transfers", prefix(language) + "/transfers", TRANSFERS.get(language, TRANSFERS["en"])))
     items.append(("latest", latest_path(language), LATEST.get(language, LATEST["en"])))
     items.append(("leaderboard", leaderboard_path(language), LEADER.get(language, LEADER["en"])))
     current = ' aria-current="page"'
