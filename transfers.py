@@ -540,8 +540,10 @@ def run(c, data, store=None, *, fetch=fetch_feed, call=None, now=None, read=None
             c.commit()
             try:
                 out["published"], out["rejected"] = write_stories(c, data, store, call, now)
-            except RuntimeError:
-                pass
+            except RuntimeError as error:
+                import sys
+                print(f"transfers: editor did not write ({error})", file=sys.stderr)
+                _record(store, "EDITOR", "Transfers · stories not written", str(error)[:300], ok=False)
             c.commit()
             if out["published"] or out["rejected"]:
                 _record(store, "QA", "Transfers · facts checked",
