@@ -73,6 +73,32 @@ K = ("team_t player_t next upcoming results form table players reports transfers
 assert all(len(v) == len(K) for v in L.values()), {k: len(v) for k, v in L.items()}
 
 
+LIVE_ST = {"1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT"}
+DONE_ST = {"FT", "AET", "PEN"}
+LIVE_L = {"en": "Live now", "ar": "مباشر الآن", "ku": "ڕاستەوخۆ ئێستا", "es": "En directo", "pt": "Ao vivo", "fr": "En direct",
+          "tr": "Canlı", "fa": "زنده", "id": "Langsung", "hi": "लाइव", "de": "Live", "it": "In diretta", "nl": "Live",
+          "ja": "ライブ", "ko": "라이브", "pl": "Na żywo", "sv": "Live", "vi": "Trực tiếp", "th": "สด", "no": "Direkte"}
+
+
+def live_of(live, mid):
+    """The live-score entry of a fixture while it is in play, else None (local live cache, no API call)."""
+    v = (live or {}).get(str(mid)) or {}
+    return v if v.get("st") in LIVE_ST and v.get("hg") is not None else None
+
+
+def minute(v):
+    st = v.get("st")
+    return st if st in ("HT", "P", "BT", "INT") else (f"{v['el']}'" if v.get("el") else "")
+
+
+def _load_live():
+    try:
+        import archive_policy, sources
+        return archive_policy.live_evidence(sources.LIVE_FILE)
+    except Exception:
+        return {}
+
+
 def t(lang, key, **kw):
     text = dict(zip(K, L.get(lang, L["en"])))[key]
     for k, v in kw.items():
@@ -346,6 +372,8 @@ CSS = """
 .cp-next{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;text-align:center;text-decoration:none;padding:6px 0}
 .cp-next .side{display:grid;justify-items:center;gap:6px;font-weight:800}.cp-next .cp-img{width:52px;height:52px;object-fit:contain}
 .cp-next .mid{display:grid;gap:4px;color:var(--mute);font-size:13px;font-weight:700}.cp-next .mid b{font-size:22px;color:var(--ink)}
+.cp-lv{display:inline-flex;align-items:center;gap:8px;color:#d93636}.cp-lv i{width:9px;height:9px;border-radius:50%;background:#e23b3b;box-shadow:0 0 0 0 #e23b3b88;animation:cplv 1.6s infinite}
+@keyframes cplv{70%{box-shadow:0 0 0 8px #e23b3b00}100%{box-shadow:0 0 0 0 #e23b3b00}}.cp-live b{font-size:28px!important}.cp-live .m{color:#d93636;font-weight:800}
 .cp-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
 .cp-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;font-weight:800;font-size:13px;text-decoration:none;
  border:1px solid var(--line);background:var(--sf2)}.cp-btn.main{background:var(--acc);border-color:var(--acc);color:#fff!important}
@@ -392,7 +420,14 @@ def _row(data, lang, m, me):
             f'<small><bdi dir="ltr">{when[8:10]}.{when[5:7]}</bdi></small></{"a" if linked else "div"}>')
 
 
-def team_page(data, lang, tid, conn, follow_html=""):
+# keeps the live score of the club page fresh (reads the site's own /api/live file, once a minute, only while a match is on)
+LIVE_JS = """<script>(()=>{const el=document.querySelector('.cp-live');if(!el)return;const id=el.dataset.mid;
+const tick=async()=>{try{const r=await fetch('/api/live',{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).live[id];if(!v||v.hg==null)return;
+el.querySelector('.s').textContent=v.hg+' – '+v.ag;const m=['HT','P','BT','INT','FT','AET','PEN'].includes(v.st)?v.st:(v.el?v.el+"'":'');el.querySelector('.m').textContent=m;
+if(['FT','AET','PEN'].includes(v.st)){clearInterval(t);const d=document.querySelector('.cp-lv i');d&&d.remove()}}catch(e){}};const t=setInterval(tick,60000)})()</script>"""
+
+
+def team_page(data, lang, tid, conn, follow_html="", live=None):
     """HTML body for /team/{id}; None when the team is unknown."""
     import league_seo
     import seo
@@ -408,7 +443,9 @@ def team_page(data, lang, tid, conn, follow_html=""):
     table = standings(history) if history and meta.get("kind") == "league" else []
     mine = next((x for x in table if x["id"] == tid), None)
     played = sorted((r for r in history if tid in (str(r["hk"]), str(r["ak"]))), key=lambda r: r["kickoff"])
-    upcoming = sorted((m for m in data.get("matches", []) if tid in (str(m["hk"]), str(m["ak"])) and m.get("hg") is None),
+    live = _load_live() if live is None else live
+    upcoming = sorted((m for m in data.get("matches", []) if tid in (str(m["hk"]), str(m["ak"])) and m.get("hg") is None
+                       and ((live.get(str(m["id"])) or {}).get("st") not in DONE_ST)),
                       key=lambda m: m["kickoff"])
     past = sorted((m for m in data.get("past", []) if tid in (str(m["hk"]), str(m["ak"])) and m.get("hg") is not None),
                   key=lambda m: m["kickoff"], reverse=True)
@@ -436,12 +473,17 @@ def team_page(data, lang, tid, conn, follow_html=""):
         btns = f'<a class="cp-btn main" href="{escape(seo.path(lang, str(m["id"])), quote=True)}">⚽ {escape(nm(h))} – {escape(nm(a))}</a>'
         if str(m["id"]) in auto_analysis.picked_ids(data):
             btns += f'<a class="cp-btn" href="{prefix(lang)}/analysis/match/{m["id"]}">📊 {escape(t(lang, "analysis"))}</a>'
-        left.append(f'<section class="cp-card"><h2>{escape(t(lang, "next"))}</h2>'
+        lv = live_of(live, m["id"])
+        head = (f'<span class="cp-lv"><i></i>{escape(LIVE_L.get(lang, LIVE_L["en"]))}</span>' if lv else escape(t(lang, "next")))
+        mid = (f'<span class="mid cp-live" data-mid="{escape(str(m["id"]), quote=True)}"><b><bdi dir="ltr" class="s">{lv["hg"]} – {lv["ag"]}</bdi></b>'
+               f'<bdi dir="ltr" class="m">{escape(minute(lv))}</bdi></span>' if lv else
+               f'<span class="mid"><b><bdi dir="ltr">{when:%H:%M}</bdi></b><bdi dir="ltr">{when:%d.%m.%Y} UTC</bdi></span>')
+        left.append(f'<section class="cp-card"><h2>{head}</h2>'
                     f'<a class="cp-next" href="{escape(seo.path(lang, str(m["id"])), quote=True)}">'
                     f'<span class="side">{img(crest_url(h, data), 52)}<bdi>{escape(nm(h))}</bdi></span>'
-                    f'<span class="mid"><b><bdi dir="ltr">{when:%H:%M}</bdi></b><bdi dir="ltr">{when:%d.%m.%Y} UTC</bdi></span>'
+                    f'{mid}'
                     f'<span class="side">{img(crest_url(a, data), 52)}<bdi>{escape(nm(a))}</bdi></span></a>'
-                    f'<div class="cp-btns">{btns}</div></section>')
+                    f'<div class="cp-btns">{btns}</div></section>' + (LIVE_JS if lv else ""))
     if recent:
         chips = []
         for r in recent[::-1]:

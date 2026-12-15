@@ -1,3 +1,4 @@
+import unittest
 from unittest.mock import patch
 
 from tests.test_club_pwa import ClubPwaRoutes, DATA
@@ -36,3 +37,33 @@ class Search(ClubPwaRoutes):
         js = self.client.get("/assets/search.js").text
         self.assertIn("گەڕان بۆ یاریزان", js)
         self.assertNotIn("__L__", js)
+
+
+class LiveInSearchAndClubPage(unittest.TestCase):
+    def setUp(self):
+        self.data = {"generated": "live-t", "leagues": {"140": {"name": "La Liga", "country": "Spain", "kind": "league"}},
+                     "teams": {"529": ["Barcelona"], "715": ["Zaragoza"]},
+                     "matches": [{"id": 9001, "hk": 715, "ak": 529, "kickoff": "2026-12-15T20:00:00+00:00", "league": "140"}], "past": []}
+        self.live = {"9001": {"st": "2H", "el": 67, "hg": 0, "ag": 1, "ko": "2026-12-15T20:00:00+00:00"}}
+
+    def test_search_shows_live_match_for_club(self):
+        import site_search
+        site_search._IDX["key"] = None
+        r = site_search.search(self.data, "barc", "ku", live=self.live)
+        lv = r["teams"][0]["live"]
+        self.assertEqual((lv["h"], lv["hg"], lv["ag"], lv["a"], lv["min"]), ("Zaragoza", 0, 1, "Barcelona", "67'"))
+        self.assertEqual(lv["href"], "/lang/ku/match/9001")
+        self.assertNotIn("live", site_search.search(self.data, "barc", "en", live={})["teams"][0])
+
+    def test_club_page_next_match_turns_live(self):
+        import club_pages
+        html = club_pages.team_page(self.data, "en", "529", None, live=self.live)
+        self.assertIn("Live now", html)
+        self.assertIn("0 – 1", html)
+        self.assertIn("67&#x27;", html)
+        self.assertIn('data-mid="9001"', html)
+        calm = club_pages.team_page(self.data, "en", "529", None, live={})
+        self.assertIn("Next match", calm)
+        self.assertNotIn("class=\"mid cp-live\"", calm)
+        done = club_pages.team_page(self.data, "en", "529", None, live={"9001": {"st": "FT", "hg": 0, "ag": 1}})
+        self.assertNotIn("class=\"cp-next\"", done)

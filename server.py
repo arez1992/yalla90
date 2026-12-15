@@ -3134,7 +3134,7 @@ def site_search_api(request: Request, q: str = "", lang: str = "en"):
     if limited("srch:" + client_ip(request), 240, 3600):
         raise HTTPException(429, "too many searches")
     data, _ = public_snapshot()
-    return JSONResponse(site_search.search(data or {}, q[:60], lang), headers={"Cache-Control": "public, max-age=300"})
+    return JSONResponse(site_search.search(data or {}, q[:60], lang), headers={"Cache-Control": "public, max-age=60"})
 
 
 @app.post("/api/search/log", include_in_schema=False)

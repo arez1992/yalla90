@@ -47,7 +47,7 @@ def index(data):
     return _IDX["rows"]
 
 
-def search(data, q, lang):
+def search(data, q, lang, live=None):
     import club_pages, league_seo
     qn = norm(q)
     if len(qn) < 2:
@@ -61,6 +61,7 @@ def search(data, q, lang):
         scored.append((score, len(name), kind, ident, name, sub, extra))
     scored.sort()
     out = {"players": [], "teams": [], "leagues": []}
+    playing = _playing(data, lang, live) if any(k == "team" for _, _, k, *_ in scored[:60]) else {}
     crest = "https://media.api-sports.io/football/teams/%s.png"
     for _, _, kind, ident, name, sub, extra in scored:
         bucket = out[kind + "s"]
@@ -70,13 +71,34 @@ def search(data, q, lang):
             bucket.append({"name": name, "sub": sub, "href": club_pages.player_path(lang, ident, name),
                            "img": crest % extra if extra.isdigit() else None})
         elif kind == "team":
-            bucket.append({"name": name, "sub": sub, "href": club_pages.team_path(lang, ident, name), "img": extra or crest % ident})
+            row = {"name": name, "sub": sub, "href": club_pages.team_path(lang, ident, name), "img": extra or crest % ident}
+            if ident in playing:
+                row["live"] = playing[ident]
+            bucket.append(row)
         else:
             try:
                 href = league_seo.path(lang, ident)
             except Exception:
                 continue
             bucket.append({"name": name, "sub": sub, "href": href, "img": extra})
+    return out
+
+
+
+def _playing(data, lang, live=None):
+    """Club id -> its match in play right now (score + minute + link), from the local live cache."""
+    import club_pages, seo
+    live = club_pages._load_live() if live is None else live
+    names = data.get("teams") or {}
+    nm = lambda k: (names.get(str(k)) or [str(k)])[0]
+    out = {}
+    for m in data.get("matches") or []:
+        v = club_pages.live_of(live, m.get("id"))
+        if not v:
+            continue
+        row = {"h": nm(m["hk"]), "a": nm(m["ak"]), "hg": v["hg"], "ag": v["ag"], "min": club_pages.minute(v),
+               "href": seo.path(lang, str(m["id"]))}
+        out[str(m["hk"])] = out[str(m["ak"])] = row
     return out
 
 
@@ -88,7 +110,7 @@ def log(c, q, n, pick=None):
     metrics.bump(c, "search_q", qn)
     if not n:
         metrics.bump(c, "search_none", qn)
-    if pick in ("player", "team", "league"):
+    if pick in ("player", "team", "league", "live"):
         metrics.bump(c, "search_pick", pick)
 
 
