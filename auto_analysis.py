@@ -16,7 +16,7 @@ from fastapi import Header, HTTPException
 from fastapi.responses import JSONResponse
 
 FREE_PER_DAY = 3
-LANGS = ("en", "ar", "ku", "es", "pt", "fr", "tr", "fa", "id", "hi")
+LANGS = ("en", "ar", "ku", "es", "pt", "fr", "tr", "fa", "id", "hi", "de", "it")
 
 # 0 pre-match 1 post-match 2 match analysis & prediction 3 post-match review 4 favourite home 5 favourite away
 # 6 balanced 7 win probability 8 home win 9 draw 10 away win 11 expected goals 12 most likely score

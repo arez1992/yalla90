@@ -21,6 +21,8 @@ LANGUAGES = {
     "fa": ("پیش‌بینی فوتبال", "پیش‌بینی، تحلیل و نتایج اخیر مسابقات فوتبال", "{home} مقابل {away}", "جزئیات مسابقه"),
     "id": ("Prediksi sepak bola", "Prediksi, analisis, dan hasil terbaru pertandingan sepak bola", "{home} melawan {away}", "Detail pertandingan"),
     "hi": ("फ़ुटबॉल पूर्वानुमान", "फ़ुटबॉल मैचों के पूर्वानुमान, विश्लेषण और हाल के परिणाम", "{home} बनाम {away}", "मैच का विवरण"),
+    "de": ("Fußball-Prognosen", "Fußball-Prognosen, Spielanalysen und aktuelle Ergebnisse", "{home} gegen {away}", "Spieldetails"),
+    "it": ("Pronostici di calcio", "Pronostici, analisi delle partite e risultati recenti di calcio", "{home} contro {away}", "Dettagli partita"),
 }
 # Search-shaped match titles and descriptions: what people type ("X vs Y prediction") and what the page offers.
 MATCH_SEO = {
@@ -53,7 +55,8 @@ MATCH_TEMPLATE = isolate(HOME_SECTIONS.sub("", TEMPLATE))
 TEMPLATE = HOME_SECTIONS.sub(r"\1", TEMPLATE)
 
 SLOTS = re.compile(r"<!--SEO-->|<!--CRAWL-->|<!--LEGAL_LINKS-->|/\*__LEGAL__\*/null|/\*__I18N__\*/|/\*__DATA__\*/null")
-TRANSLATIONS = Path(__file__).with_name("i18n.js").read_text(encoding="utf-8").replace("</", "<\\/")
+TRANSLATIONS = (Path(__file__).with_name("i18n.js").read_text(encoding="utf-8")
+                + (Path(__file__).with_name("langpacks") / "i18n-extra.js").read_text(encoding="utf-8")).replace("</", "<\\/")
 XHTML = "http://www.w3.org/1999/xhtml"
 
 

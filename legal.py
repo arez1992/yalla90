@@ -89,7 +89,12 @@ def publication(conn, version=None):
         row = conn.execute("SELECT * FROM legal_publications ORDER BY id DESC LIMIT 1").fetchone()
     if row is None:
         return None
-    return {**dict(row), "fields": json.loads(row["fields"]), "copy": json.loads(row["copy"])}
+    copy = json.loads(row["copy"])
+    for extra in ("de", "it"):
+        # languages added after this version was published show the binding English text until the owner republishes
+        if extra not in copy and "en" in copy:
+            copy[extra] = copy["en"]
+    return {**dict(row), "fields": json.loads(row["fields"]), "copy": copy}
 
 
 def needs_renewal(conn, user, current):

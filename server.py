@@ -2739,7 +2739,18 @@ analysis_release.AUTO_INDEX = auto_analysis.install(
     _analysis_premium, lambda: PUBLIC_URL, analysis_release.enabled, now_utc)
 community.install(app, db, user_from, admin_from, lambda user: me(user)["premium"], public_snapshot, now_utc)
 import hashlib as _hashlib
-ASSET_VERSION = _hashlib.sha256(Path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fan.js")).read_bytes()).hexdigest()[:10]
+import lang_pack as _lang_pack
+_lang_pack.install()                     # German and Italian for every page
+
+
+def _fan_source():
+    src = (Path(HERE) / "fan.js").read_text(encoding="utf-8")
+    cut = src.find("\n(() => {")
+    return src if cut < 0 else src[:cut] + _lang_pack.js("fan-extra.js") + src[cut:]
+
+
+FAN_JS = _fan_source()
+ASSET_VERSION = _hashlib.sha256(FAN_JS.encode()).hexdigest()[:10]
 
 
 @app.get("/brand/yalla90.png", include_in_schema=False)
@@ -2927,8 +2938,8 @@ def moderation_asset():
 
 @app.get("/assets/fan.js", include_in_schema=False)
 def fan_asset(v: str = ""):
-    return FileResponse(Path(HERE)/"fan.js",media_type="text/javascript",
-                        headers={"Cache-Control": ASSET_MAX_AGE if v == ASSET_VERSION else "no-cache"})
+    return Response(FAN_JS, media_type="text/javascript",
+                    headers={"Cache-Control": ASSET_MAX_AGE if v == ASSET_VERSION else "no-cache"})
 
 
 # --------------------------------------------------------------- admin commands

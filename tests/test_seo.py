@@ -264,9 +264,9 @@ class IntegrationTests(unittest.TestCase):
         xml = ElementTree.fromstring(self.client.get("/sitemap.xml").content)
         locations = {node[0].text: node for node in xml}
         extra = 0   # Latest, Leaderboard and daily analyses live in /sitemap-analysis.xml
-        self.assertEqual(len(locations), 10 * (1 + len(seo.fixtures(self.data)) + len(legal.PAGES) + len(league_seo.grouped(self.data)) + extra))
+        self.assertEqual(len(locations), len(seo.LANGUAGES) * (1 + len(seo.fixtures(self.data)) + len(legal.PAGES) + len(league_seo.grouped(self.data)) + extra))
         for url, node in locations.items():
-            self.assertEqual(len(node), 12)
+            self.assertEqual(len(node), len(seo.LANGUAGES) + 2)
             self.assertIn(url, [link.get("href") for link in node])
             self.assertTrue(all(link.get("href") in locations for link in list(node)[1:]))
         self.assertIn(f"Sitemap: {ORIGIN}/sitemap.xml", self.client.get("/robots.txt").text)

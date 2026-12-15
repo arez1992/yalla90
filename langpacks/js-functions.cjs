@@ -1,0 +1,33 @@
+// Hand-written German and Italian versions of the few i18n.js entries that are functions.
+module.exports = {
+  de: {
+    empty: 'd => `Keine Spiele in dieser Liga am ${d}.<br>Wähle einen anderen Tag oder eine andere Liga.`',
+    matches: 'n => `${n} ${n == 1 ? "Spiel" : "Spiele"}`',
+    pill: 'p => `Modell-Trefferquote ${p}`',
+    note: 'd => `Das neueste Ergebnis in den Daten stammt vom ${d}. Die Prognosen basieren auf diesen Ergebnissen und werden täglich aktualisiert, sobald ein API-Football-Schlüssel hinterlegt ist.`',
+    accP: '(n, a, b) => `Getestet an ${n} echten Spielen (${a} – ${b}). Jede Woche wurde nur mit Daten von davor prognostiziert.`',
+    foot: '(s, d, t) => `Datenquelle: ${s} · Zuletzt aktualisiert: ${d}, ${t} · Prognosen dienen nur der Information und sind nicht garantiert.`',
+    active: 'd=>`Premium bis ${d}`',
+    resSum: '(c,n,p)=>`${c} von ${n} Siegern richtig prognostiziert (${p})`',
+    ouSum: 'p=>`Über/Unter 2,5 Tore richtig: ${p}`',
+    win: 't=>`${t} gewinnt`',
+    goalsV: '(s,l)=>`${s} ${l} Tore`',
+    tipSum: '(c,n,p)=>`${c} von ${n} Haupttipps richtig (${p})`',
+    winSum: '(c,n)=>`Sieger richtig prognostiziert: ${c} von ${n}`',
+  },
+  it: {
+    empty: 'd => `Nessuna partita in questo campionato il ${d}.<br>Scegli un altro giorno o campionato.`',
+    matches: 'n => `${n} ${n == 1 ? "partita" : "partite"}`',
+    pill: 'p => `Precisione del modello ${p}`',
+    note: 'd => `L\'ultimo risultato nei dati è del ${d}. I pronostici si basano su questi risultati e si aggiornano ogni giorno una volta aggiunta una chiave API-Football.`',
+    accP: '(n, a, b) => `Testato su ${n} partite reali (${a} – ${b}). Ogni settimana è stata pronosticata usando solo i dati precedenti.`',
+    foot: '(s, d, t) => `Fonte dati: ${s} · Ultimo aggiornamento: ${d}, ${t} · I pronostici sono solo informativi e non garantiti.`',
+    active: 'd=>`Premium fino al ${d}`',
+    resSum: '(c,n,p)=>`${c} vincitori su ${n} pronosticati correttamente (${p})`',
+    ouSum: 'p=>`Over/Under 2,5 gol corretti: ${p}`',
+    win: 't=>`Vittoria ${t}`',
+    goalsV: '(s,l)=>`${s} ${l} gol`',
+    tipSum: '(c,n,p)=>`${c} pronostici principali corretti su ${n} (${p})`',
+    winSum: '(c,n)=>`Vincitore pronosticato correttamente: ${c} su ${n}`',
+  },
+};

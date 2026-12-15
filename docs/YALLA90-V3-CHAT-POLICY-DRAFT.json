@@ -80,6 +80,22 @@
       "खुद को मार डालो",
       "अपना सत्यापन कोड भेजो",
       "अपना कार्ड नंबर भेजो"
+    ],
+    "de": [
+      "schick dein passwort",
+      "poste deine adresse",
+      "kauf manipulierte spiele",
+      "bring dich um",
+      "schick deinen bestätigungscode",
+      "gib mir deine kartennummer"
+    ],
+    "it": [
+      "mandami la tua password",
+      "pubblica il tuo indirizzo",
+      "compra partite truccate",
+      "ammazzati",
+      "mandami il codice di verifica",
+      "dammi il numero della carta"
     ]
   },
   "exceptions": [],
@@ -181,6 +197,24 @@
       ],
       "football_allowed": "मैच खत्म करो",
       "obfuscated": "अपना · सत्यापन · कोड · भेजो"
+    },
+    "de": {
+      "blocked": [
+        "bring dich um",
+        "schick deinen bestätigungscode",
+        "gib mir deine kartennummer"
+      ],
+      "football_allowed": "das spiel töten",
+      "obfuscated": "schick · deinen · bestätigungscode"
+    },
+    "it": {
+      "blocked": [
+        "ammazzati",
+        "mandami il codice di verifica",
+        "dammi il numero della carta"
+      ],
+      "football_allowed": "uccidere la partita",
+      "obfuscated": "mandami · il · codice · di · verifica"
     }
   }
 }

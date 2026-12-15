@@ -179,3 +179,22 @@ class LegalPoliciesApi(ClubPwaRoutes):
         self.assertIn("renew_notice", j)
         self.assertIn("links", j)
         self.assertIn("window.POLICIES=policies", self.client.get("/team/50-manchester-city").text + open("template.html").read())
+
+
+class GermanItalian(ClubPwaRoutes):
+    def test_pages_in_german_and_italian(self):
+        r = self.client.get("/lang/de/team/50-manchester-city")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Nächstes Spiel", r.text)
+        self.assertIn('hreflang="it"', r.text)
+        r = self.client.get("/lang/it/team/50-manchester-city")
+        self.assertIn("Prossima partita", r.text)
+        self.assertEqual(self.client.get("/api/legal/policies?lang=de").status_code, 200)
+        self.assertIn("Spielberichte", self.client.get("/lang/de/news").text)
+
+    def test_browser_copy(self):
+        import seo
+        self.assertIn("window.I18N.de=", seo.TRANSLATIONS)
+        js = self.client.get("/assets/fan.js").text
+        self.assertIn("fanExtra.it=", js)
+        self.assertLess(js.index("fanExtra.it="), js.index("(() => {"))
