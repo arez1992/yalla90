@@ -2,12 +2,19 @@
 import os
 
 # ---- leagues (API-Football ids). country = API-Football country name, cc = ISO code for translated country names
-# kind "league" = domestic league (own model), "cup" = international competition (pooled model)
+# kind "league" = domestic league (own model), "cup" = international or domestic cup competition (pooled model)
 LEAGUES = [
     # id,  country,                name,                         cc,       kind
     (2,    "World",                "UEFA Champions League",       "EU",     "cup"),
     (3,    "World",                "UEFA Europa League",          "EU",     "cup"),
     (848,  "World",                "UEFA Conference League",      "EU",     "cup"),
+    # domestic cups: lower-division clubs join, so they use the pooled cup model (unknown teams are flagged as less reliable)
+    (45,   "England",              "FA Cup",                      "GB-ENG", "cup"),
+    (48,   "England",              "League Cup",                  "GB-ENG", "cup"),
+    (143,  "Spain",                "Copa del Rey",                "ES",     "cup"),
+    (137,  "Italy",                "Coppa Italia",                "IT",     "cup"),
+    (81,   "Germany",              "DFB Pokal",                   "DE",     "cup"),
+    (66,   "France",               "Coupe de France",             "FR",     "cup"),
     (39,   "England",              "Premier League",              "GB-ENG", "league"),
     (40,   "England",              "Championship",                "GB-ENG", "league"),
     (140,  "Spain",                "La Liga",                     "ES",     "league"),
