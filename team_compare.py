@@ -309,6 +309,8 @@ CSS = """
 .tc-season a{padding:6px 12px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:13px}
 .tc-season a[aria-current]{background:var(--acc,#1f7a4c);color:#fff;border-color:transparent}
 .pc-lock{text-align:center}.pc-lock b{display:block;font-size:18px;margin:6px 0}.pc-lock p{color:var(--mute);margin:0 0 12px;line-height:1.5;font-size:14px}
+.tc-lg{background:#fff!important}.tc-lg img{object-fit:contain!important;padding:12px;box-sizing:border-box}
+.pc-sug img[src*="/teams/"]{object-fit:contain;background:#fff;padding:2px;box-sizing:border-box;border-radius:8px}
 .pc-free{display:inline-block;background:color-mix(in srgb,var(--acc,#1f7a4c) 15%,transparent);color:var(--acc,#1f7a4c);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800}
 .pc-load{text-align:center;color:var(--mute);padding:30px}
 """
@@ -323,7 +325,7 @@ def preview(lang, a, b):
     for cls, t in (("a", a), ("b", b)):
         sub = " · ".join(x for x in (t.get("country"), t.get("league")) if x)
         head.append(f'<a class="{cls}" href="{escape(prefix(lang) + "/team/" + str(t["id"]) + "-" + slug(t["name"]), quote=True)}">'
-                    f'<div class="pc-ph" style="background:#fff;display:grid;place-items:center">{_logo(t.get("logo"), t["name"])}</div>'
+                    f'<div class="pc-ph tc-lg">{_logo(t.get("logo"), t["name"])}</div>'
                     f'<strong><bdi>{escape(t["name"])}</bdi></strong><small><bdi>{escape(sub)}</bdi></small></a>')
     out = [f'<section class="pc-card" id="tc-ov"><div class="pc-vs">{head[0]}<span class="pc-vsl">{escape(tr(lang, "vs").upper())}</span>{head[1]}</div>']
     seasons = [s for s in a.get("seasons") or [] if s in (b.get("seasons") or [])]
@@ -535,11 +537,11 @@ def _bars_seasons(seasons, ha, hb):
 def picker(lang, a=None, b=None):
     def slot(cls, n, t):
         return (f'<div class="pc-slot {cls}" data-slot="{cls}" data-id="{t["id"] if t else ""}" data-slug="{escape(slug(t["name"])) if t else ""}">'
-                f'<div class="pc-ph" style="background:#fff">{_logo(t.get("logo"), t["name"]) if t else compare.ICON}</div>'
+                f'<div class="pc-ph tc-lg">{_logo(t.get("logo"), t["name"]) if t else compare.SHIELD}</div>'
                 f'<strong data-name>{escape(t["name"]) if t else escape(tr(lang, "team_n", n=n))}</strong>'
-                f'<input class="pc-in" type="search" autocomplete="off" placeholder="{escape(tr(lang, "t_select"), quote=True)}" '
-                f'aria-label="{escape(tr(lang, "team_n", n=n), quote=True)}"><div class="pc-sug" hidden></div></div>')
-    return (f'<section class="pc-card" id="pcPick" data-kind="teams"><h2>{escape(tr(lang, "t_title"))}</h2><div class="pc-pick">{slot("a", 1, a)}{slot("b", 2, b)}</div>'
+                f'<label class="pc-sw">{compare.SEARCH}<input class="pc-in" type="text" autocomplete="off" enterkeyhint="search" placeholder="{escape(tr(lang, "t_select"), quote=True)}" '
+                f'aria-label="{escape(tr(lang, "team_n", n=n), quote=True)}"></label><div class="pc-sug" hidden></div></div>')
+    return (f'<section class="pc-card" id="pcPick" data-kind="teams"><h2>{escape(tr(lang, "t_title"))}</h2><div class="pc-pick">{slot("a", 1, a)}<span class="pc-vsb">VS</span>{slot("b", 2, b)}</div>'
             f'<button class="pc-go" type="button" id="pcGo" {"" if a and b else "disabled"}>{escape(tr(lang, "t_compare_btn"))}</button>'
             f'<p class="pc-msg" id="pcMsg" hidden>{escape(tr(lang, "none_selected"))}</p></section>')
 
@@ -572,24 +574,20 @@ def popular(site, views=()):
 def grid(lang, title, pairs):
     if not pairs:
         return ""
-    items = "".join(f'<a href="{escape(team_path(lang, x, y), quote=True)}"><span class="pc-two" style="gap:6px">{_logo(x.get("logo"))}{_logo(y.get("logo"))}</span>'
-                    + (f'<strong>{escape(label)}</strong>' if label else
-                       f'<strong><bdi>{escape(x["name"])}</bdi></strong><small>{escape(tr(lang, "vs"))}</small><strong><bdi>{escape(y["name"])}</bdi></strong>') + "</a>"
-                    for x, y, label in pairs)
+    items = "".join(f'<a href="{escape(team_path(lang, x, y), quote=True)}">' + (f'<span class="lbl">{escape(label)}</span>' if label else "")
+                    + compare.duel(lang, x, y, x.get("logo"), y.get("logo"), logo=True) + "</a>" for x, y, label in pairs)
     return f'<section class="pc-card"><h2>{escape(title)}</h2><div class="pc-pop">{items}</div></section>'
 
 
 def hero(lang):
-    shield = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-              '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>')
-    return (f'<section class="pc-hero">{shield}<b>YALLA90</b><h1>{escape(tr(lang, "t_center"))}</h1>'
-            f'<p>{escape(tr(lang, "t_tagline"))} <span class="pc-free">{escape(tr(lang, "free"))}</span></p></section>')
+    return compare.hero_html(lang, tr(lang, "t_center"), tr(lang, "t_tagline"),
+                             [tr(lang, k) for k in ("h2h", "t_radar", "t_tactics", "t_form")], compare.SHIELD, free=True)
 
 
 def landing(lang, site, views=()):
     pairs, nat = popular(site, views)
     return (f"<style>{compare.CSS}{CSS}</style><div class='pc'>{hero(lang)}{picker(lang)}"
-            f"{grid(lang, '🔥 ' + tr(lang, 'rivalries'), pairs)}{grid(lang, '🌍 ' + tr(lang, 'national'), nat)}</div>{compare.script(lang)}")
+            f"{grid(lang, tr(lang, 'rivalries'), pairs)}{grid(lang, tr(lang, 'national'), nat)}</div>{compare.script(lang)}")
 
 
 def page(lang, a, b, site, views=()):
@@ -598,7 +596,7 @@ def page(lang, a, b, site, views=()):
     return (f"<style>{compare.CSS}{CSS}</style><div class='pc'>{preview(lang, a, b)}"
             f"{compare.gate(lang, 'team', a['id'], b['id'], a.get('season') or '')}"
             f'<button class="pc-share" id="pcShare" type="button" data-done="{escape(tr(lang, "copied"), quote=True)}">↗ {escape(tr(lang, "share"))}</button>'
-            f"{picker(lang, a, b)}{grid(lang, '🔥 ' + tr(lang, 'popular'), others)}</div>{compare.script(lang)}")
+            f"{picker(lang, a, b)}{grid(lang, tr(lang, 'popular'), others)}</div>{compare.script(lang)}")
 
 
 def indexable(a, b, site, views=()):
