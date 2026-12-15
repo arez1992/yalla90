@@ -39,18 +39,18 @@ CREATE TABLE IF NOT EXISTS mgr_runs(at TEXT PRIMARY KEY, checks INTEGER NOT NULL
 
 ROLES = ("CEO", "COO", "CFO", "CTO", "CMO", "CDO", "CCO", "CPO", "CRO", "EDITOR", "QA", "BD")
 DUTIES = {
-    "CEO": ["قۆناغی گەشە: 1,000 → 5,000 → 10,000 → 25,000 → 50,000 → 100,000 سەردانیکەر لە ڕۆژێکدا", "هەڵسەنگاندنی گشتیی YALLA90", "کۆکردنەوەی ئەنجامی بەڕێوەبەران و بڕیاری کۆتایی لە ڕووداوەکاندا", "نمرەی ڕۆژانەی هەموو بەڕێوەبەران"],
+    "CEO": ["قۆناغی گەشە: 1,000 → 5,000 → 10,000 → 25,000 → 50,000 → 100,000 سەردانیکەر لە ڕۆژێکدا", "هەڵسەنگاندنی گشتیی YALLA90", "کۆکردنەوەی ئەنجامی بەڕێوەبەران و بڕیاری کۆتایی لە ڕووداوەکاندا", "نمرەی ڕۆژانەی هەموو بەڕێوەبەران", "٢٠ زمان: چاودێریی گەشەی بازاڕە نوێکان (ئەڵمانیا، ئیتاڵیا، هۆڵەندا، ژاپۆن، کۆریا، پۆڵەندا، سوید، ڤێتنام، تایلەند، نەرویج)"],
     "COO": ["کاری ئۆتۆماتیکیی ڕاپۆرتی گەڕ و نوێکردنەوەی داتای یارییەکان", "چاودێریی هەموو کارە ئۆتۆماتیکییەکان", "دۆزینەوەی کاری شکستخواردوو و گیرخواردوو", "دڵنیابوون لە کارکردنی بەشی هەواڵ و گواستنەوە و شیکاری"],
     "CFO": ["چاودێریی داهاتی AdSense و Premium", "چاودێریی خەرجیی AI بەرامبەر بودجە", "ڕێگای کڕین: دەستپێکراو بەرامبەر تەواوبوو"],
-    "CTO": ["پەڕەکانی تیم و یاریزان خێرا و بێ هەڵە بن (Player index، PWA، Web Push)", "خێرایی سایت (PageSpeed)", "هەڵەکانی پەیوەندی بە Google", "تەندروستیی پەڕە سەرەکییەکان"],
-    "CMO": ["سەردانیکەر بەپێی بەش (هەواڵ، شیکاری، تیم، یاریزان...) و بەپێی زمانی ماڵپەڕ", "Sitemap ی تیم، یاریزان و Google News — ژمارەی پەڕەکان بۆ Google", "سەردانیکەرانی ڕۆژانە بەرامبەر هەفتەی پێشوو", "کلیکی Google (Search Console)", "دۆزینەوەی کەمبوونەوەی سەردان"],
-    "CDO": ["تەواوبوونی داتای یارییەکان (ڕووداو، لاینئەپ، ئامار) و خشتە/گۆڵکارانی خولەکان", "تازەیی پێشبینی و داتا", "ئەنجامی یاری کە نەگەیشتووە", "سنووری API-Football"],
-    "CCO": ["سیاسەتە یاسایییەکان بڵاوکراونەتەوە", "ئاشکراکردنی ڕیکلام (AdSense)", "پاراستنی مافی چاپ لە هەواڵەکاندا"],
-    "CPO": ["فۆڵۆکردنی تیمەکان و ئاگادارکردنەوەی Push (گەڕانەوەی بەکارهێنەر)", "گۆڕینی سەردانیکەر بۆ ئەندام", "گەڕانەوەی ئەندامان", "بەشی بەسوود و لاواز"],
+    "CTO": ["پەڕەکانی تیم و یاریزان خێرا و بێ هەڵە بن (Player index، PWA، Web Push)", "خێرایی سایت (PageSpeed)", "هەڵەکانی پەیوەندی بە Google", "تەندروستیی پەڕە سەرەکییەکان", "قەبارەی Sitemap (کەمتر لە 45,000 لینک) و Google Sign-in (GOOGLE_CLIENT_ID)"],
+    "CMO": ["سەردانیکەر بەپێی بەش (هەواڵ، شیکاری، تیم، یاریزان...) و بەپێی زمانی ماڵپەڕ", "Sitemap ی تیم، یاریزان و Google News — ژمارەی پەڕەکان بۆ Google", "سەردانیکەرانی ڕۆژانە بەرامبەر هەفتەی پێشوو", "کلیکی Google (Search Console)", "دۆزینەوەی کەمبوونەوەی سەردان", "سەردانیکەری زمانە نوێکان (de, it, nl, ja, ko, pl, sv, vi, th, no) و پەڕەکانیان لە Google"],
+    "CDO": ["تەواوبوونی داتای یارییەکان (ڕووداو، لاینئەپ، ئامار) و خشتە/گۆڵکارانی خولەکان", "تازەیی پێشبینی و داتا", "ئەنجامی یاری کە نەگەیشتووە", "سنووری API-Football", "MLS (253): خشتە، گۆڵکاران و یارییەکان — بە تایبەت بۆ سەردانیکەرانی ئەمریکا"],
+    "CCO": ["سیاسەتە یاسایییەکان بڵاوکراونەتەوە", "ئاشکراکردنی ڕیکلام (AdSense)", "پاراستنی مافی چاپ لە هەواڵەکاندا", "دەقە یاساییەکان بە ٢٠ زمان: زمانە نوێکان تا بڵاوکردنەوەی دووبارەی خاوەن دەقی ئینگلیزی دەبینن"],
+    "CPO": ["فۆڵۆکردنی تیمەکان و ئاگادارکردنەوەی Push (گەڕانەوەی بەکارهێنەر)", "گۆڕینی سەردانیکەر بۆ ئەندام", "گەڕانەوەی ئەندامان", "بەشی بەسوود و لاواز", "خۆتۆمارکردن: کارتی بانگهێشت (پیشاندان → کلیک) و هەژماری نوێ بە Google"],
     "CRO": ["تۆماری خەرجیی ناڕوون لە AI", "ڕەزامەندییە چاوەڕوانکراوەکان", "پارەدانی گیرخواردوو"],
-    "EDITOR": ["ڕاپۆرتی هەفتانەی گەڕەکان بۆ هەر خولێک", "ڕاپۆرت بۆ هەموو یارییە تەواوبووەکان", "ڕاپۆرتی ڕاگیراو لەلایەن QA", "هەواڵی گواستنەوە"],
-    "QA": ["پشکنینی پەڕەی تیم، یاریزان، ڕاپۆرتی گەڕ و لینکی شکاو", "پشکنینی پەڕە سەرەکییەکان (Broken Links)", "دروستیی ژمارەکانی شیکاری", "پشکنینی ڕاپۆرتەکان"],
-    "BD": ["ژمارەی پرۆفایلی یانە و یاریزان بۆ Media Kit", "Media Kit ی هەفتانە بە ژمارە ڕاستەقینەکان", "بازاڕە بەهێزەکان بۆ هاوبەشی", "سەرچاوەی داهاتی نوێ"],
+    "EDITOR": ["ڕاپۆرتی هەفتانەی گەڕەکان بۆ هەر خولێک", "ڕاپۆرت بۆ هەموو یارییە تەواوبووەکان", "ڕاپۆرتی ڕاگیراو لەلایەن QA", "هەواڵی گواستنەوە", "وەرگێڕانی ٢٠ زمان: دەقی ئینگلیزیی ماوە لە پەڕەی زمانە نوێکاندا"],
+    "QA": ["پشکنینی پەڕەی تیم، یاریزان، ڕاپۆرتی گەڕ و لینکی شکاو", "پشکنینی پەڕە سەرەکییەکان (Broken Links)", "دروستیی ژمارەکانی شیکاری", "پشکنینی ڕاپۆرتەکان", "پشکنینی پەڕەکان بە ٢٠ زمان (hreflang، ناونیشان، تەواویی وەرگێڕان)"],
+    "BD": ["ژمارەی پرۆفایلی یانە و یاریزان بۆ Media Kit", "Media Kit ی هەفتانە بە ژمارە ڕاستەقینەکان", "بازاڕە بەهێزەکان بۆ هاوبەشی", "سەرچاوەی داهاتی نوێ", "Media Kit بۆ بازاڕە نوێکان بەپێی سەردانیکەری ڕاستەقینەی هەر زمانێک"],
 }
 # what a manager may do alone / only with the owner's approval / never
 PERMISSIONS = {
@@ -374,7 +374,101 @@ def _site_sections(c, data, ctx, now):
             K.append(kpi("CMO", "top_" + kind, f"باشترین {label} (٧ ڕۆژ): " + " · ".join(f"{k} {n}" for k, n in rows), rows[0][1], None))
     news48 = _q(c, "SELECT COUNT(*) FROM news_reports WHERE status='published' AND updated>=?", (_iso(now - timedelta(hours=48)),))
     K.append(kpi("CMO", "gnews", "هەواڵ لە Google News sitemap (٤٨ کاتژمێر)", news48, 20))
+    S3, K3 = _language_and_signup(c, data, now)
+    return S + S3, K + K3
+
+
+NEW_LANGS = ("de", "it", "nl", "ja", "ko", "pl", "sv", "vi", "th", "no")
+
+
+def _language_and_signup(c, data, now):
+    """Added languages, sign-up funnel (invitation card + Google), Google sign-in and sitemap size."""
+    S, K = [], []
+    week = (now - timedelta(days=7)).strftime("%Y-%m-%d")
+    # QA / EDITOR — every added language must be translated (packs: English source -> translation)
+    try:
+        import lang_pack, re as _re
+        low = []
+        for lang in lang_pack.EXTRA:
+            pk = lang_pack.pack(lang)
+            texts = [k for k in pk if _re.search(r"[A-Za-z]{4}", k)]
+            same = sum(1 for k in texts if pk.get(k) == k and not _re.fullmatch(r"[A-Z0-9 .&'-]+|Premium|VAR|Bundesliga|La Liga|Serie A|Ligue 1|Premier League|Transfers?|Team|Model|Fan|Disclaimer|Support|Contract|Status|Rating|Report", k))
+            share = round(100 - same * 100 / max(1, len(texts)))
+            if share < 90:
+                low.append(f"{lang} {share}%")
+        K.append(kpi("QA", "lang_packs", "زمانی زیادکراو بە وەرگێڕانی تەواو", len(lang_pack.EXTRA) - len(low), len(lang_pack.EXTRA)))
+        if low:
+            S.append(sig("EDITOR", "lang_packs", "warn", "وەرگێڕانی هەندێک زمان ناتەواوە", "زمان: " + ", ".join(low)))
+    except Exception:
+        pass
+    # CMO — real visits per added language (visits.lang) in the last 7 days
+    rows = []
+    try:
+        rows = c.execute("SELECT lang, COUNT(*) FROM visits WHERE day>=? AND lang IN (%s) GROUP BY lang ORDER BY 2 DESC"
+                         % ",".join("?" * len(NEW_LANGS)), (week, *NEW_LANGS)).fetchall() if c else []
+    except sqlite3.Error:
+        rows = []
+    total = sum(n for _, n in rows)
+    K.append(kpi("CMO", "new_lang_visits", "سەردانی زمانە نوێکان (٧ ڕۆژ)" + (": " + " · ".join(f"{l} {n}" for l, n in rows[:6]) if rows else ""), total, None))
+    # CPO — sign-up funnel: invitation shown -> clicked -> accounts (all, and with Google)
+    def mc(kind):
+        return _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind=? AND day>=?", (kind, week))
+    shown, clicked, google = mc("signup_nudge"), mc("signup_nudge_click"), mc("google_signup")
+    users7 = _q(c, "SELECT COUNT(*) FROM users WHERE created>=?", ((now - timedelta(days=7)).isoformat(),))
+    K.append(kpi("CPO", "signup_nudge", f"کارتی خۆتۆمارکردن (٧ ڕۆژ): پیشاندان {shown} · کلیک {clicked}",
+                 round(clicked * 100 / shown, 1) if shown else 0, 5))
+    K.append(kpi("CPO", "new_accounts", f"هەژماری نوێ (٧ ڕۆژ) · بە Google: {google}", users7, None))
+    if shown >= 200 and clicked * 100 < shown:
+        S.append(sig("CPO", "signup_nudge", "warn", "کارتی خۆتۆمارکردن کەم کلیک دەکرێت",
+                     f"لە {shown} جار پیشاندان تەنها {clicked} کلیک (کەمتر لە ١٪). دەق یان کاتی پیشاندان تاقی بکەرەوە."))
+    # CTO — Google sign-in configured, sitemap within Google's 50,000-URL limit
+    import os as _os
+    K.append(kpi("CTO", "google_signin", "Google Sign-in چالاکە (GOOGLE_CLIENT_ID)", 1 if _os.environ.get("GOOGLE_CLIENT_ID") else 0, None))
+    try:
+        import seo, league_seo
+        urls = (1 + len(seo.fixtures(data)) + len(list(league_seo.grouped(data)))) * len(seo.LANGUAGES)
+        K.append(kpi("CTO", "sitemap_urls", "لینکی sitemap.xml (سنووری Google 50,000)", urls, 45000, better="down"))
+        if urls > 45000:
+            S.append(sig("CTO", "sitemap_urls", "warn", "sitemap.xml نزیکی سنووری Google بووە",
+                         f"{urls} لینک بە {len(seo.LANGUAGES)} زمان. پێویستە sitemap دابەش بکرێت بۆ چەند فایلێک."))
+    except Exception:
+        pass
     return S, K
+
+
+BRIEF = "گۆڕانکارییەکانی ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF_BODY = {
+    "ALL": ("ماڵپەڕ ئێستا ٢٠ زمانی هەیە: ئینگلیزی، عەرەبی، کوردی، ئیسپانی، پورتوگالی، فەرەنسی، تورکی، فارسی، ئیندۆنیزی، هیندی، "
+            "ئەڵمانی (de)، ئیتاڵی (it)، هۆڵەندی (nl)، ژاپۆنی (ja)، کۆری (ko)، پۆڵەندی (pl)، سویدی (sv)، ڤێتنامی (vi)، تایلەندی (th)، نەرویجی (no). "
+            "هەموو پەڕەکان (سەرەکی، یاری، شیکاری، هەواڵ، تیم، یاریزان، یاریی هاندەران) بەم زمانانەن. "
+            "Sign in with Google زیادکراوە (کاتێک خاوەن GOOGLE_CLIENT_ID دادەنێت چالاک دەبێت)؛ هەژماری نوێ هێشتا ڕەزامەندیی مەرجەکانی دەوێت. "
+            "کارتی بانگهێشتی خۆتۆمارکردن لە دووەم پەڕەی یاری ڕۆژانە دەردەکەوێت (هیچ ناوەڕۆکێک داناخات). "
+            "MLS لە سلایدی سەرەکیدا هەیە و بۆ ئەمریکا/کەنەدا/مەکسیک یەکەمە. ژمارەی نەبوو دروست مەکە."),
+    "CEO": "ئامانجی نوێ: گەشەی سەردانیکەری ڕاستەقینە لە بازاڕە نوێکان. ڕاپۆرتی CMO و CPO بەکاربهێنە بۆ بڕیار.",
+    "CMO": "KPI ی نوێ: سەردانی زمانە نوێکان (٧ ڕۆژ). بەراوردی بکە بە کلیکی Google بۆ /lang/de، /lang/it، /lang/ja ...",
+    "CPO": "KPI ی نوێ: کارتی خۆتۆمارکردن (پیشاندان → کلیک) و هەژماری نوێ بە Google. ئامانج: ڕێژەی کلیک ≥ ٥٪.",
+    "CTO": "KPI ی نوێ: Google Sign-in چالاکە؟ و ژمارەی لینکی sitemap.xml (سنوور 45,000).",
+    "CCO": "زمانە نوێکان تا خاوەن سیاسەتەکان دووبارە بڵاو نەکاتەوە دەقی ئینگلیزیی پابەندکەر دەبینن. ڕەزامەندیی یاسایی هەرگیز خۆت مەدە.",
+    "EDITOR": "وەرگێڕانی هەر زمانێک لە langpacks/{lang}-pack.json دایە. ئەگەر دەقی ئینگلیزی لە پەڕەیەکی زمانی نوێدا بینی، ئاگادار بکەرەوە.",
+    "QA": "KPI ی نوێ: ژمارەی زمانە زیادکراوەکان بە وەرگێڕانی تەواو. پەڕەکانی /lang/{lang}/ بپشکنە.",
+    "CDO": "MLS (253) لە سلاید و پەڕەی خولدایە؛ تازەیی خشتە و گۆڵکارانی MLS بپشکنە.",
+    "BD": "Media Kit ئێستا ژمارەی زمانەکان ڕاستەوخۆ دەژمێرێت؛ بازاڕە نوێکان بۆ هاوبەشی هەڵبسەنگێنە.",
+}
+
+
+def brief(store):
+    """Write the change briefing once into every manager's memory (read by every AI task through core.context)."""
+    import learning
+    try:
+        with store.open() as db:
+            done = db.execute("SELECT 1 FROM memory WHERE title=? LIMIT 1", (learning.PREFIX + BRIEF,)).fetchone()
+    except Exception:
+        done = None
+    if done:
+        return False
+    for role in ROLES:
+        learning.remember(store, role, BRIEF, BRIEF_BODY["ALL"] + ("\n" + BRIEF_BODY[role] if role in BRIEF_BODY else ""))
+    return True
 
 
 def _remember(db, role, kind, title, body):
@@ -420,6 +514,10 @@ def run(c, store, data, ctx=None, now=None):
     ctx = ctx or {}
     now = now or datetime.now(timezone.utc)
     t0 = time.time()
+    try:
+        brief(store)
+    except Exception:
+        pass
     with store.open() as db:
         ensure(db)
         signals, kpis = monitors(c, db, data or {}, ctx, now)

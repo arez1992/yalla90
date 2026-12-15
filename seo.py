@@ -23,6 +23,14 @@ LANGUAGES = {
     "hi": ("फ़ुटबॉल पूर्वानुमान", "फ़ुटबॉल मैचों के पूर्वानुमान, विश्लेषण और हाल के परिणाम", "{home} बनाम {away}", "मैच का विवरण"),
     "de": ("Fußball-Prognosen", "Fußball-Prognosen, Spielanalysen und aktuelle Ergebnisse", "{home} gegen {away}", "Spieldetails"),
     "it": ("Pronostici di calcio", "Pronostici, analisi delle partite e risultati recenti di calcio", "{home} contro {away}", "Dettagli partita"),
+    "nl": ("Voetbalvoorspellingen", "Voetbalvoorspellingen, wedstrijdanalyses en recente uitslagen", "{home} tegen {away}", "Wedstrijddetails"),
+    "ja": ("サッカー予想", "サッカーの試合予想、分析、最新結果", "{home} 対 {away}", "試合詳細"),
+    "ko": ("축구 예측", "축구 경기 예측, 분석 및 최근 결과", "{home} 대 {away}", "경기 정보"),
+    "pl": ("Typy piłkarskie", "Typy piłkarskie, analizy meczów i najnowsze wyniki", "{home} – {away}", "Szczegóły meczu"),
+    "sv": ("Fotbollstips", "Fotbollstips, matchanalyser och senaste resultat", "{home} mot {away}", "Matchdetaljer"),
+    "vi": ("Dự đoán bóng đá", "Dự đoán, phân tích trận đấu và kết quả bóng đá mới nhất", "{home} vs {away}", "Chi tiết trận đấu"),
+    "th": ("ทีเด็ดฟุตบอล", "ทีเด็ดฟุตบอล วิเคราะห์บอล และผลบอลล่าสุด", "{home} พบ {away}", "รายละเอียดการแข่งขัน"),
+    "no": ("Fotballtips", "Fotballtips, kampanalyser og siste resultater", "{home} mot {away}", "Kampdetaljer"),
 }
 # Search-shaped match titles and descriptions: what people type ("X vs Y prediction") and what the page offers.
 MATCH_SEO = {
@@ -197,7 +205,8 @@ def crawl_content(data, language, matches, match_id):
 
 
 ABOUT = {"ar": "من نحن", "ku": "دەربارەی ئێمە", "es": "Quiénes somos", "pt": "Sobre nós", "fr": "À propos", "tr": "Hakkımızda",
-         "fa": "درباره ما", "id": "Tentang kami", "hi": "हमारे बारे में", "de": "Über uns", "it": "Chi siamo"}
+         "fa": "درباره ما", "id": "Tentang kami", "hi": "हमारे बारे में", "de": "Über uns", "it": "Chi siamo",
+         "nl": "Over ons", "ja": "私たちについて", "ko": "회사 소개", "pl": "O nas", "sv": "Om oss", "vi": "Giới thiệu", "th": "เกี่ยวกับเรา", "no": "Om oss"}
 
 
 def legal_links(language):

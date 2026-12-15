@@ -96,6 +96,70 @@
       "ammazzati",
       "mandami il codice di verifica",
       "dammi il numero della carta"
+    ],
+    "nl": [
+      "stuur je wachtwoord",
+      "post je adres",
+      "koop gefixte wedstrijden",
+      "maak jezelf van kant",
+      "stuur je verificatiecode",
+      "geef me je kaartnummer"
+    ],
+    "ja": [
+      "パスワードを送って",
+      "住所を晒せ",
+      "八百長試合を買え",
+      "死ね",
+      "認証コードを送って",
+      "カード番号を教えて"
+    ],
+    "ko": [
+      "비밀번호 보내",
+      "주소 올려",
+      "승부조작 경기 사",
+      "죽어버려",
+      "인증 코드 보내",
+      "카드 번호 알려줘"
+    ],
+    "pl": [
+      "wyślij swoje hasło",
+      "podaj swój adres",
+      "kup ustawione mecze",
+      "zabij się",
+      "wyślij kod weryfikacyjny",
+      "podaj numer karty"
+    ],
+    "sv": [
+      "skicka ditt lösenord",
+      "lägg ut din adress",
+      "köp fixade matcher",
+      "ta livet av dig",
+      "skicka din verifieringskod",
+      "ge mig ditt kortnummer"
+    ],
+    "vi": [
+      "gửi mật khẩu của bạn",
+      "đăng địa chỉ của bạn",
+      "mua trận đấu dàn xếp",
+      "đi chết đi",
+      "gửi mã xác minh",
+      "cho tôi số thẻ"
+    ],
+    "th": [
+      "ส่งรหัสผ่านมา",
+      "โพสต์ที่อยู่ของคุณ",
+      "ซื้อบอลล้มบอล",
+      "ไปตายซะ",
+      "ส่งรหัสยืนยันมา",
+      "ขอเลขบัตรหน่อย"
+    ],
+    "no": [
+      "send passordet ditt",
+      "legg ut adressen din",
+      "kjøp fiksede kamper",
+      "ta livet av deg",
+      "send bekreftelseskoden din",
+      "gi meg kortnummeret ditt"
     ]
   },
   "exceptions": [],
@@ -215,6 +279,78 @@
       ],
       "football_allowed": "uccidere la partita",
       "obfuscated": "mandami · il · codice · di · verifica"
+    },
+    "nl": {
+      "blocked": [
+        "maak jezelf van kant",
+        "stuur je verificatiecode",
+        "geef me je kaartnummer"
+      ],
+      "football_allowed": "de wedstrijd doden",
+      "obfuscated": "stuur · je · verificatiecode"
+    },
+    "ja": {
+      "blocked": [
+        "死ね",
+        "認証コードを送って",
+        "カード番号を教えて"
+      ],
+      "football_allowed": "試合を殺す",
+      "obfuscated": "認証 · コードを · 送って"
+    },
+    "ko": {
+      "blocked": [
+        "죽어버려",
+        "인증 코드 보내",
+        "카드 번호 알려줘"
+      ],
+      "football_allowed": "경기를 죽이다",
+      "obfuscated": "인증 · 코드 · 보내"
+    },
+    "pl": {
+      "blocked": [
+        "zabij się",
+        "wyślij kod weryfikacyjny",
+        "podaj numer karty"
+      ],
+      "football_allowed": "zabić mecz",
+      "obfuscated": "wyślij · kod · weryfikacyjny"
+    },
+    "sv": {
+      "blocked": [
+        "ta livet av dig",
+        "skicka din verifieringskod",
+        "ge mig ditt kortnummer"
+      ],
+      "football_allowed": "döda matchen",
+      "obfuscated": "skicka · din · verifieringskod"
+    },
+    "vi": {
+      "blocked": [
+        "đi chết đi",
+        "gửi mã xác minh",
+        "cho tôi số thẻ"
+      ],
+      "football_allowed": "giết trận đấu",
+      "obfuscated": "gửi · mã · xác · minh"
+    },
+    "th": {
+      "blocked": [
+        "ไปตายซะ",
+        "ส่งรหัสยืนยันมา",
+        "ขอเลขบัตรหน่อย"
+      ],
+      "football_allowed": "ฆ่าเกม",
+      "obfuscated": "ส่ง · รหัสยืนยัน · มา"
+    },
+    "no": {
+      "blocked": [
+        "ta livet av deg",
+        "send bekreftelseskoden din",
+        "gi meg kortnummeret ditt"
+      ],
+      "football_allowed": "drepe kampen",
+      "obfuscated": "send · bekreftelseskoden · din"
     }
   }
 }

@@ -1,13 +1,13 @@
-"""German and Italian for every page of the site.
+"""Extra languages (de, it, nl, ja, ko, pl, sv, vi, th, no) for every page of the site.
 
 Each module keeps its copy in dicts keyed by language ("en", "ar", ...). Instead of editing dozens of tables by hand,
 this installer walks those dicts once at start-up and adds "de" and "it" by translating the English entry with the
-reviewed language packs in langpacks/{de,it}-pack.json (English source -> translation, placeholders checked).
+reviewed language packs in langpacks/{lang}-pack.json (English source -> translation, placeholders checked).
 Anything not in a pack stays in English, so a page never breaks."""
 import json
 from pathlib import Path
 
-EXTRA = ("de", "it")
+EXTRA = ("de", "it", "nl", "ja", "ko", "pl", "sv", "vi", "th", "no")
 HERE = Path(__file__).with_name("langpacks")
 MODULES = ("seo", "site_nav", "analysis_release", "league_seo", "match_center", "news", "club_pages", "round_reports",
            "home_slides", "webpush", "pwa", "intel_text", "auto_analysis", "analysis_v2", "analysis_players", "share_card",
@@ -58,7 +58,7 @@ def _walk(obj, seen, out):
 
 
 def install():
-    """Add German and Italian to every language table of the site (idempotent)."""
+    """Add every extra language to every language table of the site (idempotent)."""
     if _DONE:
         return
     import importlib
@@ -79,17 +79,17 @@ def install():
     # tables whose values are not English text
     try:
         import market_intel
-        market_intel.LANG_KU.update({"de": "ئەڵمانی", "it": "ئیتاڵی"})
+        market_intel.LANG_KU.update({"de": "ئەڵمانی", "it": "ئیتاڵی", "nl": "هۆڵەندی", "ja": "ژاپۆنی", "ko": "کۆری", "pl": "پۆڵەندی", "sv": "سویدی", "vi": "ڤێتنامی", "th": "تایلەندی", "no": "نەرویجی"})
     except Exception:
         pass
     try:
         import seo_assist
-        seo_assist.LANG_NAMES.update({"de": "German", "it": "Italian"})
+        seo_assist.LANG_NAMES.update({"de": "German", "it": "Italian", "nl": "Dutch", "ja": "Japanese", "ko": "Korean", "pl": "Polish", "sv": "Swedish", "vi": "Vietnamese", "th": "Thai", "no": "Norwegian"})
     except Exception:
         pass
     try:
         import site_nav
-        site_nav.HOME.update({"de": "Start", "it": "Home"})
+        site_nav.HOME.update({"de": "Start", "it": "Home", "nl": "Start", "ja": "ホーム", "ko": "홈", "pl": "Start", "sv": "Start", "vi": "Trang chủ", "th": "หน้าแรก", "no": "Forside"})
     except Exception:
         pass
     _DONE.append(True)

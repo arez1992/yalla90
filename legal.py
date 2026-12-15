@@ -90,7 +90,7 @@ def publication(conn, version=None):
     if row is None:
         return None
     copy = json.loads(row["copy"])
-    for extra in ("de", "it"):
+    for extra in ("de", "it", "nl", "ja", "ko", "pl", "sv", "vi", "th", "no"):
         # languages added after this version was published show the binding English text until the owner republishes
         if extra not in copy and "en" in copy:
             copy[extra] = copy["en"]

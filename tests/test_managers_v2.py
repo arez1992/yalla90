@@ -83,3 +83,31 @@ class ManagersV2(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ManagersKnowTheNewLanguages(unittest.TestCase):
+    setUp = ManagersV2.setUp
+    tearDown = ManagersV2.tearDown
+    def test_briefing_is_written_once_for_every_manager(self):
+        import learning
+        managers_v2.run(site(100), self.store, self.data, self.ctx, NOW)
+        managers_v2.run(site(100), self.store, self.data, self.ctx, NOW + timedelta(minutes=30))
+        with self.store.open() as db:
+            rows = db.execute("SELECT DISTINCT role FROM memory WHERE title=?", (learning.PREFIX + managers_v2.BRIEF,)).fetchall()
+        self.assertEqual({r[0] for r in rows}, set(managers_v2.ROLES))
+        self.assertIn("نەرویجی", learning.lessons(self.store, "CMO"))
+
+    def test_language_and_signup_kpis(self):
+        import lang_pack
+        c = site(100)
+        c.executescript("CREATE TABLE metric_counts(day TEXT, kind TEXT, key TEXT, n INTEGER, PRIMARY KEY(day,kind,key));")
+        day = (NOW - timedelta(days=1)).strftime("%Y-%m-%d")
+        c.execute("INSERT INTO visits VALUES(?,?,?)", (day, "jp1", "ja"))
+        c.executemany("INSERT INTO metric_counts VALUES(?,?,?,?)", [(day, "signup_nudge", "", 40), (day, "signup_nudge_click", "", 4)])
+        S, K = managers_v2._language_and_signup(c, self.data, NOW)
+        k = {x["key"]: x for x in K}
+        self.assertEqual(k["lang_packs"]["value"], len(lang_pack.EXTRA))
+        self.assertEqual(k["new_lang_visits"]["value"], 1)
+        self.assertEqual(k["signup_nudge"]["value"], 10.0)
+        self.assertIn("sitemap_urls", k)
+        self.assertFalse([s for s in S if s["key"] == "EDITOR:lang_packs"])
