@@ -16,7 +16,7 @@ import urllib.request
 from html import escape
 
 MAX_PER_ARTICLE = 6
-CONTEXTS = ("text", "hub", "related", "nav")
+CONTEXTS = ("text", "hub", "related", "nav", "search")
 _W = {"at": 0.0, "weights": {}}
 _LOCK = threading.Lock()
 

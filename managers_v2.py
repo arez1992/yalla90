@@ -492,6 +492,20 @@ def _language_and_signup(c, data, now):
     K.append(kpi("CFO", "quiz_reward_days", "ڕۆژی Premium وەک خەڵاتی کویز (ئەم مانگە)", qr, None))
     mv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='market_view' AND day>=?", (week,))
     K.append(kpi("CMO", "market_views", "سەردانی Transfer Market (٧ ڕۆژ)", mv, None))
+    # Site search — what visitors look for, and what they cannot find
+    try:
+        top = c.execute("SELECT key, SUM(n) FROM metric_counts WHERE kind='search_q' AND day>=? GROUP BY key ORDER BY 2 DESC LIMIT 3", (week,)).fetchall()
+        top = [(r[0], r[1]) for r in top]
+        none = [(r[0], r[1]) for r in c.execute("SELECT key, SUM(n) FROM metric_counts WHERE kind='search_none' AND day>=? GROUP BY key ORDER BY 2 DESC LIMIT 3", (week,)).fetchall()]
+        K.append(kpi("CMO", "search_top", "زۆرترین گەڕان (٧ ڕۆژ): " + (" · ".join(f"{k} ({n})" for k, n in top) if top else "هێشتا نییە"),
+                     sum(n for _, n in top), None))
+        K.append(kpi("EDITOR", "search_none", "گەڕانی بێ ئەنجام (٧ ڕۆژ): " + (" · ".join(f"{k} ({n})" for k, n in none) if none else "هیچ"),
+                     sum(n for _, n in none), None, better="down"))
+        if none and none[0][1] >= 5:
+            S.append(sig("EDITOR", "search_gap", "info", "خەڵک بەدوای شتێکدا دەگەڕێت کە نییە",
+                         f"«{none[0][0]}» {none[0][1]} جار گەڕا و هیچ ئەنجامێکی نەبوو. ئەگەر لە داتاکەدا هەیە، پەڕەی بۆ دروست بکە."))
+    except Exception:
+        pass
     # Internal linking — last crawl of our own pages and real click counters
     try:
         import internal_links
@@ -733,7 +747,17 @@ BRIEF13_BODY = {
     "CMO": "ئەگەر کاتی مانەوە یان پەڕە بۆ هەر سەردانیکەرێک دابەزی، ڕاپۆرت بکە پێش زیادکردنی ڕیکلامی زیاتر.",
     "QA": "دڵنیابە هیچ ڕیکلامێک لە ئەدمین، یاسایی، کویز، پارەدان یان قفڵی چوونەژوورەوەدا نییە.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY))
+BRIEF14 = "گەڕانی پەڕەی سەرەکی — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF14_BODY = {
+    "ALL": ("گەڕان زیاد کرا لە ژێر خولەکانی پەڕەی سەرەکی: یاریزان، یانە و خول (بە ٢٠ زمان). هەر ئەنجامێک ڕاستەوخۆ پەڕەی خۆی دەکاتەوە، "
+            "کە کارتی «هەموو شتێک دەربارەی …» و لینکی ناوخۆیی هەیە. تەنها پەڕەی هەبوو پیشان دەدرێت. "
+            "ئەوەی خەڵک بەدوایدا دەگەڕێت دەژمێردرێت (تەنها دەقی گەڕانەکە، بێ زانیاری کەس): تابی «🔗 لینکی ناوخۆیی» "
+            "زۆرترین گەڕان و گەڕانی بێ ئەنجام پیشان دەدات. خەرجی نییە: لیستەکە لە بیرگەی سێرڤەرە و هەر ١٠ خولەک نوێ دەبێتەوە."),
+    "CMO": "زۆرترین گەڕانەکان بەکاربهێنە بۆ بابەتی سۆشیال میدیا و SEO.",
+    "EDITOR": "گەڕانی بێ ئەنجام = ناوەڕۆکی ون. هەفتانە بیپشکنە.",
+    "CTO": "ئەگەر /api/search خاو بوو، قەبارەی لیستەکە و کاتی وەڵام بپشکنە.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY))
 
 
 def brief(store):

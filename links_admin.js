@@ -5,7 +5,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const tok=()=>{try{return localStorage.getItem('kp_admin')}catch(e){return null}};
 async function api(p,o={}){const r=await fetch(p,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()}});let j=null;try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j?.detail||r.status);return j}
 const N=v=>v==null?'—':new Intl.NumberFormat('en-US').format(v);
-const CTX={text:'لینک لە ناو دەق',hub:'پەڕەی ناوەندی یانە/یاریزان',related:'بەردەوام بە لە گەڕان',nav:'گۆڕینی خول/جۆر'};
+const CTX={text:'لینک لە ناو دەق',hub:'پەڕەی ناوەندی یانە/یاریزان',related:'بەردەوام بە لە گەڕان',nav:'گۆڕینی خول/جۆر',search:'گەڕان (پەڕەی سەرەکی)'};
 const css=`
 #v-ln .lnh{background:#111512;color:#f3f6ef;border-radius:20px;padding:22px 20px;margin-bottom:14px}
 #v-ln .lnh small{color:#c6ff3d;font-weight:800;letter-spacing:.08em;font-size:12px}#v-ln .lnh h2{margin:4px 0 6px;font-size:24px;font-weight:900}
@@ -36,6 +36,12 @@ function render(d){const s=sec(),a=d.audit,st=d.stats;
     ${st.targets.length?st.targets.map(([k,n])=>`<div class="kv"><span><code>${esc(k)}</code></span><b class="n">${N(n)}</b></div>`).join(''):'<p class="empty">هێشتا کلیک نییە</p>'}</div>
    <div class="card"><h2>لینکی شکاو</h2><p class="sub">ئەو لینکانەی لە پەڕەکانی سایتەکەدا هەن بەڵام هەڵە دەگەڕێننەوە</p>
     ${a&&a.broken.length?`<div class="lst">${a.broken.map(b=>`<div><code>${esc(b.path)}</code><b class="n">${b.status}</b><small>لە: <code>${esc(b.from||'—')}</code></small></div>`).join('')}</div>`:`<p class="empty">${a?'✓ هیچ لینکێکی شکاو نییە':'—'}</p>`}</div>
+  </div>
+  <div class="cols">
+   <div class="card"><h2>🔎 زۆرترین گەڕان</h2><p class="sub">ئەوەی سەردانیکەران لە پەڕەی سەرەکی بەدوایدا گەڕاون (٢٨ ڕۆژ) · کۆ: ${N(d.search.total)}${Object.keys(d.search.picks).length?' · هەڵبژاردن: '+Object.entries(d.search.picks).map(([k,v])=>({player:'یاریزان',team:'یانە',league:'خول'}[k]||k)+' '+N(v)).join(' · '):''}</p>
+    ${d.search.top.length?d.search.top.map(([q,n])=>`<div class="kv"><span><bdi>${esc(q)}</bdi></span><b class="n">${N(n)}</b></div>`).join(''):'<p class="empty">هێشتا گەڕان نییە</p>'}</div>
+   <div class="card"><h2>❗ گەڕانی بێ ئەنجام</h2><p class="sub">ئەوەی خەڵک دەیەوێت بەڵام لە سایتەکەدا نییە — دەرفەتی ناوەڕۆکی نوێ</p>
+    ${d.search.none.length?d.search.none.map(([q,n])=>`<div class="kv"><span><bdi>${esc(q)}</bdi></span><b class="n">${N(n)}</b></div>`).join(''):'<p class="empty">✓ هیچ</p>'}</div>
   </div>
   <div class="card"><h2>پەڕەی بێ لینک (Orphan)</h2><p class="sub">لە sitemap ـدان بەڵام هیچ پەڕەیەکی پشکنراو لینکی بۆ نەکردوون. بەشێکی ئاسایییە بۆ پەڕە قووڵەکان؛ پەڕە گرنگەکان دەبێت لینکیان هەبێت.</p>
    ${a&&a.orphans.length?`<div class="lst">${a.orphans.map(p=>`<div><code>${esc(p)}</code><span></span></div>`).join('')}</div>`:`<p class="empty">${a?'✓ هیچ':'—'}</p>`}</div>

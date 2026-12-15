@@ -1334,7 +1334,9 @@ def admin_links(authorization: str = Header(None)):
         audit = internal_links.load(c)
         st = internal_links.stats(c, since)
         internal_links.refresh_weights(c, since)
-    return JSONResponse({"audit": audit, "stats": st, "running": internal_links.AUDIT["running"],
+        import site_search
+        srch = site_search.stats(c, since)
+    return JSONResponse({"audit": audit, "stats": st, "search": srch, "running": internal_links.AUDIT["running"],
                          "max_per_article": internal_links.MAX_PER_ARTICLE}, headers={"Cache-Control": "no-store"})
 
 
@@ -3114,6 +3116,41 @@ def admin_pwa(authorization: str = Header(None)):
                          "installs": g(allt, "installed"),
                          "prompt": {k: sum(g(allt, k).values()) for k in ("prompt", "accepted", "dismissed")},
                          "series": series}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/assets/search.js", include_in_schema=False)
+def search_asset():
+    import site_search
+    js = (Path(HERE) / "search.js").read_text(encoding="utf-8").replace("__L__", json.dumps(site_search.L, ensure_ascii=False))
+    return Response(js, media_type="text/javascript", headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/api/search")
+def site_search_api(request: Request, q: str = "", lang: str = "en"):
+    """Players, clubs and leagues with a YALLA90 page (public, cached index in memory)."""
+    import site_search
+    if lang not in seo.LANGUAGES:
+        lang = "en"
+    if limited("srch:" + client_ip(request), 240, 3600):
+        raise HTTPException(429, "too many searches")
+    data, _ = public_snapshot()
+    return JSONResponse(site_search.search(data or {}, q[:60], lang), headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.post("/api/search/log", include_in_schema=False)
+async def site_search_log(request: Request):
+    """What people searched for (normalised text only) — demand and content gaps for the managers."""
+    import site_search
+    ua = request.headers.get("user-agent", "")
+    if not ua or BOT.search(ua) or limited("srchl:" + client_ip(request), 60, 3600):
+        return Response(status_code=204)
+    try:
+        b = await request.json()
+        with closing(db()) as c, c:
+            site_search.log(c, str(b.get("q") or "")[:60], int(b.get("n") or 0), b.get("pick"))
+    except Exception:
+        pass
+    return Response(status_code=204)
 
 
 @app.post("/api/v/seen", include_in_schema=False)
