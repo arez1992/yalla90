@@ -671,7 +671,7 @@ def _v2_tick(data):
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
         paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
-                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/sitemap-compare.xml"]
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
             import club_pages, round_reports
@@ -2577,6 +2577,43 @@ def stats_page(request: Request, language: str = "en", lid: int | None = None):
                                  show_title=False, description=desc)
 
 
+@app.get("/history")
+@app.get("/lang/{language}/history")
+@app.get("/history/{slug}")
+@app.get("/lang/{language}/history/{slug}")
+def history_page(request: Request, language: str = "en", slug: str = ""):
+    import history
+    if language not in seo.LANGUAGES or (slug and slug not in history.SLUGS):
+        raise HTTPException(404)
+    canonical = PUBLIC_URL + history.path(language, slug or None)
+    alts = [(l, PUBLIC_URL + history.path(l, slug or None)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + history.path("en", slug or None))]
+    ua = request.headers.get("user-agent", "")
+    if ua and not BOT.search(ua) and not limited("hst:" + client_ip(request) + slug, 3, 3600):
+        try:
+            import metrics
+            with closing(db()) as c, c:
+                metrics.bump(c, "history_view", slug or "hub")
+        except Exception:
+            pass
+    if slug:
+        title = history.NAMES[slug] + " · " + history.tr(language, "title")
+        content = history.competition(language, slug)
+    else:
+        title, content = history.tr(language, "title"), history.hub(language)
+    return analysis_release.page(language, title, canonical, content, alts, active="home", show_title=False,
+                                 description=history.tr(language, "card_sub"))
+
+
+@app.get("/api/history/full")
+def history_full(c: str = "", lang: str = "en", authorization: str = Header(None)):
+    """The full history is free but needs an account (login required)."""
+    import history
+    user_from(authorization)
+    if lang not in seo.LANGUAGES or c not in history.SLUGS:
+        raise HTTPException(400, "invalid request")
+    return JSONResponse({"html": history.body(lang, c)}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/api/stats/full")
 def stats_full(league: str = "", lang: str = "en", authorization: str = Header(None)):
     """Advanced statistics are free but need an account (login required)."""
@@ -2595,7 +2632,8 @@ def compare_sitemap():
     xml = compare.sitemap(PUBLIC_URL, list(seo.LANGUAGES), compare.popular(_compare_views(), limit=40))
     import stats_centre
     xml = xml.replace("</urlset>", team_compare.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}, _team_views())
-                      + "".join(stats_centre.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {})) + "</urlset>")
+                      + "".join(stats_centre.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}))
+                      + "".join(__import__("history").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES))) + "</urlset>")
     return Response(xml,
                     media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
 

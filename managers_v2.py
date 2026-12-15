@@ -454,6 +454,8 @@ def _language_and_signup(c, data, now):
         pass
     sv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='stats_view' AND day>=?", (week,))
     K.append(kpi("CMO", "stats_views", "سەردانی Advanced Statistics (٧ ڕۆژ)", sv, None))
+    hv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='history_view' AND day>=?", (week,))
+    K.append(kpi("CMO", "history_views", "سەردانی Football History (٧ ڕۆژ)", hv, None))
     # CTO — Google sign-in configured, sitemap within Google's 50,000-URL limit
     import os as _os
     K.append(kpi("CTO", "google_signin", "Google Sign-in چالاکە (GOOGLE_CLIENT_ID)", 1 if _os.environ.get("GOOGLE_CLIENT_ID") else 0, None))
@@ -533,7 +535,18 @@ BRIEF4_BODY = {
     "CDO": "Advanced Statistics پشت بە خشتەی ئەنجامەکان و ئاماری یاریزانان دەبەستێت؛ ئەگەر خولێک بەتاڵ بوو داتاکەی بپشکنە.",
     "CTO": "/api/stats/full بۆ بەکارهێنەری نەچووەژوورەوە 401 دەگەڕێنێتەوە؛ /stats لە پشکنینی تەندروستیدایە.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY))
+BRIEF5 = "Football History و سلایدی Explore — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF5_BODY = {
+    "ALL": ("بەشی نوێ: Football History (/history) کاردی چوارەمی Explore YALLA90 ە. Explore ئێستا سلایدە (٤ کاردی هاوقەبارە) و نووسینی Free لابرا. "
+            "ناوەڕۆک: براوەکانی جامی جیهانی (1930–2026)، یۆرۆ (1960–2024)، Champions League (1956–2026)، پریمیەر لیگ (1992–2026)، "
+            "Ballon d'Or (1956–2026)، زۆرترین نازناو، «لەم ڕۆژەدا» (لە بەرواری یارییە کۆتاییەکانی جامی جیهانی و یۆرۆ)، و هێڵی کاتی تۆپی پێ. "
+            "سەرچاوە: لیستەکانی ویکیپیدیا؛ داتاکە فایلێکی بچووکی ٢٢KB ە (history_data.json)، بۆیە هیچ API، ستۆرەج یان خەرجییەکی نییە. "
+            "پەڕەی گشتی: زۆرترین نازناو + ٣ دوایین براوە؛ لیستی تەواو لە /api/history/full دێت کە هەژمار دەوێت. "
+            "وێنەی یاریزانە ئەفسانەییەکان و جامەکان بەکار نایەن (مافی بڵاوکردنەوە). هیچ ژمارە یان بەروارێکی نەبوو دروست مەکە."),
+    "EDITOR": "دوای هەر یارییەکی کۆتایی گەورە (جامی جیهانی، یۆرۆ، Champions League، پریمیەر لیگ) یان Ballon d'Or، history_data.json پێویستی بە نوێکردنەوەیە — ئاگادار بکەرەوە.",
+    "CMO": "KPI ی نوێ: سەردانی Football History. پەڕەکانی /history لە sitemap-compare.xml دان؛ «لەم ڕۆژەدا» بۆ سۆشیال میدیا باشە.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY))
 
 
 def brief(store):
