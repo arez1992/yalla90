@@ -1237,6 +1237,28 @@ def adsense_earnings(authorization: str = Header(None)):
         return JSONResponse(growth.adsense(c), headers={"Cache-Control": "no-store"})
 
 
+@app.get("/api/admin/revenue")
+def admin_revenue(authorization: str = Header(None)):
+    import revenue
+    admin_from(authorization)
+    with closing(db()) as c, c:
+        out = revenue.report(c, Path(DB_PATH).parent / "corporate-v1.sqlite", dt.datetime.now(dt.timezone.utc))
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/admin/revenue/expenses")
+async def admin_revenue_expenses(request: Request, authorization: str = Header(None)):
+    import revenue
+    admin_from(authorization)
+    try:
+        body = await request.json()
+        with closing(db()) as c, c:
+            revenue.save_expenses(c, body or {})
+    except (TypeError, ValueError):
+        raise HTTPException(400, "invalid amount")
+    return {"ok": True}
+
+
 @app.post("/api/admin/growth/oauth/url")
 def growth_oauth_url(authorization: str = Header(None)):
     import growth
@@ -3308,6 +3330,11 @@ def ceo_chat_asset():
 @app.get("/assets/managers.js", include_in_schema=False)
 def managers_asset():
     return FileResponse(Path(HERE)/"managers.js", media_type="text/javascript")
+
+
+@app.get("/assets/revenue-admin.js", include_in_schema=False)
+def revenue_admin_asset():
+    return FileResponse(Path(HERE)/"revenue_admin.js", media_type="text/javascript")
 
 
 @app.get("/assets/growth.js", include_in_schema=False)

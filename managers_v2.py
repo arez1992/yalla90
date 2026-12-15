@@ -577,7 +577,17 @@ BRIEF7_BODY = {
     "CDO": "Transfer Market پشت بە transfers?team= دەبەستێت (هەر ٣ ڕۆژ). ئەگەر ژمارەی گواستنەوەکان کەم بوو، ڕیزی داواکاری API بپشکنە.",
     "CMO": "KPI ی نوێ: سەردانی Transfer Market. پەڕەی /market لە sitemap-compare.xml دایە؛ گرانترین گواستنەوەکان بۆ سۆشیال میدیا باشن.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY))
+BRIEF8 = "Revenue Intelligence لە پانێڵی ئەدمین — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF8_BODY = {
+    "ALL": ("تابی نوێی ئەدمین: «💰 زیرەکی داهات» (/api/admin/revenue، تەنها ئەدمین). سەرچاوەکان: AdSense لە OAuth ی خاوەن، "
+            "Premium لە پارەدانە پشتڕاستکراوەکان، خەرجی AI لە ناوەندی کۆمپانیا، خەرجی جێگیر (Railway، API-Football، هیتر) خاوەن دەینووسێت. "
+            "داهات بەپێی زمان و بەش تەنها خەمڵاندنە (RPM × بینین) و وا نیشانە کراوە. هیچ ژمارەیەکی دروستکراو نییە؛ بێ سەرچاوە «—»."),
+    "CFO": "قازانجی پوخت و ئاگاداری خەرجی لە داهات زیاتر بپشکنە؛ ئەگەر خەرجی جێگیر نەنووسراوە داوا لە خاوەن بکە.",
+    "CMO": "وڵات و زمانی RPM بەرز بەکاربهێنە بۆ پلانی ناوەڕۆک؛ هیچ خەرجی ڕیکلام بەبێ ڕەزامەندی خاوەن.",
+    "CPO": "تەواوبوونی پارەدان و نوێکردنەوەی پرێمیەم بەدواداچوون بکە.",
+    "EDITOR": "بەشی بەهێزترین (بینین) بەکاربهێنە بۆ ئەولەویەتی ناوەڕۆک.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY))
 
 
 def brief(store):
