@@ -111,6 +111,25 @@ def _team_leagues(site):
     return {k: v[1] for k, v in best.items()}
 
 
+def _club_a(lang, tid, name):
+    import club_pages
+    return f'<a data-ln="text" href="{escape(club_pages.team_path(lang, tid, name), quote=True)}"><bdi>{escape(name)}</bdi></a>' if str(tid).isdigit() else f"<bdi>{escape(name)}</bdi>"
+
+
+def _player_a(lang, m):
+    import club_pages
+    name = f'<bdi>{escape(m["player"])}</bdi>'
+    if m.get("pid") and club_pages.has_player(m["pid"]):
+        return f'<a data-ln="text" href="{escape(club_pages.player_path(lang, m["pid"], m["player"]), quote=True)}">{name}</a>'
+    return name
+
+
+def _move_sub(m):
+    fr = (crest(m["from_id"]) if str(m.get("from_id") or "").isdigit() and m.get("from_id") != "0" else "") + (f'<bdi>{escape(m["from"])}</bdi>' if m.get("from") else "")
+    to = crest(m["to_id"]) + f'<bdi>{escape(m["to"])}</bdi>'
+    return f"{fr} <span>→</span> {to}" if fr else to
+
+
 def _profiles():
     import compare
     profiles, _ = compare.data()
@@ -133,7 +152,10 @@ CSS = """
 .ac-ins li{background:var(--sf2);border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.5;border-inline-start:4px solid var(--acc,#1f7a4c)}
 .ac-tbl{width:100%;border-collapse:collapse;font-size:14px}.ac-tbl th,.ac-tbl td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start}
 .ac-tbl th{color:var(--mute);font-weight:600;font-size:12px}.ac-tbl td.n,.ac-tbl th.n{text-align:end;font-variant-numeric:tabular-nums}
-.ac-tbl a{color:inherit;text-decoration:none;font-weight:700}
+.ac-tbl a{color:inherit;text-decoration:none;font-weight:700}.ac-tbl a:hover{color:var(--acc,#1f7a4c)}
+.ac-card a.il,.ac-ins a.il{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc,#1f7a4c) 55%,transparent);text-underline-offset:3px;text-decoration-thickness:2px}
+.ac-ins li:first-child a.il{text-decoration-color:#c6ff3d}
+[dir=rtl] .ac-rk small span{display:inline-block;transform:scaleX(-1)}
 .ac-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
 .ac-lab{display:inline-flex;align-items:center;gap:6px}
 .ac-tile{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;border:1px solid var(--line);border-radius:18px;
@@ -155,8 +177,21 @@ CSS = """
 @media(max-width:560px){.ac-strip .ac-grid{grid-template-columns:1fr 1fr;gap:8px}.ac-strip .ac-tile{grid-template-columns:1fr;padding:12px}
  .ac-strip .ac-tile .ac-d{display:none}.ac-strip .ac-ic{grid-row:auto;width:38px;height:38px;margin-bottom:6px}.ac-strip-h small{display:none}}
 .ac-links{display:flex;flex-wrap:wrap;gap:6px}.ac-links a{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;text-decoration:none;color:var(--ink)}
-.ac-bar{display:grid;grid-template-columns:minmax(0,1fr) 3fr auto;gap:10px;align-items:center;font-size:13px;margin:6px 0}
-.ac-bar u{display:block;height:8px;border-radius:4px;background:var(--sf2);overflow:hidden;text-decoration:none}
+.ac-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;font-size:14px;padding:10px 0;border-bottom:1px solid var(--line);margin:0}
+.ac-bar:last-child{border-bottom:0}.ac-bar>u{grid-column:1/-1;grid-row:2}.ac-bar>b{font-variant-numeric:tabular-nums;font-size:15px}
+.ac-bar>span{display:flex;align-items:center;gap:8px;min-width:0;font-weight:600}.ac-bar a{color:inherit;text-decoration:none;font-weight:700}
+.ac-bar a:hover{color:var(--acc,#1f7a4c)}
+.ac-rk{list-style:none;margin:0;padding:0;counter-reset:rk}
+.ac-rk li{display:grid;grid-template-columns:24px 36px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);counter-increment:rk}
+.ac-rk li:last-child{border-bottom:0}.ac-rk li:before{content:counter(rk);color:var(--mute);font-weight:800;font-size:13px;text-align:center}
+.ac-rk .cr{width:36px;height:36px;border-radius:10px;background:var(--sf2);display:grid;place-items:center}.ac-rk .cr img{width:26px;height:26px;object-fit:contain}
+.ac-rk b{display:block;font-size:14.5px;line-height:1.3}.ac-rk b a{color:inherit;text-decoration:none}.ac-rk b a:hover{color:var(--acc,#1f7a4c)}
+.ac-rk small{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:12.5px;margin-top:2px}.ac-rk small img{width:16px;height:16px;object-fit:contain}
+.ac-rk em{font-style:normal;font-weight:900;font-size:15px;min-width:42px;text-align:center;padding:5px 8px;border-radius:10px;background:var(--sf2);font-variant-numeric:tabular-nums}
+.ac-rk li:first-child em{background:#111512;color:#c6ff3d}
+.ac-rk u{grid-column:3/-1;display:block;height:5px;border-radius:3px;background:var(--sf2);overflow:hidden;text-decoration:none}
+.ac-rk u::after{content:"";display:block;height:100%;width:var(--p);border-radius:3px;background:linear-gradient(90deg,var(--acc,#1f7a4c),#7fd34e)}
+.ac-bar u{display:block;height:6px;border-radius:4px;background:var(--sf2);overflow:hidden;text-decoration:none}
 .ac-bar u::after{content:"";display:block;height:100%;width:var(--p);background:var(--acc,#1f7a4c)}
 .ac-form{display:inline-flex;gap:3px;direction:ltr}.ac-form i{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800;color:#fff}
 .ac-W{background:#2f8f5b}.ac-D{background:#8a8f98}.ac-L{background:#d1453b}
@@ -260,6 +295,13 @@ def table_html(lang, rows, extra=None, total=None):
     return f'<div style="overflow-x:auto"><table class="ac-tbl">{head}{body}</table></div>'
 
 
+def rank_list(rows):
+    """rows: (crest_id or None, title_html, sub_html, value_text, pct)."""
+    return '<ol class="ac-rk">' + "".join(
+        f'<li><span class="cr">{crest(cid) if cid else ""}</span><div><b>{title}</b>' + (f"<small>{sub}</small>" if sub else "") + "</div>"
+        f'<em>{escape(str(val))}</em><u style="--p:{max(3, min(100, pct))}%"></u></li>' for cid, title, sub, val, pct in rows) + "</ol>"
+
+
 def links(lang, items):
     return '<div class="ac-links">' + "".join(f'<a href="{escape(h, quote=True)}">{escape(t)}</a>' for t, h in items if h) + "</div>"
 
@@ -296,8 +338,8 @@ def competition(lang, site, lid):
     full = (insights(lang, lines, ents=ents)
             + card(tr(lang, "title_race"), table_html(lang, t[:6], "form", len(t)))
             + card(tr(lang, "releg"), table_html(lang, t[-5:], "form", len(t)))
-            + card(tr(lang, "form_table"), "".join(f'<div class="ac-bar"><span><bdi>{escape(r["name"])}</bdi></span><u style="--p:{r["last5"] * 100 // 15}%"></u>'
-                                                    f'<b>{r["last5"]}/15</b></div>' for r in form5) or "—")
+            + card(tr(lang, "form_table"), rank_list([(r["id"], _club_a(lang, r["id"], r["name"]), form_html(r["seq"]), f'{r["last5"]}/15', r["last5"] * 100 // 15)
+                                                     for r in form5]) if form5 else "—")
             + card(tr(lang, "more"), links(lang, [(tr(lang, "t_stats"), path(lang, "stats", lid)), (tr(lang, "t_transfers"), path(lang, "transfers", lid))]))
             + note(lang))
     return {"title": tr(lang, "h_comp", l=name), "public": public, "full": full, "desc": " ".join(lines[:2])}
@@ -477,15 +519,19 @@ def transfers(lang, site, lid, c=None, now=None):
     if fees:
         lines.append(tr(lang, "s_fees", v=market.money(fees)))
     idx = {r["id"]: r["idx"] for r in d["index"]}
-    rated = sorted(((idx[m["pid"]], m) for m in arr if m.get("pid") in idx), key=lambda x: -x[0])[:6]
+    rated, seen_p = [], set()
+    for v, m in sorted(((idx[m["pid"]], m) for m in arr if m.get("pid") in idx), key=lambda x: (-x[0], x[1]["day"])):
+        if m["pid"] in seen_p:
+            continue
+        seen_p.add(m["pid"])
+        rated.append((v, m))
+    rated = rated[:6]
     kpis = [(tr(lang, "arrivals"), len(arr)), (tr(lang, "departures"), len(dep)), (tr(lang, "loans"), loans), (tr(lang, "frees"), frees)]
     name = meta.get("name") or lid
     public = hero(lang, "transfers", tr(lang, "h_trans", l=name), tr(lang, "d_transfers"), kpis) + insights(lang, lines[:2], pub=True)
     full = (insights(lang, lines)
-            + card(tr(lang, "busiest"), "".join(f'<div class="ac-bar"><span>{team_link(lang, tid, nm)}</span><u style="--p:{n * 100 // busiest[0][1][1]}%"></u><b>{n}</b></div>'
-                                                for tid, (nm, n) in busiest))
-            + (card(tr(lang, "best_arrivals"), "".join(f'<div class="ac-bar"><span><bdi>{escape(m["player"])}</bdi> → <bdi>{escape(m["to"])}</bdi></span>'
-                                                         f'<u style="--p:{v}%"></u><b>{v}</b></div>' for v, m in rated)
+            + card(tr(lang, "busiest"), rank_list([(tid, _club_a(lang, tid, nm), "", n, n * 100 // busiest[0][1][1]) for tid, (nm, n) in busiest]))
+            + (card(tr(lang, "best_arrivals"), rank_list([(m["to_id"], _player_a(lang, m), _move_sub(m), v, v) for v, m in rated])
                     + f'<p class="ac-note">{escape(tr(lang, "idx_note"))}</p>') if rated else "")
             + card(tr(lang, "more"), links(lang, [(tr(lang, "market"), market.path(lang)), (tr(lang, "t_competition"), path(lang, "competition", lid))]))
             + note(lang))
