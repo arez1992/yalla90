@@ -115,6 +115,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
     <button role="tab" data-v="su" aria-selected="false">پشتگیری <span class="bd" id="suBadge" hidden></span></button>
     <button role="tab" data-v="pa" aria-selected="false">پارەدانەکان</button>
     <button role="tab" data-v="rv" aria-selected="false">💰 زیرەکی داهات</button>
+    <button role="tab" data-v="ae" aria-selected="false">🧠 زیرەکی شیکردنەوە</button>
     <button role="tab" data-v="se" aria-selected="false">ڕێکخستنەکان و API</button>
     <button role="tab" data-v="legal" aria-selected="false" lang="en">Legal Settings</button>
     <button role="tab" data-v="corp" aria-selected="false">ناوەندی کۆمپانیا</button>
@@ -206,6 +207,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
     <div class="card" id="rewardCard"></div>
   </section>
   <section id="v-rv" hidden></section>
+  <section id="v-ae" hidden></section>
   <section id="v-corp" hidden></section>
   <section id="v-ap" hidden></section>
   <section id="v-gr" hidden></section>
@@ -355,9 +357,9 @@ $('loginF').addEventListener('submit',async e=>{e.preventDefault();$('lerr').tex
 $('out').addEventListener('click',e=>{e.preventDefault();try{localStorage.removeItem('kp_admin')}catch(_){}location.reload()});
 
 // ---- tabs
-const views=['ov','us','su','pa','rv','se','legal','st','corp','ap','gr','mg'];
+const views=['ov','us','su','pa','rv','ae','se','legal','st','corp','ap','gr','mg'];
 function show(v){views.forEach(x=>{$('v-'+x).hidden=x!==v});$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,rv:()=>window.loadRevenue&&window.loadRevenue(),se:()=>{loadSet();loadCardBg();loadSeo();loadRewards()},legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth(),mg:()=>window.loadManagers&&window.loadManagers()})[v]();
+  ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,rv:()=>window.loadRevenue&&window.loadRevenue(),ae:()=>window.loadAnalysisEngine&&window.loadAnalysisEngine(),se:()=>{loadSet();loadCardBg();loadSeo();loadRewards()},legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth(),mg:()=>window.loadManagers&&window.loadManagers()})[v]();
   document.dispatchEvent(new CustomEvent('corporate:section',{detail:v}))}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
 
@@ -675,5 +677,5 @@ if(tok)start();
 </script>
 <link rel="stylesheet" href="/admin/corporate-assets/center.css">
 <script defer src="/admin/corporate-assets/center.js"></script>
-<script defer src="/assets/revenue-admin.js"></script><script defer src="/assets/growth.js"></script><script defer src="/assets/managers.js"></script><script defer src="/assets/ceo-chat.js"></script><script>(()=>{if(window.__hs||!matchMedia('(pointer:fine)').matches)return;window.__hs=1;const S='.row,.site-nav,.fan-nav,.fan-tabs,.mc-nav,.tabs,.lgs';const can=e=>e&&e.scrollWidth>e.clientWidth+2;addEventListener('wheel',v=>{const e=v.target.closest&&v.target.closest(S);if(!can(e)||v.ctrlKey)return;const d=Math.abs(v.deltaX)>Math.abs(v.deltaY)?v.deltaX:v.deltaY;if(!d)return;const before=e.scrollLeft;e.scrollLeft+=d*(getComputedStyle(e).direction==='rtl'?-1:1);if(e.scrollLeft!==before)v.preventDefault()},{passive:false});let drag=null;addEventListener('pointerdown',v=>{if(v.pointerType!=='mouse'||v.button)return;const e=v.target.closest&&v.target.closest(S);if(can(e))drag={e,x:v.clientX,l:e.scrollLeft,moved:0}});addEventListener('pointermove',v=>{if(!drag)return;const dx=v.clientX-drag.x;if(Math.abs(dx)>4){drag.moved=1;drag.e.style.cursor='grabbing';drag.e.scrollLeft=drag.l-dx}});addEventListener('pointerup',()=>{if(drag){drag.e.style.cursor='';if(drag.moved){const e=drag.e;const h=c=>{c.preventDefault();c.stopPropagation()};e.addEventListener('click',h,{capture:true,once:true});setTimeout(()=>e.removeEventListener('click',h,true),0)}}drag=null});const st=document.createElement('style');st.textContent=S.split(',').map(x=>x+'{cursor:grab}').join('')+S.split(',').map(x=>x+':hover{scrollbar-width:thin}').join('');document.head.append(st)})()</script></body>
+<script defer src="/assets/revenue-admin.js"></script><script defer src="/assets/analysis-engine-admin.js"></script><script defer src="/assets/growth.js"></script><script defer src="/assets/managers.js"></script><script defer src="/assets/ceo-chat.js"></script><script>(()=>{if(window.__hs||!matchMedia('(pointer:fine)').matches)return;window.__hs=1;const S='.row,.site-nav,.fan-nav,.fan-tabs,.mc-nav,.tabs,.lgs';const can=e=>e&&e.scrollWidth>e.clientWidth+2;addEventListener('wheel',v=>{const e=v.target.closest&&v.target.closest(S);if(!can(e)||v.ctrlKey)return;const d=Math.abs(v.deltaX)>Math.abs(v.deltaY)?v.deltaX:v.deltaY;if(!d)return;const before=e.scrollLeft;e.scrollLeft+=d*(getComputedStyle(e).direction==='rtl'?-1:1);if(e.scrollLeft!==before)v.preventDefault()},{passive:false});let drag=null;addEventListener('pointerdown',v=>{if(v.pointerType!=='mouse'||v.button)return;const e=v.target.closest&&v.target.closest(S);if(can(e))drag={e,x:v.clientX,l:e.scrollLeft,moved:0}});addEventListener('pointermove',v=>{if(!drag)return;const dx=v.clientX-drag.x;if(Math.abs(dx)>4){drag.moved=1;drag.e.style.cursor='grabbing';drag.e.scrollLeft=drag.l-dx}});addEventListener('pointerup',()=>{if(drag){drag.e.style.cursor='';if(drag.moved){const e=drag.e;const h=c=>{c.preventDefault();c.stopPropagation()};e.addEventListener('click',h,{capture:true,once:true});setTimeout(()=>e.removeEventListener('click',h,true),0)}}drag=null});const st=document.createElement('style');st.textContent=S.split(',').map(x=>x+'{cursor:grab}').join('')+S.split(',').map(x=>x+':hover{scrollbar-width:thin}').join('');document.head.append(st)})()</script></body>
 </html>

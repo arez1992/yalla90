@@ -492,6 +492,19 @@ def _language_and_signup(c, data, now):
     K.append(kpi("CFO", "quiz_reward_days", "ڕۆژی Premium وەک خەڵاتی کویز (ئەم مانگە)", qr, None))
     mv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='market_view' AND day>=?", (week,))
     K.append(kpi("CMO", "market_views", "سەردانی Transfer Market (٧ ڕۆژ)", mv, None))
+    # Smart Analysis Engine — today's plan (only when the server has built one; never estimated here)
+    try:
+        import analysis_engine
+        plan = analysis_engine._STATE.get("plan") or {}
+        day = plan.get(now.strftime("%Y-%m-%d"))
+        if day:
+            K.append(kpi("EDITOR", "analysis_today", "شیکردنەوەی ئەمڕۆ (Smart Analysis Engine)", day["volume"], day["range"][0]))
+            K.append(kpi("QA", "analysis_rejected", "شیکردنەوەی ڕەتکراوە لە پشکنینی کوالیتی (ئەمڕۆ)", len(day["rejected"]), None, better="down"))
+            if day["fixtures"] and not day["volume"]:
+                S.append(sig("CDO", "analysis_empty", "warn", "هیچ شیکردنەوەیەک کوالیتی پێویستی نییە",
+                             "داتای مۆدێل یان premium.json بپشکنە؛ شێوازی پێشوو بەکاردێت تا چاک دەبێتەوە."))
+    except Exception:
+        pass
     # Domestic cups — are their fixtures arriving? (CDO)
     try:
         import config as _cfg
@@ -646,7 +659,22 @@ BRIEF9_BODY = {
     "CMO": "لە سۆشیال میدیا ١٠ ی سەرەوەی Value Index بەکاربهێنە و بانگهێشت بکە بۆ بینینی لیستی تەواو بە Premium.",
     "QA": "دڵنیابە کە هەژماری بێبەرامبەر قفڵی Premium دەبینێت و Premium/ئەدمین هەموو بەشەکان دەبینن.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY))
+BRIEF10 = "Smart Analysis Engine — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF10_BODY = {
+    "ALL": ("بەشی شیکردنەوە ئێستا بە Smart Analysis Engine بەڕێوە دەچێت (تابی ئەدمین «🧠 زیرەکی شیکردنەوە»). "
+            "١) نمرەی گرنگی ١٠٠: پاڵەوانێتی ٢٠، ناوبانگی یانەکان ١٥، داواکاری سەردانیکەران ٢٠ (سەردانی ٢٨ ڕۆژ)، گرنگی ئەنجام لە خشتە ١٥، "
+            "Google ١٥ (Search Console)، تەواوی داتا ١٠، توانای داهات ٥. بەشی بێ داتا ٠ وەردەگرێت و نیشانە دەکرێت. "
+            "٢) ژمارەی ڕۆژانە بەپێی جۆری ڕۆژ: ئارام ٥–١٠، ئاسایی ١٠–٢٠، پڕ ٢٠–٣٠، چامپیۆنز لیگ ٢٠–٣٠، جامی جیهانی ٢٠–٤٠؛ سنووری خاوەن (سەرەتا ٢٠). "
+            "٣) پشکنینی کوالیتی: ژێر ٩٠ یان ڕێژەی هەڵە بڵاو ناکرێتەوە و هۆکارەکەی دەنووسرێت. "
+            "٤) فێربوون: ڕاستیی پێشبینی بەپێی خول (٦٠ ڕۆژ) و داواکاری هەر ٣٠ خولەک نوێ دەبنەوە. "
+            "٥) دۆزینەوەی بابەت (کێبڕکێی نازناو، دابەزین، زنجیرەی بردنەوە) تەنها پێشنیارە بۆ EDITOR. "
+            "شیکردنەوەکان لە مۆدێلەوە دروست دەکرێن و خەرجی AI یان نییە. پێشبینییەکان خۆیان نەگۆڕاون."),
+    "EDITOR": "بابەتە دۆزراوەکان لە تابی زیرەکی شیکردنەوە بپشکنە و ئەولەویەت بدە بە یارییە بەرزەکان.",
+    "CDO": "ئەگەر شیکردنەوەی زۆر ڕەتکرانەوە بەهۆی فۆڕم/خشتە/ڕووبەڕووبوونەوە، داواکاریی API-Football بپشکنە.",
+    "QA": "ژمارەی ڕەتکراوەکان و هۆکارەکانیان هەفتانە بپشکنە.",
+    "CMO": "یارییە ٩٠+ ـەکان باشترینن بۆ سۆشیال میدیا.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY))
 
 
 def brief(store):

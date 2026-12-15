@@ -1237,6 +1237,35 @@ def adsense_earnings(authorization: str = Header(None)):
         return JSONResponse(growth.adsense(c), headers={"Cache-Control": "no-store"})
 
 
+@app.get("/api/admin/analysis-engine")
+def admin_analysis_engine(authorization: str = Header(None)):
+    import analysis_engine
+    admin_from(authorization)
+    data, _ = public_snapshot()
+    premium = _ENGINE_PREMIUM()
+    if not data or not premium:
+        return JSONResponse({"ready": False}, headers={"Cache-Control": "no-store"})
+    cap = _engine_ready(data)
+    out = analysis_engine.report(data, premium, now_utc(), cap)
+    return JSONResponse({"ready": True, **out}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/admin/analysis-engine")
+async def admin_analysis_engine_cap(request: Request, authorization: str = Header(None)):
+    import analysis_engine
+    admin_from(authorization)
+    try:
+        cap = int((await request.json()).get("cap"))
+    except (TypeError, ValueError, AttributeError):
+        raise HTTPException(400, "invalid cap")
+    if not 5 <= cap <= 50:
+        raise HTTPException(400, "cap must be 5-50")
+    with closing(db()) as c, c:
+        c.execute("INSERT INTO settings(key,value) VALUES('analysis_cap',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(cap),))
+    analysis_engine._STATE.update(cap=cap, plan=None, plan_key=None)
+    return {"ok": True, "cap": cap}
+
+
 @app.get("/api/admin/revenue")
 def admin_revenue(authorization: str = Header(None)):
     import revenue
@@ -3212,6 +3241,37 @@ def _transfer_items(language):
     return out
 
 
+_ENGINE_PREMIUM = auto_analysis.premium_loader(PREMIUM_FILE)
+
+
+def _engine_cap(c):
+    try:
+        row = c.execute("SELECT value FROM settings WHERE key='analysis_cap'").fetchone()
+        return max(5, min(50, int(row[0]))) if row else analysis_engine.DEFAULT_CAP
+    except (sqlite3.Error, ValueError, TypeError):
+        return analysis_engine.DEFAULT_CAP
+
+
+def _engine_ready(data):
+    """Refresh the engine's measured signals (page views, Search Console, pick accuracy) at most every 30 minutes."""
+    st = analysis_engine._STATE
+    if not st.get("signals") or time.time() - st.get("at", 0) > 1800:
+        with closing(db()) as c:
+            st["cap"] = _engine_cap(c)
+            analysis_engine.refresh(c, data, now_utc())
+    return st.get("cap") or analysis_engine.DEFAULT_CAP
+
+
+def _analysis_planner(data):
+    premium = _ENGINE_PREMIUM()
+    if not premium or not data:
+        return {}
+    cap = _engine_ready(data)
+    return analysis_engine.picks_by_day(analysis_engine.cached_plan(data, premium, now_utc(), cap))
+
+
+import analysis_engine
+auto_analysis.PLANNER = _analysis_planner
 auto_analysis.FEATURE_BG = _feature_bg
 auto_analysis.TRANSFERS = _transfer_items
 analysis_release.AUTO_INDEX = auto_analysis.install(
@@ -3347,6 +3407,11 @@ def ceo_chat_asset():
 @app.get("/assets/managers.js", include_in_schema=False)
 def managers_asset():
     return FileResponse(Path(HERE)/"managers.js", media_type="text/javascript")
+
+
+@app.get("/assets/analysis-engine-admin.js", include_in_schema=False)
+def analysis_engine_admin_asset():
+    return FileResponse(Path(HERE)/"analysis_engine_admin.js", media_type="text/javascript")
 
 
 @app.get("/assets/revenue-admin.js", include_in_schema=False)

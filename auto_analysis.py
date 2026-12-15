@@ -246,7 +246,22 @@ def instagram(ident):
 DAILY = 10   # analyses per day, strongest clubs first (cost control)
 
 
+PLANNER = None   # (data) -> {day: [ids]} from the Smart Analysis Engine, set by the server
+
+
 def daily_picks(data):
+    """{day: [match ids]}: the Smart Analysis Engine's picks; days it cannot plan keep the classic tier ranking."""
+    legacy = _legacy_picks(data)
+    if PLANNER:
+        try:
+            smart = PLANNER(data) or {}
+            return {day: (smart.get(day) or ids) for day, ids in legacy.items()}
+        except Exception:
+            pass
+    return legacy
+
+
+def _legacy_picks(data):
     """{day: [match ids]} — the strongest fixtures of each day (DAILY) by club tier, elite clubs and table rank."""
     import tiers
     teams = data.get("teams") or {}

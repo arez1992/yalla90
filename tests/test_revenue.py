@@ -91,6 +91,16 @@ class RevenueTests(unittest.TestCase):
             self.assertIn("{n}", v["market_more"], lang)
             self.assertIn("{d}", v["prof_active"], lang)
 
+    def test_analysis_engine_admin(self):
+        self.assertEqual(self.client.get("/api/admin/analysis-engine").status_code, 401)
+        self.assertEqual(self.client.get("/api/admin/analysis-engine", headers=self.member).status_code, 403)
+        self.assertEqual(self.client.post("/api/admin/analysis-engine", headers=self.member, json={"cap": 20}).status_code, 403)
+        self.assertEqual(self.client.post("/api/admin/analysis-engine", headers=self.admin, json={"cap": 99}).status_code, 400)
+        self.assertEqual(self.client.post("/api/admin/analysis-engine", headers=self.admin, json={"cap": "x"}).status_code, 400)
+        ok = self.client.post("/api/admin/analysis-engine", headers=self.admin, json={"cap": 25})
+        self.assertEqual(ok.json(), {"ok": True, "cap": 25})
+        self.assertEqual(self.client.get("/api/admin/analysis-engine", headers=self.admin).status_code, 200)
+
     def test_estimates_only_with_real_rpm(self):
         with closing(sqlite3.connect(":memory:")) as c:
             c.executescript("CREATE TABLE payments(order_id,user_id,plan,amount,status,credited,created,updated);"
