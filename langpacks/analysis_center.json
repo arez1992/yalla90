@@ -120,7 +120,11 @@
   "inside": "What's inside the full analysis",
   "keep": "Keep exploring",
   "share": "Share",
-  "copied": "Link copied"
+  "copied": "Link copied",
+  "hub_for": "Everything about {t} on YALLA90",
+  "vs_next": "Compare with {t}",
+  "quiz": "Football Quiz",
+  "cmp_players": "Player Comparison"
  },
  "ku": {
   "hub_title": "ناوەندی شیکردنەوە",
@@ -243,7 +247,11 @@
   "inside": "چی لە شیکردنەوەی تەواودایە",
   "keep": "بەردەوام بە لە گەڕان",
   "share": "هاوبەشکردن",
-  "copied": "لینک کۆپی کرا"
+  "copied": "لینک کۆپی کرا",
+  "hub_for": "هەموو شتێک دەربارەی {t} لە YALLA90",
+  "vs_next": "بەراورد لەگەڵ {t}",
+  "quiz": "کویزی تۆپی پێ",
+  "cmp_players": "بەراوردی یاریزانان"
  },
  "ar": {
   "hub_title": "مركز التحليل",
@@ -366,7 +374,11 @@
   "inside": "ماذا يتضمن التحليل الكامل",
   "keep": "تابع الاستكشاف",
   "share": "مشاركة",
-  "copied": "تم نسخ الرابط"
+  "copied": "تم نسخ الرابط",
+  "hub_for": "كل شيء عن {t} في YALLA90",
+  "vs_next": "قارن مع {t}",
+  "quiz": "مسابقة كرة القدم",
+  "cmp_players": "مقارنة اللاعبين"
  },
  "es": {
   "hub_title": "Centro de Análisis",
@@ -489,7 +501,11 @@
   "inside": "Qué incluye el análisis completo",
   "keep": "Sigue explorando",
   "share": "Compartir",
-  "copied": "Enlace copiado"
+  "copied": "Enlace copiado",
+  "hub_for": "Todo sobre {t} en YALLA90",
+  "vs_next": "Comparar con {t}",
+  "quiz": "Quiz de fútbol",
+  "cmp_players": "Comparar jugadores"
  },
  "pt": {
   "hub_title": "Centro de Análise",
@@ -612,7 +628,11 @@
   "inside": "O que inclui a análise completa",
   "keep": "Continue a explorar",
   "share": "Partilhar",
-  "copied": "Link copiado"
+  "copied": "Link copiado",
+  "hub_for": "Tudo sobre {t} no YALLA90",
+  "vs_next": "Comparar com {t}",
+  "quiz": "Quiz de futebol",
+  "cmp_players": "Comparar jogadores"
  },
  "fr": {
   "hub_title": "Centre d'analyse",
@@ -735,7 +755,11 @@
   "inside": "Ce que contient l'analyse complète",
   "keep": "Continuer l'exploration",
   "share": "Partager",
-  "copied": "Lien copié"
+  "copied": "Lien copié",
+  "hub_for": "Tout sur {t} sur YALLA90",
+  "vs_next": "Comparer avec {t}",
+  "quiz": "Quiz football",
+  "cmp_players": "Comparer les joueurs"
  },
  "tr": {
   "hub_title": "Analiz Merkezi",
@@ -858,7 +882,11 @@
   "inside": "Analizin tamamında neler var",
   "keep": "Keşfetmeye devam et",
   "share": "Paylaş",
-  "copied": "Bağlantı kopyalandı"
+  "copied": "Bağlantı kopyalandı",
+  "hub_for": "YALLA90'da {t} hakkında her şey",
+  "vs_next": "{t} ile karşılaştır",
+  "quiz": "Futbol Quiz",
+  "cmp_players": "Oyuncu karşılaştırma"
  },
  "fa": {
   "hub_title": "مرکز تحلیل",
@@ -981,7 +1009,11 @@
   "inside": "در تحلیل کامل چه هست",
   "keep": "به کاوش ادامه دهید",
   "share": "اشتراک‌گذاری",
-  "copied": "پیوند کپی شد"
+  "copied": "پیوند کپی شد",
+  "hub_for": "همه چیز درباره {t} در YALLA90",
+  "vs_next": "مقایسه با {t}",
+  "quiz": "کوییز فوتبال",
+  "cmp_players": "مقایسه بازیکنان"
  },
  "id": {
   "hub_title": "Pusat Analisis",
@@ -1104,7 +1136,11 @@
   "inside": "Isi analisis lengkap",
   "keep": "Jelajahi lagi",
   "share": "Bagikan",
-  "copied": "Tautan disalin"
+  "copied": "Tautan disalin",
+  "hub_for": "Semua tentang {t} di YALLA90",
+  "vs_next": "Bandingkan dengan {t}",
+  "quiz": "Kuis sepak bola",
+  "cmp_players": "Bandingkan pemain"
  },
  "hi": {
   "hub_title": "विश्लेषण केंद्र",
@@ -1227,7 +1263,11 @@
   "inside": "पूरे विश्लेषण में क्या है",
   "keep": "और देखें",
   "share": "शेयर करें",
-  "copied": "लिंक कॉपी हुआ"
+  "copied": "लिंक कॉपी हुआ",
+  "hub_for": "YALLA90 पर {t} के बारे में सब कुछ",
+  "vs_next": "{t} से तुलना करें",
+  "quiz": "फ़ुटबॉल क्विज़",
+  "cmp_players": "खिलाड़ियों की तुलना"
  },
  "de": {
   "hub_title": "Analysezentrum",
@@ -1350,7 +1390,11 @@
   "inside": "Das steckt in der ganzen Analyse",
   "keep": "Weiter entdecken",
   "share": "Teilen",
-  "copied": "Link kopiert"
+  "copied": "Link kopiert",
+  "hub_for": "Alles über {t} auf YALLA90",
+  "vs_next": "Mit {t} vergleichen",
+  "quiz": "Fußball-Quiz",
+  "cmp_players": "Spielervergleich"
  },
  "it": {
   "hub_title": "Centro Analisi",
@@ -1473,7 +1517,11 @@
   "inside": "Cosa contiene l'analisi completa",
   "keep": "Continua a esplorare",
   "share": "Condividi",
-  "copied": "Link copiato"
+  "copied": "Link copiato",
+  "hub_for": "Tutto su {t} su YALLA90",
+  "vs_next": "Confronta con {t}",
+  "quiz": "Quiz di calcio",
+  "cmp_players": "Confronto giocatori"
  },
  "nl": {
   "hub_title": "Analysecentrum",
@@ -1596,7 +1644,11 @@
   "inside": "Wat staat er in de volledige analyse",
   "keep": "Verder ontdekken",
   "share": "Delen",
-  "copied": "Link gekopieerd"
+  "copied": "Link gekopieerd",
+  "hub_for": "Alles over {t} op YALLA90",
+  "vs_next": "Vergelijk met {t}",
+  "quiz": "Voetbalquiz",
+  "cmp_players": "Spelers vergelijken"
  },
  "ja": {
   "hub_title": "分析センター",
@@ -1719,7 +1771,11 @@
   "inside": "分析の全文に含まれる内容",
   "keep": "さらに見る",
   "share": "共有",
-  "copied": "リンクをコピーしました"
+  "copied": "リンクをコピーしました",
+  "hub_for": "YALLA90の{t}のすべて",
+  "vs_next": "{t}と比較",
+  "quiz": "サッカークイズ",
+  "cmp_players": "選手比較"
  },
  "ko": {
   "hub_title": "분석 센터",
@@ -1842,7 +1898,11 @@
   "inside": "전체 분석에 담긴 내용",
   "keep": "계속 둘러보기",
   "share": "공유",
-  "copied": "링크가 복사되었습니다"
+  "copied": "링크가 복사되었습니다",
+  "hub_for": "YALLA90의 {t} 모든 것",
+  "vs_next": "{t}와 비교",
+  "quiz": "축구 퀴즈",
+  "cmp_players": "선수 비교"
  },
  "pl": {
   "hub_title": "Centrum Analiz",
@@ -1965,7 +2025,11 @@
   "inside": "Co zawiera pełna analiza",
   "keep": "Odkrywaj dalej",
   "share": "Udostępnij",
-  "copied": "Skopiowano link"
+  "copied": "Skopiowano link",
+  "hub_for": "Wszystko o {t} w YALLA90",
+  "vs_next": "Porównaj z {t}",
+  "quiz": "Quiz piłkarski",
+  "cmp_players": "Porównanie piłkarzy"
  },
  "sv": {
   "hub_title": "Analyscenter",
@@ -2088,7 +2152,11 @@
   "inside": "Det här ingår i hela analysen",
   "keep": "Utforska vidare",
   "share": "Dela",
-  "copied": "Länken kopierad"
+  "copied": "Länken kopierad",
+  "hub_for": "Allt om {t} på YALLA90",
+  "vs_next": "Jämför med {t}",
+  "quiz": "Fotbollsquiz",
+  "cmp_players": "Jämför spelare"
  },
  "no": {
   "hub_title": "Analysesenter",
@@ -2211,7 +2279,11 @@
   "inside": "Dette finner du i hele analysen",
   "keep": "Utforsk videre",
   "share": "Del",
-  "copied": "Lenken er kopiert"
+  "copied": "Lenken er kopiert",
+  "hub_for": "Alt om {t} på YALLA90",
+  "vs_next": "Sammenlign med {t}",
+  "quiz": "Fotballquiz",
+  "cmp_players": "Sammenlign spillere"
  },
  "vi": {
   "hub_title": "Trung tâm Phân tích",
@@ -2334,7 +2406,11 @@
   "inside": "Phân tích đầy đủ gồm những gì",
   "keep": "Khám phá thêm",
   "share": "Chia sẻ",
-  "copied": "Đã sao chép liên kết"
+  "copied": "Đã sao chép liên kết",
+  "hub_for": "Mọi thứ về {t} trên YALLA90",
+  "vs_next": "So sánh với {t}",
+  "quiz": "Đố vui bóng đá",
+  "cmp_players": "So sánh cầu thủ"
  },
  "th": {
   "hub_title": "ศูนย์วิเคราะห์",
@@ -2457,6 +2533,10 @@
   "inside": "ในบทวิเคราะห์ฉบับเต็มมีอะไรบ้าง",
   "keep": "สำรวจต่อ",
   "share": "แชร์",
-  "copied": "คัดลอกลิงก์แล้ว"
+  "copied": "คัดลอกลิงก์แล้ว",
+  "hub_for": "ทุกเรื่องของ {t} บน YALLA90",
+  "vs_next": "เปรียบเทียบกับ {t}",
+  "quiz": "ควิซฟุตบอล",
+  "cmp_players": "เปรียบเทียบนักเตะ"
  }
 }

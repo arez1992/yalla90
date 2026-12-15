@@ -499,7 +499,12 @@ def team_page(data, lang, tid, conn, follow_html=""):
             right.append(f'<section class="cp-card"><h2>{escape(t(lang, "transfers"))}</h2><div class="cp-links">' + "".join(
                 f'<a href="{escape(transfers.path(lang, s), quote=True)}"><bdi>{escape(transfers.text(s, lang)["headline"])}</bdi>'
                 f'<small>{escape((s.get("updated") or "")[:10])}</small></a>' for s in moves) + "</div></section>")
-    out.append(f'<div class="cp-grid"><div class="cp">{"".join(left)}</div><div class="cp">{"".join(right)}</div></div></div>')
+    try:
+        import analysis_center
+        hub = analysis_center.cluster_club(lang, data, tid, name)
+    except Exception:
+        hub = ""
+    out.append(hub + f'<div class="cp-grid"><div class="cp">{"".join(left)}</div><div class="cp">{"".join(right)}</div></div></div>')
     return "".join(out)
 
 
@@ -547,7 +552,12 @@ def player_page(data, lang, pid):
         left.append(f'<section class="cp-card"><h2>{escape(t(lang, "players"))} · <bdi>{escape(p["team_name"] or "")}</bdi></h2><div class="cp-pl">' + "".join(
             f'<a class="cp-p" href="{escape(player_path(lang, x["id"], x["name"]), quote=True)}">{img(x.get("photo") or "", 58)}'
             f'<b><bdi>{escape(x["name"])}</bdi></b>' + (f'<em>⚽ {x["g"]} · 🅰 {x["a"]}</em>' if x["apps"] else "") + '</a>' for x in mates) + "</div></section>")
-    out.append("".join(left) + "</div>")
+    try:
+        import analysis_center
+        hub = analysis_center.cluster_player(lang, data, p["id"], p["name"], tid, p.get("team_name") or "")
+    except Exception:
+        hub = ""
+    out.append(hub + "".join(left) + "</div>")
     return "".join(out), p
 
 

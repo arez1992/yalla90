@@ -894,9 +894,18 @@ def article(s, language, related, data=None, press_items=None):
            f'<div class="side">{_crest(s["to_name"], s["to_logo"])}<bdi>{escape(s["to_name"] or "—")}</bdi></div></div>')
     hero = (f'<section class="tr-hero">{big}<p class="tr-meta"><b><bdi>{escape(s["player"] or "")}</bdi></b>'
             f'{escape(_source_names(s, language))} · <bdi dir="ltr">{escape(_ago(s["updated"]))}</bdi></p></section>')
+    import internal_links
+    try:
+        _ents = internal_links.transfer_entities(s, language, data)
+    except Exception:
+        _ents = []
+    _st = {"used": set(), "left": internal_links.MAX_PER_ARTICLE, "self": None}
+    _lk = lambda p: internal_links.linkify(p, _ents, _st)
     text_html = (f'<article class="tr-art"><span class="tr-eyebrow">{escape(t["hub"])}</span><h1>{escape(tx["headline"])}</h1>'
-                 + (f'<p class="lead">{escape(body[0])}</p>' if body else "") + "".join(f"<p>{escape(p)}</p>" for p in body[1:])
-                 + f'<a class="tr-cta" href="{path(language)}">🔁 {escape(t["back"])}</a></article>')
+                 + (f'<p class="lead">{_lk(body[0])}</p>' if body else "") + "".join(f"<p>{_lk(p)}</p>" for p in body[1:])
+                 + f'<a class="tr-cta" href="{path(language)}">🔁 {escape(t["back"])}</a></article>'
+                 '<style>a.il{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc,#1f7a4c) 60%,transparent);'
+                 'text-underline-offset:3px;text-decoration-thickness:2px}</style>' + internal_links.BEACON)
     D = DEAL.get(language, DEAL["en"])
     det = s.get("details") or {}
     nr = f'<span class="tr-nr">{escape(D[9])}</span>'

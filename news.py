@@ -562,8 +562,14 @@ def article(f, language, related, match_page=True):
              f'<div class="nw-meta"><span>📅 {_date(f, language)}</span>'
              + (f'<span>🏟️ <bdi>{escape(f["venue"])}</bdi></span>' if f.get("venue") else "")
              + (f'<span>🧑‍⚖️ <bdi>{escape(f["referee"])}</bdi></span>' if f.get("referee") else "") + '</div></section>')
-    body = (f'<h1 class="nw-h1">{escape(headline(f, language))}</h1><p class="nw-lead">{escape(paragraphs[0])}</p>'
-            '<div class="nw-body">' + "".join(f"<p>{escape(p)}</p>" for p in paragraphs[1:]) + '</div>')
+    import internal_links
+    ents = internal_links.news_entities(f, language)
+    st = {"used": set(), "left": internal_links.MAX_PER_ARTICLE, "self": path(language, f)}
+    lk = lambda p: internal_links.linkify(p, ents, st)
+    body = (f'<h1 class="nw-h1">{escape(headline(f, language))}</h1><p class="nw-lead">{lk(paragraphs[0])}</p>'
+            '<div class="nw-body">' + "".join(f"<p>{lk(p)}</p>" for p in paragraphs[1:]) + '</div>'
+            '<style>a.il{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc,#1f7a4c) 60%,transparent);'
+            'text-underline-offset:3px;text-decoration-thickness:2px}a.il:hover{color:var(--acc,#1f7a4c)}</style>' + internal_links.BEACON)
     key = [e for e in f["events"] if e["code"] != "sub"]
     timeline = ""
     import club_pages

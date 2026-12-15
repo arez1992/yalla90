@@ -198,6 +198,8 @@ CSS = """
 .ac-next a:hover{border-color:color-mix(in srgb,var(--acc,#1f7a4c) 55%,var(--line));transform:translateY(-1px)}
 .ac-next .ac-ic{grid-row:span 2;width:38px;height:38px}
 .ac-next b{font-size:14px;line-height:1.3}.ac-next small{color:var(--mute);font-size:12px}
+@media(max-width:560px){.ac-cluster .ac-next{grid-template-columns:1fr 1fr;gap:8px}.ac-cluster .ac-next a{grid-template-columns:1fr;padding:10px}
+ .ac-cluster .ac-next .ac-ic{grid-row:auto;width:34px;height:34px;margin-bottom:4px}.ac-cluster .ac-next b{font-size:13px}}
 .ac-bar u::after{border-radius:4px;background:linear-gradient(90deg,var(--acc,#1f7a4c),#7fd34e)}
 """
 
@@ -220,10 +222,13 @@ def card(title, inner):
     return f'<section class="ac-card"><h2>{escape(title)}</h2>{inner}</section>'
 
 
-def insights(lang, lines, pub=False):
+def insights(lang, lines, pub=False, ents=None):
     if not lines:
         return ""
-    items = "".join(f'<li><i>{i}</i><span>{escape(x)}</span></li>' for i, x in enumerate(lines, 1))
+    import internal_links
+    st = {"used": set(), "left": internal_links.MAX_PER_ARTICLE, "self": None}
+    txt = (lambda x: internal_links.linkify(x, ents, st)) if ents else escape
+    items = "".join(f'<li><i>{i}</i><span>{txt(x)}</span></li>' for i, x in enumerate(lines, 1))
     return (f'<section class="ac-card ac-find"{" id=acPubIns" if pub else ""}><h2>{icon("hub", 18)} {escape(tr(lang, "ins"))}</h2>'
             f'<ol class="ac-ins">{items}</ol></section>')
 
@@ -285,8 +290,10 @@ def competition(lang, site, lid):
         lines.append(tr(lang, "s_cold", t=cold["name"], n=cold["winless"]))
     form5 = sorted([r for r in t if r["last5"] is not None], key=lambda r: -r["last5"])[:6]
     kpis = [(tr(lang, "leader"), lead["name"], lead["id"]), (tr(lang, "gap"), gap), (tr(lang, "played"), lead["p"]), (tr(lang, "matches"), len(rows))]
-    public = hero(lang, "competition", tr(lang, "h_comp", l=name), tr(lang, "d_competition"), kpis) + insights(lang, lines[:2], pub=True)
-    full = (insights(lang, lines)
+    import club_pages
+    ents = [(r["name"], club_pages.team_path(lang, r["id"], r["name"])) for r in t if str(r["id"]).isdigit()]
+    public = hero(lang, "competition", tr(lang, "h_comp", l=name), tr(lang, "d_competition"), kpis) + insights(lang, lines[:2], pub=True, ents=ents)
+    full = (insights(lang, lines, ents=ents)
             + card(tr(lang, "title_race"), table_html(lang, t[:6], "form", len(t)))
             + card(tr(lang, "releg"), table_html(lang, t[-5:], "form", len(t)))
             + card(tr(lang, "form_table"), "".join(f'<div class="ac-bar"><span><bdi>{escape(r["name"])}</bdi></span><u style="--p:{r["last5"] * 100 // 15}%"></u>'
@@ -617,15 +624,15 @@ def nav(lang, kind, ident, site):
     if kind in ("competition", "stats", "transfers"):
         main = [l for l in TOP5 if l in leagues] + ([lid] if lid and lid not in TOP5 and lid in leagues else [])
         rows.append('<div class="ac-seg">' + "".join(
-            f'<a href="{escape(path(lang, kind, l), quote=True)}"{" aria-current=page" if l == lid else ""}>{escape((leagues.get(l) or {}).get("name") or l)}</a>'
+            f'<a data-ln="nav" href="{escape(path(lang, kind, l), quote=True)}"{" aria-current=page" if l == lid else ""}>{escape((leagues.get(l) or {}).get("name") or l)}</a>'
             for l in main) + "</div>")
         rows.append('<div class="ac-seg">' + "".join(
-            f'<a href="{escape(path(lang, k, lid), quote=True)}"{" aria-current=page" if k == kind else ""}>{icon(k, 15)}{escape(tr(lang, "t_" + k))}</a>'
+            f'<a data-ln="nav" href="{escape(path(lang, k, lid), quote=True)}"{" aria-current=page" if k == kind else ""}>{icon(k, 15)}{escape(tr(lang, "t_" + k))}</a>'
             for k in ("competition", "stats", "transfers")) + "</div>")
     elif kind in ("team", "tactics"):
         rows.append('<div class="ac-seg">' + "".join(
-            f'<a href="{escape(path(lang, k, ident), quote=True)}"{" aria-current=page" if k == kind else ""}>{icon(k, 15)}{escape(tr(lang, "t_" + k))}</a>'
-            for k in ("team", "tactics")) + (f'<a href="{escape(path(lang, "competition", lid), quote=True)}">{icon("competition", 15)}{escape(tr(lang, "t_competition"))}</a>' if lid else "") + "</div>")
+            f'<a data-ln="nav" href="{escape(path(lang, k, ident), quote=True)}"{" aria-current=page" if k == kind else ""}>{icon(k, 15)}{escape(tr(lang, "t_" + k))}</a>'
+            for k in ("team", "tactics")) + (f'<a data-ln="nav" href="{escape(path(lang, "competition", lid), quote=True)}">{icon("competition", 15)}{escape(tr(lang, "t_competition"))}</a>' if lid else "") + "</div>")
     return f'<nav class="ac-nav" aria-label="{escape(tr(lang, "hub_title"))}">{"".join(rows)}</nav>' if rows else ""
 
 
@@ -646,8 +653,10 @@ def related(lang, kind, ident, site):
             items += [("team", path(lang, "team", r["id"]), r["name"], tr(lang, "t_team")) for r in t[:4] if str(r["id"]) != str(ident)][:3]
         except Exception:
             pass
+    import internal_links
+    items = internal_links.order(items, lambda x: x[1])
     items.append(("hub", path(lang), tr(lang, "hub_title"), tr(lang, "hub_sub")[:60] + "…"))
-    cards = "".join(f'<a href="{escape(h, quote=True)}"><span class="ac-ic">{icon(k, 20)}</span><b>{escape(t)}</b><small>{escape(sub)}</small></a>'
+    cards = "".join(f'<a data-ln="related" href="{escape(h, quote=True)}"><span class="ac-ic">{icon(k, 20)}</span><b>{escape(t)}</b><small>{escape(sub)}</small></a>'
                     for k, h, t, sub in items[:6])
     return f'<section class="ac-card"><h2>{icon("hub", 18)} {escape(tr(lang, "keep"))}</h2><div class="ac-next">{cards}</div></section>'
 
@@ -684,7 +693,96 @@ def page(lang, kind, ident, art, site=None):
         top = nav(lang, kind, ident, site or {})
     except Exception:
         pass
-    return f"<style>{CSS}</style><div class='ac'>{top}{public}{gate}{extra}</div>{script}"
+    import internal_links
+    return f"<style>{CSS}</style><div class='ac'>{top}{public}{gate}{extra}</div>{script}{internal_links.BEACON}"
+
+
+def has_tactics(site, tid):
+    """Tactical analysis exists only when the provider's team statistics are already in our cache (no API call here)."""
+    import team_compare, home_slides
+    lid = _team_league(site, tid)
+    if not lid:
+        return False
+    try:
+        season = home_slides.season(lid)
+        return bool(team_compare.read("teams/statistics", {"league": str(lid), "season": season, "team": str(tid)}))
+    except Exception:
+        return False
+
+
+def _cmp_title(lang):
+    try:
+        import compare
+        return compare.tr(lang, "t_title")
+    except Exception:
+        return ""
+
+
+def cluster_club(lang, site, tid, name):
+    """Topic cluster: every YALLA90 page about this club, only pages that exist."""
+    import internal_links, stats_centre, market, quiz
+    tid = str(tid)
+    lid = _team_league(site, tid)
+    leagues = stats_centre.leagues(site or {})
+    items = []
+    if _team_ctx(site, tid):
+        items.append(("team", path(lang, "team", tid), tr(lang, "t_team"), name))
+    if has_tactics(site, tid):
+        items.append(("tactics", path(lang, "tactics", tid), tr(lang, "t_tactics"), name))
+    if lid and lid in leagues:
+        ln = (leagues.get(lid) or {}).get("name") or ""
+        items += [("competition", path(lang, "competition", lid), tr(lang, "t_competition"), ln),
+                  ("stats", stats_centre.path(lang, lid), tr(lang, "adv_stats"), ln),
+                  ("transfers", path(lang, "transfers", lid), tr(lang, "t_transfers"), ln)]
+    try:
+        import team_compare
+        nxt = min((m for m in site.get("matches") or [] if tid in (str(m.get("hk")), str(m.get("ak")))), key=lambda m: m["kickoff"], default=None)
+        if nxt:
+            other = str(nxt["ak"]) if str(nxt["hk"]) == tid else str(nxt["hk"])
+            a, b = team_compare.basic(tid, site), team_compare.basic(other, site)
+            if a and b:
+                items.append(("compare", team_compare.team_path(lang, a, b), tr(lang, "vs_next", t=b["name"]), _cmp_title(lang)))
+    except Exception:
+        pass
+    items.append(("market", market.path(lang), tr(lang, "market"), "Value Index"))
+    items.append(("quiz", quiz.prefix(lang) + "/quiz", tr(lang, "quiz"), "XP"))
+    items = internal_links.order(items, lambda x: x[1])
+    return _cluster(lang, tr(lang, "hub_for", t=name), items)
+
+
+def cluster_player(lang, site, pid, name, tid=None, team_name=""):
+    import internal_links, market, compare as _cmp
+    items = []
+    try:
+        if player(lang, site, pid):
+            items.append(("player", path(lang, "player", pid), tr(lang, "t_player"), name))
+    except Exception:
+        pass
+    if tid and _team_ctx(site, tid):
+        items.append(("team", path(lang, "team", tid), tr(lang, "t_team"), team_name))
+    items.append(("compare", _cmp.prefix(lang) + "/compare", tr(lang, "cmp_players"), name))
+    items.append(("market", market.path(lang), tr(lang, "market"), "Value Index"))
+    items = internal_links.order(items, lambda x: x[1])
+    return _cluster(lang, tr(lang, "hub_for", t=name), items)
+
+
+_EXTRA_ICONS = {"compare": '<path d="M7 4v16M17 4v16M3 8h8M13 16h8"/>', "market": _P["transfers"],
+                "quiz": '<rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8 11v3M6.5 12.5h3M15 12h.01M17 14h.01"/>'}
+
+
+def _cluster(lang, title, items):
+    import internal_links
+    if not items:
+        return ""
+    def ic(k):
+        if k in _EXTRA_ICONS:
+            return (f'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
+                    f'stroke-linejoin="round" aria-hidden="true">{_EXTRA_ICONS[k]}</svg>')
+        return icon(k, 20)
+    cards = "".join(f'<a data-ln="hub" href="{escape(h, quote=True)}"><span class="ac-ic">{ic(k)}</span><b>{escape(t)}</b><small><bdi>{escape(sub)}</bdi></small></a>'
+                    for k, h, t, sub in items)
+    return (f"<style>{CSS}</style><section class='ac-card ac-cluster' style='margin-bottom:14px'><h2>{icon('hub', 18)} {escape(title)}</h2>"
+            f"<div class='ac-next'>{cards}</div></section>{internal_links.BEACON}")
 
 
 def sitemap_urls(origin, langs, site):

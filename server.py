@@ -665,6 +665,16 @@ def _v2_tick(data):
         return
     _V2_LAST[0] = time.time()
     try:
+        import internal_links
+        with closing(db()) as c:
+            last = (internal_links.load(c) or {}).get("at") or ""
+            internal_links._W["at"] = 0
+            internal_links.refresh_weights(c, (now_utc() - dt.timedelta(days=28)).strftime("%Y-%m-%d"))
+        if last[:10] < (now_utc() - dt.timedelta(hours=24)).strftime("%Y-%m-%d"):
+            _link_audit_run()
+    except Exception:
+        pass
+    try:
         from corporate import core as corporate_core
         corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
         if not corp.exists():
@@ -1264,6 +1274,74 @@ async def admin_analysis_engine_cap(request: Request, authorization: str = Heade
         c.execute("INSERT INTO settings(key,value) VALUES('analysis_cap',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(cap),))
     analysis_engine._STATE.update(cap=cap, plan=None, plan_key=None)
     return {"ok": True, "cap": cap}
+
+
+@app.post("/api/ln", include_in_schema=False)
+async def internal_link_beacon(request: Request):
+    """Internal-link views and clicks (anonymous counters only; no user id, no IP stored)."""
+    import internal_links
+    ua = request.headers.get("user-agent", "")
+    if not ua or BOT.search(ua) or limited("ln:" + client_ip(request), 120, 3600):
+        return Response(status_code=204)
+    try:
+        body = await request.json()
+    except Exception:
+        return Response(status_code=204)
+    if isinstance(body, dict):
+        with closing(db()) as c, c:
+            internal_links.record(c, body)
+    return Response(status_code=204)
+
+
+def _link_seeds(data):
+    import club_pages, stats_centre
+    seeds = ["/", "/analysis", "/analysis/center", "/news", "/transfers", "/latest", "/leaderboard", "/compare", "/compare/teams",
+             "/stats", "/history", "/quiz", "/market", "/about"]
+    try:
+        seeds += [f"/team/{t}" for t in club_pages.known_teams(data or {})[:20]]
+        seeds += [f"/analysis/competition/{l}" for l in list(stats_centre.leagues(data or {}))[:6]]
+    except Exception:
+        pass
+    return seeds
+
+
+def _link_audit_run():
+    import internal_links
+    if internal_links.AUDIT["running"]:
+        return False
+    internal_links.AUDIT["running"] = True
+
+    def job():
+        try:
+            base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
+            res = internal_links.audit(base, PUBLIC_URL, _link_seeds(public_snapshot()[0] or {}))
+            with closing(db()) as c, c:
+                internal_links.save(c, res)
+        except Exception:
+            logging.getLogger("yalla90").exception("link audit failed")
+        finally:
+            internal_links.AUDIT["running"] = False
+    threading.Thread(target=job, daemon=True).start()
+    return True
+
+
+@app.get("/api/admin/links")
+def admin_links(authorization: str = Header(None)):
+    import internal_links
+    admin_from(authorization)
+    since = (now_utc() - dt.timedelta(days=28)).strftime("%Y-%m-%d")
+    with closing(db()) as c:
+        audit = internal_links.load(c)
+        st = internal_links.stats(c, since)
+        internal_links.refresh_weights(c, since)
+    return JSONResponse({"audit": audit, "stats": st, "running": internal_links.AUDIT["running"],
+                         "max_per_article": internal_links.MAX_PER_ARTICLE}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/admin/links/scan")
+def admin_links_scan(authorization: str = Header(None)):
+    admin_from(authorization)
+    return {"started": _link_audit_run()}
 
 
 @app.get("/api/admin/revenue")
@@ -3478,6 +3556,11 @@ def ceo_chat_asset():
 @app.get("/assets/managers.js", include_in_schema=False)
 def managers_asset():
     return FileResponse(Path(HERE)/"managers.js", media_type="text/javascript")
+
+
+@app.get("/assets/links-admin.js", include_in_schema=False)
+def links_admin_asset():
+    return FileResponse(Path(HERE)/"links_admin.js", media_type="text/javascript")
 
 
 @app.get("/assets/analysis-engine-admin.js", include_in_schema=False)

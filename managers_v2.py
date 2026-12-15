@@ -492,6 +492,23 @@ def _language_and_signup(c, data, now):
     K.append(kpi("CFO", "quiz_reward_days", "ڕۆژی Premium وەک خەڵاتی کویز (ئەم مانگە)", qr, None))
     mv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='market_view' AND day>=?", (week,))
     K.append(kpi("CMO", "market_views", "سەردانی Transfer Market (٧ ڕۆژ)", mv, None))
+    # Internal linking — last crawl of our own pages and real click counters
+    try:
+        import internal_links
+        au = internal_links.load(c)
+        if au:
+            K.append(kpi("CTO", "broken_links", "لینکی ناوخۆیی شکاو (دوایین پشکنین)", au.get("broken_n", 0), 0, better="down"))
+            K.append(kpi("CMO", "orphan_pages", "پەڕەی sitemap بێ لینکی ناوخۆیی", au.get("orphans_n", 0), None, better="down"))
+            if au.get("broken_n"):
+                ex = ", ".join(b["path"] for b in au.get("broken", [])[:3])
+                S.append(sig("CTO", "broken_links", "warn", "لینکی ناوخۆیی شکاو دۆزرایەوە", f'{au["broken_n"]} لینک: {ex}'))
+        lv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='ilink_view' AND day>=?", (week,))
+        lc = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='ilink_click' AND day>=?", (week,))
+        K.append(kpi("EDITOR", "ilink_clicks", "کلیکی لینکی ناوخۆیی (٧ ڕۆژ)", lc, None))
+        if lv:
+            K.append(kpi("EDITOR", "ilink_ctr", "ڕێژەی کلیکی لینکی ناوخۆیی ٪ (٧ ڕۆژ)", round(lc * 100 / lv, 1), None))
+    except Exception:
+        pass
     acv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='analysis_center' AND day>=?", (week,))
     K.append(kpi("EDITOR", "analysis_center_views", "سەردانی ناوەندی شیکردنەوە (٦ جۆر، ٧ ڕۆژ)", acv, None))
     # Smart Analysis Engine — today's plan (only when the server has built one; never estimated here)
@@ -692,7 +709,19 @@ BRIEF11_BODY = {
     "CDO": "ئەگەر Tactical Analysis بۆ تیمێک 404 بوو، ئاماری تیمەکە (teams/statistics) لە ڕیزی API ـدا نییە.",
     "QA": "دڵنیابە پوختە بێ چوونەژوورەوە دەردەکەوێت و تەواوەکەی تەنها بە هەژمار.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY))
+BRIEF12 = "Internal Linking — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF12_BODY = {
+    "ALL": ("سیستەمی لینکی ناوخۆیی زیاد کرا (تابی ئەدمین «🔗 لینکی ناوخۆیی»): "
+            "١) Topic Cluster: پەڕەی هەر یانەیەک کارتی «هەموو شتێک دەربارەی …» ی هەیە: شیکردنەوەی تیم، تاکتیک (تەنها ئەگەر داتا هەبێت)، خول، ئاماری پێشکەوتوو، گواستنەوە، بەراورد لەگەڵ ڕکابەری داهاتوو، Value Index و کویز. پەڕەی یاریزانیش هەمان شت. "
+            "٢) لینکی خۆکار: یەکەم جار ناوی یانە/یاریزان/خول لە هەواڵی یاری، گواستنەوە و دۆزینەوەکانی شیکردنەوە دەبێتە لینک؛ زۆرترین ٦ بۆ هەر وتارێک، تەنها بۆ پەڕەی هەبوو، هەرگیز بۆ خودی پەڕەکە. "
+            "٣) پێوانی کلیک: بینین و کلیک بەپێی جۆری لینک (text/hub/related/nav)، بێ ناسنامەی کەس؛ کارتەکان بەپێی زۆرترین کلیکی ٢٨ ڕۆژ ڕیز دەکرێن. "
+            "٤) پشکنینی ڕۆژانە: سێرڤەر تا ٢٥٠ پەڕە و ١٢٠٠ لینک دەپشکنێت؛ لینکی شکاو و پەڕەی بێ لینک لە ئەدمین. هیچ AI و خەرجییەکی نییە."),
+    "CTO": "لینکی شکاو = ٠ ئامانجە. ئەگەر ئاگاداری هات، سەرچاوەی لینکەکە (from) بپشکنە.",
+    "CMO": "پەڕە گرنگە بێ لینکەکان (orphan) بخەرە ناو کارتی پەیوەندیدار یان پەڕەی ناوەندی.",
+    "EDITOR": "CTR ی لینکەکان هەفتانە ببینە؛ ئەو جۆرانەی زۆرترین کلیکیان هەیە لە ناوەڕۆکی نوێدا بەکاربهێنە.",
+    "QA": "دڵنیابە لینکی خۆکار زیاتر لە ٦ نییە و هیچیان بۆ پەڕەی 404 ناچن.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY))
 
 
 def brief(store):
