@@ -20,3 +20,14 @@ class GoogleNewsLanguage(unittest.TestCase):
         import gnews
         self.assertEqual(gnews.news_language("ku"), "ku")
         self.assertEqual(gnews.news_language("ar"), "ar")
+
+    def test_kurdish_left_out_of_google_news_sitemap(self):
+        import gnews
+        gnews_entries = gnews.entries
+        try:
+            gnews.entries = lambda c, now=None: [("/lang/ku/news/x", "ku", "t", "2026-12-16T00:00:00+00:00"), ("/news/x", "en", "t", "2026-12-16T00:00:00+00:00")]
+            xml = gnews.sitemap("https://yalla90.app", None)
+        finally:
+            gnews.entries = gnews_entries
+        self.assertNotIn("/lang/ku/", xml)
+        self.assertIn("<news:language>en</news:language>", xml)

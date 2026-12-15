@@ -41,6 +41,10 @@ def entries(c, now=None):
     return out[:LIMIT]
 
 
+# Google News rejects these as <news:language> ("Invalid tag value"); their pages stay in the regular sitemaps.
+NOT_IN_GOOGLE_NEWS = {"ku"}
+
+
 def news_language(lang):
     """Google News takes two-letter ISO 639-1 codes: Kurdish is "ku" there (the pages keep hreflang "ckb")."""
     return "ku" if lang == "ku" else seo.language_tag(lang)
@@ -51,7 +55,7 @@ def sitemap(origin, c, now=None):
         f"<url><loc>{escape(origin + p)}</loc><news:news><news:publication><news:name>YALLA90</news:name>"
         f"<news:language>{news_language(lang)}</news:language></news:publication>"
         f"<news:publication_date>{escape(str(when))}</news:publication_date><news:title>{escape(title)}</news:title></news:news></url>"
-        for p, lang, title, when in entries(c, now))
+        for p, lang, title, when in entries(c, now) if lang not in NOT_IN_GOOGLE_NEWS)
     return ('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
             'xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' + items + "</urlset>")
 
