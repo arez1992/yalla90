@@ -509,7 +509,7 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
             bg = None
         try:
             import analysis_center
-            center = analysis_center.strip(lang)
+            center = analysis_center.strip(lang, data)
         except Exception:
             center = ""
         return center + intel.hub(lang, featured, merged, bg) + f'<p class="aa-note" style="margin-top:14px">{escape(t(lang, 37))}</p>'

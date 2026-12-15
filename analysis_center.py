@@ -16,6 +16,20 @@ from pathlib import Path
 PACK = json.loads((Path(__file__).parent / "langpacks" / "analysis_center.json").read_text(encoding="utf-8"))
 KINDS = ("competition", "team", "tactics", "player", "transfers", "stats")
 ICONS = {"competition": "🏆", "team": "🛡️", "tactics": "♟️", "player": "👤", "transfers": "🔁", "stats": "📊"}
+_P = {
+    "competition": '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+    "team": '<path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
+    "tactics": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h3M18 12h3"/><circle cx="12" cy="12" r="2.5"/>',
+    "player": '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    "transfers": '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+    "stats": '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    "hub": '<path d="M10 3.5 11.6 8a2 2 0 0 0 1.2 1.2L17.5 11l-4.7 1.7a2 2 0 0 0-1.2 1.2L10 18.5 8.4 14a2 2 0 0 0-1.2-1.2L2.5 11l4.7-1.7A2 2 0 0 0 8.4 8L10 3.5Z"/><path d="M19 3v4M17 5h4M19 16v4M17 18h4"/>',
+}
+
+
+def icon(kind, size=22):
+    return (f'<svg viewBox="0 0 24 24" width="{size}" height="{size}" fill="none" stroke="currentColor" stroke-width="1.9" '
+            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{_P.get(kind, _P["hub"])}</svg>')
 TOP5 = ("39", "140", "135", "78", "61")
 
 
@@ -117,9 +131,25 @@ CSS = """
 .ac-tbl th{color:var(--mute);font-weight:600;font-size:12px}.ac-tbl td.n,.ac-tbl th.n{text-align:end;font-variant-numeric:tabular-nums}
 .ac-tbl a{color:inherit;text-decoration:none;font-weight:700}
 .ac-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
-.ac-tile{display:block;border:1px solid var(--line);border-radius:16px;padding:14px;text-decoration:none;color:inherit;background:var(--sf)}
-.ac-tile b{display:block;font-size:16px;margin:6px 0 4px}.ac-tile span{color:var(--mute);font-size:13px;line-height:1.45}
-.ac-tile i{font-style:normal;font-size:24px}
+.ac-lab{display:inline-flex;align-items:center;gap:6px}
+.ac-tile{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;border:1px solid var(--line);border-radius:18px;
+ padding:14px 14px 14px 14px;text-decoration:none;color:inherit;background:var(--sf);transition:border-color .15s,transform .15s,box-shadow .15s}
+.ac-tile:hover{border-color:color-mix(in srgb,var(--acc,#1f7a4c) 55%,var(--line));transform:translateY(-1px);box-shadow:0 6px 18px #0000000f}
+.ac-ic{grid-row:span 2;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:var(--acc,#1f7a4c);
+ background:color-mix(in srgb,var(--acc,#1f7a4c) 12%,transparent)}
+.ac-tile b{font-size:15px;line-height:1.3;padding-inline-end:18px}.ac-tile .ac-d{color:var(--mute);font-size:12.5px;line-height:1.45}
+.ac-tile em{position:absolute;inset-inline-end:12px;top:16px;font-style:normal;color:var(--mute);font-size:15px;line-height:1}
+[dir=rtl] .ac-tile em,[dir=rtl] .ac-strip .arr{display:inline-block;transform:scaleX(-1)}
+.ac-strip{border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--sf);margin-bottom:14px}
+.ac-strip-h{background:#111512;color:#fff;padding:16px 16px 14px;display:flex;align-items:center;gap:12px;position:relative;overflow:hidden}
+.ac-strip-h:after{content:"";position:absolute;inset:-60% -20% auto auto;width:220px;height:220px;background:radial-gradient(closest-side,#c6ff3d33,transparent);pointer-events:none}
+.ac-strip-h .ac-ic{width:44px;height:44px;color:#c6ff3d;background:#c6ff3d1f;grid-row:auto}
+.ac-strip-h b{display:block;font-size:18px;font-weight:900}.ac-strip-h small{display:block;color:#ffffffa8;font-size:12.5px;line-height:1.4;margin-top:2px}
+.ac-strip-h a.all{margin-inline-start:auto;flex:none;position:relative;z-index:1;background:#c6ff3d;color:#111512;font-weight:800;font-size:12.5px;
+ border-radius:999px;padding:7px 12px;text-decoration:none;white-space:nowrap}
+.ac-strip .ac-grid{padding:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+@media(max-width:560px){.ac-strip .ac-grid{grid-template-columns:1fr 1fr;gap:8px}.ac-strip .ac-tile{grid-template-columns:1fr;padding:12px}
+ .ac-strip .ac-tile .ac-d{display:none}.ac-strip .ac-ic{grid-row:auto;width:38px;height:38px;margin-bottom:6px}.ac-strip-h small{display:none}}
 .ac-links{display:flex;flex-wrap:wrap;gap:6px}.ac-links a{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;text-decoration:none;color:var(--ink)}
 .ac-bar{display:grid;grid-template-columns:minmax(0,1fr) 3fr auto;gap:10px;align-items:center;font-size:13px;margin:6px 0}
 .ac-bar u{display:block;height:8px;border-radius:4px;background:var(--sf2);overflow:hidden;text-decoration:none}
@@ -135,7 +165,7 @@ CSS = """
 
 def hero(lang, kind, title, sub, kpis=()):
     k = "".join(f"<div><b>{escape(_n(v) if v is not None else '—')}</b><span>{escape(lab)}</span></div>" for lab, v in kpis)
-    return (f'<section class="ac-hero"><small>{ICONS.get(kind, "🧠")} {escape(tr(lang, "t_" + kind) if kind in KINDS else tr(lang, "hub_title"))}</small>'
+    return (f'<section class="ac-hero"><small class="ac-lab">{icon(kind, 15)} {escape(tr(lang, "t_" + kind) if kind in KINDS else tr(lang, "hub_title"))}</small>'
             f'<h1>{escape(title)}</h1><p>{escape(sub)}</p>' + (f'<div class="ac-kpi">{k}</div>' if k else "") + "</section>")
 
 
@@ -449,15 +479,9 @@ def hub(lang, site, topics=()):
     leagues = stats_centre.leagues(site)
     main = [l for l in TOP5 if l in leagues] or list(leagues)[:5]
     nm = lambda l: (leagues.get(l) or {}).get("name") or l
-    tiles = []
-    for kind, target in (("competition", main[0] if main else None), ("stats", main[0] if main else None), ("transfers", main[0] if main else None)):
-        if target:
-            tiles.append((kind, path(lang, kind, target)))
-    tiles.append(("team", "#ac-teams"))
-    tiles.append(("tactics", "#ac-teams"))
-    tiles.append(("player", "#ac-players"))
-    cards = "".join(f'<a class="ac-tile" href="{escape(h, quote=True)}"><i>{ICONS[k]}</i><b>{escape(tr(lang, "t_" + k))}</b><span>{escape(tr(lang, "d_" + k))}</span></a>'
-                    for k, h in tiles)
+    to = targets(lang, site)
+    tiles = [(k, to[k]) for k in KINDS]
+    cards = "".join(tile(lang, k, h) for k, h in tiles)
     per_league = "".join(f'<section class="ac-card"><h2>{escape(nm(l))}</h2>' + links(lang, [(tr(lang, "t_" + k), path(lang, k, l)) for k in ("competition", "stats", "transfers")])
                          + "</section>" for l in main)
     # teams: leaders of each main league; players: best-rated regulars (real season numbers only)
@@ -485,12 +509,34 @@ def hub(lang, site, topics=()):
             + note(lang) + "</div>")
 
 
-def strip(lang):
-    """Small link block for the top of the /analysis index."""
-    items = "".join(f'<a class="ac-tile" style="padding:10px 12px" href="{escape(path(lang), quote=True)}#{k}"><i style="font-size:18px">{ICONS[k]}</i>'
-                    f'<b style="font-size:13.5px;margin:2px 0 0">{escape(tr(lang, "t_" + k))}</b></a>' for k in KINDS)
-    return (f"<style>{CSS}</style><section class='ac-card' style='margin-bottom:14px'><h2>🧠 <a href='{escape(path(lang), quote=True)}' "
-            f"style='color:inherit'>{escape(tr(lang, 'hub_title'))}</a></h2><div class='ac-grid' style='grid-template-columns:repeat(auto-fill,minmax(130px,1fr))'>{items}</div></section>")
+def tile(lang, kind, href):
+    return (f'<a class="ac-tile" href="{escape(href, quote=True)}" id="ac-{kind}"><span class="ac-ic">{icon(kind)}</span>'
+            f'<b>{escape(tr(lang, "t_" + kind))}</b><span class="ac-d">{escape(tr(lang, "d_" + kind))}</span><em aria-hidden="true">→</em></a>')
+
+
+def targets(lang, site):
+    """Where each analysis type opens: the first big league for league types, the hub lists for team/player types."""
+    import stats_centre
+    leagues = stats_centre.leagues(site or {})
+    lid = next((l for l in TOP5 if l in leagues), next(iter(leagues), None))
+    hub = path(lang)
+    out = {}
+    for k in KINDS:
+        if k in ("competition", "stats", "transfers") and lid:
+            out[k] = path(lang, k, lid)
+        else:
+            out[k] = hub + ("#ac-players" if k == "player" else "#ac-teams")
+    return out
+
+
+def strip(lang, site=None):
+    """Analysis Center block for the top of the /analysis index."""
+    to = targets(lang, site)
+    items = "".join(tile(lang, k, to[k]) for k in KINDS)
+    return (f"<style>{CSS}</style><section class='ac-strip'><div class='ac-strip-h'><span class='ac-ic'>{icon('hub', 24)}</span>"
+            f"<div><b>{escape(tr(lang, 'hub_title'))}</b><small>{escape(tr(lang, 'hub_sub'))}</small></div>"
+            f"<a class='all' href='{escape(path(lang), quote=True)}'>{escape(tr(lang, 'more'))} <span class='arr'>→</span></a></div>"
+            f"<div class='ac-grid'>{items}</div></section>")
 
 
 def page(lang, kind, ident, art):
