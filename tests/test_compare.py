@@ -49,10 +49,8 @@ class Compare(ClubPwaRoutes):
         r = self.client.get("/lang/de/compare/7-erling-haaland-vs-8-kylian-mbappe")
         self.assertEqual(r.status_code, 200)
         html = r.text
-        self.assertIn("Saison 2026/27 · Premier League", html)
-        self.assertIn("195 cm", html)
-        self.assertIn("pc-radar", html)
-        self.assertIn("Mbappe kreiert mehr Chancen", html)        # 30 vs 14 key passes per 90
+        self.assertIn("195 cm", html)                              # profile is public; numbers need a free account
+        self.assertIn('id="pcFull"', html)
         self.assertNotIn("noindex", html)                          # popular pair: indexed
         self.assertNotIn(">0 kg", html)                            # missing weight is never a zero
         r = self.client.get("/compare/7-erling-haaland-vs-9-nobody")

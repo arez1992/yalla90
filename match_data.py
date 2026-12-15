@@ -27,7 +27,8 @@ MAX_PAYLOAD = 4 * 1024 * 1024
 RECEIPT_PAGES_HEADROOM = 2 * 1024 * 1024
 RETENTION = 7 * 86400
 PRIORITY = ("fixtures", "fixtures/lineups", "fixtures/events", "fixtures/statistics",
-            "fixtures/players", "injuries", "fixtures/headtohead", "standings", "players", "transfers", "players/topscorers", "players/topassists")
+            "fixtures/players", "injuries", "fixtures/headtohead", "standings", "players", "transfers", "players/topscorers", "players/topassists",
+            "teams/statistics", "teams", "coachs", "players/squads")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS responses (
     key TEXT PRIMARY KEY, received INTEGER NOT NULL, data BLOB NOT NULL
@@ -102,6 +103,8 @@ def fetch(key, endpoint, params):
         if data["subscription"]["active"] is not True:
             raise ValueError("Inactive provider account")
         return None, min(daily, data["requests"]["limit_day"] - data["requests"]["current"])
+    if endpoint == "teams/statistics" and isinstance(data.get("response"), dict):
+        return [data["response"]], daily             # the only endpoint that answers with one object
     if not isinstance(data.get("response"), list):
         raise ValueError("Unexpected provider payload")
     return data["response"], daily
@@ -110,6 +113,12 @@ def fetch(key, endpoint, params):
 def jobs(matches, now):
     """Small active/recent window. Detailed refresh needs no visitor signal."""
     yield from _match_jobs(matches, now)
+    try:
+        import team_compare
+        for endpoint, params, ttl in list(team_compare.DEMAND.values())[:team_compare.DEMAND_CAP]:
+            yield endpoint, params, ttl                                          # team comparison: info, squad, season stats
+    except Exception:
+        pass
     try:
         import compare
         for pid, season in list(compare.DEMAND.items())[:compare.DEMAND_CAP]:

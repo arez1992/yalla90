@@ -180,7 +180,7 @@ def want(pid, team, site):
         return
     try:
         import club_pages, home_slides
-        lid = club_pages.team_league(site, str(team))
+        lid = club_pages.team_league(site, str(team))[0]
         season = home_slides.season(lid) if lid else None
         if season:
             DEMAND[pid] = season
@@ -437,6 +437,8 @@ circle.pc-la{fill:var(--pa)}circle.pc-lb{fill:var(--pb)}
 .pc-pop .pc-two img+img{margin-inline-start:-10px}.pc-pop strong{font-size:13.5px;line-height:1.25}.pc-pop small{color:var(--mute);font-size:11px}
 .pc-share{display:block;width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--sf);font-weight:700}
 .pc-none{color:var(--mute);text-align:center;font-size:14px;margin:6px 0}
+.pc-lock{text-align:center}.pc-lock b{display:block;font-size:18px;margin:6px 0}.pc-lock p{color:var(--mute);margin:0 0 12px;line-height:1.5;font-size:14px}
+.pc-load{text-align:center;color:var(--mute);padding:30px}
 """
 
 ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -483,29 +485,38 @@ def popular_html(lang, pop):
 
 
 def script(lang):
-    return ("<script>(()=>{const P=" + json.dumps(prefix(lang)) + ",box=document.getElementById('pcPick');if(!box)return;"
-            "const go=document.getElementById('pcGo'),msg=document.getElementById('pcMsg');"
+    return ("<script>(()=>{const P=" + json.dumps(prefix(lang)) + ";"
             "const esc=s=>String(s).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));"
+            "const tabs=()=>document.querySelectorAll('[data-pc-tab]').forEach(btn=>btn.onclick=()=>{"
+            "document.querySelectorAll('[data-pc-tab]').forEach(x=>x.setAttribute('aria-pressed',x===btn));"
+            "document.querySelectorAll('[data-pc-view]').forEach(v=>v.hidden=v.dataset.pcView!==btn.dataset.pcTab)});"
+            "const F=document.getElementById('pcFull');if(F){let t=null;try{t=localStorage.getItem('kp_tok')}catch(e){}"
+            "const lock=F.querySelector('.pc-lock');F.querySelector('[data-login]').addEventListener('click',()=>{"
+            "try{localStorage.setItem('y90_return',location.pathname+location.search)}catch(e){}location.href=P+'/#login'});"
+            "if(t){lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=pc-load>…</div>');"
+            "fetch('/api/compare/full?'+new URLSearchParams({k:F.dataset.k,a:F.dataset.a,b:F.dataset.b,s:F.dataset.s,lang:F.dataset.l}),"
+            "{headers:{Authorization:'Bearer '+t}}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{F.innerHTML=j.html;tabs()})"
+            ".catch(()=>{const l=F.querySelector('.pc-load');if(l)l.remove();lock.hidden=false})}}"
+            "const sh=document.getElementById('pcShare');if(sh)sh.addEventListener('click',async()=>{const u=location.href;"
+            "try{if(navigator.share){await navigator.share({title:document.title,url:u});return}await navigator.clipboard.writeText(u);"
+            "sh.textContent=sh.dataset.done}catch(e){}});"
+            "const box=document.getElementById('pcPick');if(!box)return;const teams=box.dataset.kind==='teams';"
+            "const go=document.getElementById('pcGo'),msg=document.getElementById('pcMsg');"
             "const ready=()=>{const a=box.querySelector('[data-slot=a]').dataset,b=box.querySelector('[data-slot=b]').dataset;"
-            "go.disabled=!(a.id&&b.id);msg.hidden=!(a.id&&b.id&&a.id===b.id);if(a.id===b.id)go.disabled=true};"
-            "box.querySelectorAll('.pc-slot').forEach(s=>{const inp=s.querySelector('input'),sug=s.querySelector('.pc-sug');let t;"
-            "inp.addEventListener('input',()=>{clearTimeout(t);const q=inp.value.trim();if(q.length<2){sug.hidden=true;return}"
-            "t=setTimeout(async()=>{try{const r=await fetch('/api/compare/search?q='+encodeURIComponent(q));const j=await r.json();"
-            "sug.innerHTML=j.map(p=>`<button type=button data-id=${p.id} data-slug=${esc(p.slug)} data-name=\"${esc(p.name)}\" data-photo=\"${esc(p.photo)}\">"
-            "${p.photo?`<img src=\"${esc(p.photo)}\" alt=\"\" referrerpolicy=no-referrer>`:''}<span><b>${esc(p.name)}</b><small>${esc(p.team)}</small></span></button>`).join('');"
+            "go.disabled=!(a.id&&b.id)||a.id===b.id;msg.hidden=!(a.id&&b.id&&a.id===b.id)};"
+            "box.querySelectorAll('.pc-slot').forEach(s=>{const inp=s.querySelector('input'),sug=s.querySelector('.pc-sug');let tm;"
+            "inp.addEventListener('input',()=>{clearTimeout(tm);const q=inp.value.trim();if(q.length<2){sug.hidden=true;return}"
+            "tm=setTimeout(async()=>{try{const r=await fetch((teams?'/api/compare/teams/search?q=':'/api/compare/search?q=')+encodeURIComponent(q));const j=await r.json();"
+            "sug.innerHTML=j.map(p=>{const img=p.photo||p.logo||'';const sub=p.team||'';return `<button type=button data-id=${p.id} data-slug=${esc(p.slug)} data-name=\"${esc(p.name)}\" data-photo=\"${esc(img)}\">"
+            "${img?`<img src=\"${esc(img)}\" alt=\"\" referrerpolicy=no-referrer>`:''}<span><b>${esc(p.name)}</b><small>${esc(sub)}</small></span></button>`}).join('');"
             "sug.hidden=!j.length}catch(e){sug.hidden=true}},220)});"
             "sug.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;s.dataset.id=b.dataset.id;s.dataset.slug=b.dataset.slug;"
             "s.querySelector('[data-name]').textContent=b.dataset.name;const ph=s.querySelector('.pc-ph');"
             "ph.innerHTML=b.dataset.photo?`<img src=\"${esc(b.dataset.photo)}\" alt=\"\" referrerpolicy=no-referrer>`:'';"
             "inp.value='';sug.hidden=true;ready()})});"
             "go.addEventListener('click',()=>{const a=box.querySelector('[data-slot=a]').dataset,b=box.querySelector('[data-slot=b]').dataset;"
-            "if(a.id&&b.id&&a.id!==b.id)location.href=`${P}/compare/${a.id}-${a.slug}-vs-${b.id}-${b.slug}`});"
-            "document.querySelectorAll('[data-pc-tab]').forEach(btn=>btn.addEventListener('click',()=>{"
-            "document.querySelectorAll('[data-pc-tab]').forEach(x=>x.setAttribute('aria-pressed',x===btn));"
-            "document.querySelectorAll('[data-pc-view]').forEach(v=>v.hidden=v.dataset.pcView!==btn.dataset.pcTab)}));"
-            "const sh=document.getElementById('pcShare');if(sh)sh.addEventListener('click',async()=>{const u=location.href;"
-            "try{if(navigator.share){await navigator.share({title:document.title,url:u});return}await navigator.clipboard.writeText(u);"
-            "sh.textContent=sh.dataset.done}catch(e){}});ready()})()</script>")
+            "if(a.id&&b.id&&a.id!==b.id)location.href=`${P}/compare/${teams?'teams/':''}${a.id}-${a.slug}-vs-${b.id}-${b.slug}`});"
+            "ready()})()</script>")
 
 
 def landing(lang, pop):
@@ -533,18 +544,15 @@ def _bars(lang, sa, sb, ma, mb, use90, gk):
     return "".join(rows)
 
 
-def comparison(lang, a, b, pop):
-    kind = basis(a, b)
+def preview(lang, a, b):
+    """Public part of a player comparison: who they are (the numbers need a free account)."""
+    import club_pages
     vs = []
     for cls, p in (("a", a), ("b", b)):
-        import club_pages
         vs.append(f'<a class="{cls}" href="{escape(club_pages.player_path(lang, p["id"], p["name"]), quote=True)}"><div class="pc-ph">{_img(p.get("photo"), p["name"])}</div>'
                   f'<strong><bdi>{escape(p["name"])}</bdi></strong><small><bdi>{escape(p.get("team_name") or "")}</bdi></small>'
                   + (f'<small>{escape(p["nat"])}</small>' if p.get("nat") else "") + "</a>")
-    out = [f"<style>{CSS}</style><div class='pc'>",
-           f'<section class="pc-card"><div class="pc-vs">{vs[0]}<span class="pc-vsl">{escape(tr(lang, "vs").upper())}</span>{vs[1]}</div></section>']
-    # bio
-    import club_pages
+    out = [f'<section class="pc-card"><div class="pc-vs">{vs[0]}<span class="pc-vsl">{escape(tr(lang, "vs").upper())}</span>{vs[1]}</div></section>']
     pos = lambda p: club_pages.t(lang, p["pos"]) if p.get("pos") in ("G", "D", "M", "F") else None
     bio = (("age", lambda p: tr(lang, "years", n=p["age"]) if p.get("age") else None), ("nat", lambda p: p.get("nat")),
            ("height", lambda p: p.get("height")), ("weight", lambda p: p.get("weight")), ("club", lambda p: p.get("team_name")),
@@ -553,6 +561,13 @@ def comparison(lang, a, b, pop):
                    for k, f in bio for fa, fb in [(f(a) or "—", f(b) or "—")] if (fa, fb) != ("—", "—"))
     if rows:
         out.append(f'<section class="pc-card"><h2>{escape(tr(lang, "profile"))}</h2><div class="pc-bio">{rows}</div></section>')
+    return "".join(out)
+
+
+def body(lang, a, b):
+    """The full player comparison (signed-in visitors only)."""
+    kind = basis(a, b)
+    out = []
     if kind:
         sa, sb = stats(a, kind), stats(b, kind)
         ma, mb = sa.get("min") or 0, sb.get("min") or 0
@@ -586,6 +601,18 @@ def comparison(lang, a, b, pop):
     else:
         missing = [p for p in (a, b) if not p.get("season") and not p.get("tracked")]
         out.append('<section class="pc-card">' + "".join(f'<p class="pc-none"><bdi>{escape(p["name"])}</bdi>: {escape(tr(lang, "no_stats"))}</p>' for p in missing or (a, b)) + "</section>")
+    return "".join(out)
+
+
+def gate(lang, kind, a, b, season=""):
+    """Placeholder for the full comparison: loaded for signed-in visitors, otherwise a free sign-up invitation."""
+    return (f'<div id="pcFull" data-k="{kind}" data-a="{a}" data-b="{b}" data-s="{escape(str(season))}" data-l="{escape(lang)}">'
+            f'<section class="pc-card pc-lock"><span style="font-size:30px">🔒</span><b>{escape(tr(lang, "lock_title"))}</b>'
+            f'<p>{escape(tr(lang, "lock_text"))}</p><button class="pc-go" type="button" data-login>{escape(tr(lang, "lock_btn"))}</button></section></div>')
+
+
+def comparison(lang, a, b, pop):
+    out = [f"<style>{CSS}</style><div class='pc'>", preview(lang, a, b), gate(lang, "player", a["id"], b["id"])]
     out.append(f'<button class="pc-share" id="pcShare" type="button" data-done="{escape(tr(lang, "copied"), quote=True)}">↗ {escape(tr(lang, "share"))}</button>')
     out.append(picker(lang, a, b))
     out.append(popular_html(lang, [p for p in pop if {p[0]["id"], p[1]["id"]} != {a["id"], b["id"]}][:8]))

@@ -671,7 +671,7 @@ def _v2_tick(data):
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
         paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
-                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/sitemap-compare.xml"]
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
             import club_pages, round_reports
@@ -733,6 +733,13 @@ def match_collection_loop():
                     match_data.LEAGUE_SEASONS = home_slides.seasons(data)
                 except Exception:
                     match_data.LEAGUE_SEASONS = {}
+                try:
+                    import team_compare
+                    if time.time() - _TEAM_WARM[0] > 6 * 3600:      # Team Comparison: queue the famous pairs' data
+                        _TEAM_WARM[0] = time.time()
+                        team_compare.prewarm(data)
+                except Exception:
+                    pass
                 match_data.collect(setting("api_football_key"), seo.fixtures(data).values())
                 _news_tick(data)
                 _transfers_tick(data)
@@ -2410,6 +2417,96 @@ def compare_home(language: str = "en"):
                                  active="home", show_title=False, description=compare.tr(language, "sub"))
 
 
+_TEAM_WARM = [0.0]
+
+
+def _team_views(days=7):
+    try:
+        with closing(db()) as c:
+            since = (now_utc() - dt.timedelta(days=days)).strftime("%Y-%m-%d")
+            rows = c.execute("SELECT key, SUM(n) FROM metric_counts WHERE kind='compare_team' AND day>=? GROUP BY key "
+                             "ORDER BY 2 DESC LIMIT 12", (since,)).fetchall()
+        return tuple(k for k, n in rows if n >= 3)
+    except sqlite3.Error:
+        return ()
+
+
+@app.get("/compare/teams")
+@app.get("/lang/{language}/compare/teams")
+def compare_teams_home(language: str = "en"):
+    import compare, team_compare
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    canonical = PUBLIC_URL + compare.prefix(language) + "/compare/teams"
+    alts = [(l, PUBLIC_URL + compare.prefix(l) + "/compare/teams") for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + "/compare/teams")]
+    return analysis_release.page(language, compare.tr(language, "t_title"), canonical, team_compare.landing(language, data or {}, _team_views()),
+                                 alts, active="home", show_title=False, description=compare.tr(language, "t_card_sub"))
+
+
+@app.get("/compare/teams/{ident}")
+@app.get("/lang/{language}/compare/teams/{ident}")
+def compare_teams_pair(ident: str, request: Request, language: str = "en", season: int | None = None):
+    import compare, team_compare
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    ids = compare.parse_pair(ident)
+    if not ids or ids[0] == ids[1]:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    a, b = team_compare.team(ids[0], data or {}, season), team_compare.team(ids[1], data or {}, season)
+    if not a or not b:
+        raise HTTPException(404)
+    path = team_compare.team_path(language, a, b)
+    if ident != path.rsplit("/", 1)[1]:
+        return RedirectResponse(path + (f"?season={season}" if season else ""), status_code=308)
+    views = _team_views()
+    first, second = sorted((a, b), key=lambda t: t["id"])
+    canonical = PUBLIC_URL + team_compare.team_path(language, first, second)
+    alts = [(l, PUBLIC_URL + team_compare.team_path(l, first, second)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + team_compare.team_path("en", first, second))]
+    head = "" if (team_compare.indexable(a["id"], b["id"], data or {}, views) and not season) else '<meta name="robots" content="noindex,follow">'
+    ua = request.headers.get("user-agent", "")
+    if ua and not BOT.search(ua) and not limited("tcmp:" + client_ip(request) + ident, 3, 3600):
+        try:
+            import metrics
+            with closing(db()) as c, c:
+                metrics.bump(c, "compare_team", f"{first['id']}-vs-{second['id']}")
+        except Exception:
+            pass
+    title = compare.tr(language, "h1", a=a["name"], b=b["name"])
+    return analysis_release.page(language, title, canonical, team_compare.page(language, a, b, data or {}, views), alts, active="home",
+                                 show_title=False, description=compare.tr(language, "t_desc", a=a["name"], b=b["name"]),
+                                 head=head, image=a.get("logo") or "")
+
+
+@app.get("/api/compare/teams/search")
+def compare_teams_search(q: str = ""):
+    import team_compare
+    return JSONResponse(team_compare.search(q[:60], public_snapshot()[0] or {}), headers={"Cache-Control": "public, max-age=600"})
+
+
+@app.get("/api/compare/full")
+def compare_full(k: str = "", a: int = 0, b: int = 0, s: str = "", lang: str = "en", authorization: str = Header(None)):
+    """The full comparison is free but needs an account (login required)."""
+    import compare, team_compare
+    user_from(authorization)
+    if lang not in seo.LANGUAGES or a <= 0 or b <= 0 or a == b or k not in ("player", "team"):
+        raise HTTPException(400, "invalid comparison")
+    data, _ = public_snapshot()
+    if k == "player":
+        pa, pb = compare.player(a, data or {}), compare.player(b, data or {})
+        if not pa or not pb:
+            raise HTTPException(404)
+        html = compare.body(lang, pa, pb)
+    else:
+        season = int(s) if s.isdigit() else None
+        ta, tb = team_compare.team(a, data or {}, season), team_compare.team(b, data or {}, season)
+        if not ta or not tb:
+            raise HTTPException(404)
+        html = team_compare.body(lang, ta, tb, data or {})
+    return JSONResponse({"html": html}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/compare/{ident}")
 @app.get("/lang/{language}/compare/{ident}")
 def compare_pair(ident: str, request: Request, language: str = "en"):
@@ -2454,7 +2551,10 @@ def compare_search(q: str = ""):
 @app.get("/sitemap-compare.xml", include_in_schema=False)
 def compare_sitemap():
     import compare
-    return Response(compare.sitemap(PUBLIC_URL, list(seo.LANGUAGES), compare.popular(_compare_views(), limit=40)),
+    import team_compare
+    xml = compare.sitemap(PUBLIC_URL, list(seo.LANGUAGES), compare.popular(_compare_views(), limit=40))
+    xml = xml.replace("</urlset>", team_compare.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}, _team_views()) + "</urlset>")
+    return Response(xml,
                     media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
 
 
