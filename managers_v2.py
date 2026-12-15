@@ -458,6 +458,8 @@ def _language_and_signup(c, data, now):
     K.append(kpi("CMO", "history_views", "سەردانی Football History (٧ ڕۆژ)", hv, None))
     qs = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='quiz_start' AND day>=?", (week,))
     K.append(kpi("CPO", "quiz_starts", "دەستپێکردنی Football Quiz (٧ ڕۆژ)", qs, None))
+    mv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='market_view' AND day>=?", (week,))
+    K.append(kpi("CMO", "market_views", "سەردانی Transfer Market (٧ ڕۆژ)", mv, None))
     # CTO — Google sign-in configured, sitemap within Google's 50,000-URL limit
     import os as _os
     K.append(kpi("CTO", "google_signin", "Google Sign-in چالاکە (GOOGLE_CLIENT_ID)", 1 if _os.environ.get("GOOGLE_CLIENT_ID") else 0, None))
@@ -563,7 +565,19 @@ BRIEF6_BODY = {
     "CFO": "خەڵاتی کویز لە هەمان سنووری مانگانەی ڕۆژانی Premium دایە (premium_rewards_cap)؛ quiz_rewards=0 دەیوەستێنێت.",
     "QA": "پرسیارەکان لە history_data.json دێن؛ ئەگەر ئەو فایلە نوێ کرایەوە، کویزەکان خۆکار نوێ دەبنەوە.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY))
+BRIEF7 = "Transfer Market و YALLA90 Value Index — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF7_BODY = {
+    "ALL": ("بەشی نوێ: Transfer Market (/market) کاردی شەشەمی Explore YALLA90 ە (بە چوونەژوورەوە). "
+            "١) گواستنەوە: تەنها تۆمارە فەرمییەکانی API-Football ی ئەم وەرزە (لە ١ی حوزەیران ەوە): گرانترین گواستنەوەکان، پەنجەرەی هاوین و زستان، بەخۆڕایی و بە خواستن؛ "
+            "خەرجی، داهات و Net Spend ی یانەکان و خولەکان. نرخ وەک ڕاگەیەندراوە؛ تەنها نرخی یۆرۆ کۆ دەکرێتەوە؛ نرخی ئاشکرانەکراو «—». "
+            "٢) YALLA90 Value Index: نمرەی ٠–١٠٠ (نەک نرخی بازاڕ): هەڵسەنگاندنی یاری ٤٥٪، گۆڵ+ئەسیست بۆ هەر ٩٠ خولەک بەپێی پۆست ٣٠٪، خولەکی یاری ٢٥٪، "
+            "ڕێکخستن بەپێی تەمەن و بەهێزیی خول (Top 5 = 1.0)؛ لانیکەم ٤٥٠ خولەک. فلتەری پۆست و ژێر ٢٣/٢١/١٨، یانەکان بەپێی تێکڕای ١١ باشترین. "
+            "بەرزبوونەوە/دابەزینی ٧ ڕۆژ لە وێنەی ڕۆژانەی پێوەرەکە (market_index، ٦٠ ڕۆژ). "
+            "یاسا: هیچ بەهای بازاڕێکی یۆرۆ (Transfermarkt) کۆپی یان دروست مەکە؛ Value Index هەمیشە وەک «نمرەی YALLA90» بنووسە، هەرگیز وەک نرخ."),
+    "CDO": "Transfer Market پشت بە transfers?team= دەبەستێت (هەر ٣ ڕۆژ). ئەگەر ژمارەی گواستنەوەکان کەم بوو، ڕیزی داواکاری API بپشکنە.",
+    "CMO": "KPI ی نوێ: سەردانی Transfer Market. پەڕەی /market لە sitemap-compare.xml دایە؛ گرانترین گواستنەوەکان بۆ سۆشیال میدیا باشن.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY))
 
 
 def brief(store):

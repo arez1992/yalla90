@@ -671,7 +671,7 @@ def _v2_tick(data):
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
         paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
-                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/sitemap-compare.xml"]
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/market", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
             import club_pages, round_reports
@@ -2706,6 +2706,42 @@ def quiz_leaderboard(p: str = "week"):
         return JSONResponse(quiz.leaderboard(c, p, now_utc()), headers={"Cache-Control": "public, max-age=60"})
 
 
+@app.get("/market")
+@app.get("/lang/{language}/market")
+def market_page(request: Request, language: str = "en"):
+    import market
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    with closing(db()) as c, c:
+        content = market.page(language, c, data or {}, now_utc())
+    ua = request.headers.get("user-agent", "")
+    if ua and not BOT.search(ua) and not limited("mkv:" + client_ip(request), 3, 3600):
+        try:
+            import metrics
+            with closing(db()) as c, c:
+                metrics.bump(c, "market_view", "page")
+        except Exception:
+            pass
+    canonical = PUBLIC_URL + market.path(language)
+    alts = [(l, PUBLIC_URL + market.path(l)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + "/market")]
+    return analysis_release.page(language, market.tr(language, "title"), canonical, content, alts, active="home",
+                                 show_title=False, description=market.tr(language, "card_sub"))
+
+
+@app.get("/api/market/full")
+def market_full(lang: str = "en", authorization: str = Header(None)):
+    """Every transfer, club spending and the Value Index: free, but needs an account."""
+    import market
+    user_from(authorization)
+    if lang not in seo.LANGUAGES:
+        raise HTTPException(400, "invalid language")
+    data, _ = public_snapshot()
+    with closing(db()) as c, c:
+        html = market.body(lang, c, data or {}, now_utc())
+    return JSONResponse({"html": html}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/api/history/full")
 def history_full(c: str = "", lang: str = "en", authorization: str = Header(None)):
     """The full history is free but needs an account (login required)."""
@@ -2736,7 +2772,8 @@ def compare_sitemap():
     xml = xml.replace("</urlset>", team_compare.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}, _team_views())
                       + "".join(stats_centre.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}))
                       + "".join(__import__("history").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
-                      + "".join(__import__("quiz").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES))) + "</urlset>")
+                      + "".join(__import__("quiz").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
+                      + "".join(__import__("market").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES))) + "</urlset>")
     return Response(xml,
                     media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
 
