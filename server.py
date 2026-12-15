@@ -671,7 +671,7 @@ def _v2_tick(data):
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
         paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
-                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/sitemap-compare.xml"]
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
             import club_pages, round_reports
@@ -2604,6 +2604,108 @@ def history_page(request: Request, language: str = "en", slug: str = ""):
                                  description=history.tr(language, "card_sub"))
 
 
+@app.get("/quiz")
+@app.get("/lang/{language}/quiz")
+def quiz_page(request: Request, language: str = "en"):
+    import quiz
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    with closing(db()) as c, c:
+        board = quiz.leaderboard(c, "week", now_utc(), 10)
+    ua = request.headers.get("user-agent", "")
+    if ua and not BOT.search(ua) and not limited("qzv:" + client_ip(request), 3, 3600):
+        try:
+            import metrics
+            with closing(db()) as c, c:
+                metrics.bump(c, "quiz_view", "page")
+        except Exception:
+            pass
+    canonical = PUBLIC_URL + quiz.prefix(language) + "/quiz"
+    alts = [(l, PUBLIC_URL + quiz.prefix(l) + "/quiz") for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + "/quiz")]
+    return analysis_release.page(language, quiz.tr(language, "title"), canonical, quiz.page(language, board), alts, active="home",
+                                 show_title=False, description=quiz.tr(language, "card_sub"))
+
+
+def _quiz_call(fn):
+    import quiz
+    try:
+        return fn()
+    except quiz.QuizError as e:
+        raise HTTPException(e.status, e.detail)
+
+
+@app.post("/api/quiz/start")
+async def quiz_start(request: Request, authorization: str = Header(None)):
+    import quiz
+    u = user_from(authorization)
+    b = await request.json()
+    lang = b.get("lang") if b.get("lang") in seo.LANGUAGES else "en"
+    if limited("qzs:" + str(u["id"]), 20, 3600):
+        raise HTTPException(429, "too many quizzes")
+    def run():
+        with closing(db()) as c, c:
+            sid = quiz.start(c, u, str(b.get("mode") or ""), now_utc(), (str(b.get("ref") or "")[:40] or None))
+            return quiz.serve(c, u, sid, lang, now_utc())
+    out = _quiz_call(run)
+    try:
+        import metrics
+        with closing(db()) as c, c:
+            metrics.bump(c, "quiz_start", str(b.get("mode") or ""))
+    except Exception:
+        pass
+    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/quiz/question")
+async def quiz_question(request: Request, authorization: str = Header(None)):
+    import quiz
+    u = user_from(authorization)
+    b = await request.json()
+    lang = b.get("lang") if b.get("lang") in seo.LANGUAGES else "en"
+    def run():
+        with closing(db()) as c, c:
+            return quiz.serve(c, u, str(b.get("sid") or ""), lang, now_utc())
+    return JSONResponse(_quiz_call(run), headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/quiz/answer")
+async def quiz_answer(request: Request, authorization: str = Header(None)):
+    import quiz
+    u = user_from(authorization)
+    b = await request.json()
+    lang = b.get("lang") if b.get("lang") in seo.LANGUAGES else "en"
+    if limited("qza:" + str(u["id"]), 120, 600):
+        raise HTTPException(429, "too many answers")
+    try:
+        i, choice = int(b.get("i")), int(b.get("choice"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "invalid answer")
+    def run():
+        with closing(db()) as c, c:
+            return quiz.answer(c, u, str(b.get("sid") or ""), i, choice, lang, now_utc())
+    return JSONResponse(_quiz_call(run), headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/quiz/me")
+def quiz_me(authorization: str = Header(None), lang: str = "en"):
+    import quiz
+    u = user_from(authorization)
+    lang = lang if lang in seo.LANGUAGES else "en"
+    with closing(db()) as c, c:
+        out = quiz.stats(c, u, now_utc())
+    out["labels"] = {k: quiz.tr(lang, k) for k in ("title", "level", "streak", "rank", "play")}
+    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/quiz/leaderboard")
+def quiz_leaderboard(p: str = "week"):
+    import quiz
+    if p not in ("week", "month", "all"):
+        raise HTTPException(400, "invalid period")
+    with closing(db()) as c, c:
+        return JSONResponse(quiz.leaderboard(c, p, now_utc()), headers={"Cache-Control": "public, max-age=60"})
+
+
 @app.get("/api/history/full")
 def history_full(c: str = "", lang: str = "en", authorization: str = Header(None)):
     """The full history is free but needs an account (login required)."""
@@ -2633,7 +2735,8 @@ def compare_sitemap():
     import stats_centre
     xml = xml.replace("</urlset>", team_compare.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}, _team_views())
                       + "".join(stats_centre.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}))
-                      + "".join(__import__("history").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES))) + "</urlset>")
+                      + "".join(__import__("history").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
+                      + "".join(__import__("quiz").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES))) + "</urlset>")
     return Response(xml,
                     media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
 

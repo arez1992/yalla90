@@ -1546,9 +1546,20 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         counts=payload["championships"]
         avatar={"pitch":"#00875a","lime":"#aaff3e","gold":"#f2c14e","blue":"#317ee7"}.get(payload["avatar"],"#00875a")
         badges=escape(json.dumps(payload["badges"]),quote=True)
+        quiz_line=""
+        try:
+            import quiz
+            with closing(db()) as c:
+                who=c.execute("SELECT user_id,account_created FROM fan_profile_identity WHERE username=? AND public=1",(payload["username"],)).fetchone()
+                if who:
+                    q=quiz.public_stats(c,who[0],who[1])
+                    if q["xp"]:
+                        quiz_line=f'<p>🧠 {escape(quiz.tr(lang,"title"))} · {q["xp"]} XP · {escape(q["level_title"])}</p>'
+        except Exception:
+            quiz_line=""
         result=analysis_release.page(lang,payload["username"],"/fan-profile/"+payload["username"],
                 f'<span aria-hidden="true" style="color:{avatar}">●</span>{country_label}<section id="fan-public" data-level="{payload["fan_level"]}" data-badges="{badges}">'
-                f'<p>XP · {payload["xp"]}</p><p>★ {counts.get("week",0)} · ★ {counts.get("month",0)}</p></section>'
+                f'<p>XP · {payload["xp"]}</p><p>★ {counts.get("week",0)} · ★ {counts.get("month",0)}</p>{quiz_line}</section>'
                 '<script defer src="/assets/fan.js"></script>',active="")
         result.headers.update(NO_STORE)
         return result

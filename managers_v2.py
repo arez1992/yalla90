@@ -456,6 +456,8 @@ def _language_and_signup(c, data, now):
     K.append(kpi("CMO", "stats_views", "سەردانی Advanced Statistics (٧ ڕۆژ)", sv, None))
     hv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='history_view' AND day>=?", (week,))
     K.append(kpi("CMO", "history_views", "سەردانی Football History (٧ ڕۆژ)", hv, None))
+    qs = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='quiz_start' AND day>=?", (week,))
+    K.append(kpi("CPO", "quiz_starts", "دەستپێکردنی Football Quiz (٧ ڕۆژ)", qs, None))
     # CTO — Google sign-in configured, sitemap within Google's 50,000-URL limit
     import os as _os
     K.append(kpi("CTO", "google_signin", "Google Sign-in چالاکە (GOOGLE_CLIENT_ID)", 1 if _os.environ.get("GOOGLE_CLIENT_ID") else 0, None))
@@ -546,7 +548,22 @@ BRIEF5_BODY = {
     "EDITOR": "دوای هەر یارییەکی کۆتایی گەورە (جامی جیهانی، یۆرۆ، Champions League، پریمیەر لیگ) یان Ballon d'Or، history_data.json پێویستی بە نوێکردنەوەیە — ئاگادار بکەرەوە.",
     "CMO": "KPI ی نوێ: سەردانی Football History. پەڕەکانی /history لە sitemap-compare.xml دان؛ «لەم ڕۆژەدا» بۆ سۆشیال میدیا باشە.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY))
+BRIEF6 = "Football Quiz — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF6_BODY = {
+    "ALL": ("بەشی نوێ: Football Quiz (/quiz) کاردی پێنجەمی Explore YALLA90 ە. یاریکردن پێویستی بە چوونەژوورەوە هەیە؛ پلەبەندی گشتییە. "
+            "جۆرەکان: تەحەددای ڕۆژانە (١٠ پرسیار، بۆ هەمووان یەکسان، ڕۆژی یەک جار)، کلاسیک، و بەپێی بابەت (جامی جیهانی، Champions League، یۆرۆ، پریمیەر لیگ، Ballon d'Or)، "
+            "و تەحەددای هاوڕێ (هەمان پرسیار). پرسیارەکان خۆکار لە داتای مێژوویی پشتڕاستکراو (history_data.json) دروست دەکرێن؛ هیچ پرسیارێک دروستکراو نییە و AI ی پارەدار بەکار نایەت. "
+            "XP: ئاسان ١٠، مامناوەند ٢٠، قورس ٣٠، +٥ بۆ وەڵامی خێرا؛ تەنها تەحەددای ڕۆژانە + ٣ کویز لە ڕۆژێکدا XP دەدەن، زۆرترین ٤٠٠ XP لە ڕۆژێکدا؛ ڕۆژی بەردەوام +٥ تا +٥٠. "
+            "ئاستەکان: Rookie 0، Fan 500، Expert 2,000، Master 5,000، Legend 10,000، GOAT 25,000. "
+            "خەڵاتەکان (قورس): پاڵەوانی مانگ (زۆرترین XP + لانیکەم ٢٠ تەحەددای ڕۆژانە + ٢٬٠٠٠ XP) ٧ ڕۆژ Premium؛ گەیشتن بە Legend ٧ ڕۆژ Premium یەک جار. "
+            "هەموو خەڵاتێک بە سویچی premium_rewards / quiz_rewards و سنووری مانگانەی هاوبەشی خەڵاتەکان کۆنترۆڵ دەکرێت. "
+            "دژەفێڵ: وەڵام لە سێرڤەر دەپشکنرێت، کات لە سێرڤەرە، وەڵامی ڕاست پێش وەڵامدانەوە نانێردرێت، وەڵامی دووبارە ڕەتدەکرێتەوە، "
+            "وەڵامی زۆر خێرا (بۆت) XP نادات و نیشانە دەکرێت، سنووری داواکاری هەیە. ئەنجامەکان لە پرۆفایلی بەکارهێنەر دەردەکەون."),
+    "CPO": "KPI ی نوێ: دەستپێکردنی کویز و سەردانی پەڕەکە. Football Quiz بۆ گەڕانەوەی ڕۆژانە و دروستکردنی ئەکاونتە.",
+    "CFO": "خەڵاتی کویز لە هەمان سنووری مانگانەی ڕۆژانی Premium دایە (premium_rewards_cap)؛ quiz_rewards=0 دەیوەستێنێت.",
+    "QA": "پرسیارەکان لە history_data.json دێن؛ ئەگەر ئەو فایلە نوێ کرایەوە، کویزەکان خۆکار نوێ دەبنەوە.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY))
 
 
 def brief(store):

@@ -748,6 +748,13 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
             h('em',{text:'+'+num(r.reward_days)+' Premium'})))));
         const badges=stats.badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean);
         card.append(h('h3',{text:x[32]}),badges.length?h('div',{class:'fan-badges'},badges.map(b=>h('span',{text:b}))):h('p',{class:'fan-empty',style:'text-align:start;padding:0 0 8px',text:t[23]}));
+        const qz=h('section',{class:'fan-card'});
+        fetch('/api/quiz/me?lang='+lang,{headers:{Authorization:'Bearer '+token()}}).then(r=>r.ok?r.json():null).then(s=>{
+          if(!s||!s.labels) return; const Q=s.labels;
+          qz.append(h('h3',{text:'🧠 '+Q.title}),h('div',{class:'fan-tiles'},tile('XP',num(s.xp)),tile(Q.level,num(s.level)+' · '+s.level_title),
+            tile(Q.streak,num(s.streak)),tile(Q.rank,s.rank?'#'+num(s.rank):'—')),
+            h('a',{class:'fan-btn',href:(lang==='en'?'':'/lang/'+lang)+'/quiz',style:'text-decoration:none;margin-top:10px;display:block;text-align:center',text:Q.play}));
+        }).catch(()=>{});
         const form=h('section',{class:'fan-card'});
         const username=h('input',{value:stats.identity?.username||'',autocomplete:'nickname',maxlength:'24',pattern:'[a-z0-9_]{3,24}',dir:'ltr',autocapitalize:'none',autocorrect:'off',spellcheck:'false'});
         username.addEventListener('input',()=>{ const v=username.value.toLowerCase().replace(/\s/g,'_'); if(v!==username.value) username.value=v; });
@@ -776,7 +783,7 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
           h('label',{class:'fan-field'},t[1],username,h('small',{text:x[38]})),
           h('div',{class:'fan-field'},t[2],swatches),
           pub.el,shareC.el,notify.el,h('div',{style:'height:12px'}),save,status,link);
-        return [card,form];
+        return [card,qz,form];
       },
       favorites(){
         const card=h('section',{class:'fan-card'});

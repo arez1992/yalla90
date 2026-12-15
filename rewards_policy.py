@@ -13,10 +13,10 @@ def _setting(c, key):
 
 
 def enabled(c, kind):
-    """kind: 'fan' or 'referral'. Off when the master switch or the kind's own switch is '0'."""
+    """kind: 'fan', 'referral' or 'quiz'. Off when the master switch or the kind's own switch is '0'."""
     if _setting(c, "premium_rewards") == "0":
         return False
-    return _setting(c, "fan_auto_rewards" if kind == "fan" else "referral_rewards") != "0"
+    return _setting(c, {"fan": "fan_auto_rewards", "quiz": "quiz_rewards"}.get(kind, "referral_rewards")) != "0"
 
 
 def monthly_cap(c):
@@ -35,7 +35,8 @@ def days_granted(c, now):
             total += c.execute(sql, (since,)).fetchone()[0] or 0
         except Exception:
             pass
-    return total
+    import quiz
+    return total + quiz.days_granted(c, since)
 
 
 def allow(c, kind, days, now):
@@ -44,5 +45,5 @@ def allow(c, kind, days, now):
 
 
 def status(c, now):
-    return {"premium_rewards": _setting(c, "premium_rewards") != "0", "fan": enabled(c, "fan"), "referral": enabled(c, "referral"),
+    return {"premium_rewards": _setting(c, "premium_rewards") != "0", "fan": enabled(c, "fan"), "referral": enabled(c, "referral"), "quiz": enabled(c, "quiz"),
             "cap_days": monthly_cap(c), "granted_30d": days_granted(c, now)}
