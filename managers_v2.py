@@ -200,6 +200,28 @@ def monitors(c, db, data, ctx, now):
             K.append(kpi("CFO", "adsense", f'داهاتی AdSense لە ٧ ڕۆژدا ({week.get("currency") or ""})', week["earnings"], None))
     except Exception:
         pass
+    # Revenue Intelligence — the same real figures the owner sees in the admin "Revenue" tab
+    try:
+        import revenue
+        prem_month = _q(c, "SELECT COALESCE(SUM(amount),0) FROM payments WHERE credited=1 AND substr(updated,1,7)=?", (month,))
+        mtd = ((ads.get("periods") or {}).get("month_to_date") or {}) if isinstance(ads, dict) else {}
+        ads_month = mtd.get("earnings") if mtd.get("currency") in (None, "USD") else None
+        fixed = []
+        for key, _label in revenue.EXPENSE_KEYS:
+            v = revenue._setting(c, key)
+            fixed.append(float(v) if v not in (None, "") else None)
+        costs = sum(x for x in fixed if x is not None) + spent / 1e6
+        income = round(prem_month + (ads_month or 0), 2)
+        K.append(kpi("CFO", "month_revenue", "داهاتی ئەم مانگە $ (AdSense + Premium)", income, None))
+        K.append(kpi("CFO", "month_profit", "قازانجی پوختی ئەم مانگە $", round(income - costs, 2), 0))
+        if any(x is None for x in fixed):
+            S.append(sig("CFO", "fixed_costs", "info", "خەرجییە جێگیرەکان نەنووسراون",
+                         "لە تابی «زیرەکی داهات» خەرجی Railway، API-Football و هیتر بنووسە تا قازانج ڕاست بێت."))
+        elif costs > income:
+            S.append(sig("CFO", "loss", "warn", "خەرجی لە داهات زیاترە",
+                         f"داهات ${income:.2f} و خەرجی ${costs:.2f}. هیچ خەرجییەکی نوێ بەبێ ڕەزامەندی خاوەن."))
+    except Exception:
+        pass
 
     # CPO — conversion and retention
     regs = _q(c, "SELECT COUNT(*) FROM users WHERE created>=?", (since,))
@@ -458,8 +480,32 @@ def _language_and_signup(c, data, now):
     K.append(kpi("CMO", "history_views", "سەردانی Football History (٧ ڕۆژ)", hv, None))
     qs = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='quiz_start' AND day>=?", (week,))
     K.append(kpi("CPO", "quiz_starts", "دەستپێکردنی Football Quiz (٧ ڕۆژ)", qs, None))
+    # Quiz — finished games, bot-flagged games (QA) and Premium days given as rewards (CFO)
+    qd = _q(c, "SELECT COUNT(*) FROM quiz_results WHERE day>=?", (week,))
+    qf = _q(c, "SELECT COUNT(*) FROM quiz_results WHERE day>=? AND flagged=1", (week,))
+    K.append(kpi("CPO", "quiz_done", "کویزی تەواوکراو (٧ ڕۆژ)", qd, None))
+    K.append(kpi("QA", "quiz_flagged", "کویزی گوماناوی (وەڵامی زۆر خێرا، ٧ ڕۆژ)", qf, 0, better="down"))
+    if qd >= 10 and qf * 5 >= qd:
+        S.append(sig("QA", "quiz_bots", "warn", "زۆر کویزی گوماناوی",
+                     f"{qf} لە {qd} کویز وەڵامی زۆر خێرایان هەبوو و XP یان پێ نەدرا. ئەکاونتەکان بپشکنە."))
+    qr = _q(c, "SELECT COALESCE(SUM(days),0) FROM quiz_reward_ledger WHERE substr(granted,1,7)=?", (now.strftime("%Y-%m"),))
+    K.append(kpi("CFO", "quiz_reward_days", "ڕۆژی Premium وەک خەڵاتی کویز (ئەم مانگە)", qr, None))
     mv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='market_view' AND day>=?", (week,))
     K.append(kpi("CMO", "market_views", "سەردانی Transfer Market (٧ ڕۆژ)", mv, None))
+    # Domestic cups — are their fixtures arriving? (CDO)
+    try:
+        import config as _cfg
+        cups = {str(x[0]) for x in _cfg.LEAGUES if x[0] in (45, 48, 143, 137, 81, 66)}
+        names = {x[2] for x in _cfg.LEAGUES if str(x[0]) in cups}
+        if data:
+            rows = list(data.get("matches", []))
+            def _lg(m):
+                lg = m.get("league")
+                return (str(lg.get("id")), lg.get("name")) if isinstance(lg, dict) else (str(lg), lg)
+            n_cup = sum(1 for m in rows if _lg(m)[0] in cups or _lg(m)[1] in names)
+            K.append(kpi("CDO", "cup_matches", "یارییە داهاتووەکانی جامە ناوخۆییەکان", n_cup, None))
+    except Exception:
+        pass
     # CTO — Google sign-in configured, sitemap within Google's 50,000-URL limit
     import os as _os
     K.append(kpi("CTO", "google_signin", "Google Sign-in چالاکە (GOOGLE_CLIENT_ID)", 1 if _os.environ.get("GOOGLE_CLIENT_ID") else 0, None))
