@@ -76,6 +76,21 @@ class RevenueTests(unittest.TestCase):
         self.assertGreaterEqual(j["expenses"]["total"], 24.0)
         self.assertTrue(any(x["key"] == "loss" for x in j["advisor"]))
 
+    def test_premium_card_and_language_pack(self):
+        import json
+        from pathlib import Path
+        self.assertEqual(self.client.get("/api/premium/card?lang=ku").status_code, 401)
+        j = self.client.get("/api/premium/card?lang=ku", headers=self.member).json()
+        self.assertFalse(j["premium"])
+        self.assertIsNone(j["until"])
+        self.assertEqual(len(j["labels"]["items"]), 4)
+        pack = json.loads(Path("langpacks/premium.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(pack), 20)
+        for lang, v in pack.items():
+            self.assertEqual(set(v), set(pack["en"]), lang)
+            self.assertIn("{n}", v["market_more"], lang)
+            self.assertIn("{d}", v["prof_active"], lang)
+
     def test_estimates_only_with_real_rpm(self):
         with closing(sqlite3.connect(":memory:")) as c:
             c.executescript("CREATE TABLE payments(order_id,user_id,plan,amount,status,credited,created,updated);"

@@ -55,13 +55,31 @@ class StatsCentre(ClubPwaRoutes):
 
     def test_full_stats_need_login(self):
         self.assertEqual(self.client.get("/api/stats/full?league=39&lang=en").status_code, 401)
-        r = self.client.get("/api/stats/full?league=39&lang=en", headers=self.auth)
+        r = self.client.get("/api/stats/full?league=39&lang=en", headers=self._premium())
         self.assertEqual(r.status_code, 200)
         html = r.json()["html"]
         for key in ("t_players", "t_teams", "t_leagues", "t_records", "t_ai", "best_att", "big_win"):
             self.assertIn(stats_centre.tr("en", key), html)
         self.assertIn("Manchester City", html)
         self.assertIn("no-store", r.headers["cache-control"])
+
+
+    def _premium(self):
+        with server.closing(server.db()) as c, c:
+            pid = c.execute("INSERT INTO users(email,pw,created,premium_until) VALUES(?,?,?,?)",
+                            (f"pmx{id(self)}@example.test", "x", server.iso(server.now_utc()), "2099-01-01T00:00:00+00:00")).lastrowid
+        return {"Authorization": "Bearer " + server.make_token(pid)}
+
+    def test_deep_stats_are_premium(self):
+        free = self.client.get("/api/stats/full?league=39&lang=en", headers=self.auth).json()["html"]
+        self.assertIn("y90-pm", free)
+        self.assertIn(stats_centre.tr("en", "t_players"), free)
+        self.assertNotIn(stats_centre.tr("en", "per90"), free)          # per-90 boards are Premium
+        self.assertEqual(free.count('class="y90-pm"'), 3)              # per-90 boards, league comparison, insights
+        self.assertIn(stats_centre.tr("en", "best_att"), free)          # team boards stay free
+        full = self.client.get("/api/stats/full?league=39&lang=en", headers=self._premium()).json()["html"]
+        self.assertNotIn("y90-pm", full)
+        self.assertIn(stats_centre.tr("en", "best_att"), full)
 
     def test_every_language_has_every_key(self):
         keys = set(stats_centre.COPY["en"])

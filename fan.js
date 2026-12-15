@@ -749,6 +749,15 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
         const badges=stats.badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean);
         card.append(h('h3',{text:x[32]}),badges.length?h('div',{class:'fan-badges'},badges.map(b=>h('span',{text:b}))):h('p',{class:'fan-empty',style:'text-align:start;padding:0 0 8px',text:t[23]}));
         const qz=h('section',{class:'fan-card'});
+        const pm=h('section',{class:'fan-card',style:'border-color:#f2c14e66;background:linear-gradient(135deg,#f2c14e1a,transparent)'});pm.hidden=true;
+        fetch('/api/premium/card?lang='+lang,{headers:{Authorization:'Bearer '+token()}}).then(r=>r.ok?r.json():null).then(p=>{
+          if(!p||!p.labels) return; const P=p.labels, home=(lang==='en'?'':'/lang/'+lang); pm.hidden=false;
+          const badge=h('span',{style:'display:inline-block;background:#f2c14e;color:#1a1406;font-weight:800;font-size:12px;border-radius:999px;padding:3px 10px',text:'★ '+P.badge});
+          if(p.premium){pm.append(badge,h('h3',{text:P.prof_manage}),h('p',{class:'fan-empty',style:'text-align:start;padding:0',text:P.prof_active.replace('{d}',fmtDay(p.until))}));return}
+          pm.append(badge,h('h3',{text:P.prof_free}),h('p',{class:'fan-empty',style:'text-align:start;padding:0 0 6px',text:P.prof_body}),
+            h('ul',{style:'margin:0 0 12px;padding:0;list-style:none;display:grid;gap:4px'},P.items.map(x=>h('li',{text:'✓ '+x}))),
+            h('a',{class:'fan-btn',href:home+'/#premium',style:'text-decoration:none;display:block;text-align:center;background:#f2c14e;color:#1a1406',text:'★ '+P.btn}));
+        }).catch(()=>{});
         fetch('/api/quiz/me?lang='+lang,{headers:{Authorization:'Bearer '+token()}}).then(r=>r.ok?r.json():null).then(s=>{
           if(!s||!s.labels) return; const Q=s.labels;
           qz.append(h('h3',{text:'🧠 '+Q.title}),h('div',{class:'fan-tiles'},tile('XP',num(s.xp)),tile(Q.level,num(s.level)+' · '+s.level_title),
@@ -783,7 +792,7 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
           h('label',{class:'fan-field'},t[1],username,h('small',{text:x[38]})),
           h('div',{class:'fan-field'},t[2],swatches),
           pub.el,shareC.el,notify.el,h('div',{style:'height:12px'}),save,status,link);
-        return [card,qz,form];
+        return [card,pm,qz,form];
       },
       favorites(){
         const card=h('section',{class:'fan-card'});

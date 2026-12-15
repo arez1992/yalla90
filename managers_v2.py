@@ -633,7 +633,20 @@ BRIEF8_BODY = {
     "CPO": "تەواوبوونی پارەدان و نوێکردنەوەی پرێمیەم بەدواداچوون بکە.",
     "EDITOR": "بەشی بەهێزترین (بینین) بەکاربهێنە بۆ ئەولەویەتی ناوەڕۆک.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY))
+BRIEF9 = "Premium لە بەشەکانی Explore و کارتی Premium لە پرۆفایل — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF9_BODY = {
+    "ALL": ("یاسای نوێ: پەڕەکان بۆ Google کراوەن (پێشبینین)، بەشی تەواو هەژماری دەوێت، و قووڵایی Premium ـە. "
+            "Transfer Market: هەژماری بێبەرامبەر ١٠ ی سەرەوەی Value Index دەبینێت؛ Premium لیستی تەواو، ڕیزبەندی یانەکان، فلتەرەکان و بەرزبوونەوە/دابەزینی ٧ ڕۆژ. "
+            "Advanced Statistics: گۆڵ، ئەسیست، شووت، پاس و کارت بێبەرامبەرن؛ ئامارەکانی هەر ٩٠ خولەک، بەرگری، گۆڵپارێز، بەراوردی خولەکان و شیکاری Premium ـن. "
+            "Team Comparison: ئامار، ڕووبەڕووبوونەوە و یاریزانان بێبەرامبەرن؛ ئاماری پێشکەوتوو، ڕادار، فۆڕم، ماڵەوە و دەرەوە، تاکتیک، مێژووی وەرزەکان و شیکاری Premium ـن. "
+            "پرۆفایل: کارتی Premium دۆخی هەژمار پیشان دەدات و دوگمەی کڕینی هەیە. ئەدمینەکان هەموو شتێک دەبینن. "
+            "Quiz، History و Player Comparison بێبەرامبەر دەمێننەوە (هەژمار و سەردانی Google دەهێنن)."),
+    "CFO": "بەدواداچوونی کاریگەریی ئەم گۆڕانکارییە بکە: پارەدانی سەرکەوتوو و گۆڕینی هەژمار بۆ Premium لە تابی «زیرەکی داهات».",
+    "CPO": "سەیری کردنەوەی پلانەکان (premium_open) و تەواوبوونی پارەدان بکە؛ ئەگەر خەڵک کارتی Premium دەبینن بەڵام ناکڕن، پێشنیار بۆ خاوەن بنووسە.",
+    "CMO": "لە سۆشیال میدیا ١٠ ی سەرەوەی Value Index بەکاربهێنە و بانگهێشت بکە بۆ بینینی لیستی تەواو بە Premium.",
+    "QA": "دڵنیابە کە هەژماری بێبەرامبەر قفڵی Premium دەبینێت و Premium/ئەدمین هەموو بەشەکان دەبینن.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY))
 
 
 def brief(store):

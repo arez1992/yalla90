@@ -273,12 +273,16 @@ def _team_li(lang, i, v, r, site, digits=2):
             f'<small>{escape(tr(lang, "n_m", n=r["p"]))}</small></a><b>{_num(v, digits)}</b></li>')
 
 
-def players_html(lang, site, lid):
+def players_html(lang, site, lid, premium=True):
     season, track = _players(site, lid)
     out = []
+    locked = False
     for cat, items in BOARDS:
         boxes = []
         for key, label, src, fn, lower in items:
+            if not premium and (key in PER90_KEYS or src != "s" or not label):
+                locked = True
+                continue
             top = board(season if src == "s" else track, fn, lower)
             if not top:
                 continue
@@ -289,6 +293,9 @@ def players_html(lang, site, lid):
             boxes.append(f'<div class="st-box"><h4>{escape(title)}</h4><ol class="st-list">{rows}</ol></div>')
         if boxes:
             out.append(f'<h3>{escape(tr(lang, cat))}</h3><div class="st-grid">{"".join(boxes)}</div>')
+    if locked:
+        import premium_gate
+        out.append(premium_gate.lock(lang, "stats"))
     if not out:
         return f'<p class="st-note">{escape(tr(lang, "no_data"))}</p>'
     return "".join(out) + f'<p class="st-note">{escape(tr(lang, "min_note"))}</p>'
@@ -420,14 +427,26 @@ TABS = (("players", "t_players", players_html), ("teams", "t_teams", teams_html)
         ("records", "t_records", records_html), ("ai", "t_ai", insights))
 
 
-def body(lang, site, lid=None):
-    """Full statistics (needs a free account)."""
+PREMIUM_TABS = ("leagues", "ai")
+
+
+def body(lang, site, lid=None, premium=True):
+    """Full statistics (needs a free account; league comparison, insights and per-90 boards need Premium)."""
+    import premium_gate
     lid = str(lid) if lid else None
     if lid and lid not in leagues(site):
         lid = None
-    tabs = "".join(f'<button type="button" data-st-tab="{k}" aria-pressed="{"true" if i == 0 else "false"}">{escape(tr(lang, label))}</button>'
+
+    def view(k, fn):
+        if premium:
+            return fn(lang, site, lid)
+        if k in PREMIUM_TABS:
+            return premium_gate.lock(lang, "stats")
+        return players_html(lang, site, lid, False) if k == "players" else fn(lang, site, lid)
+    star = lambda k: " ★" if not premium and k in PREMIUM_TABS else ""
+    tabs = "".join(f'<button type="button" data-st-tab="{k}" aria-pressed="{"true" if i == 0 else "false"}">{escape(tr(lang, label))}{star(k)}</button>'
                    for i, (k, label, _) in enumerate(TABS))
-    views = "".join(f'<div data-st-view="{k}"{" hidden" if i else ""}>{fn(lang, site, lid)}</div>' for i, (k, _, fn) in enumerate(TABS))
+    views = "".join(f'<div data-st-view="{k}"{" hidden" if i else ""}>{view(k, fn)}</div>' for i, (k, _, fn) in enumerate(TABS))
     return f'<section class="st-card"><div class="st-tabs" role="group">{tabs}</div><div style="margin-top:12px">{views}</div></section>'
 
 

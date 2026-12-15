@@ -408,12 +408,14 @@ def _cap(v, top):
     return None if v is None else round(min(1.0, max(0.0, v / top)) * 100)
 
 
-def body(lang, a, b, site):
-    """The full comparison (signed-in visitors only)."""
+def body(lang, a, b, site, premium=True):
+    """The full comparison (signed-in visitors; the deep parts need Premium)."""
     kind = basis(a, b)
     out = [f"<style>{CSS}</style>"]
     out.append('<nav class="tc-nav">' + "".join(f'<a href="#{i}">{escape(tr(lang, k))}</a>' for i, k in
-                                                (("tc-st", "stats_tab"), ("tc-h2h", "h2h"), ("tc-fm", "t_form"), ("tc-tc", "t_tactics"), ("tc-sq", "t_squad"))) + "</nav>")
+                                                (("tc-st", "stats_tab"), ("tc-h2h", "h2h"), ("tc-fm", "t_form"), ("tc-tc", "t_tactics"), ("tc-sq", "t_squad"))
+                                                if premium or i not in ("tc-fm", "tc-tc"))
+               + ("" if premium else '<a href="#tc-pm">★ Premium</a>') + "</nav>")
     sa = (a.get("stats") if kind == "season" else a.get("recent_stats")) or {}
     sb = (b.get("stats") if kind == "season" else b.get("recent_stats")) or {}
     if kind:
@@ -429,13 +431,13 @@ def body(lang, a, b, site):
         out.append(f'<section class="pc-card" id="tc-st"><h2>{escape(tr(lang, "t_stats"))}</h2>'
                    f'<div class="pc-basis"><span>{escape(lab(a))}</span><span>{escape(lab(b))}</span></div>{_bars(lang, rows)}</section>')
     va, vb = a.get("advanced"), b.get("advanced")
-    if va and vb:
+    if va and vb and premium:
         rows = [("poss", va.get("pos"), vb.get("pos"), False, "%"), ("pacc", va.get("acc"), vb.get("acc"), False, "%"),
                 ("shots_pm", va.get("sh"), vb.get("sh"), False, ""), ("sot_pm", va.get("on"), vb.get("on"), False, ""),
                 ("xg_pm", va.get("xg"), vb.get("xg"), False, ""), ("corners_pm", va.get("cor"), vb.get("cor"), False, ""),
                 ("fouls_pm", va.get("fou"), vb.get("fou"), True, "")]
         out.append(f'<section class="pc-card"><h2>{escape(tr(lang, "t_adv"))}</h2>{_bars(lang, rows)}<p class="pc-note">{escape(tr(lang, "adv_note"))}</p></section>')
-    if kind:
+    if kind and premium:
         rad = [(k, fa, fb) for k, fn in RADAR for fa, fb in [(fn(sa, va), fn(sb, vb))] if fa is not None and fb is not None]
         if len(rad) >= 3:
             out.append(f'<section class="pc-card"><h2>{escape(tr(lang, "t_radar"))}</h2>{compare.radar_svg(lang, rad)}'
@@ -460,7 +462,7 @@ def body(lang, a, b, site):
                    f'<div class="b"><b>{wb}</b><small>{escape(tr(lang, "wins_of", t=b["name"]))}</small></div></div>{"".join(items)}</section>')
     # recent form
     ra, rb = a.get("recent") or [], b.get("recent") or []
-    if ra and rb:
+    if ra and rb and premium:
         res = lambda r: "W" if r["gf"] > r["ga"] else "D" if r["gf"] == r["ga"] else "L"
         chips = lambda t, rec: (f'<div class="tc-fr"><b><bdi>{escape(t["name"])}</bdi></b><div class="tc-chips" dir="ltr">'
                                 + "".join(f'<i class="tc-{res(r)}" title="{escape(r["opp"] or "")} {r["gf"]}-{r["ga"]}">{res(r)}</i>' for r in rec) + "</div></div>")
@@ -470,12 +472,12 @@ def body(lang, a, b, site):
                       f'<span><i style="background:var(--pb)"></i><bdi>{escape(b["name"])}</bdi></span></div>' if (gl := _line([r["gf"] for r in ra], [r["gf"] for r in rb])) else "")
                    + f'<p class="pc-note">{escape(tr(lang, "basis_last", n=max(len(ra), len(rb))))}</p></section>')
     # home and away
-    if kind and any(x is not None for x in (sa.get("home_wr"), sb.get("home_wr"), sa.get("away_wr"), sb.get("away_wr"))):
+    if premium and kind and any(x is not None for x in (sa.get("home_wr"), sb.get("home_wr"), sa.get("away_wr"), sb.get("away_wr"))):
         rows = [("home", sa.get("home_wr"), sb.get("home_wr"), False, "%"), ("away", sa.get("away_wr"), sb.get("away_wr"), False, "%")]
         out.append(f'<section class="pc-card"><h2>{escape(tr(lang, "home_away"))} · {escape(tr(lang, "winrate"))}</h2>{_bars(lang, rows)}</section>')
     # tactics
     la, lb = (a.get("stats") or {}).get("lineups") or [], (b.get("stats") or {}).get("lineups") or []
-    if la or lb:
+    if (la or lb) and premium:
         def side(t, ln):
             if not ln:
                 return f'<div class="tc-pitch"><b><bdi>{escape(t["name"])}</bdi></b><small>—</small></div>'
@@ -507,9 +509,13 @@ def body(lang, a, b, site):
     # season by season (only seasons we actually have)
     ha, hb = dict(a.get("history") or []), dict(b.get("history") or [])
     both = sorted(set(ha) & set(hb))
-    if len(both) >= 2:
+    if len(both) >= 2 and premium:
         out.append(f'<section class="pc-card"><h2>{escape(tr(lang, "t_history"))} · {escape(tr(lang, "winrate"))}</h2>'
                    + _bars_seasons(both, ha, hb) + "</section>")
+    if not premium:
+        import premium_gate
+        out.append('<div id="tc-pm">' + premium_gate.lock(lang, "teams") + "</div>")
+        return "".join(out)
     lines = analysis(lang, a, b, sa, sb, meet)
     out.append(f'<section class="pc-card"><h2>🧠 {escape(tr(lang, "analysis"))}</h2><ul class="pc-an">'
                + "".join(f"<li>{escape(x)}</li>" for x in lines) + f'</ul><p class="pc-note">{escape(tr(lang, "s_based"))}</p></section>')

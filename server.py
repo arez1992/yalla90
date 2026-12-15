@@ -1494,6 +1494,23 @@ def get_me(authorization: str = Header(None)):
     return me(user_from(authorization))
 
 
+def _premium_user(u):
+    """Premium members and the site's admins see the deep parts of Explore sections."""
+    return bool(u["is_admin"]) or me(u)["premium"]
+
+
+@app.get("/api/premium/card")
+def premium_card(lang: str = "en", authorization: str = Header(None)):
+    """What the signed-in member's profile shows about Premium (status + what it unlocks)."""
+    import premium_gate
+    u = user_from(authorization)
+    if lang not in seo.LANGUAGES:
+        raise HTTPException(400, "invalid language")
+    m = me(u)
+    return JSONResponse({"premium": m["premium"], "until": m["until"] if m["premium"] else None,
+                         "labels": premium_gate.labels(lang)}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/api/premium")
 def premium(authorization: str = Header(None)):
     u = user_from(authorization)
@@ -2511,7 +2528,7 @@ def compare_teams_search(q: str = ""):
 def compare_full(k: str = "", a: int = 0, b: int = 0, s: str = "", lang: str = "en", authorization: str = Header(None)):
     """The full comparison is free but needs an account (login required)."""
     import compare, team_compare
-    user_from(authorization)
+    premium = _premium_user(user_from(authorization))
     if lang not in seo.LANGUAGES or a <= 0 or b <= 0 or a == b or k not in ("player", "team"):
         raise HTTPException(400, "invalid comparison")
     data, _ = public_snapshot()
@@ -2525,7 +2542,7 @@ def compare_full(k: str = "", a: int = 0, b: int = 0, s: str = "", lang: str = "
         ta, tb = team_compare.team(a, data or {}, season), team_compare.team(b, data or {}, season)
         if not ta or not tb:
             raise HTTPException(404)
-        html = team_compare.body(lang, ta, tb, data or {})
+        html = team_compare.body(lang, ta, tb, data or {}, premium)
     return JSONResponse({"html": html}, headers={"Cache-Control": "private, no-store"})
 
 
@@ -2755,12 +2772,12 @@ def market_page(request: Request, language: str = "en"):
 def market_full(lang: str = "en", authorization: str = Header(None)):
     """Every transfer, club spending and the Value Index: free, but needs an account."""
     import market
-    user_from(authorization)
+    premium = _premium_user(user_from(authorization))
     if lang not in seo.LANGUAGES:
         raise HTTPException(400, "invalid language")
     data, _ = public_snapshot()
     with closing(db()) as c, c:
-        html = market.body(lang, c, data or {}, now_utc())
+        html = market.body(lang, c, data or {}, now_utc(), premium)
     return JSONResponse({"html": html}, headers={"Cache-Control": "private, no-store"})
 
 
@@ -2778,11 +2795,11 @@ def history_full(c: str = "", lang: str = "en", authorization: str = Header(None
 def stats_full(league: str = "", lang: str = "en", authorization: str = Header(None)):
     """Advanced statistics are free but need an account (login required)."""
     import stats_centre
-    user_from(authorization)
+    premium = _premium_user(user_from(authorization))
     if lang not in seo.LANGUAGES or (league and not league.isdecimal()):
         raise HTTPException(400, "invalid request")
     data, _ = public_snapshot()
-    return JSONResponse({"html": stats_centre.body(lang, data or {}, league or None)}, headers={"Cache-Control": "private, no-store"})
+    return JSONResponse({"html": stats_centre.body(lang, data or {}, league or None, premium)}, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/sitemap-compare.xml", include_in_schema=False)

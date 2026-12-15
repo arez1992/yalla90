@@ -442,10 +442,18 @@ def leagues_html(lang, d, site):
     return f'<h3>{escape(tr(lang, "league_spend"))}</h3><ol class="mk-list">{items}</ol>'
 
 
-def index_html(lang, d):
+def index_html(lang, d, premium=True):
     rows = d["index"]
     if not rows:
         return '<p class="mk-note">—</p>'
+    if not premium:
+        import premium_gate
+        items = "".join(_player_li(lang, i, r) for i, r in enumerate(rows[:10], 1))
+        how = "".join(f"<li>{escape(tr(lang, k))}</li>" for k in ("h1", "h2", "h3", "h4", "h5"))
+        more = max(0, min(len(rows), 200) - 10)
+        return (f'<p class="mk-note" style="margin:0 0 10px">ℹ️ {escape(tr(lang, "idx_note"))}</p><ol class="mk-list">{items}</ol>'
+                + premium_gate.lock(lang, "market", premium_gate.tr(lang, "market_more", n=more) if more else "")
+                + f'<h3>🧮 {escape(tr(lang, "how"))}</h3><ul class="mk-how">{how}</ul>')
     chips = "".join(f'<button type="button" data-f="{k}" aria-pressed="{"true" if k == "all" else "false"}">{escape(tr(lang, lab))}</button>'
                     for k, lab in (("all", "all_pos"), ("F", "pos_F"), ("M", "pos_M"), ("D", "pos_D"), ("G", "pos_G"),
                                    ("u23", "u23"), ("u21", "u21"), ("u18", "u18")))
@@ -469,7 +477,10 @@ def index_html(lang, d):
             + f'<h3>🧮 {escape(tr(lang, "how"))}</h3><ul class="mk-how">{how}</ul>')
 
 
-def trend_html(lang, c, d, now):
+def trend_html(lang, c, d, now, premium=True):
+    if not premium:
+        import premium_gate
+        return premium_gate.lock(lang, "market")
     try:
         t = trends(c, d["index"], now)
     except Exception:
@@ -483,11 +494,11 @@ def trend_html(lang, c, d, now):
     return f'<div class="mk-grid">{box("risers", up, "up")}{box("fallers", down, "down")}</div>'
 
 
-def body(lang, c, site, now):
+def body(lang, c, site, now, premium=True):
     d = data(c, site, now)
     tabs = (("transfers", "t_transfers", lambda: transfers_html(lang, d)), ("clubs", "t_clubs", lambda: clubs_html(lang, d)),
-            ("leagues", "t_leagues", lambda: leagues_html(lang, d, site)), ("index", "t_index", lambda: index_html(lang, d)),
-            ("trend", "t_trend", lambda: trend_html(lang, c, d, now)))
+            ("leagues", "t_leagues", lambda: leagues_html(lang, d, site)), ("index", "t_index", lambda: index_html(lang, d, premium)),
+            ("trend", "t_trend", lambda: trend_html(lang, c, d, now, premium)))
     head = "".join(f'<button type="button" data-mk-tab="{k}" aria-pressed="{"true" if i == 0 else "false"}">{escape(tr(lang, lab))}</button>'
                    for i, (k, lab, _) in enumerate(tabs))
     views = "".join(f'<div data-mk-view="{k}"{" hidden" if i else ""}>{fn()}</div>' for i, (k, _, fn) in enumerate(tabs))

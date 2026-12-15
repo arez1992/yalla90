@@ -43,6 +43,10 @@ class TeamCompare(ClubPwaRoutes):
             uid = c.execute("INSERT INTO users(email,pw,created) VALUES(?,?,?)",
                             (f"fan{id(self)}@example.test", "x", server.iso(server.now_utc()))).lastrowid
         self.auth = {"Authorization": "Bearer " + server.make_token(uid)}
+        with server.closing(server.db()) as c, c:
+            pid = c.execute("INSERT INTO users(email,pw,created,premium_until) VALUES(?,?,?,?)",
+                            (f"pm{id(self)}@example.test", "x", server.iso(server.now_utc()), "2099-01-01T00:00:00+00:00")).lastrowid
+        self.premium = {"Authorization": "Bearer " + server.make_token(pid)}
 
     def test_landing_lists_rivalries(self):
         r = self.client.get("/lang/ku/compare/teams")
@@ -64,9 +68,17 @@ class TeamCompare(ClubPwaRoutes):
     def test_full_comparison_needs_login(self):
         q = "/api/compare/full?k=team&a=50&b=40&lang=en"
         self.assertEqual(self.client.get(q).status_code, 401)
-        r = self.client.get(q, headers=self.auth)
+        free = self.client.get(q, headers=self.auth).json()["html"]
+        self.assertIn("Season 2026/27 · Premier League", free)     # basic stats stay free with an account
+        self.assertIn("Head to head", free)
+        self.assertIn("y90-pm", free)                              # the deep part is Premium
+        self.assertNotIn("4-3-3", free)
+        self.assertNotIn("pc-radar", free)
+        self.assertNotIn("stronger attack", free)
+        r = self.client.get(q, headers=self.premium)
         self.assertEqual(r.status_code, 200)
         html = r.json()["html"]
+        self.assertNotIn("y90-pm", html)
         self.assertIn("Season 2026/27 · Premier League", html)
         self.assertIn("4-3-3", html)
         self.assertIn("Manchester City has the stronger attack", html)   # 2.0 vs 1.67 goals per match

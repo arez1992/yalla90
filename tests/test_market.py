@@ -93,6 +93,22 @@ class Market(ClubPwaRoutes):
         for key in ("t_transfers", "t_clubs", "t_index", "idx_note", "src"):
             self.assertIn(market.tr("en", key), html)
 
+
+    def _premium(self):
+        with server.closing(server.db()) as c, c:
+            pid = c.execute("INSERT INTO users(email,pw,created,premium_until) VALUES(?,?,?,?)",
+                            (f"pmx{id(self)}@example.test", "x", server.iso(server.now_utc()), "2099-01-01T00:00:00+00:00")).lastrowid
+        return {"Authorization": "Bearer " + server.make_token(pid)}
+
+    def test_full_value_index_is_premium(self):
+        free = self.client.get("/api/market/full?lang=en", headers=self.auth).json()["html"]
+        self.assertIn("y90-pm", free)
+        self.assertNotIn('id="mkIdx"', free)                            # no full list and no filters
+        self.assertNotIn('id="mkF"', free)
+        full = self.client.get("/api/market/full?lang=en", headers=self._premium()).json()["html"]
+        self.assertNotIn("y90-pm", full)
+        self.assertIn('id="mkIdx"', full)
+
     def test_every_language_has_every_key(self):
         keys = set(market.COPY["en"])
         self.assertEqual(len(market.COPY), 20)
