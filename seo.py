@@ -196,11 +196,15 @@ def crawl_content(data, language, matches, match_id):
     return f'<section class="grp"><h1 class="gh">{escape(label)}</h1><ul>{links}</ul></section>'
 
 
+ABOUT = {"ar": "من نحن", "ku": "دەربارەی ئێمە", "es": "Quiénes somos", "pt": "Sobre nós", "fr": "À propos", "tr": "Hakkımızda",
+         "fa": "درباره ما", "id": "Tentang kami", "hi": "हमारे बारे में", "de": "Über uns", "it": "Chi siamo"}
+
+
 def legal_links(language):
     return " · ".join(
         f'<a href="{legal.url(language, key)}">{escape(document["title"])}</a>'
         for key, document in legal.COPY[language]["pages"].items()
-    ) + ' · <a href="/about">About</a>'
+    ) + f' · <a href="/about">{ABOUT.get(language, "About")}</a>'
 
 
 LEGAL_PAGE_FIELDS = {

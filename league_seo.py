@@ -434,12 +434,36 @@ def result_table(language, rows, data=None):
     return f'<section class="intel-card intel-wide"><h2>{escape(title)}</h2><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></section>'
 
 
+_COUNTRIES = None
+
+
+def local_country(name, language):
+    """The league's country in the page language (API names are English); unchanged when unknown."""
+    global _COUNTRIES
+    if not name:
+        return name
+    if _COUNTRIES is None:
+        import json
+        from pathlib import Path
+        try:
+            _COUNTRIES = json.loads((Path(__file__).parent / "country-names.json").read_text())
+        except Exception:
+            _COUNTRIES = {}
+    lang = "ku" if language in ("ku", "ckb") else language
+    en = {v.lower(): k for k, v in (_COUNTRIES.get("en") or {}).items()}
+    en.update({"england": "GB", "scotland": "GB", "usa": "US", "south-korea": "KR", "saudi-arabia": "SA", "world": None})
+    code = en.get(str(name).lower().replace("-", " ")) or en.get(str(name).lower())
+    if str(name).lower() in ("england", "scotland", "wales", "world"):
+        return name
+    return (_COUNTRIES.get(lang) or {}).get(code) or name
+
+
 def render(origin, data, language, lid, matches):
     meta = data["leagues"][lid]
     home, upcoming, results, _, _, _, _, _, _, played, _, goals, season_label, pick, competition = LABELS[language]
     name = meta["name"]
     season, history = season_history(lid, meta)
-    country = meta.get("country")
+    country = local_country(meta.get("country"), language)
     items = [(home, seo.path(language)), (name, path(language, lid))]
     pending = sorted((m for m in matches if m.get("hg") is None), key=lambda m: m["kickoff"])
     finished = sorted((m for m in matches if m.get("hg") is not None), key=lambda m: m["kickoff"], reverse=True)
