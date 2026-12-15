@@ -229,6 +229,9 @@ def same_page_alternates(canonical):
     return links+[("x-default",origin+rest)]
 
 
+ADS_ON = None   # () -> bool, set by the server: ads run once the privacy policy discloses AdSense
+
+
 def page(language, title, canonical, content, alternates=(), active="analysis", body_attrs="", tail="", show_title=True,
          description="", head="", image="", auto_alternates=False):
     """Render inside the website shell: same fonts, colours, light/dark theme, header logo and legal footer."""
@@ -247,6 +250,14 @@ def page(language, title, canonical, content, alternates=(), active="analysis", 
     meta+=head
     robots='<meta name="robots" content="noindex,nofollow">' if os.environ.get("SEO_NOINDEX")=="1" else '<meta name="robots" content="max-image-preview:large">'
     design=seo.TEMPLATE[seo.TEMPLATE.index('<link rel="preconnect"'):seo.TEMPLATE.index("</head>")]
+    try:
+        if ADS_ON and ADS_ON():
+            design=design.replace("window.ADS_LIVE=0","window.ADS_LIVE=1",1)
+    except Exception:
+        pass
+    if 'class="y90-ad"' in content:
+        import ads
+        content=content+ads.assets()
     home=seo.path(language,None)
     label=LABELS.get(language,"Analysis")
     current=' aria-current="page"' if title==label else ""

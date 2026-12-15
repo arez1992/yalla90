@@ -566,8 +566,10 @@ def article(f, language, related, match_page=True):
     ents = internal_links.news_entities(f, language)
     st = {"used": set(), "left": internal_links.MAX_PER_ARTICLE, "self": path(language, f)}
     lk = lambda p: internal_links.linkify(p, ents, st)
+    import ads
+    _ad = ads.unit("news_article", language)
     body = (f'<h1 class="nw-h1">{escape(headline(f, language))}</h1><p class="nw-lead">{lk(paragraphs[0])}</p>'
-            '<div class="nw-body">' + "".join(f"<p>{lk(p)}</p>" for p in paragraphs[1:]) + '</div>'
+            '<div class="nw-body">' + "".join(f"<p>{lk(p)}</p>" + (_ad if i == 1 and len(paragraphs) >= 4 else "") for i, p in enumerate(paragraphs[1:])) + '</div>'
             '<style>a.il{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc,#1f7a4c) 60%,transparent);'
             'text-underline-offset:3px;text-decoration-thickness:2px}a.il:hover{color:var(--acc,#1f7a4c)}</style>' + internal_links.BEACON)
     key = [e for e in f["events"] if e["code"] != "sub"]

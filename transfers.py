@@ -902,7 +902,7 @@ def article(s, language, related, data=None, press_items=None):
     _st = {"used": set(), "left": internal_links.MAX_PER_ARTICLE, "self": None}
     _lk = lambda p: internal_links.linkify(p, _ents, _st)
     text_html = (f'<article class="tr-art"><span class="tr-eyebrow">{escape(t["hub"])}</span><h1>{escape(tx["headline"])}</h1>'
-                 + (f'<p class="lead">{_lk(body[0])}</p>' if body else "") + "".join(f"<p>{_lk(p)}</p>" for p in body[1:])
+                 + (f'<p class="lead">{_lk(body[0])}</p>' if body else "") + "".join(f"<p>{_lk(p)}</p>" + (__import__("ads").unit("transfer_article", language) if i == 0 and len(body) >= 3 else "") for i, p in enumerate(body[1:]))
                  + f'<a class="tr-cta" href="{path(language)}">🔁 {escape(t["back"])}</a></article>'
                  '<style>a.il{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc,#1f7a4c) 60%,transparent);'
                  'text-underline-offset:3px;text-decoration-thickness:2px}</style>' + internal_links.BEACON)

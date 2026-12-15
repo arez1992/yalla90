@@ -571,7 +571,9 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         body = intel.pre_page(language, data, m, p, free, f'{prefix(language) or "/"}#premium', t(language, 31))
         url = origin() + f"{base(language)}/match/{ident}"
         share = __import__("league_seo").share_button(language, m, "/share/analysis/")
-        return page(language, title, url, f"<style>{CSS}</style>{top}{share}{instagram(ident)}{body}{match_link(language, m)}",
+        import ads
+        _ad = ads.unit("match_analysis", language) if free else ""
+        return page(language, title, url, f"<style>{CSS}</style>{top}{share}{instagram(ident)}{body}{_ad}{match_link(language, m)}",
                     **seo_extras(data, m, language, title, url, h, a, False))
 
     @app.get("/analysis/review/{ident}")
@@ -589,7 +591,8 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         top = hero(data, m, language, f'<span style="display:flex;gap:8px;justify-content:center"><span>{m["hg"]}</span><span>–</span><span>{m["ag"]}</span></span><small>{escape(kickoff_text(m["kickoff"]))}</small>')
         url = origin() + f"{base(language)}/review/{ident}"
         share = __import__("league_seo").share_button(language, m, "/share/analysis/")
-        return page(language, title, url, f"<style>{CSS}</style>{top}{share}{_post_intel(data, m, language)}{instagram(ident)}{post_body(data, m, language)}{match_link(language, m)}",
+        import ads
+        return page(language, title, url, f"<style>{CSS}</style>{top}{share}{_post_intel(data, m, language)}{instagram(ident)}{post_body(data, m, language)}{ads.unit("match_analysis", language)}{match_link(language, m)}",
                     **seo_extras(data, m, language, title, url, h, a, True))
 
     @app.get("/api/analysis/match/{ident}")

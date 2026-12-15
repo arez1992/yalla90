@@ -1344,6 +1344,49 @@ def admin_links_scan(authorization: str = Header(None)):
     return {"started": _link_audit_run()}
 
 
+_ADS_ON = {"at": 0.0, "on": False}
+
+
+def _ads_on():
+    """Ads run once the published privacy policy discloses AdSense (same rule as the home page); re-checked every 10 minutes."""
+    if time.time() - _ADS_ON["at"] > 600:
+        try:
+            with closing(db()) as c:
+                _ADS_ON["on"] = seo.ads_disclosed(legal.publication(c))
+                import ads
+                ads.load(c)
+        except Exception:
+            pass
+        _ADS_ON["at"] = time.time()
+    return _ADS_ON["on"]
+
+
+analysis_release.ADS_ON = _ads_on
+
+
+@app.get("/api/admin/ads")
+def admin_ads(authorization: str = Header(None)):
+    import ads
+    admin_from(authorization)
+    with closing(db()) as c:
+        ads.load(c)
+    _ADS_ON["at"] = 0
+    return {**ads.status(), "live": _ads_on()}
+
+
+@app.post("/api/admin/ads")
+async def admin_ads_save(request: Request, authorization: str = Header(None)):
+    import ads
+    admin_from(authorization)
+    try:
+        body = await request.json()
+        with closing(db()) as c, c:
+            ads.save(c, body if isinstance(body, dict) else {})
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    return {**ads.status(), "live": _ads_on()}
+
+
 @app.get("/api/admin/revenue")
 def admin_revenue(authorization: str = Header(None)):
     import revenue
@@ -2919,7 +2962,13 @@ def analysis_center_full(k: str = "", i: str = "", lang: str = "en", authorizati
     """The full analysis needs an account (site rule for Explore sections)."""
     user_from(authorization)
     art = _ac_article(k, i, lang)
-    return JSONResponse({"html": art["full"]}, headers={"Cache-Control": "private, no-store"})
+    import ads
+    html, ad = art["full"], ads.unit("analysis_center", lang)
+    if ad:
+        cut = [m.end() for m in re.finditer(r"</section>", html)]
+        if len(cut) >= 3:
+            html = html[:cut[1]] + ad + html[cut[1]:] + ads.assets()
+    return JSONResponse({"html": html}, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/market")

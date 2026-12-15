@@ -499,6 +499,9 @@ def team_page(data, lang, tid, conn, follow_html=""):
             right.append(f'<section class="cp-card"><h2>{escape(t(lang, "transfers"))}</h2><div class="cp-links">' + "".join(
                 f'<a href="{escape(transfers.path(lang, s), quote=True)}"><bdi>{escape(transfers.text(s, lang)["headline"])}</bdi>'
                 f'<small>{escape((s.get("updated") or "")[:10])}</small></a>' for s in moves) + "</div></section>")
+    if len(left) >= 4:
+        import ads
+        left.insert(2, ads.unit("club_page", lang))
     try:
         import analysis_center
         hub = analysis_center.cluster_club(lang, data, tid, name)

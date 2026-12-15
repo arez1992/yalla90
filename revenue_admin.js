@@ -141,6 +141,7 @@ function render(d){D=d;const s=sec(),S=d.summary,a=d.adsense,p=d.premium,e=d.exp
     ${e.total&&S.month_revenue<e.total?`<div class="alert bad">⚠️ CFO: خەرجی لە داهات زیاترە. هیچ خەرجییەکی نوێ بەبێ ڕەزامەندی خاوەن نابێت.</div>`:e.total?`<div class="alert ok">✓ CFO: خەرجی لە ژێر داهاتدایە.</div>`:''}
   </div>
   <div class="card"><h2>ساختکەری پێشبینی داهات</h2><p class="sub">بەهاکانی سەرەتا ژمارە ڕاستەقینەکانی ئێستان؛ بیانگۆڕە بۆ بینینی ئەنجام. ئەمە تەنها حیسابە، بەڵێن نییە.</p><div id="rvSim"></div></div>
+  <div class="card" id="rvAds"><h2>شوێنی ڕیکلام (AdSense)</h2><p class="empty">چاوەڕێ بکە…</p></div>
   <div class="card"><h2>ڕاوێژکاری داهات${badge('یاسا لەسەر داتا')}</h2><p class="sub">دۆزینەوەکان و ئەو بەڕێوەبەرەی بەرپرسە</p><div class="adv">${advisor||'<p class="empty">هیچ ئاگادارییەک نییە</p>'}</div></div>
   <div class="card"><h2>خولی قازانجی خۆکار</h2><p class="sub">بەڕێوەبەرەکان ئەم خولە بەردەوام دەکەن</p>
     <div class="loop">${['کۆکردنەوە','شیکردنەوە','دەرفەت','ئەرکدان','جێبەجێکردن','پێوان','فێربوون'].map(x=>`<span>${x}</span>`).join('<em>←</em>')}</div>
@@ -153,7 +154,25 @@ function render(d){D=d;const s=sec(),S=d.summary,a=d.adsense,p=d.premium,e=d.exp
   if($('rvCon'))$('rvCon').onclick=async()=>{try{const r=await api('/api/admin/growth/oauth/url',{method:'POST'});location.href=r.url}catch(e){alert(e.message)}};
   $('rvEx').onsubmit=async ev=>{ev.preventDefault();const body={};new FormData(ev.target).forEach((v,k)=>body[k]=v);const m=$('rvExMsg');m.hidden=false;
     try{await api('/api/admin/revenue/expenses',{method:'POST',body:JSON.stringify(body)});m.className='res ok';m.textContent='پاشەکەوت کرا.';setTimeout(()=>load(true),600)}catch(e){m.className='res bad';m.textContent='هەڵە: '+e.message}};
-  sim(d.forecast_defaults)}
+  sim(d.forecast_defaults);loadAds()}
+
+const PLACE={news_article:['هەواڵی یاری','دوای پەرەگرافی دووەم (تەنها هەواڵی درێژ)','article'],
+  transfer_article:['هەواڵی گواستنەوە','دوای پەرەگرافی دووەم','article'],
+  match_analysis:['شیکردنەوەی یاری','کۆتایی شیکردنەوە، پێش دوگمەی پەڕەی یاری (تەنها شیکردنەوەی بێبەرامبەر و پێداچوونەوە)','article'],
+  analysis_center:['ناوەندی شیکردنەوە (تەواو)','لە ناوەڕاستی شیکردنەوەی تەواو، دوای بەشی دووەم','display'],
+  club_page:['پەڕەی یانە','لە نێوان بەشەکان، تەنها لە پەڕە درێژەکان','display'],
+  end_of_page:['کۆتایی پەڕە','پێش «بەردەوام بە لە گەڕان»','multiplex']};
+const UNIT={article:'In-article (fluid)',display:'Display (responsive)',multiplex:'Multiplex'};
+async function loadAds(){const box=$('rvAds');if(!box)return;let a;try{a=await api('/api/admin/ads')}catch(e){box.innerHTML='<h2>شوێنی ڕیکلام</h2><p class="empty">'+esc(e.message)+'</p>';return}
+  box.innerHTML=`<h2>شوێنی ڕیکلام (AdSense)</h2><p class="sub">ڕیکلام بە شێوەیەک دانراوە کە بینەر بێزار نەکات: هەرگیز لە سەرەتای پەڕە یان لە تەنیشت دوگمەکان نییە، زۆرترین ${a.max_per_page} بۆ هەر پەڕەیەک، تەنها کاتێک بار دەبێت کە خوێنەر نزیکی دەبێتەوە، شوێنی خۆی پێشتر دەگرێت (پەڕەکە ناجووڵێت)، و ئەندامانی Premium هیچ ڕیکلامێک نابینن.</p>
+   <div class="alert ${a.live?'ok':'bad'}">${a.live?'✓ ڕیکلام چالاکە لە هەموو پەڕەکان (سیاسەتی تایبەتمەندی AdSense ی ئاشکرا کردووە).':'✕ ڕیکلام کوژاوەیە: سیاسەتی تایبەتمەندی بڵاوکراو باسی AdSense ناکات.'}</div>
+   <form id="adsF"><div class="ex" style="margin:12px 0">${a.units.map(u=>`<label class="f">${UNIT[u]} — Ad unit ID<input type="text" inputmode="numeric" name="slot_${u}" value="${esc(a.slots[u]||'')}" placeholder="—"></label>`).join('')}</div>
+   <table><thead><tr><th>شوێن</th><th>کوێ</th><th>جۆر</th><th>چالاک</th></tr></thead><tbody>${Object.entries(PLACE).map(([k,[n,w,u]])=>`<tr><td><b>${n}</b></td><td>${w}</td><td>${UNIT[u]}${a.slots[u]?'':' <span class="tag no">ID نییە</span>'}</td><td><input type="checkbox" name="on" value="${k}" ${a.off.includes(k)?'':'checked'}></td></tr>`).join('')}</tbody></table>
+   <button class="btn" type="submit" style="margin-top:12px">پاشەکەوتکردن</button><p class="res" id="adsMsg" hidden></p></form>
+   <p class="hint">ID ـی هەر یەکەیەک لە AdSense ← Ads ← By ad unit دروست دەکرێت (ژمارەی data-ad-slot). بێ ID، تەنها Auto ads ی AdSense کار دەکات ئەگەر لەوێ چالاکت کردبێت. ڕیکلام هەرگیز لە ئەدمین، یاسایی، پرۆفایل، کویز، پارەدان و قفڵی چوونەژوورەوەدا دانانرێت.</p>`;
+  $('adsF').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),body={off:Object.keys(PLACE).filter(k=>!f.getAll('on').includes(k))};
+    a.units.forEach(u=>body['slot_'+u]=f.get('slot_'+u)||'');const m=$('adsMsg');m.hidden=false;
+    try{await api('/api/admin/ads',{method:'POST',body:JSON.stringify(body)});m.className='res ok';m.textContent='پاشەکەوت کرا. لە ماوەی چەند خولەکێکدا لە سایتەکە دەردەکەوێت.'}catch(err){m.className='res bad';m.textContent='هەڵە: '+err.message}}}
 
 function sim(f){const box=$('rvSim');const price=f.price||0;
   const def=[['v','سەردانیکەری ڕۆژانە',Math.max(f.visitors||0,0),0,Math.max(50000,(f.visitors||0)*20),10],

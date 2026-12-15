@@ -694,7 +694,8 @@ def page(lang, kind, ident, art, site=None):
     except Exception:
         pass
     import internal_links
-    return f"<style>{CSS}</style><div class='ac'>{top}{public}{gate}{extra}</div>{script}{internal_links.BEACON}"
+    import ads
+    return f"<style>{CSS}</style><div class='ac'>{top}{public}{gate}{ads.unit('end_of_page', lang)}{extra}</div>{script}{internal_links.BEACON}"
 
 
 def has_tactics(site, tid):
