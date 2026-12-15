@@ -452,6 +452,8 @@ def _language_and_signup(c, data, now):
         K.append(kpi("CDO", "team_compare_demand", "داواکاریی داتای تیم لە ڕیزدا", len(team_compare.DEMAND), None))
     except Exception:
         pass
+    sv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='stats_view' AND day>=?", (week,))
+    K.append(kpi("CMO", "stats_views", "سەردانی Advanced Statistics (٧ ڕۆژ)", sv, None))
     # CTO — Google sign-in configured, sitemap within Google's 50,000-URL limit
     import os as _os
     K.append(kpi("CTO", "google_signin", "Google Sign-in چالاکە (GOOGLE_CLIENT_ID)", 1 if _os.environ.get("GOOGLE_CLIENT_ID") else 0, None))
@@ -519,7 +521,19 @@ BRIEF3_BODY = {
     "CDO": "KPI ی نوێ: ڕیزی داواکاریی داتای تیم. ڕکابەرییە بەناوبانگەکان هەر ٦ کاتژمێر جارێک پێشوەختە ئامادە دەکرێن.",
     "CTO": "/api/compare/full بۆ بەکارهێنەری نەچووەژوورەوە 401 دەگەڕێنێتەوە؛ /compare/teams لە پشکنینی تەندروستیدایە.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY))
+BRIEF4 = "Advanced Statistics و جامە ناوخۆییەکان — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF4_BODY = {
+    "ALL": ("بەشی نوێ: Advanced Statistics (/stats و /stats/{خول}) کارتی سێیەمی Explore YALLA90 ە (بەخۆڕایی، بە چوونەژوورەوە). "
+            "پەڕەی گشتی تەنها کورتەی ٣ گۆڵکاری سەرەوە پیشان دەدات؛ هەموو پلەبەندییەکان لە /api/stats/full دێن کە هەژمار دەوێت. "
+            "بەشەکان: یاریزان (هێرش، دروستکردنی هەل، بەرگری، گۆڵپارێز، ڕەفتار، باشترین هەڵسەنگاندن)، تیم (باشترین هێرش و بەرگری، خاڵ بۆ هەر یاری، تۆڕی پاک، ئاستی ٥ یاری)، "
+            "خولەکان (گۆڵ بۆ هەر یاری، بردنەوەی ماڵەوە/دەرەوە، Over 2.5، BTTS و بەراوردی خولەکان)، تۆمارەکان و شیکاریی خۆکار. "
+            "هەموو ژمارەکان لە یاریی تەواوبووی ڕاستەقینەن؛ xG ی یاریزان و ئاماری مێژوویی پیشان نادرێن چونکە سەرچاوەی تەواومان نییە. "
+            "هەروەها جامە ناوخۆییەکان زیادکران: FA Cup، EFL Cup، Copa del Rey، Coppa Italia، DFB Pokal، Coupe de France (مۆدێلی گشتیی جام)."),
+    "CMO": "KPI ی نوێ: سەردانی Advanced Statistics. پەڕەکانی /stats بۆ هەموو خولەکان لە sitemap-compare.xml دان.",
+    "CDO": "Advanced Statistics پشت بە خشتەی ئەنجامەکان و ئاماری یاریزانان دەبەستێت؛ ئەگەر خولێک بەتاڵ بوو داتاکەی بپشکنە.",
+    "CTO": "/api/stats/full بۆ بەکارهێنەری نەچووەژوورەوە 401 دەگەڕێنێتەوە؛ /stats لە پشکنینی تەندروستیدایە.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY))
 
 
 def brief(store):

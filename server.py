@@ -671,7 +671,7 @@ def _v2_tick(data):
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
         paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
-                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/sitemap-compare.xml"]
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
             import club_pages, round_reports
@@ -2548,12 +2548,54 @@ def compare_search(q: str = ""):
     return JSONResponse(compare.search(q[:60]), headers={"Cache-Control": "public, max-age=600"})
 
 
+@app.get("/stats")
+@app.get("/lang/{language}/stats")
+@app.get("/stats/{lid}")
+@app.get("/lang/{language}/stats/{lid}")
+def stats_page(request: Request, language: str = "en", lid: int | None = None):
+    import stats_centre
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    site = data or {}
+    meta = stats_centre.leagues(site).get(str(lid)) if lid else None
+    if lid and not meta:
+        raise HTTPException(404)
+    canonical = PUBLIC_URL + stats_centre.path(language, lid)
+    alts = [(l, PUBLIC_URL + stats_centre.path(l, lid)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + stats_centre.path("en", lid))]
+    ua = request.headers.get("user-agent", "")
+    if ua and not BOT.search(ua) and not limited("stv:" + client_ip(request) + str(lid), 3, 3600):
+        try:
+            import metrics
+            with closing(db()) as c, c:
+                metrics.bump(c, "stats_view", str(lid or "all"))
+        except Exception:
+            pass
+    title = stats_centre.tr(language, "title") + (f" · {meta['name']}" if meta else "")
+    desc = stats_centre.tr(language, "desc", league=meta["name"]) if meta else stats_centre.tr(language, "card_sub")
+    return analysis_release.page(language, title, canonical, stats_centre.page(language, site, lid), alts, active="home",
+                                 show_title=False, description=desc)
+
+
+@app.get("/api/stats/full")
+def stats_full(league: str = "", lang: str = "en", authorization: str = Header(None)):
+    """Advanced statistics are free but need an account (login required)."""
+    import stats_centre
+    user_from(authorization)
+    if lang not in seo.LANGUAGES or (league and not league.isdecimal()):
+        raise HTTPException(400, "invalid request")
+    data, _ = public_snapshot()
+    return JSONResponse({"html": stats_centre.body(lang, data or {}, league or None)}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/sitemap-compare.xml", include_in_schema=False)
 def compare_sitemap():
     import compare
     import team_compare
     xml = compare.sitemap(PUBLIC_URL, list(seo.LANGUAGES), compare.popular(_compare_views(), limit=40))
-    xml = xml.replace("</urlset>", team_compare.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}, _team_views()) + "</urlset>")
+    import stats_centre
+    xml = xml.replace("</urlset>", team_compare.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}, _team_views())
+                      + "".join(stats_centre.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {})) + "</urlset>")
     return Response(xml,
                     media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
 
