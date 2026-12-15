@@ -232,6 +232,17 @@ def same_page_alternates(canonical):
 ADS_ON = None   # () -> bool, set by the server: ads run once the privacy policy discloses AdSense
 
 
+# Logged-in visitors never see a login card: the card is hidden from the first paint when a token is stored, and it only
+# comes back when the server says the token is no longer valid (401). Any other failure offers a retry, never a login.
+GATE_HEAD = ("<style>.y90-in .mk-lock,.y90-in .ac-lock,.y90-in .pc-lock,.y90-in .st-lock,.y90-in .hs-lock{display:none!important}"
+             ".y90-retry{text-align:center;padding:22px}.y90-retry button{min-width:56px;min-height:48px;border-radius:14px;border:1px solid var(--line);"
+             "background:var(--sf2);color:var(--ink);font-size:22px;font-weight:800;cursor:pointer}</style>"
+             "<script>try{if(localStorage.getItem('kp_tok'))document.documentElement.classList.add('y90-in')}catch(e){}"
+             "window.y90fail=function(box,lock,s){var l=box.querySelector('.mk-load,.ac-load,.pc-load,.st-load,.hs-load');if(l)l.remove();"
+             "if(s===401){try{localStorage.removeItem('kp_tok')}catch(e){}document.documentElement.classList.remove('y90-in');lock.hidden=false;return}"
+             "if(!box.querySelector('.y90-retry'))box.insertAdjacentHTML('beforeend','<div class=\"y90-retry\"><button type=\"button\" aria-label=\"Retry\" onclick=\"location.reload()\">\u21bb</button></div>')}</script>")
+
+
 def page(language, title, canonical, content, alternates=(), active="analysis", body_attrs="", tail="", show_title=True,
          description="", head="", image="", auto_alternates=False):
     """Render inside the website shell: same fonts, colours, light/dark theme, header logo and legal footer."""
@@ -268,7 +279,7 @@ def page(language, title, canonical, content, alternates=(), active="analysis", 
 <title>{escape(title)} · YALLA90</title><link rel="canonical" href="{escape(canonical,quote=True)}">{meta}{robots}
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/pwa/favicon-48.png" sizes="48x48" type="image/png"><link rel="icon" href="/pwa/favicon-192.png" sizes="192x192" type="image/png">
 {design}
-<style>{SHELL_CSS}</style></head>
+<style>{SHELL_CSS}</style>{GATE_HEAD}</head>
 <body{body_attrs}><header class="top"><div class="w"><a class="brand" href="{home}"><img src="/brand/yalla90-sm.webp" alt="YALLA90" width="103" height="30" fetchpriority="high"></a></div></header>{site_nav.nav(language,active,label if enabled() else None)}
 <main class="w an">{"<h1>"+escape(title)+"</h1>" if show_title else ""}{content}</main>
 <footer class="w an-foot"><nav class="legalLinks">{seo.legal_links(language)}</nav></footer>{tail}</body></html>''', headers={"Cache-Control":"no-store"})

@@ -477,7 +477,7 @@ def script(lang):
             "if(!t)return;lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=st-load>…</div>');"
             "fetch('/api/stats/full?'+new URLSearchParams({league:F.dataset.league,lang:F.dataset.l}),{headers:{Authorization:'Bearer '+t}})"
             ".then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{F.innerHTML=j.html;tabs()})"
-            ".catch(()=>{const l=F.querySelector('.st-load');if(l)l.remove();lock.hidden=false})})()</script>")
+            ".catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.st-load');if(l)l.remove();lock.hidden=false})})()</script>")
 
 
 def page(lang, site, lid=None):

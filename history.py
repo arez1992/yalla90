@@ -416,7 +416,7 @@ def script(lang, with_search=True, slug=""):
             "if(!t)return;lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=hs-load>…</div>');"
             "fetch('/api/history/full?'+new URLSearchParams({c:F.dataset.c,lang:F.dataset.l}),{headers:{Authorization:'Bearer '+t}})"
             ".then(x=>x.ok?x.json():Promise.reject(x.status)).then(j=>{F.innerHTML=j.html})"
-            ".catch(()=>{const l=F.querySelector('.hs-load');if(l)l.remove();lock.hidden=false})})()</script>")
+            ".catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.hs-load');if(l)l.remove();lock.hidden=false})})()</script>")
 
 
 def hub(lang, now=None):

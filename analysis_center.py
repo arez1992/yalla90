@@ -728,7 +728,7 @@ def page(lang, kind, ident, art, site=None):
               "if(!t)return;lock.hidden=true;G.insertAdjacentHTML('beforeend','<div class=ac-load>…</div>');"
               "fetch('/api/analysis-center/full?'+new URLSearchParams({k:G.dataset.k,i:G.dataset.i,lang:G.dataset.l}),{headers:{Authorization:'Bearer '+t}})"
               ".then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{const pi=document.getElementById('acPubIns');if(pi)pi.remove();G.innerHTML=j.html})"
-              ".catch(()=>{const l=G.querySelector('.ac-load');if(l)l.remove();lock.hidden=false})})()</script>")
+              ".catch(s=>{if(window.y90fail)return y90fail(G,lock,s);const l=G.querySelector('.ac-load');if(l)l.remove();lock.hidden=false})})()</script>")
     extra = ""
     try:
         extra = related(lang, kind, ident, site or {})

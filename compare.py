@@ -496,7 +496,7 @@ def script(lang):
             "if(t){lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=pc-load>…</div>');"
             "fetch('/api/compare/full?'+new URLSearchParams({k:F.dataset.k,a:F.dataset.a,b:F.dataset.b,s:F.dataset.s,lang:F.dataset.l}),"
             "{headers:{Authorization:'Bearer '+t}}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{F.innerHTML=j.html;tabs()})"
-            ".catch(()=>{const l=F.querySelector('.pc-load');if(l)l.remove();lock.hidden=false})}}"
+            ".catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.pc-load');if(l)l.remove();lock.hidden=false})}}"
             "const sh=document.getElementById('pcShare');if(sh)sh.addEventListener('click',async()=>{const u=location.href;"
             "try{if(navigator.share){await navigator.share({title:document.title,url:u});return}await navigator.clipboard.writeText(u);"
             "sh.textContent=sh.dataset.done}catch(e){}});"

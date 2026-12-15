@@ -518,7 +518,7 @@ def script(lang):
             "const lock=G.querySelector('.mk-lock');G.querySelector('[data-login]').addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});"
             "if(!t)return;lock.hidden=true;G.insertAdjacentHTML('beforeend','<div class=mk-load>…</div>');"
             "fetch('/api/market/full?lang='+encodeURIComponent(G.dataset.l),{headers:{Authorization:'Bearer '+t}}).then(r=>r.ok?r.json():Promise.reject(r.status))"
-            ".then(j=>{G.innerHTML=j.html;wire()}).catch(()=>{const l=G.querySelector('.mk-load');if(l)l.remove();lock.hidden=false})})()</script>")
+            ".then(j=>{G.innerHTML=j.html;wire()}).catch(s=>{if(window.y90fail)return y90fail(G,lock,s);const l=G.querySelector('.mk-load');if(l)l.remove();lock.hidden=false})})()</script>")
 
 
 def page(lang, c, site, now):
