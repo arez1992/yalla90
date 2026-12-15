@@ -11,7 +11,7 @@ from urllib.parse import urlsplit, parse_qs
 SCHEMA = """CREATE TABLE IF NOT EXISTS metric_counts(day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL,
   n INTEGER NOT NULL, PRIMARY KEY(day, kind, key));"""
 
-CLIENT_KINDS = {"premium_open", "share_card", "referral_copy"}
+CLIENT_KINDS = {"premium_open", "share_card", "referral_copy", "signup_nudge", "signup_nudge_click"}
 SOURCES = (("tiktok", ("tiktok.",)), ("instagram", ("instagram.",)), ("facebook", ("facebook.", "fb.", "messenger.")),
            ("whatsapp", ("whatsapp.", "wa.me")), ("telegram", ("t.me", "telegram.")), ("google", ("google.",)),
            ("youtube", ("youtube.", "youtu.be")), ("x", ("twitter.", "x.com", "t.co")),

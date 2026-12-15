@@ -98,6 +98,37 @@ class IntegrationTests(unittest.TestCase):
         assert published.status_code == 200, published.text
         cls.version = published.json()["version"]
 
+    def test_google_signin_requires_verified_token_and_consent(self):
+        import google_auth
+        self.assertEqual(self.client.post("/api/google", json={"credential": "x" * 40}).status_code, 404)
+        claims = {"aud": "cid.apps.googleusercontent.com", "iss": "https://accounts.google.com", "exp": "9999999999",
+                  "email_verified": "true", "email": "Fan.Google@Example.test"}
+        with patch.dict(os.environ, {"GOOGLE_CLIENT_ID": "cid.apps.googleusercontent.com"}), \
+             patch.object(google_auth, "_fetch", lambda cred: claims if cred == "g" * 40 else {**claims, "aud": "other"}):
+            self.assertEqual(self.client.get("/api/plans").json()["google"], "cid.apps.googleusercontent.com")
+            self.assertEqual(self.client.post("/api/google", json={"credential": "h" * 40}).status_code, 401)
+            refused = self.client.post("/api/google", json={"credential": "g" * 40})
+            self.assertEqual((refused.status_code, refused.json()["detail"]), (400, "consent_required"))
+            consent = {"accepted": True, "version": self.version, "language": "en"}
+            made = self.client.post("/api/google", json={"credential": "g" * 40, "consent": consent})
+            self.assertEqual(made.status_code, 200, made.text)
+            self.assertTrue(made.json()["created"])
+            self.assertEqual(made.json()["me"]["email"], "fan.google@example.test")
+            again = self.client.post("/api/google", json={"credential": "g" * 40})
+            self.assertEqual((again.status_code, again.json()["created"]), (200, False))
+            self.assertEqual(self.client.post("/api/login", json={"email": "fan.google@example.test", "password": "google!"}).status_code, 401)
+            with patch.object(google_auth, "_fetch", lambda cred: {**claims, "email_verified": "false"}):
+                self.assertEqual(self.client.post("/api/google", json={"credential": "g" * 40}).status_code, 401)
+            with patch.object(google_auth, "_fetch", lambda cred: {**claims, "email": "admin@example.test"}):
+                self.assertEqual(self.client.post("/api/google", json={"credential": "g" * 40}).status_code, 409)
+        with server.closing(server.db()) as conn, conn:
+            uid = conn.execute("SELECT id FROM users WHERE email='fan.google@example.test'").fetchone()[0]
+            for table in [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]:
+                cols = [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
+                if "user_id" in cols:
+                    conn.execute(f"DELETE FROM {table} WHERE user_id=?", (uid,))
+            conn.execute("DELETE FROM users WHERE id=?", (uid,))
+
     def test_match_center_power_requires_paid_membership(self):
         url = f"/api/match-center/{self.match_id}/power"
         self.assertEqual(self.client.get(url).status_code, 401)

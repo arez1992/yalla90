@@ -864,7 +864,7 @@ async def headers(request: Request, call_next):
 def get_plans():
     nets = {"usdtbsc": "BNB Smart Chain (BEP20)", "usdttrc20": "TRON (TRC20)", "usdterc20": "Ethereum (ERC20)",
             "usdtsol": "Solana", "usdtmatic": "Polygon"}
-    return {"plans": plans(), "currency": "USDT", "network": nets.get(setting("pay_currency"), ""),
+    return {"google": __import__("google_auth").client_id(), "plans": plans(), "currency": "USDT", "network": nets.get(setting("pay_currency"), ""),
             "payments": bool(setting("np_api_key"))}
 
 
@@ -946,6 +946,54 @@ async def register(request: Request):
     except sqlite3.IntegrityError:
         raise HTTPException(409, "email already registered")
     return {"token": make_token(uid), "me": me(u)}
+
+
+@app.post("/api/google")
+async def google_signin(request: Request):
+    """Sign in or create a free account with a verified Google e-mail. New accounts still need the policy consent."""
+    import google_auth
+    if not google_auth.client_id():
+        raise HTTPException(404, "google sign-in is not configured")
+    if limited("g:" + client_ip(request), 20, 3600):
+        raise HTTPException(429, "too many attempts")
+    b = await request.json()
+    if not isinstance(b, dict):
+        raise HTTPException(400, "invalid request")
+    email = google_auth.verify(b.get("credential"))
+    if not email:
+        raise HTTPException(401, "google sign-in failed")
+    if ADMIN_EMAIL and email == ADMIN_EMAIL:
+        raise HTTPException(409, "email unavailable")
+    try:
+        with closing(db()) as c, c:
+            c.execute("BEGIN IMMEDIATE")
+            u = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+            if u:
+                return {"token": make_token(u["id"]), "me": me(u), "created": False}
+            policy, language = require_policy(c, b)
+            t = iso(now_utc())
+            country = selected_country(b) if country_selection_enabled() else None
+            cur = c.execute(
+                "INSERT INTO users(email,pw,created,is_admin,country,consent_at,consent_version,consent_language,account_country,account_country_at_registration) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (email, "google!" + secrets.token_hex(16), t, 0,
+                 client_country(request), t, policy["version"], language, country, country),
+            )
+            uid = cur.lastrowid
+            try:
+                import referral
+                referral.attach(c, uid, t, b.get("ref"), request.client.host if request.client else "", now_utc())
+            except Exception:
+                pass
+            try:
+                import metrics
+                metrics.bump(c, "google_signup")
+            except Exception:
+                pass
+            u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "email already registered")
+    return {"token": make_token(uid), "me": me(u), "created": True}
 
 
 @app.post("/api/login")

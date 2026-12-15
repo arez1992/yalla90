@@ -473,7 +473,7 @@ const wdS=s=>{const p=dp(s);return L.weekdaysShort?L.weekdaysShort[p.w]:fmt(s,{w
 const monS=s=>{const p=dp(s);return L.monthsShort?L.monthsShort[p.m-1]:fmt(s,{month:'short'})};
 const today=dayKey(new Date().toISOString());
 let latestDay='all';
-const LC={'2':'#0e1e5b','3':'#f26b00','848':'#00b04f','39':'#3d195b','140':'#ee8707','135':'#008fd7','78':'#d20515','61':'#091c3e'};
+const LC={'2':'#0e1e5b','3':'#f26b00','848':'#00b04f','39':'#3d195b','140':'#ee8707','135':'#008fd7','78':'#d20515','61':'#091c3e','253':'#1d2d5c'};
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return `hsl(${h},50%,38%)`};
 const country=cc=>{if(L.countries&&L.countries[cc])return L.countries[cc];if(cc==='GB-ENG')return L.cEng;if(cc==='GB-SCT')return L.cSco;if(cc==='EU')return L.cEu;
   for(const loc of [lang,L.locale,L.num,'en']){if(!loc)continue;try{const n=new Intl.DisplayNames([loc],{type:'region'}).of(cc);if(n&&n!==cc)return n}catch(e){}}return cc};
@@ -753,7 +753,7 @@ function policyError(err){
   return null;
 }
 let accountCountries=[],accountCountryNames={};
-const countryLabels={en:['Country or territory','Search','Save'],ar:['البلد أو الإقليم','بحث','حفظ'],ku:['وڵات یان هەرێم','گەڕان','پاشەکەوت'],es:['País o territorio','Buscar','Guardar'],pt:['País ou território','Buscar','Salvar'],fr:['Pays ou territoire','Rechercher','Enregistrer'],tr:['Ülke veya bölge','Ara','Kaydet'],fa:['کشور یا قلمرو','جستجو','ذخیره'],id:['Negara atau wilayah','Cari','Simpan'],hi:['देश या क्षेत्र','खोजें','सहेजें']};
+const countryLabels={en:['Country or territory','Search','Save'],ar:['البلد أو الإقليم','بحث','حفظ'],ku:['وڵات یان هەرێم','گەڕان','پاشەکەوت'],es:['País o territorio','Buscar','Guardar'],pt:['País ou território','Buscar','Salvar'],fr:['Pays ou territoire','Rechercher','Enregistrer'],tr:['Ülke veya bölge','Ara','Kaydet'],fa:['کشور یا قلمرو','جستجو','ذخیره'],id:['Negara atau wilayah','Cari','Simpan'],hi:['देश या क्षेत्र','खोजें','सहेजें'],de:['Land oder Gebiet','Suchen','Speichern'],it:['Paese o territorio','Cerca','Salva']};
 function countryOptions(search='',chosen=''){
   const lng=lang==='ku'?'ckb':lang;
   const names=accountCountryNames[lang==='ckb'?'ku':lang]||accountCountryNames.en;
@@ -801,10 +801,11 @@ function renderModal(msg,okMsg){
     $('mdB').innerHTML=h;return;
   }else if(ME&&!auth)h+=`<div class="acct"><span>${esc(ME.email)}</span><button type="button" id="out">${esc(L.logout)}</button></div>`;
   if(auth){
+    h+=gSlot();
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${mode==='signup'?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
       ${mode==='signup'?countryControl()+consentControl('register'):''}<button class="go" type="submit" ${mode==='signup'&&policies&&!policies.version?'disabled':''}>${esc(mode==='login'?L.login:L.signup)}</button></form><button class="sw" type="button" id="swap">${esc(mode==='login'?L.toSignup:L.toLogin)}</button>`;
     if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
-    $('mdB').innerHTML=h;return;
+    $('mdB').innerHTML=h;gMount();return;
   }
   const keys=Object.keys(P),bestK=keys.reduce((a,b)=>P[b].price/P[b].days<P[a].price/P[a].days?b:a,keys[0]);
   h+=`<div class="pl" role="radiogroup" aria-label="${esc(L.plansH)}">${keys.map(k=>`<label><input type="radio" name="plan" value="${esc(k)}" ${k===plan?'checked':''}><b>${esc(L.plan[k]||k)}${k===bestK?`<em>${esc(L.best)}</em>`:''}</b><span class="n">${money(P[k].price)}</span></label>`).join('')}</div>`;
@@ -812,6 +813,7 @@ function renderModal(msg,okMsg){
   if(!API){h+=`<p class="msg">${esc(L.offline)}</p>`}
   else if(!ME){
     const su=mode!=='plans-login';
+    h+=gSlot();
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${su?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
       ${su?countryControl()+consentControl('register'):''}<button class="go" type="submit" ${su&&policies&&!policies.version?'disabled':''}>${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
   }else if(ME.legal_renewal&&policies?.version){
@@ -822,7 +824,7 @@ function renderModal(msg,okMsg){
   }
   if(msg)h+=`<p class="msg ${okMsg?'ok':''}">${esc(msg)}</p>`;
   h+=`<p class="fine">${esc(L.payNote)}</p>`;
-  $('mdB').innerHTML=h;
+  $('mdB').innerHTML=h;gMount();
 }
 $('mdB').addEventListener('change',e=>{
   if(e.target.name==='plan'){
@@ -877,6 +879,84 @@ $('mdB').addEventListener('submit',async e=>{
 $('mdX').addEventListener('click',closeModal);
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)closeModal()});
+
+// ---- Sign in with Google + gentle sign-up invitation (never blocks content)
+const NUDGE={en:['Create your free account','Play match predictions and climb the fans leaderboard','Chat live with other fans during matches','Takes seconds: continue with Google or e-mail','Create free account','Not now','or','Tick the box to accept the terms, then continue with Google again.'],
+ar:['أنشئ حسابك المجاني','شارك في توقعات المباريات وتصدّر ترتيب المشجعين','دردش مباشرة مع المشجعين أثناء المباريات','يستغرق ثوانٍ: تابع عبر Google أو البريد الإلكتروني','أنشئ حساباً مجانياً','ليس الآن','أو','ضع علامة لقبول الشروط، ثم تابع عبر Google مرة أخرى.'],
+ku:['هەژماری بێبەرامبەری خۆت دروست بکە','پێشبینی یارییەکان بکە و لە ڕیزبەندی هاندەران سەربکەوە','لەکاتی یارییەکاندا ڕاستەوخۆ لەگەڵ هاندەران چات بکە','چەند چرکەیەکە: بە Google یان ئیمەیڵ بەردەوام بە','هەژماری بێبەرامبەر دروست بکە','ئێستا نا','یان','نیشانە دابنێ بۆ قبوڵکردنی مەرجەکان، پاشان دووبارە بە Google بەردەوام بە.'],
+es:['Crea tu cuenta gratis','Juega a pronosticar partidos y sube en la clasificación de aficionados','Chatea en directo con otros aficionados durante los partidos','Solo unos segundos: continúa con Google o con tu correo','Crear cuenta gratis','Ahora no','o','Marca la casilla para aceptar los términos y vuelve a continuar con Google.'],
+pt:['Crie sua conta grátis','Jogue palpites dos jogos e suba no ranking de torcedores','Converse ao vivo com outros torcedores durante os jogos','Leva segundos: continue com o Google ou e-mail','Criar conta grátis','Agora não','ou','Marque a caixa para aceitar os termos e continue com o Google novamente.'],
+fr:['Créez votre compte gratuit','Pronostiquez les matchs et grimpez au classement des supporters','Discutez en direct avec d’autres supporters pendant les matchs','Quelques secondes : continuez avec Google ou par e-mail','Créer un compte gratuit','Plus tard','ou','Cochez la case pour accepter les conditions, puis continuez à nouveau avec Google.'],
+tr:['Ücretsiz hesabını oluştur','Maç tahminleri yap ve taraftar sıralamasında yüksel','Maçlar sırasında diğer taraftarlarla canlı sohbet et','Saniyeler sürer: Google veya e-posta ile devam et','Ücretsiz hesap oluştur','Şimdi değil','veya','Koşulları kabul etmek için kutuyu işaretleyin, ardından tekrar Google ile devam edin.'],
+fa:['حساب رایگان خود را بسازید','در پیش‌بینی بازی‌ها شرکت کنید و در جدول هواداران بالا بروید','در طول بازی‌ها با هواداران دیگر گفتگوی زنده کنید','چند ثانیه طول می‌کشد: با Google یا ایمیل ادامه دهید','ساخت حساب رایگان','الان نه','یا','برای پذیرش شرایط تیک بزنید، سپس دوباره با Google ادامه دهید.'],
+id:['Buat akun gratismu','Ikut tebak skor dan naik di papan peringkat fans','Ngobrol langsung dengan fans lain saat pertandingan','Hanya beberapa detik: lanjutkan dengan Google atau email','Buat akun gratis','Nanti saja','atau','Centang kotak untuk menyetujui ketentuan, lalu lanjutkan lagi dengan Google.'],
+hi:['अपना मुफ़्त खाता बनाएँ','मैचों की भविष्यवाणी खेलें और फैंस लीडरबोर्ड में ऊपर चढ़ें','मैच के दौरान दूसरे फैंस से लाइव चैट करें','बस कुछ सेकंड: Google या ईमेल से जारी रखें','मुफ़्त खाता बनाएँ','अभी नहीं','या','शर्तें स्वीकार करने के लिए बॉक्स पर टिक करें, फिर दोबारा Google से जारी रखें।'],
+de:['Erstelle dein kostenloses Konto','Tippe Spiele und steige in der Fan-Rangliste auf','Chatte während der Spiele live mit anderen Fans','Dauert Sekunden: weiter mit Google oder E-Mail','Kostenloses Konto erstellen','Nicht jetzt','oder','Setze das Häkchen, um die Bedingungen zu akzeptieren, und fahre dann erneut mit Google fort.'],
+it:['Crea il tuo account gratuito','Gioca ai pronostici e scala la classifica dei tifosi','Chatta in diretta con altri tifosi durante le partite','Bastano pochi secondi: continua con Google o con l’e-mail','Crea account gratuito','Non ora','oppure','Spunta la casella per accettare i termini, poi continua di nuovo con Google.']};
+const NT=()=>NUDGE[lang==='ckb'?'ku':lang]||NUDGE.en;
+let gLoad=null;
+function gOn(){return !!(API&&API.google)&&!ME}
+function gSlot(){return gOn()?`<div id="gBtn" style="display:flex;justify-content:center;min-height:44px;margin:4px 0 10px"></div><p style="text-align:center;color:var(--mut);font-size:13px;margin:0 0 8px">— ${esc(NT()[6])} —</p>`:''}
+function gScript(){
+  if(!gLoad)gLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+  return gLoad;
+}
+async function gMount(){
+  const el=$('gBtn');if(!el||!gOn())return;
+  try{await gScript()}catch(_){el.remove();return}
+  if(!window.google?.accounts?.id||!$('gBtn'))return;
+  google.accounts.id.initialize({client_id:API.google,callback:gCred,ux_mode:'popup',auto_select:false});
+  google.accounts.id.renderButton($('gBtn'),{theme:'outline',size:'large',shape:'pill',text:mode==='login'||mode==='plans-login'?'signin_with':'continue_with',locale:lang==='ckb'?'ku':lang,width:Math.min(320,$('gBtn').clientWidth||300)});
+}
+async function gCred(resp){
+  const box=$('policyAccept');
+  const consent=box&&box.checked&&policies?.version?{accepted:true,version:policies.version,language:lang==='ckb'?'ku':lang}:undefined;
+  const country=$('accountCountry');
+  const body={credential:resp&&resp.credential,consent,country:country&&country.value||undefined,ref:(()=>{try{return localStorage.getItem('kp_ref')||undefined}catch(e){}})()};
+  const before=mode;
+  try{
+    const r=await api('/api/google',{method:'POST',body:JSON.stringify(body)});
+    tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}
+    if(ME.premium)await loadPremium();
+    if(before==='plans'||before==='plans-login'){if(ME.premium){renderAll();closeModal();return}mode='plans';renderStatic();renderModal();return}
+    renderAll();if(document.body.dataset.fanEnabled){location.href=profileHref();return}mode='account';renderModal();
+  }catch(err){
+    if(err.message==='consent_required'){mode=before==='plans-login'?'plans':before==='login'?'signup':before;renderModal(NT()[7]);return}
+    renderModal(policyError(err)||(err.status===409?L.errExists:L.err));
+  }
+}
+(function nudge(){
+  try{
+    if(!matchPage||navigator.webdriver||/bot|crawl|spider|lighthouse|yalla90-qa/i.test(navigator.userAgent))return;
+    const day=new Date().toISOString().slice(0,10),K='y90_nudge';
+    const st=JSON.parse(localStorage.getItem(K)||'{}');
+    if(st.until&&st.until>Date.now())return;
+    if(st.day!==day){st.day=day;st.seen=[];st.shown=0}
+    if(!st.seen.includes(route[2]))st.seen.push(route[2]);
+    localStorage.setItem(K,JSON.stringify(st));
+    if(st.seen.length<2||st.shown)return;
+    setTimeout(()=>{
+      if(ME||tok||!$('ov').hidden||document.hidden)return;
+      st.shown=1;localStorage.setItem(K,JSON.stringify(st));
+      const t=NT(),fan=!!document.body.dataset.fanEnabled;
+      const items=(fan?[t[1],t[2]]:[]).concat(API&&API.google?[t[3]]:[]).map(x=>`<li>${esc(x)}</li>`).join('');
+      const d=document.createElement('div');d.id='y90Nudge';d.setAttribute('role','dialog');d.setAttribute('aria-label',t[0]);
+      d.style.cssText='position:fixed;inset-inline:12px;bottom:12px;top:auto;height:auto;max-height:70vh;overflow:auto;display:block;z-index:60;max-width:440px;margin-inline:auto;background:var(--sf);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #0006;padding:16px 16px 14px';
+      d.innerHTML=`<button type="button" data-x aria-label="${esc(L.close)}" style="position:absolute;inset-inline-end:10px;top:8px;width:36px;height:36px;font-size:20px;color:var(--mut)">×</button>
+        <b style="display:block;font-size:17px;margin-inline-end:34px">⚽ ${esc(t[0])}</b>
+        ${items?`<ul style="display:block;height:auto;margin:10px 0 12px;padding-inline-start:20px;line-height:1.6;font-size:14px">${items}</ul>`:'<div style="height:12px"></div>'}
+        <button class="go" type="button" data-go style="height:auto;min-height:46px">${esc(t[4])}</button>
+        <button type="button" data-x style="display:block;width:100%;height:auto;margin-top:8px;min-height:36px;color:var(--mut);font-size:14px">${esc(t[5])}</button>`;
+      document.body.appendChild(d);
+      const beacon=k=>{try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({k})],{type:'application/json'}))}catch(_){}};
+      beacon('signup_nudge');
+      d.addEventListener('click',e=>{
+        if(e.target.closest('[data-go]')){beacon('signup_nudge_click');d.remove();openModal('signup');return}
+        if(e.target.closest('[data-x]')){st.until=Date.now()+3*86400000;localStorage.setItem(K,JSON.stringify(st));d.remove()}
+      });
+    },8000);
+  }catch(_){}
+})();
 $('premBtn').addEventListener('click',()=>openModal('plans'));
 if(location.hash==='#premium')setTimeout(()=>openModal('plans'),600);
 function profileHref(){const a=document.querySelector('.site-nav a');const h=a?a.getAttribute('href'):'/';return (h==='/'?'':h)+'/profile'}
