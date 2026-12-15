@@ -506,6 +506,23 @@ def _language_and_signup(c, data, now):
                          f"«{none[0][0]}» {none[0][1]} جار گەڕا و هیچ ئەنجامێکی نەبوو. ئەگەر لە داتاکەدا هەیە، پەڕەی بۆ دروست بکە."))
     except Exception:
         pass
+    # Football Awards — weekly publication from real match data
+    try:
+        import awards
+        awards.migrate(c)
+        cur, scored = awards.current(c, now)
+        last = c.execute("SELECT week, published FROM award_weeks ORDER BY week DESC LIMIT 1").fetchone()
+        K.append(kpi("EDITOR", "awards_week", "خەڵاتەکان: یاریی هەڵسەنگێنراو لەم هەفتەیەدا", scored, None))
+        K.append(kpi("CDO", "awards_last", "دوایین هەفتەی بڵاوکراوەی خەڵاتەکان: " + (last[0] if last else "هێشتا نییە"), 1 if last else 0, None))
+        prev = awards.week_of(now - timedelta(days=7))
+        if awards.week_done(prev, now) and now.astimezone(awards.ZONE).weekday() == 0 and now.astimezone(awards.ZONE).hour >= 12 \
+                and not (last and last[0] >= prev):
+            n = c.execute("SELECT COUNT(*) FROM award_matches WHERE week=?", (prev,)).fetchone()[0]
+            if n:
+              S.append(sig("QA", "awards_missing", "info", "خەڵاتەکانی هەفتە بڵاو نەکرانەوە",
+                           f"هەفتەی {prev} تەنها {n} یاریی هەڵسەنگێنراوی هەیە (پێویست: {awards.MIN_MATCHES_PUBLISH}) یان پشکنینەکەی سەرنەکەوت."))
+    except Exception:
+        pass
     # Internal linking — last crawl of our own pages and real click counters
     try:
         import internal_links
@@ -757,7 +774,15 @@ BRIEF14_BODY = {
     "EDITOR": "گەڕانی بێ ئەنجام = ناوەڕۆکی ون. هەفتانە بیپشکنە.",
     "CTO": "ئەگەر /api/search خاو بوو، قەبارەی لیستەکە و کاتی وەڵام بپشکنە.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY))
+BRIEF15 = "خەڵاتەکانی تۆپی پێی YALLA90 — ١٦ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF15_BODY = {
+    "CEO": "بەشی نوێی Awards (/awards) یەکەم کارتی Explore ـە: پێکهاتە، ڕاهێنەر و یاریزانانی هەفتە، هەموو دووشەممەیەک لە داتای ڕاستەقینە.",
+    "EDITOR": "هەر ٣٠ خولەک یاریی تەواوبوو هەڵدەسەنگێنرێت؛ هەفتە دووشەممە بڵاو دەکرێتەوە ئەگەر ≥١٠ یاری و پشکنین سەرکەوتوو بێت. KPI: awards_week.",
+    "QA": "پشکنین: ١١ یاریزانی جیاواز، نمرە ٠–١٠، یاری ≥١٠. ئەگەر دووشەممە نیوەڕۆ بڵاو نەبوو، ئاگادارکردنەوەی awards_missing.",
+    "CDO": "داتا: fixtures?id (ڕیتینگ، ئامار، لاین-ئەپ و ڕاهێنەر) + پێشبینییەکانی خۆمان بۆ «چاوەڕوانی». هیچ خەمڵاندنێک نییە؛ وێنەی یاریزان بەکار نایەت.",
+    "CMO": "هەر هەفتەیەک پەڕەی تایبەتی هەیە (/awards/2026-W51) و لە sitemap-compare.xml دایە؛ ناوی یاریزان و یانەکان لینکی ناوخۆیین.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY))
 
 
 def brief(store):

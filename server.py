@@ -658,12 +658,24 @@ def _intel_tick(data):
 _V2_LAST = [0.0]
 
 
+def _awards_tick():
+    """YALLA90 Football Awards: score newly finished matches (kept beyond the 7-day cache) and publish complete weeks."""
+    import awards, match_data, predict
+    with closing(db()) as c, c:
+        awards.ingest(c, match_data.path(), predict.load_archive())
+        awards.publish_due(c, now_utc())
+
+
 def _v2_tick(data):
     """Managers V2: every 30 minutes each manager checks its part of YALLA90 from real data."""
     import managers_v2
     if time.time() - _V2_LAST[0] < 1800:
         return
     _V2_LAST[0] = time.time()
+    try:
+        _awards_tick()
+    except Exception:
+        pass
     try:
         import internal_links
         with closing(db()) as c:
@@ -681,7 +693,7 @@ def _v2_tick(data):
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
         paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
-                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/market", "/analysis/center", "/sitemap-compare.xml"]
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/market", "/analysis/center", "/awards", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
             import club_pages, round_reports
@@ -2973,6 +2985,61 @@ def analysis_center_full(k: str = "", i: str = "", lang: str = "en", authorizati
     return JSONResponse({"html": html}, headers={"Cache-Control": "private, no-store"})
 
 
+@app.get("/awards")
+@app.get("/lang/{language}/awards")
+@app.get("/awards/{week}")
+@app.get("/lang/{language}/awards/{week}")
+def awards_page(request: Request, language: str = "en", week: str = ""):
+    import awards
+    if language not in seo.LANGUAGES or (week and not re.fullmatch(r"\d{4}-W\d{2}", week)):
+        raise HTTPException(404)
+    with closing(db()) as c, c:
+        data = awards.load(c, week or None)
+        progress = awards.current(c, now_utc())
+    if week and not data:
+        raise HTTPException(404)
+    ua = request.headers.get("user-agent", "")
+    if ua and not BOT.search(ua) and not limited("awv:" + client_ip(request), 3, 3600):
+        try:
+            import metrics
+            with closing(db()) as c, c:
+                metrics.bump(c, "awards_view", "page")
+        except Exception:
+            pass
+    canonical = PUBLIC_URL + awards.path(language, week or None)
+    alts = [(l, PUBLIC_URL + awards.path(l, week or None)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + awards.path("en", week or None))]
+    title = awards.tr(language, "title") + (f" · {awards.tr(language, 'week', n=int(week[-2:]))} {week[:4]}" if week else "")
+    return analysis_release.page(language, title, canonical, awards.page(language, data, progress), alts, active="home",
+                                 show_title=False, description=awards.tr(language, "sub"))
+
+
+@app.get("/api/home/showcase")
+def home_showcase(lang: str = "en"):
+    """The home "Discover YALLA90" slider: one real example from each Explore section (cached 10 minutes per language)."""
+    import showcase
+    if lang not in seo.LANGUAGES:
+        raise HTTPException(400, "invalid language")
+    data, _ = public_snapshot()
+    with closing(db()) as c, c:
+        html = showcase.cached(lang, c, data or {}, now_utc(), _compare_views(), _team_views())
+    return JSONResponse({"html": html}, headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.get("/api/awards/full")
+def awards_full(w: str = "", lang: str = "en", authorization: str = Header(None)):
+    """Every award, the league teams, the top 10 and the archive: free, but needs an account."""
+    import awards
+    user_from(authorization)
+    if lang not in seo.LANGUAGES or not re.fullmatch(r"\d{4}-W\d{2}", w or ""):
+        raise HTTPException(400, "invalid request")
+    with closing(db()) as c, c:
+        data = awards.load(c, w)
+        archive = awards.weeks(c)
+    if not data:
+        raise HTTPException(404)
+    return JSONResponse({"html": awards.full(lang, data, archive)}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/market")
 @app.get("/lang/{language}/market")
 def market_page(request: Request, language: str = "en"):
@@ -3030,6 +3097,15 @@ def stats_full(league: str = "", lang: str = "en", authorization: str = Header(N
     return JSONResponse({"html": stats_centre.body(lang, data or {}, league or None, premium)}, headers={"Cache-Control": "private, no-store"})
 
 
+def _awards_sitemap():
+    import awards
+    try:
+        with closing(db()) as c, c:
+            return awards.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), awards.weeks(c))
+    except Exception:
+        return []
+
+
 @app.get("/sitemap-compare.xml", include_in_schema=False)
 def compare_sitemap():
     import compare
@@ -3041,6 +3117,7 @@ def compare_sitemap():
                       + "".join(__import__("history").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
                       + "".join(__import__("quiz").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
                       + "".join(__import__("market").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
+                      + "".join(_awards_sitemap())
                       + "".join(__import__("analysis_center").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {})) + "</urlset>")
     return Response(xml,
                     media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
