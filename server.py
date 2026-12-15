@@ -2788,7 +2788,7 @@ def history_page(request: Request, language: str = "en", slug: str = ""):
             pass
     if slug:
         title = history.NAMES[slug] + " · " + history.tr(language, "title")
-        content = history.competition(language, slug)
+        content = history.competition(language, slug, history.link_map(public_snapshot()[0] or {}))
     else:
         title, content = history.tr(language, "title"), history.hub(language)
     return analysis_release.page(language, title, canonical, content, alts, active="home", show_title=False,
@@ -3016,7 +3016,7 @@ def history_full(c: str = "", lang: str = "en", authorization: str = Header(None
     user_from(authorization)
     if lang not in seo.LANGUAGES or c not in history.SLUGS:
         raise HTTPException(400, "invalid request")
-    return JSONResponse({"html": history.body(lang, c)}, headers={"Cache-Control": "private, no-store"})
+    return JSONResponse({"html": history.body(lang, c, history.link_map(public_snapshot()[0] or {}))}, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/api/stats/full")

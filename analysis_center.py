@@ -765,6 +765,28 @@ def _cmp_title(lang):
         return ""
 
 
+def history_club_items(lang, name):
+    """Titles from Football History (only competitions with a full list there): '15× UEFA Champions League'."""
+    try:
+        import history
+        return [(f"hist:{slug}", history.path(lang, slug), f"{n}× {history.NAMES[slug]}", f"{history.tr(lang, 'title')} · {last}")
+                for slug, n, last in history.club_honours(name)]
+    except Exception:
+        return []
+
+
+def history_player_items(lang, name, team_name=""):
+    try:
+        import history
+        years = history.player_awards(name, team_name)
+        if not years:
+            return []
+        span = years[0] if len(years) == 1 else f"{years[0]}–{years[-1]}"
+        return [("hist:ballon-dor", history.path(lang, "ballon-dor"), f"{len(years)}× Ballon d'Or", f"{history.tr(lang, 'title')} · {span}")]
+    except Exception:
+        return []
+
+
 def cluster_club(lang, site, tid, name):
     """Topic cluster: every YALLA90 page about this club, only pages that exist."""
     import internal_links, stats_centre, market, quiz
@@ -791,6 +813,7 @@ def cluster_club(lang, site, tid, name):
                 items.append(("compare", team_compare.team_path(lang, a, b), tr(lang, "vs_next", t=b["name"]), _cmp_title(lang)))
     except Exception:
         pass
+    items += history_club_items(lang, name)
     items.append(("market", market.path(lang), tr(lang, "market"), "Value Index"))
     items.append(("quiz", quiz.prefix(lang) + "/quiz", tr(lang, "quiz"), "XP"))
     items = internal_links.order(items, lambda x: x[1])
@@ -807,6 +830,7 @@ def cluster_player(lang, site, pid, name, tid=None, team_name=""):
         pass
     if tid and _team_ctx(site, tid):
         items.append(("team", path(lang, "team", tid), tr(lang, "t_team"), team_name))
+    items += history_player_items(lang, name, team_name)
     items.append(("compare", _cmp.prefix(lang) + "/compare", tr(lang, "cmp_players"), name))
     items.append(("market", market.path(lang), tr(lang, "market"), "Value Index"))
     items = internal_links.order(items, lambda x: x[1])
@@ -822,6 +846,9 @@ def _cluster(lang, title, items):
     if not items:
         return ""
     def ic(k):
+        if k.startswith("hist:"):
+            import history
+            return history.svg(k[5:]).replace("<svg ", '<svg width="20" height="20" ', 1)
         if k in _EXTRA_ICONS:
             return (f'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
                     f'stroke-linejoin="round" aria-hidden="true">{_EXTRA_ICONS[k]}</svg>')

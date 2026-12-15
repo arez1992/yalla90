@@ -55,3 +55,27 @@ class History(ClubPwaRoutes):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HistoryLinks(unittest.TestCase):
+    def test_club_honours_match_exact_names_only(self):
+        self.assertEqual(history.club_honours("Real Madrid"), [("champions-league", 15, "2023–24")])
+        self.assertEqual(history.club_honours("Bayern München")[0][:2], ("champions-league", 6))
+        self.assertEqual(history.club_honours("Inter Miami"), [])          # never "Inter Milan"
+        self.assertEqual(history.club_honours("Some Club"), [])
+
+    def test_player_awards_never_go_to_a_namesake(self):
+        self.assertEqual(len(history.player_awards("Lionel Messi", "Inter Miami")), 8)
+        self.assertEqual(history.player_awards("Luis Suárez", "Inter Miami"), [])   # the 1960 winner is another player
+        self.assertEqual(history.player_awards("Rodri", "Manchester City"), ["2024"])
+        self.assertEqual(history.player_awards("Rodri", "Real Betis"), [])
+
+    def test_cluster_tiles_and_reverse_links(self):
+        import analysis_center
+        html = analysis_center.cluster_club("en", {}, "541", "Real Madrid")
+        self.assertIn("15× UEFA Champions League", html)
+        self.assertIn("/history/champions-league", html)
+        self.assertIn("8× Ballon d&#x27;Or", analysis_center.cluster_player("en", {}, "154", "Lionel Messi", None, "Inter Miami"))
+        links = {"club": {"Real Madrid": ("541", "Real Madrid")}, "player": {}}
+        page = history.competition("en", "champions-league", links)
+        self.assertIn('href="/team/541', page)
