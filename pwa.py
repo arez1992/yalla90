@@ -72,7 +72,11 @@ function chip(onClick){if(standalone||ls.get("y90_inst_x")||document.querySelect
  d.innerHTML=`<img src="/pwa/icon-192.png" alt=""><button class="go"></button><button class="x" aria-label="×">×</button>`;d.querySelector(".go").textContent=T[0];
  d.querySelector(".go").onclick=onClick;d.querySelector(".x").onclick=()=>{ls.set("y90_inst_x","1");d.remove();document.querySelector(".y9-tip")?.remove()};
  setTimeout(()=>document.body.appendChild(d),4000)}
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;chip(async()=>{deferred.prompt();await deferred.userChoice;deferred=null;document.querySelector(".y9-inst")?.remove()})});
+const plat=/iphone|ipad|ipod/i.test(navigator.userAgent)?"ios":/android/i.test(navigator.userAgent)?"android":"desktop";
+const pev=(e,extra)=>{try{navigator.sendBeacon("/api/pwa/event",new Blob([JSON.stringify(Object.assign({e,p:plat},extra||{}))],{type:"application/json"}))}catch(x){}};
+if(standalone){const d=new Date().toISOString().slice(0,10);if(ls.get("y90_app_day")!==d){const first=!ls.get("y90_app_seen");ls.set("y90_app_day",d);ls.set("y90_app_seen","1");pev("launch",{first})}}
+addEventListener("appinstalled",()=>pev("installed"));
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;chip(async()=>{pev("prompt");deferred.prompt();const c=await deferred.userChoice;pev(c&&c.outcome==="accepted"?"accepted":"dismissed");deferred=null;document.querySelector(".y9-inst")?.remove()})});
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!standalone)chip(()=>{if(document.querySelector(".y9-tip"))return;const t=document.createElement("div");t.className="y9-tip";t.textContent="⬆️ "+T[5];document.body.appendChild(t);setTimeout(()=>t.remove(),7000)});
 const key=s=>{const p="=".repeat((4-s.length%%4)%%4),b=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...b].map(c=>c.charCodeAt(0)))};
 const followed=()=>{try{return JSON.parse(ls.get("y90_follow")||"[]")}catch(e){return[]}};

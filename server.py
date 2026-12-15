@@ -3057,6 +3057,65 @@ def _follow_button(language, tid):
     return f'<button type="button" class="y9-follow cp-follow" data-follow="{tid}">🔕 <span></span></button>'
 
 
+PWA_EVENTS = ("installed", "launch", "prompt", "accepted", "dismissed")
+
+
+@app.post("/api/pwa/event", include_in_schema=False)
+async def pwa_event(request: Request):
+    """Home-screen app counters. No id, no cookie: each device reports its first launch once and at most one launch a day."""
+    ua = request.headers.get("user-agent", "")
+    if not ua or BOT.search(ua) or limited("pwa:" + client_ip(request), 20, 3600):
+        return Response(status_code=204)
+    try:
+        b = await request.json()
+    except Exception:
+        return Response(status_code=204)
+    e, p = (b or {}).get("e"), (b or {}).get("p")
+    if e not in PWA_EVENTS or p not in ("ios", "android", "desktop"):
+        return Response(status_code=204)
+    import metrics
+    with closing(db()) as c, c:
+        metrics.bump(c, "pwa", f"{e}:{p}")
+        if e == "launch" and b.get("first") is True:
+            metrics.bump(c, "pwa", f"new:{p}")
+    return Response(status_code=204)
+
+
+@app.get("/api/admin/pwa")
+def admin_pwa(authorization: str = Header(None)):
+    """Devices that added YALLA90 to the home screen (counted from their first launch from the icon)."""
+    admin_from(authorization)
+    today = now_utc().strftime("%Y-%m-%d")
+    d7 = (now_utc() - dt.timedelta(days=6)).strftime("%Y-%m-%d")
+    d30 = (now_utc() - dt.timedelta(days=29)).strftime("%Y-%m-%d")
+
+    def sums(since=None, day=None):
+        q, a = "SELECT key, SUM(n) FROM metric_counts WHERE kind='pwa'", []
+        if day:
+            q += " AND day=?"; a.append(day)
+        elif since:
+            q += " AND day>=?"; a.append(since)
+        try:
+            with closing(db()) as c:
+                return dict(c.execute(q + " GROUP BY key", a).fetchall())
+        except sqlite3.Error:
+            return {}
+    allt, m30, m7, t = sums(), sums(d30), sums(d7), sums(day=today)
+    plat = ("ios", "android", "desktop")
+    g = lambda d, e: {p: d.get(f"{e}:{p}", 0) for p in plat}
+    with closing(db()) as c:
+        try:
+            first = c.execute("SELECT MIN(day) FROM metric_counts WHERE kind='pwa'").fetchone()[0]
+            series = dict(c.execute("SELECT day, SUM(n) FROM metric_counts WHERE kind='pwa' AND key LIKE 'new:%' AND day>=? GROUP BY day", (d30,)).fetchall())
+        except sqlite3.Error:
+            first, series = None, {}
+    return JSONResponse({"since": first, "devices": g(allt, "new"), "new_7": sum(g(m7, "new").values()), "new_30": sum(g(m30, "new").values()),
+                         "active_today": sum(g(t, "launch").values()), "active_7": sum(g(m7, "launch").values()),
+                         "installs": g(allt, "installed"),
+                         "prompt": {k: sum(g(allt, k).values()) for k in ("prompt", "accepted", "dismissed")},
+                         "series": series}, headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/v/seen", include_in_schema=False)
 def visit_seen(request: Request):
     """A real browser showed the page for a few seconds (sent by pwa.js). Scripts and most bots never send this,

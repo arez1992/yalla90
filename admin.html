@@ -451,10 +451,26 @@ async function loadOv(){
     ['داهاتی ٣٠ ڕۆژ',usd(o.revenue_30),`<small>کۆی گشتی: ${usd(o.revenue_total)}</small>`,'gold'],
     ['نامەی نەخوێندراوەی پشتگیری',num(o.support_unread),'<small>لە بەشی پشتگیری</small>'],
   ].map(([a,b,c,k])=>`<div class="kpi ${k||''}"><span>${a}</span><b class="n">${b}</b>${c}</div>`).join('');
-  loadAdsense();badge(o.support_unread);loadCountries();bars('chV','axV',o.series,'v','سەردانیکەر');bars('chS','axS',o.series,'s','هەژمار');
+  loadAdsense();loadPwa();badge(o.support_unread);loadCountries();bars('chV','axV',o.series,'v','سەردانیکەر');bars('chS','axS',o.series,'s','هەژمار');
   const mx=Math.max(1,...o.langs.map(l=>l.n));
   $('langs').innerHTML=o.langs.length?o.langs.map(l=>`<div class="lr"><span class="n">${esc(l.lang)}</span><u style="--p:${l.n/mx*100}%"></u><b class="n">${num(l.n)}</b></div>`).join(''):'<div class="empty">هێشتا هیچ سەردانیکەرێک نییە</div>';
 }
+
+// ---- home-screen app (PWA)
+async function loadPwa(){
+  let box=$('pwaCard');if(!box){box=document.createElement('div');box.className='card';box.id='pwaCard';$('kpis').after(box)}
+  let a;try{a=await api('/api/admin/pwa')}catch(e){box.innerHTML='<h2>📱 سەر Home Screen</h2><p class="empty">'+esc(e.message)+'</p>';return}
+  const tot=a.devices.ios+a.devices.android+a.devices.desktop,acc=a.prompt.prompt?Math.round(a.prompt.accepted*100/a.prompt.prompt):null;
+  const tile=(l,v,s)=>`<div class="mini" style="background:var(--sf2);border-radius:12px;padding:10px 12px"><span style="display:block;font-size:12px;color:var(--mute)">${l}</span><b class="n" style="font-size:22px;font-weight:900">${v}</b>${s?`<small style="display:block;color:var(--mute);font-size:12px">${s}</small>`:''}</div>`;
+  box.innerHTML=`<h2>📱 ئەپی سەر Home Screen</h2><p class="sub">ئەو ئامێرانەی YALLA90 یان خستووەتە سەر شاشەی سەرەکی و لە ئایکۆنەکەوە کردوویانەتەوە${a.since?' · لە '+esc(a.since)+'ەوە':''}</p>
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px">
+    ${tile('کۆی ئامێرەکان',num(tot),'هەمیشە')}
+    ${tile('🍎 ئایفۆن',num(a.devices.ios))}${tile('🤖 ئەندرۆید',num(a.devices.android))}${tile('💻 کۆمپیوتەر',num(a.devices.desktop))}
+    ${tile('نوێ لە ٧ ڕۆژدا',num(a.new_7),'٣٠ ڕۆژ: '+num(a.new_30))}
+    ${tile('بەکارهێنەری ئەمڕۆ',num(a.active_today),'٧ ڕۆژ: '+num(a.active_7)+' کردنەوە')}
+    ${tile('قبووڵکردنی Install',acc==null?'—':acc+'%',num(a.prompt.accepted)+' لە '+num(a.prompt.prompt)+' (ئەندرۆید/Chrome)')}
+   </div>
+   <p class="hint">ئامێرێک کاتێک دەژمێردرێت کە یەکەم جار لە ئایکۆنی Home Screen ـەوە بکرێتەوە (بۆ ئایفۆن تاکە ڕێگایە). سڕینەوەی ئایکۆن نازانرێت، بۆیە «کۆی ئامێرەکان» هەموو ئەوانەن کە زیادیان کردووە. هیچ ناسنامە یان کوکییەک هەڵناگیرێت.</p>`}
 
 // ---- countries
 let cDays=30;
