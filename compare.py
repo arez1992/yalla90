@@ -41,7 +41,8 @@ def prefix(lang):
 
 def slug(name):
     import news
-    return news.slug(name or "") or "player"
+    plain = "".join(ch for ch in unicodedata.normalize("NFKD", name or "") if not unicodedata.combining(ch))
+    return news.slug(plain.replace("ø", "o").replace("Ø", "O").replace("ß", "ss")) or "player"
 
 
 def pair_path(lang, a, b):
