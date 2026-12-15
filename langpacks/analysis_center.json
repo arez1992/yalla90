@@ -31,7 +31,7 @@
   "form": "Form",
   "leader": "Leader",
   "gap": "Gap",
-  "played": "P",
+  "played": "Played",
   "gd": "GD",
   "pts": "Pts",
   "team": "Team",
@@ -116,7 +116,11 @@
   "adv_stats": "Advanced Statistics",
   "k_title_race": "Title race",
   "k_relegation": "Relegation fight",
-  "k_form_run": "Winning run"
+  "k_form_run": "Winning run",
+  "inside": "What's inside the full analysis",
+  "keep": "Keep exploring",
+  "share": "Share",
+  "copied": "Link copied"
  },
  "ku": {
   "hub_title": "ناوەندی شیکردنەوە",
@@ -235,7 +239,11 @@
   "adv_stats": "ئاماری پێشکەوتوو",
   "k_title_race": "کێبڕکێی نازناو",
   "k_relegation": "شەڕی دابەزین",
-  "k_form_run": "زنجیرەی بردنەوە"
+  "k_form_run": "زنجیرەی بردنەوە",
+  "inside": "چی لە شیکردنەوەی تەواودایە",
+  "keep": "بەردەوام بە لە گەڕان",
+  "share": "هاوبەشکردن",
+  "copied": "لینک کۆپی کرا"
  },
  "ar": {
   "hub_title": "مركز التحليل",
@@ -354,7 +362,11 @@
   "adv_stats": "إحصاءات متقدمة",
   "k_title_race": "سباق اللقب",
   "k_relegation": "صراع الهبوط",
-  "k_form_run": "سلسلة انتصارات"
+  "k_form_run": "سلسلة انتصارات",
+  "inside": "ماذا يتضمن التحليل الكامل",
+  "keep": "تابع الاستكشاف",
+  "share": "مشاركة",
+  "copied": "تم نسخ الرابط"
  },
  "es": {
   "hub_title": "Centro de Análisis",
@@ -473,7 +485,11 @@
   "adv_stats": "Estadísticas avanzadas",
   "k_title_race": "Lucha por el título",
   "k_relegation": "Lucha por la permanencia",
-  "k_form_run": "Racha de victorias"
+  "k_form_run": "Racha de victorias",
+  "inside": "Qué incluye el análisis completo",
+  "keep": "Sigue explorando",
+  "share": "Compartir",
+  "copied": "Enlace copiado"
  },
  "pt": {
   "hub_title": "Centro de Análise",
@@ -592,7 +608,11 @@
   "adv_stats": "Estatísticas avançadas",
   "k_title_race": "Corrida ao título",
   "k_relegation": "Luta contra a descida",
-  "k_form_run": "Série de vitórias"
+  "k_form_run": "Série de vitórias",
+  "inside": "O que inclui a análise completa",
+  "keep": "Continue a explorar",
+  "share": "Partilhar",
+  "copied": "Link copiado"
  },
  "fr": {
   "hub_title": "Centre d'analyse",
@@ -711,7 +731,11 @@
   "adv_stats": "Statistiques avancées",
   "k_title_race": "Course au titre",
   "k_relegation": "Lutte pour le maintien",
-  "k_form_run": "Série de victoires"
+  "k_form_run": "Série de victoires",
+  "inside": "Ce que contient l'analyse complète",
+  "keep": "Continuer l'exploration",
+  "share": "Partager",
+  "copied": "Lien copié"
  },
  "tr": {
   "hub_title": "Analiz Merkezi",
@@ -830,7 +854,11 @@
   "adv_stats": "Gelişmiş istatistikler",
   "k_title_race": "Şampiyonluk yarışı",
   "k_relegation": "Küme düşme mücadelesi",
-  "k_form_run": "Galibiyet serisi"
+  "k_form_run": "Galibiyet serisi",
+  "inside": "Analizin tamamında neler var",
+  "keep": "Keşfetmeye devam et",
+  "share": "Paylaş",
+  "copied": "Bağlantı kopyalandı"
  },
  "fa": {
   "hub_title": "مرکز تحلیل",
@@ -949,7 +977,11 @@
   "adv_stats": "آمار پیشرفته",
   "k_title_race": "رقابت قهرمانی",
   "k_relegation": "نبرد سقوط",
-  "k_form_run": "روند برد"
+  "k_form_run": "روند برد",
+  "inside": "در تحلیل کامل چه هست",
+  "keep": "به کاوش ادامه دهید",
+  "share": "اشتراک‌گذاری",
+  "copied": "پیوند کپی شد"
  },
  "id": {
   "hub_title": "Pusat Analisis",
@@ -1068,7 +1100,11 @@
   "adv_stats": "Statistik lanjutan",
   "k_title_race": "Perebutan gelar",
   "k_relegation": "Zona degradasi",
-  "k_form_run": "Rentetan kemenangan"
+  "k_form_run": "Rentetan kemenangan",
+  "inside": "Isi analisis lengkap",
+  "keep": "Jelajahi lagi",
+  "share": "Bagikan",
+  "copied": "Tautan disalin"
  },
  "hi": {
   "hub_title": "विश्लेषण केंद्र",
@@ -1187,7 +1223,11 @@
   "adv_stats": "उन्नत आँकड़े",
   "k_title_race": "खिताब की दौड़",
   "k_relegation": "रेलीगेशन की लड़ाई",
-  "k_form_run": "जीत का सिलसिला"
+  "k_form_run": "जीत का सिलसिला",
+  "inside": "पूरे विश्लेषण में क्या है",
+  "keep": "और देखें",
+  "share": "शेयर करें",
+  "copied": "लिंक कॉपी हुआ"
  },
  "de": {
   "hub_title": "Analysezentrum",
@@ -1306,7 +1346,11 @@
   "adv_stats": "Erweiterte Statistiken",
   "k_title_race": "Titelrennen",
   "k_relegation": "Abstiegskampf",
-  "k_form_run": "Siegesserie"
+  "k_form_run": "Siegesserie",
+  "inside": "Das steckt in der ganzen Analyse",
+  "keep": "Weiter entdecken",
+  "share": "Teilen",
+  "copied": "Link kopiert"
  },
  "it": {
   "hub_title": "Centro Analisi",
@@ -1425,7 +1469,11 @@
   "adv_stats": "Statistiche avanzate",
   "k_title_race": "Corsa al titolo",
   "k_relegation": "Lotta salvezza",
-  "k_form_run": "Serie di vittorie"
+  "k_form_run": "Serie di vittorie",
+  "inside": "Cosa contiene l'analisi completa",
+  "keep": "Continua a esplorare",
+  "share": "Condividi",
+  "copied": "Link copiato"
  },
  "nl": {
   "hub_title": "Analysecentrum",
@@ -1544,7 +1592,11 @@
   "adv_stats": "Geavanceerde statistieken",
   "k_title_race": "Titelstrijd",
   "k_relegation": "Degradatiestrijd",
-  "k_form_run": "Zegereeks"
+  "k_form_run": "Zegereeks",
+  "inside": "Wat staat er in de volledige analyse",
+  "keep": "Verder ontdekken",
+  "share": "Delen",
+  "copied": "Link gekopieerd"
  },
  "ja": {
   "hub_title": "分析センター",
@@ -1663,7 +1715,11 @@
   "adv_stats": "詳細スタッツ",
   "k_title_race": "優勝争い",
   "k_relegation": "残留争い",
-  "k_form_run": "連勝"
+  "k_form_run": "連勝",
+  "inside": "分析の全文に含まれる内容",
+  "keep": "さらに見る",
+  "share": "共有",
+  "copied": "リンクをコピーしました"
  },
  "ko": {
   "hub_title": "분석 센터",
@@ -1782,7 +1838,11 @@
   "adv_stats": "고급 통계",
   "k_title_race": "우승 경쟁",
   "k_relegation": "강등권 싸움",
-  "k_form_run": "연승"
+  "k_form_run": "연승",
+  "inside": "전체 분석에 담긴 내용",
+  "keep": "계속 둘러보기",
+  "share": "공유",
+  "copied": "링크가 복사되었습니다"
  },
  "pl": {
   "hub_title": "Centrum Analiz",
@@ -1901,7 +1961,11 @@
   "adv_stats": "Zaawansowane statystyki",
   "k_title_race": "Walka o tytuł",
   "k_relegation": "Walka o utrzymanie",
-  "k_form_run": "Seria zwycięstw"
+  "k_form_run": "Seria zwycięstw",
+  "inside": "Co zawiera pełna analiza",
+  "keep": "Odkrywaj dalej",
+  "share": "Udostępnij",
+  "copied": "Skopiowano link"
  },
  "sv": {
   "hub_title": "Analyscenter",
@@ -2020,7 +2084,11 @@
   "adv_stats": "Avancerad statistik",
   "k_title_race": "Guldstrid",
   "k_relegation": "Nedflyttningsstrid",
-  "k_form_run": "Segersvit"
+  "k_form_run": "Segersvit",
+  "inside": "Det här ingår i hela analysen",
+  "keep": "Utforska vidare",
+  "share": "Dela",
+  "copied": "Länken kopierad"
  },
  "no": {
   "hub_title": "Analysesenter",
@@ -2139,7 +2207,11 @@
   "adv_stats": "Avansert statistikk",
   "k_title_race": "Gullkamp",
   "k_relegation": "Nedrykkskamp",
-  "k_form_run": "Seiersrekke"
+  "k_form_run": "Seiersrekke",
+  "inside": "Dette finner du i hele analysen",
+  "keep": "Utforsk videre",
+  "share": "Del",
+  "copied": "Lenken er kopiert"
  },
  "vi": {
   "hub_title": "Trung tâm Phân tích",
@@ -2258,7 +2330,11 @@
   "adv_stats": "Thống kê nâng cao",
   "k_title_race": "Cuộc đua vô địch",
   "k_relegation": "Cuộc chiến trụ hạng",
-  "k_form_run": "Chuỗi thắng"
+  "k_form_run": "Chuỗi thắng",
+  "inside": "Phân tích đầy đủ gồm những gì",
+  "keep": "Khám phá thêm",
+  "share": "Chia sẻ",
+  "copied": "Đã sao chép liên kết"
  },
  "th": {
   "hub_title": "ศูนย์วิเคราะห์",
@@ -2377,6 +2453,10 @@
   "adv_stats": "สถิติขั้นสูง",
   "k_title_race": "ลุ้นแชมป์",
   "k_relegation": "หนีตกชั้น",
-  "k_form_run": "ชนะรวด"
+  "k_form_run": "ชนะรวด",
+  "inside": "ในบทวิเคราะห์ฉบับเต็มมีอะไรบ้าง",
+  "keep": "สำรวจต่อ",
+  "share": "แชร์",
+  "copied": "คัดลอกลิงก์แล้ว"
  }
 }

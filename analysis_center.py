@@ -10,6 +10,7 @@
 Every page shows a public summary; the full analysis needs an account (site rule for Explore sections).
 Every sentence is computed from verified data; anything missing is shown as "—" and never filled in."""
 import json
+import re
 from html import escape
 from pathlib import Path
 
@@ -37,7 +38,10 @@ def tr(lang, key, **kw):
     s = (PACK.get(lang) or {}).get(key) or PACK["en"][key]
     if kw:
         kw = {k: (_n(v) if isinstance(v, (int, float)) else v) for k, v in kw.items()}
-        return s.format(**kw)
+        s = s.format(**kw)
+        if lang == "en":
+            s = re.sub(r"\b1 (point|match|win|goal|assist|loan|free transfer|clean sheet)(e?s)\b", r"1 \1", s)
+        return s
     return s
 
 
@@ -160,23 +164,68 @@ CSS = """
 .ac-lock{text-align:center}.ac-lock b{display:block;font-size:18px;margin:6px 0}.ac-lock p{color:var(--mute);margin:0 0 12px;font-size:14px}
 .ac-go{display:block;width:100%;min-height:50px;border-radius:14px;background:var(--acc,#1f7a4c);color:#fff;font-weight:800;font-size:16px;border:0}
 .ac-load{text-align:center;color:var(--mute);padding:30px}
+.ac-card h2{display:flex;align-items:center;gap:8px}.ac-card h2 svg{color:var(--acc,#1f7a4c)}
+.ac-find .ac-ins{counter-reset:none}
+.ac-ins li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;border-inline-start:0;padding:12px}
+.ac-ins li i{font-style:normal;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:13px;
+ background:color-mix(in srgb,var(--acc,#1f7a4c) 14%,transparent);color:var(--acc,#1f7a4c)}
+.ac-ins li:first-child{background:#111512;color:#fff}.ac-ins li:first-child i{background:#c6ff3d;color:#111512}
+.ac-hero h1{letter-spacing:-.01em}.ac-kpi div:first-child b{color:#c6ff3d}
+.ac-kpi b{display:flex;align-items:center;gap:8px}.ac-kpi img{width:26px;height:26px;object-fit:contain}
+.ac-tm{display:inline-flex;align-items:center;gap:8px}.ac-cr.ac-big{width:44px;height:44px;background:#fff;border-radius:12px;padding:5px}.ac-cr{width:22px;height:22px;object-fit:contain;flex:none}
+.ac-tbl tr.z-top td.rk{box-shadow:inset 3px 0 0 #1f9d55}.ac-tbl tr.z-rel td.rk{box-shadow:inset 3px 0 0 #d1453b}
+[dir=rtl] .ac-tbl tr.z-top td.rk{box-shadow:inset -3px 0 0 #1f9d55}[dir=rtl] .ac-tbl tr.z-rel td.rk{box-shadow:inset -3px 0 0 #d1453b}
+.ac-tbl tr:hover td{background:var(--sf2)}
+@media(max-width:520px){.ac-tbl .hs{display:none}.ac-tbl th,.ac-tbl td{padding:8px 4px}.ac-form i{width:16px;height:16px;font-size:9.5px;border-radius:4px}
+ .ac-form{gap:2px}.ac-cr{width:18px;height:18px}.ac-tbl{font-size:13px}}
+.ac-nav{margin-top:4px}
+.ac-nav{display:grid;gap:8px}
+.ac-seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.ac-seg a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--line);
+ background:var(--sf);color:var(--ink);text-decoration:none;font-weight:700;font-size:13px}
+.ac-seg a[aria-current]{background:var(--ink);color:var(--sf);border-color:var(--ink)}
+.ac-seg a svg{flex:none}
+.ac-tools{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;position:relative;z-index:1}
+.ac-tools button{display:inline-flex;align-items:center;gap:6px;background:#ffffff14;color:#fff;border:1px solid #ffffff26;border-radius:999px;
+ min-height:34px;padding:0 12px;font-weight:700;font-size:12.5px}
+.ac-lock{padding:20px;background:linear-gradient(180deg,var(--sf),color-mix(in srgb,var(--acc,#1f7a4c) 6%,var(--sf)))}
+.ac-inside{list-style:none;margin:6px 0 16px;padding:0;display:grid;gap:6px;text-align:start}
+.ac-inside li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--sf2);font-size:14px;font-weight:600}
+.ac-inside li:before{content:"🔒";font-size:13px}
+.ac-next{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+.ac-next a{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:16px;
+ text-decoration:none;color:inherit;background:var(--sf);transition:border-color .15s,transform .15s}
+.ac-next a:hover{border-color:color-mix(in srgb,var(--acc,#1f7a4c) 55%,var(--line));transform:translateY(-1px)}
+.ac-next .ac-ic{grid-row:span 2;width:38px;height:38px}
+.ac-next b{font-size:14px;line-height:1.3}.ac-next small{color:var(--mute);font-size:12px}
+.ac-bar u::after{border-radius:4px;background:linear-gradient(90deg,var(--acc,#1f7a4c),#7fd34e)}
 """
 
 
-def hero(lang, kind, title, sub, kpis=()):
-    k = "".join(f"<div><b>{escape(_n(v) if v is not None else '—')}</b><span>{escape(lab)}</span></div>" for lab, v in kpis)
+def hero(lang, kind, title, sub, kpis=(), logo=None):
+    def cell(x):
+        lab, v = x[0], x[1]
+        img = crest(x[2]) if len(x) > 2 and x[2] is not None else ""
+        return f"<div><b>{img}<bdi>{escape(_n(v) if v is not None else '—')}</bdi></b><span>{escape(lab)}</span></div>"
+    k = "".join(cell(x) for x in kpis)
+    if logo is not None and crest(logo):
+        title_html = f'<span class="ac-tm" style="gap:12px">{crest(logo).replace("ac-cr", "ac-cr ac-big")}<bdi>{escape(title)}</bdi></span>'
+    else:
+        title_html = escape(title)
     return (f'<section class="ac-hero"><small class="ac-lab">{icon(kind, 15)} {escape(tr(lang, "t_" + kind) if kind in KINDS else tr(lang, "hub_title"))}</small>'
-            f'<h1>{escape(title)}</h1><p>{escape(sub)}</p>' + (f'<div class="ac-kpi">{k}</div>' if k else "") + "</section>")
+            f'<h1>{title_html}</h1><p>{escape(sub)}</p>' + (f'<div class="ac-kpi">{k}</div>' if k else "") + "</section>")
 
 
 def card(title, inner):
     return f'<section class="ac-card"><h2>{escape(title)}</h2>{inner}</section>'
 
 
-def insights(lang, lines):
+def insights(lang, lines, pub=False):
     if not lines:
         return ""
-    return card(tr(lang, "ins"), '<ul class="ac-ins">' + "".join(f"<li>{escape(x)}</li>" for x in lines) + "</ul>")
+    items = "".join(f'<li><i>{i}</i><span>{escape(x)}</span></li>' for i, x in enumerate(lines, 1))
+    return (f'<section class="ac-card ac-find"{" id=acPubIns" if pub else ""}><h2>{icon("hub", 18)} {escape(tr(lang, "ins"))}</h2>'
+            f'<ol class="ac-ins">{items}</ol></section>')
 
 
 def form_html(seq):
@@ -188,11 +237,19 @@ def team_link(lang, tid, name):
     return f'<a href="{escape(path(lang, "team", tid), quote=True)}"><bdi>{escape(name)}</bdi></a>'
 
 
-def table_html(lang, rows, extra=None):
-    head = (f'<tr><th>#</th><th>{escape(tr(lang, "team"))}</th><th class="n">{escape(tr(lang, "played"))}</th>'
+CREST = "https://media.api-sports.io/football/teams/%s.png"
+
+
+def crest(tid):
+    return f'<img class="ac-cr" src="{escape(CREST % tid, quote=True)}" alt="" loading="lazy" referrerpolicy="no-referrer">' if str(tid).isdigit() else ""
+
+
+def table_html(lang, rows, extra=None, total=None):
+    head = (f'<tr><th>#</th><th>{escape(tr(lang, "team"))}</th><th class="n hs">{escape(tr(lang, "played"))}</th>'
             f'<th class="n">{escape(tr(lang, "gd"))}</th><th class="n">{escape(tr(lang, "pts"))}</th>'
             + (f'<th>{escape(tr(lang, "form"))}</th>' if extra == "form" else "") + "</tr>")
-    body = "".join(f'<tr><td class="n">{r["rank"]}</td><td>{team_link(lang, r["id"], r["name"])}</td><td class="n">{r["p"]}</td>'
+    zone = lambda r: "z-top" if r["rank"] <= 4 else "z-rel" if total and r["rank"] > total - 3 else ""
+    body = "".join(f'<tr class="{zone(r)}"><td class="n rk">{r["rank"]}</td><td><span class="ac-tm">{crest(r["id"])}{team_link(lang, r["id"], r["name"])}</span></td><td class="n hs">{r["p"]}</td>'
                    f'<td class="n">{r["gf"] - r["ga"]:+d}</td><td class="n"><b>{r["pts"]}</b></td>'
                    + (f"<td>{form_html(r['seq'])}</td>" if extra == "form" else "") + "</tr>" for r in rows)
     return f'<div style="overflow-x:auto"><table class="ac-tbl">{head}{body}</table></div>'
@@ -227,11 +284,11 @@ def competition(lang, site, lid):
     if cold["winless"] >= 4:
         lines.append(tr(lang, "s_cold", t=cold["name"], n=cold["winless"]))
     form5 = sorted([r for r in t if r["last5"] is not None], key=lambda r: -r["last5"])[:6]
-    kpis = [(tr(lang, "leader"), lead["name"]), (tr(lang, "gap"), gap), (tr(lang, "played"), lead["p"]), (tr(lang, "matches"), len(rows))]
-    public = hero(lang, "competition", tr(lang, "h_comp", l=name), tr(lang, "d_competition"), kpis) + insights(lang, lines[:2])
-    full = (insights(lang, lines[2:])
-            + card(tr(lang, "title_race"), table_html(lang, t[:6], "form"))
-            + card(tr(lang, "releg"), table_html(lang, t[-5:], "form"))
+    kpis = [(tr(lang, "leader"), lead["name"], lead["id"]), (tr(lang, "gap"), gap), (tr(lang, "played"), lead["p"]), (tr(lang, "matches"), len(rows))]
+    public = hero(lang, "competition", tr(lang, "h_comp", l=name), tr(lang, "d_competition"), kpis) + insights(lang, lines[:2], pub=True)
+    full = (insights(lang, lines)
+            + card(tr(lang, "title_race"), table_html(lang, t[:6], "form", len(t)))
+            + card(tr(lang, "releg"), table_html(lang, t[-5:], "form", len(t)))
             + card(tr(lang, "form_table"), "".join(f'<div class="ac-bar"><span><bdi>{escape(r["name"])}</bdi></span><u style="--p:{r["last5"] * 100 // 15}%"></u>'
                                                     f'<b>{r["last5"]}/15</b></div>' for r in form5) or "—")
             + card(tr(lang, "more"), links(lang, [(tr(lang, "t_stats"), path(lang, "stats", lid)), (tr(lang, "t_transfers"), path(lang, "transfers", lid))]))
@@ -278,8 +335,8 @@ def team(lang, site, tid):
     kpis = [(tr(lang, "rank"), r["rank"]), (tr(lang, "pts"), r["pts"]), (tr(lang, "gf_pm"), round(r["gfm"], 2)), (tr(lang, "ga_pm"), round(r["gam"], 2))]
     lst = lambda xs: '<ul class="ac-ins">' + "".join(f"<li>{escape(x)}</li>" for x in xs) + "</ul>" if xs else "<p>—</p>"
     import club_pages
-    public = hero(lang, "team", tr(lang, "h_team", t=r["name"]), meta.get("name") or "", kpis) + insights(lang, lines[:2])
-    full = (insights(lang, lines[2:]) + card(tr(lang, "strengths"), lst(strong)) + card(tr(lang, "weaknesses"), lst(weak))
+    public = hero(lang, "team", tr(lang, "h_team", t=r["name"]), meta.get("name") or "", kpis, logo=r["id"]) + insights(lang, lines[:2], pub=True)
+    full = (insights(lang, lines) + card(tr(lang, "strengths"), lst(strong)) + card(tr(lang, "weaknesses"), lst(weak))
             + card(tr(lang, "home_away"), f'<div class="ac-bar"><span>{escape(tr(lang, "home"))}</span><u style="--p:{(hppg or 0) * 100 / 3:.0f}%"></u><b>{_n(round(hppg, 2)) if hppg is not None else "—"}</b></div>'
                    f'<div class="ac-bar"><span>{escape(tr(lang, "away"))}</span><u style="--p:{(appg or 0) * 100 / 3:.0f}%"></u><b>{_n(round(appg, 2)) if appg is not None else "—"}</b></div>'
                    f'<p class="ac-note">{escape(tr(lang, "ppm"))}</p>')
@@ -322,8 +379,8 @@ def tactics(lang, site, tid):
     style = "".join(f'<div class="ac-bar"><span>{escape(tr(lang, k))}</span><u style="--p:{min(100, (v or 0) * sc):.0f}%"></u><b>{_n(v) if v is not None else "—"}</b></div>'
                     for k, v, sc in (("poss", adv.get("pos"), 1), ("pacc", adv.get("acc"), 1), ("shots_pm", adv.get("sh"), 5),
                                      ("sot_pm", adv.get("on"), 12), ("corners_pm", adv.get("cor"), 10), ("xg_pm", adv.get("xg"), 40)))
-    public = hero(lang, "tactics", tr(lang, "h_tact", t=r["name"]), meta.get("name") or "", kpis) + insights(lang, lines[:2])
-    full = (insights(lang, lines[2:]) + (card(tr(lang, "formations"), rows) if rows else "") + card(tr(lang, "style"), style)
+    public = hero(lang, "tactics", tr(lang, "h_tact", t=r["name"]), meta.get("name") or "", kpis, logo=r["id"]) + insights(lang, lines[:2], pub=True)
+    full = (insights(lang, lines) + (card(tr(lang, "formations"), rows) if rows else "") + card(tr(lang, "style"), style)
             + card(tr(lang, "more"), links(lang, [(tr(lang, "t_team"), path(lang, "team", tid))])) + f'<p class="ac-note">{escape(tr(lang, "tact_note"))}</p>' + note(lang))
     return {"title": tr(lang, "h_tact", t=r["name"]), "public": public, "full": full, "desc": " ".join(lines[:2])}
 
@@ -375,11 +432,11 @@ def player(lang, site, pid):
                    for k, v, pc in rows)
     import club_pages
     sub = f'{s.get("team_name") or ""} · {s.get("league") or ""}'
-    public = hero(lang, "player", tr(lang, "h_player", t=p["name"]), sub, kpis) + insights(lang, lines[:2])
+    public = hero(lang, "player", tr(lang, "h_player", t=p["name"]), sub, kpis) + insights(lang, lines[:2], pub=True)
     more = [(tr(lang, "player_page"), club_pages.player_path(lang, p["id"], p["name"]) if club_pages.has_player(p["id"]) else None)]
     if s.get("team"):
         more.append((tr(lang, "t_team"), path(lang, "team", s["team"])))
-    full = (insights(lang, lines[2:]) + card(tr(lang, "per90"), bars + f'<p class="ac-note">{escape(tr(lang, "pct_note", n=len(peers)))}</p>')
+    full = (insights(lang, lines) + card(tr(lang, "per90"), bars + f'<p class="ac-note">{escape(tr(lang, "pct_note", n=len(peers)))}</p>')
             + card(tr(lang, "more"), links(lang, more)) + note(lang))
     return {"title": tr(lang, "h_player", t=p["name"]), "public": public, "full": full, "desc": " ".join(lines[:2])}
 
@@ -416,8 +473,8 @@ def transfers(lang, site, lid, c=None, now=None):
     rated = sorted(((idx[m["pid"]], m) for m in arr if m.get("pid") in idx), key=lambda x: -x[0])[:6]
     kpis = [(tr(lang, "arrivals"), len(arr)), (tr(lang, "departures"), len(dep)), (tr(lang, "loans"), loans), (tr(lang, "frees"), frees)]
     name = meta.get("name") or lid
-    public = hero(lang, "transfers", tr(lang, "h_trans", l=name), tr(lang, "d_transfers"), kpis) + insights(lang, lines[:2])
-    full = (insights(lang, lines[2:])
+    public = hero(lang, "transfers", tr(lang, "h_trans", l=name), tr(lang, "d_transfers"), kpis) + insights(lang, lines[:2], pub=True)
+    full = (insights(lang, lines)
             + card(tr(lang, "busiest"), "".join(f'<div class="ac-bar"><span>{team_link(lang, tid, nm)}</span><u style="--p:{n * 100 // busiest[0][1][1]}%"></u><b>{n}</b></div>'
                                                 for tid, (nm, n) in busiest))
             + (card(tr(lang, "best_arrivals"), "".join(f'<div class="ac-bar"><span><bdi>{escape(m["player"])}</bdi> → <bdi>{escape(m["to"])}</bdi></span>'
@@ -455,8 +512,8 @@ def stats(lang, site, lid):
                         f'<td class="n">{x["o25"]}%</td><td class="n">{x["btts"]}%</td></tr>'
                         for l, (nm, x) in sorted(allsum.items(), key=lambda kv: -kv[1][1]["gpm"]))
     head = "".join(f'<th class="n">{escape(tr(lang, k))}</th>' for k in ("gpm", "homew", "draws", "o25", "btts"))
-    public = hero(lang, "stats", tr(lang, "h_stats", l=name), tr(lang, "d_stats"), kpis) + insights(lang, lines[:2])
-    full = (insights(lang, lines[2:])
+    public = hero(lang, "stats", tr(lang, "h_stats", l=name), tr(lang, "d_stats"), kpis) + insights(lang, lines[:2], pub=True)
+    full = (insights(lang, lines)
             + card(tr(lang, "compare_leagues"), f'<div style="overflow-x:auto"><table class="ac-tbl"><tr><th>{escape(tr(lang, "league"))}</th>{head}</tr>{comp_rows}</table></div>')
             + card(tr(lang, "more"), links(lang, [(tr(lang, "adv_stats"), stats_centre.path(lang, lid)), (tr(lang, "t_competition"), path(lang, "competition", lid))]))
             + note(lang))
@@ -539,19 +596,95 @@ def strip(lang, site=None):
             f"<div class='ac-grid'>{items}</div></section>")
 
 
-def page(lang, kind, ident, art):
+def _context_league(kind, ident, site):
+    if kind in ("competition", "stats", "transfers"):
+        return str(ident)
+    if kind in ("team", "tactics"):
+        return _team_league(site, ident)
+    try:
+        p = _profiles().get(int(ident)) if str(ident).isdecimal() else None
+        return str(((p or {}).get("season") or {}).get("league_id") or "") or None
+    except Exception:
+        return None
+
+
+def nav(lang, kind, ident, site):
+    """League switcher + type switcher: one tap to the next analysis."""
+    import stats_centre
+    leagues = stats_centre.leagues(site or {})
+    lid = _context_league(kind, ident, site)
+    rows = []
+    if kind in ("competition", "stats", "transfers"):
+        main = [l for l in TOP5 if l in leagues] + ([lid] if lid and lid not in TOP5 and lid in leagues else [])
+        rows.append('<div class="ac-seg">' + "".join(
+            f'<a href="{escape(path(lang, kind, l), quote=True)}"{" aria-current=page" if l == lid else ""}>{escape((leagues.get(l) or {}).get("name") or l)}</a>'
+            for l in main) + "</div>")
+        rows.append('<div class="ac-seg">' + "".join(
+            f'<a href="{escape(path(lang, k, lid), quote=True)}"{" aria-current=page" if k == kind else ""}>{icon(k, 15)}{escape(tr(lang, "t_" + k))}</a>'
+            for k in ("competition", "stats", "transfers")) + "</div>")
+    elif kind in ("team", "tactics"):
+        rows.append('<div class="ac-seg">' + "".join(
+            f'<a href="{escape(path(lang, k, ident), quote=True)}"{" aria-current=page" if k == kind else ""}>{icon(k, 15)}{escape(tr(lang, "t_" + k))}</a>'
+            for k in ("team", "tactics")) + (f'<a href="{escape(path(lang, "competition", lid), quote=True)}">{icon("competition", 15)}{escape(tr(lang, "t_competition"))}</a>' if lid else "") + "</div>")
+    return f'<nav class="ac-nav" aria-label="{escape(tr(lang, "hub_title"))}">{"".join(rows)}</nav>' if rows else ""
+
+
+def related(lang, kind, ident, site):
+    """Keep exploring: other analysis types for the same league plus the same type for other leagues."""
+    import stats_centre
+    leagues = stats_centre.leagues(site or {})
+    lid = _context_league(kind, ident, site)
+    nm = lambda l: (leagues.get(l) or {}).get("name") or l
+    items = []
+    if lid and lid in leagues:
+        items += [(k, path(lang, k, lid), tr(lang, "t_" + k), nm(lid)) for k in ("competition", "stats", "transfers") if k != kind]
+    if kind in ("competition", "stats", "transfers"):
+        items += [(kind, path(lang, kind, l), tr(lang, "t_" + kind), nm(l)) for l in TOP5 if l in leagues and l != lid][:3]
+    if kind in ("team", "tactics") and lid:
+        try:
+            _, t, _ = _table(site, lid)
+            items += [("team", path(lang, "team", r["id"]), r["name"], tr(lang, "t_team")) for r in t[:4] if str(r["id"]) != str(ident)][:3]
+        except Exception:
+            pass
+    items.append(("hub", path(lang), tr(lang, "hub_title"), tr(lang, "hub_sub")[:60] + "…"))
+    cards = "".join(f'<a href="{escape(h, quote=True)}"><span class="ac-ic">{icon(k, 20)}</span><b>{escape(t)}</b><small>{escape(sub)}</small></a>'
+                    for k, h, t, sub in items[:6])
+    return f'<section class="ac-card"><h2>{icon("hub", 18)} {escape(tr(lang, "keep"))}</h2><div class="ac-next">{cards}</div></section>'
+
+
+def page(lang, kind, ident, art, site=None):
     import compare
+    inside = [re.sub(r"<[^>]+>", "", h).strip() for h in re.findall(r"<h2>(.*?)</h2>", art["full"])]
+    inside = [x for x in dict.fromkeys(inside) if x and x not in (tr(lang, "more"), tr(lang, "ins"))][:6]
     gate = (f'<div id="acFull" data-l="{escape(lang)}" data-k="{escape(kind)}" data-i="{escape(str(ident))}">'
-            f'<section class="ac-card ac-lock"><span style="font-size:30px">🔒</span><b>{escape(compare.tr(lang, "lock_title"))}</b>'
-            f'<p>{escape(tr(lang, "lock"))}</p><button class="ac-go" type="button" data-login>{escape(compare.tr(lang, "lock_btn"))}</button></section></div>')
-    script = ("<script>(()=>{const P=" + json.dumps(prefix(lang)) + ";const G=document.getElementById('acFull');if(!G)return;let t=null;"
+            f'<section class="ac-card ac-lock"><span style="font-size:30px">🔓</span><b>{escape(tr(lang, "inside"))}</b>'
+            + (f'<ul class="ac-inside">{"".join(f"<li>{escape(x)}</li>" for x in inside)}</ul>' if inside else "")
+            + f'<p>{escape(tr(lang, "lock"))}</p><button class="ac-go" type="button" data-login>{escape(compare.tr(lang, "lock_btn"))}</button></section></div>')
+    tools = (f'<div class="ac-tools"><button type="button" data-share data-ok="{escape(tr(lang, "copied"))}">'
+             f'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+             f'<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v13M7 8l5-5 5 5"/></svg>{escape(tr(lang, "share"))}</button></div>')
+    public = art["public"].replace("</section>", tools + "</section>", 1)
+    script = ("<script>(()=>{const P=" + json.dumps(prefix(lang)) + ";"
+              "document.querySelectorAll('[data-share]').forEach(b=>b.onclick=async()=>{const u=location.href.split('#')[0];"
+              "try{if(navigator.share){await navigator.share({title:document.title,url:u});return}await navigator.clipboard.writeText(u);b.lastChild.textContent=b.dataset.ok}catch(e){}});"
+              "const G=document.getElementById('acFull');if(!G)return;let t=null;"
               "try{t=localStorage.getItem('kp_tok')}catch(e){}const lock=G.querySelector('.ac-lock');"
               "G.querySelector('[data-login]').addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});"
               "if(!t)return;lock.hidden=true;G.insertAdjacentHTML('beforeend','<div class=ac-load>…</div>');"
               "fetch('/api/analysis-center/full?'+new URLSearchParams({k:G.dataset.k,i:G.dataset.i,lang:G.dataset.l}),{headers:{Authorization:'Bearer '+t}})"
-              ".then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{G.innerHTML=j.html})"
+              ".then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{const pi=document.getElementById('acPubIns');if(pi)pi.remove();G.innerHTML=j.html})"
               ".catch(()=>{const l=G.querySelector('.ac-load');if(l)l.remove();lock.hidden=false})})()</script>")
-    return f"<style>{CSS}</style><div class='ac'>{art['public']}{gate}</div>{script}"
+    extra = ""
+    try:
+        extra = related(lang, kind, ident, site or {})
+    except Exception:
+        pass
+    top = ""
+    try:
+        top = nav(lang, kind, ident, site or {})
+    except Exception:
+        pass
+    return f"<style>{CSS}</style><div class='ac'>{top}{public}{gate}{extra}</div>{script}"
 
 
 def sitemap_urls(origin, langs, site):

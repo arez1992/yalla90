@@ -2826,7 +2826,7 @@ def _ac_route(kind):
         _ac_bump(request, kind)
         canonical = PUBLIC_URL + analysis_center.path(language, kind, ident)
         alts = [(l, PUBLIC_URL + analysis_center.path(l, kind, ident)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + analysis_center.path("en", kind, ident))]
-        return analysis_release.page(language, art["title"], canonical, analysis_center.page(language, kind, ident, art), alts,
+        return analysis_release.page(language, art["title"], canonical, analysis_center.page(language, kind, ident, art, public_snapshot()[0] or {}), alts,
                                      active="home", show_title=False, description=art["desc"][:300])
     app.get(f"/analysis/{kind}/{{ident}}")(view)
     app.get(f"/lang/{{language}}/analysis/{kind}/{{ident}}")(view)
