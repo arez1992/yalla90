@@ -117,14 +117,13 @@ def clubs(ms):
     """Spending / income per club from euro fees."""
     out = {}
     for m in ms:
-        if m["cur"] != "€":
-            continue
         for tid, name, field in ((m["to_id"], m["to"], "spend"), (m["from_id"], m["from"], "income")):
-            if not tid:
+            if not tid or tid == "0":
                 continue
             r = out.setdefault(tid, {"id": tid, "name": name, "spend": 0.0, "income": 0.0, "in": 0, "out": 0})
-            r[field] += m["value"]
             r["in" if field == "spend" else "out"] += 1
+            if m["cur"] == "€":
+                r[field] += m["value"]
     for r in out.values():
         r["net"] = r["spend"] - r["income"]
     return out
@@ -296,6 +295,12 @@ def _club_li(lang, i, r, key):
             f'<b{cls}><bdi dir="ltr">{sign}{escape(money(abs(v)))}</bdi></b></li>')
 
 
+def _count_li(lang, i, r, key):
+    import club_pages
+    return (f'<li><i>{i}</i>{_img(CREST % r["id"], "cr")}<a href="{escape(club_pages.team_path(lang, r["id"], r["name"]), quote=True)}">'
+            f'<strong><bdi>{escape(r["name"])}</bdi></strong><small>↓ {r["in"]} · ↑ {r["out"]}</small></a><b>{r[key]}</b></li>')
+
+
 def _idx_badge(v):
     return f'<span class="mk-idx{" hi" if v >= 80 else " md" if v >= 65 else ""}">{v}</span>'
 
@@ -315,10 +320,10 @@ def kpis(lang, d, now):
     euro = [m for m in ms if m["cur"] == "€"]
     record = max(euro, key=lambda m: m["value"], default=None)
     cell = lambda v, k, sub="": f'<div><b>{escape(v)}</b><span>{escape(tr(lang, k))}</span>{f"<small>{escape(sub)}</small>" if sub else ""}</div>'
+    middle = (cell(money(sum(m["value"] for m in euro)), "kpi_fees") + cell(money(record["value"]), "kpi_record", record["player"])) if euro else \
+        (cell(f'{sum(m["cur"] == "loan" for m in ms):,}', "loan") + cell(f'{sum(m["cur"] == "free" for m in ms):,}', "free"))
     return ('<div class="mk-kpi">' + cell(f"{len(ms):,}", "kpi_moves", tr(lang, "since", d=season_start(now).isoformat()))
-            + cell(money(sum(m["value"] for m in euro)) if euro else "—", "kpi_fees")
-            + cell(money(record["value"]) if record else "—", "kpi_record", record["player"] if record else "")
-            + cell(f"{len(d['index']):,}", "kpi_indexed") + "</div>")
+            + middle + cell(f"{len(d['index']):,}", "kpi_indexed") + "</div>")
 
 
 def hero(lang, d, now):
@@ -332,18 +337,23 @@ def _expensive(ms, n=TOP):
 
 def teaser(lang, d):
     top = _expensive(d["moves"], 3)
+    title = "teaser"
+    if not top:
+        top, title = d["moves"][:3], "latest"
     if not top:
         return ""
-    return (f'<section class="mk-card"><h2>💶 {escape(tr(lang, "teaser"))}</h2><ol class="mk-list">'
+    return (f'<section class="mk-card"><h2>💶 {escape(tr(lang, title))}</h2><ol class="mk-list">'
             + "".join(_move_li(lang, i, m) for i, m in enumerate(top, 1)) + "</ol></section>")
 
 
 def transfers_html(lang, d):
     ms = d["moves"]
     parts = []
-    top = _expensive(ms)
+    top, title = _expensive(ms), "expensive"
+    if not top:
+        top, title = ms[:TOP], "latest"
     if top:
-        parts.append(f'<h3>💶 {escape(tr(lang, "expensive"))}</h3><ol class="mk-list">' + "".join(_move_li(lang, i, m) for i, m in enumerate(top, 1)) + "</ol>")
+        parts.append(f'<h3>💶 {escape(tr(lang, title))}</h3><ol class="mk-list">' + "".join(_move_li(lang, i, m) for i, m in enumerate(top, 1)) + "</ol>")
     boxes = []
     for key in ("summer", "winter"):
         w = [m for m in ms if window(m["day"]) == key]
@@ -366,6 +376,12 @@ def clubs_html(lang, d):
     if not cl:
         return '<p class="mk-note">—</p>'
     boxes = []
+    if not any(r["spend"] or r["income"] for r in cl):
+        for key, label in (("in", "most_in"), ("out", "most_out")):
+            top = sorted([r for r in cl if r[key]], key=lambda r: -r[key])[:10]
+            boxes.append(f'<div class="mk-box"><h3>{escape(tr(lang, label))}</h3><ol class="mk-list">'
+                         + "".join(_count_li(lang, i, r, key) for i, r in enumerate(top, 1)) + "</ol></div>")
+        return f'<div class="mk-grid">{"".join(boxes)}</div>'
     for key, label, rev in (("spend", "clubs_spend", True), ("income", "clubs_income", True), ("net", "clubs_net", True)):
         top = sorted([r for r in cl if r[key]], key=lambda r: -r[key] if rev else r[key])[:10]
         if top:
@@ -385,12 +401,19 @@ def leagues_html(lang, d, site):
         meta = (site.get("leagues") or {}).get(lid)
         if not meta or meta.get("kind") != "league":
             continue
-        t = totals.setdefault(lid, {"name": meta.get("name"), "spend": 0.0, "income": 0.0})
-        t["spend"] += r["spend"]
-        t["income"] += r["income"]
+        t = totals.setdefault(lid, {"name": meta.get("name"), "spend": 0.0, "income": 0.0, "in": 0, "out": 0})
+        for k in ("spend", "income", "in", "out"):
+            t[k] += r[k]
+    if not any(t["spend"] for t in totals.values()):
+        rows = sorted(totals.items(), key=lambda x: -x[1]["in"])
+        if not rows:
+            return '<p class="mk-note">—</p>'
+        top = rows[0][1]["in"] or 1
+        items = "".join(f'<li style="grid-template-columns:24px 1fr auto"><i>{i}</i><div><strong><bdi>{escape(t["name"] or "")}</bdi></strong>'
+                        f'<small>↓ {t["in"]} · ↑ {t["out"]}</small><div class="mk-bar"><i style="width:{t["in"] * 100 / top:.0f}%"></i></div></div>'
+                        f'<b>{t["in"]}</b></li>' for i, (lid, t) in enumerate(rows, 1))
+        return f'<h3>{escape(tr(lang, "league_moves"))}</h3><ol class="mk-list">{items}</ol>'
     rows = sorted(totals.items(), key=lambda x: -x[1]["spend"])
-    if not rows:
-        return '<p class="mk-note">—</p>'
     top = rows[0][1]["spend"] or 1
     items = "".join(f'<li style="grid-template-columns:24px 1fr auto"><i>{i}</i><div><strong><bdi>{escape(t["name"] or "")}</bdi></strong>'
                     f'<small>↑ {escape(money(t["income"]))}</small><div class="mk-bar"><i style="width:{t["spend"] * 100 / top:.0f}%"></i></div></div>'

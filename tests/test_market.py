@@ -60,7 +60,8 @@ class Market(ClubPwaRoutes):
         cl = market.clubs(ms)
         self.assertEqual(cl["50"]["spend"], 70_000_000)
         self.assertEqual(cl["529"]["income"], 70_000_000)
-        self.assertNotIn("33", cl)                             # loans and undisclosed fees are not summed
+        self.assertEqual(cl["33"]["income"], 0)                # loans and undisclosed fees are not summed
+        self.assertEqual(cl["50"]["in"], 2)
 
     def test_value_index_rules(self):
         s = {"min": 2000, "rating": 7.8, "g": 20, "a": 8, "pos": "F", "league_id": 39}

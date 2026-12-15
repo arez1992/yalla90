@@ -48,7 +48,11 @@
 "h2": "Goals and assists per 90 minutes, judged by position (30%)",
 "h3": "Minutes played this season (25%)",
 "h4": "Adjusted for age and league strength",
-"h5": "Updated from this season's official statistics; at least 450 minutes needed"
+"h5": "Updated from this season's official statistics; at least 450 minutes needed",
+"most_in": "Most signings",
+"most_out": "Most departures",
+"latest": "Latest confirmed transfers",
+"league_moves": "Transfers by league"
 },
 "ku": {
 "title": "بازاڕی گواستنەوە",
@@ -99,7 +103,11 @@
 "h2": "گۆڵ و ئەسیست بۆ هەر ٩٠ خولەک، بەپێی پۆست (٣٠٪)",
 "h3": "خولەکی یاری لەم وەرزەدا (٢٥٪)",
 "h4": "بەپێی تەمەن و بەهێزیی خول ڕێکدەخرێت",
-"h5": "لە ئامارە فەرمییەکانی ئەم وەرزە نوێ دەکرێتەوە؛ لانیکەم ٤٥٠ خولەک پێویستە"
+"h5": "لە ئامارە فەرمییەکانی ئەم وەرزە نوێ دەکرێتەوە؛ لانیکەم ٤٥٠ خولەک پێویستە",
+"most_in": "زۆرترین واژۆکردن",
+"most_out": "زۆرترین ڕۆیشتن",
+"latest": "دوایین گواستنەوە پشتڕاستکراوەکان",
+"league_moves": "گواستنەوە بەپێی خول"
 },
 "ar": {
 "title": "سوق الانتقالات",
@@ -150,7 +158,11 @@
 "h2": "الأهداف والتمريرات الحاسمة لكل 90 دقيقة حسب المركز (30%)",
 "h3": "الدقائق الملعوبة هذا الموسم (25%)",
 "h4": "مع تعديل حسب العمر وقوة الدوري",
-"h5": "يُحدَّث من إحصائيات هذا الموسم الرسمية؛ يلزم 450 دقيقة على الأقل"
+"h5": "يُحدَّث من إحصائيات هذا الموسم الرسمية؛ يلزم 450 دقيقة على الأقل",
+"most_in": "الأكثر تعاقداً",
+"most_out": "الأكثر رحيلاً",
+"latest": "أحدث الانتقالات المؤكدة",
+"league_moves": "الانتقالات حسب الدوري"
 },
 "es": {
 "title": "Mercado de fichajes",
@@ -201,7 +213,11 @@
 "h2": "Goles y asistencias por 90 minutos según la posición (30%)",
 "h3": "Minutos jugados esta temporada (25%)",
 "h4": "Ajustado por edad y nivel de la liga",
-"h5": "Se actualiza con las estadísticas oficiales de esta temporada; mínimo 450 minutos"
+"h5": "Se actualiza con las estadísticas oficiales de esta temporada; mínimo 450 minutos",
+"most_in": "Más fichajes",
+"most_out": "Más salidas",
+"latest": "Últimos traspasos confirmados",
+"league_moves": "Traspasos por liga"
 },
 "pt": {
 "title": "Mercado de transferências",
@@ -252,7 +268,11 @@
 "h2": "Gols e assistências por 90 minutos, por posição (30%)",
 "h3": "Minutos jogados na temporada (25%)",
 "h4": "Ajustado por idade e força da liga",
-"h5": "Atualizado com as estatísticas oficiais desta temporada; mínimo de 450 minutos"
+"h5": "Atualizado com as estatísticas oficiais desta temporada; mínimo de 450 minutos",
+"most_in": "Mais contratações",
+"most_out": "Mais saídas",
+"latest": "Últimas transferências confirmadas",
+"league_moves": "Transferências por liga"
 },
 "fr": {
 "title": "Marché des transferts",
@@ -303,7 +323,11 @@
 "h2": "Buts et passes décisives par 90 minutes selon le poste (30 %)",
 "h3": "Minutes jouées cette saison (25 %)",
 "h4": "Ajusté selon l'âge et le niveau du championnat",
-"h5": "Mis à jour avec les statistiques officielles de la saison ; 450 minutes minimum"
+"h5": "Mis à jour avec les statistiques officielles de la saison ; 450 minutes minimum",
+"most_in": "Plus de recrues",
+"most_out": "Plus de départs",
+"latest": "Derniers transferts confirmés",
+"league_moves": "Transferts par championnat"
 },
 "tr": {
 "title": "Transfer Piyasası",
@@ -354,7 +378,11 @@
 "h2": "Mevkiye göre 90 dakikada gol ve asist (%30)",
 "h3": "Bu sezon oynanan dakikalar (%25)",
 "h4": "Yaş ve lig gücüne göre ayarlanır",
-"h5": "Bu sezonun resmi istatistikleriyle güncellenir; en az 450 dakika gerekir"
+"h5": "Bu sezonun resmi istatistikleriyle güncellenir; en az 450 dakika gerekir",
+"most_in": "En çok transfer yapanlar",
+"most_out": "En çok ayrılık",
+"latest": "Son onaylanan transferler",
+"league_moves": "Lige göre transferler"
 },
 "fa": {
 "title": "بازار نقل‌وانتقالات",
@@ -405,7 +433,11 @@
 "h2": "گل و پاس گل در هر ۹۰ دقیقه بر اساس پست (۳۰٪)",
 "h3": "دقایق بازی در این فصل (۲۵٪)",
 "h4": "تنظیم‌شده بر اساس سن و قدرت لیگ",
-"h5": "با آمار رسمی این فصل به‌روز می‌شود؛ دست‌کم ۴۵۰ دقیقه لازم است"
+"h5": "با آمار رسمی این فصل به‌روز می‌شود؛ دست‌کم ۴۵۰ دقیقه لازم است",
+"most_in": "بیشترین جذب",
+"most_out": "بیشترین جدایی",
+"latest": "آخرین انتقال‌های تأییدشده",
+"league_moves": "انتقال‌ها بر اساس لیگ"
 },
 "id": {
 "title": "Bursa Transfer",
@@ -456,7 +488,11 @@
 "h2": "Gol dan assist per 90 menit sesuai posisi (30%)",
 "h3": "Menit bermain musim ini (25%)",
 "h4": "Disesuaikan dengan usia dan kekuatan liga",
-"h5": "Diperbarui dari statistik resmi musim ini; minimal 450 menit"
+"h5": "Diperbarui dari statistik resmi musim ini; minimal 450 menit",
+"most_in": "Rekrutan terbanyak",
+"most_out": "Kepergian terbanyak",
+"latest": "Transfer terkonfirmasi terbaru",
+"league_moves": "Transfer per liga"
 },
 "hi": {
 "title": "ट्रांसफ़र बाज़ार",
@@ -507,7 +543,11 @@
 "h2": "पोज़िशन के अनुसार प्रति 90 मिनट गोल और असिस्ट (30%)",
 "h3": "इस सीज़न खेले मिनट (25%)",
 "h4": "उम्र और लीग की ताक़त के अनुसार समायोजित",
-"h5": "इस सीज़न के आधिकारिक आँकड़ों से अपडेट; कम से कम 450 मिनट ज़रूरी"
+"h5": "इस सीज़न के आधिकारिक आँकड़ों से अपडेट; कम से कम 450 मिनट ज़रूरी",
+"most_in": "सबसे ज़्यादा साइनिंग",
+"most_out": "सबसे ज़्यादा विदाई",
+"latest": "नवीनतम पुष्ट ट्रांसफ़र",
+"league_moves": "लीग के अनुसार ट्रांसफ़र"
 },
 "de": {
 "title": "Transfermarkt",
@@ -558,7 +598,11 @@
 "h2": "Tore und Vorlagen pro 90 Minuten nach Position (30 %)",
 "h3": "Gespielte Minuten in dieser Saison (25 %)",
 "h4": "Angepasst an Alter und Ligastärke",
-"h5": "Aktualisiert aus den offiziellen Statistiken der Saison; mindestens 450 Minuten"
+"h5": "Aktualisiert aus den offiziellen Statistiken der Saison; mindestens 450 Minuten",
+"most_in": "Meiste Zugänge",
+"most_out": "Meiste Abgänge",
+"latest": "Neueste bestätigte Transfers",
+"league_moves": "Transfers nach Liga"
 },
 "it": {
 "title": "Calciomercato",
@@ -609,7 +653,11 @@
 "h2": "Gol e assist per 90 minuti in base al ruolo (30%)",
 "h3": "Minuti giocati in stagione (25%)",
 "h4": "Corretto per età e livello del campionato",
-"h5": "Aggiornato con le statistiche ufficiali della stagione; minimo 450 minuti"
+"h5": "Aggiornato con le statistiche ufficiali della stagione; minimo 450 minuti",
+"most_in": "Più acquisti",
+"most_out": "Più cessioni",
+"latest": "Ultimi trasferimenti confermati",
+"league_moves": "Trasferimenti per campionato"
 },
 "nl": {
 "title": "Transfermarkt",
@@ -660,7 +708,11 @@
 "h2": "Doelpunten en assists per 90 minuten naar positie (30%)",
 "h3": "Gespeelde minuten dit seizoen (25%)",
 "h4": "Gecorrigeerd voor leeftijd en competitiesterkte",
-"h5": "Bijgewerkt met de officiële statistieken van dit seizoen; minstens 450 minuten"
+"h5": "Bijgewerkt met de officiële statistieken van dit seizoen; minstens 450 minuten",
+"most_in": "Meeste aanwinsten",
+"most_out": "Meeste vertrekkers",
+"latest": "Laatste bevestigde transfers",
+"league_moves": "Transfers per competitie"
 },
 "ja": {
 "title": "移籍市場",
@@ -711,7 +763,11 @@
 "h2": "ポジション別の90分あたりゴール・アシスト（30%）",
 "h3": "今季の出場時間（25%）",
 "h4": "年齢とリーグの強さで調整",
-"h5": "今季の公式スタッツで更新。450分以上の出場が必要"
+"h5": "今季の公式スタッツで更新。450分以上の出場が必要",
+"most_in": "加入数上位",
+"most_out": "退団数上位",
+"latest": "最新の確定移籍",
+"league_moves": "リーグ別移籍"
 },
 "ko": {
 "title": "이적 시장",
@@ -762,7 +818,11 @@
 "h2": "포지션별 90분당 골·도움 (30%)",
 "h3": "이번 시즌 출전 시간 (25%)",
 "h4": "나이와 리그 수준으로 보정",
-"h5": "이번 시즌 공식 기록으로 갱신, 최소 450분 필요"
+"h5": "이번 시즌 공식 기록으로 갱신, 최소 450분 필요",
+"most_in": "최다 영입",
+"most_out": "최다 이탈",
+"latest": "최근 확정 이적",
+"league_moves": "리그별 이적"
 },
 "pl": {
 "title": "Rynek transferowy",
@@ -813,7 +873,11 @@
 "h2": "Gole i asysty na 90 minut wg pozycji (30%)",
 "h3": "Minuty rozegrane w sezonie (25%)",
 "h4": "Korekta o wiek i siłę ligi",
-"h5": "Aktualizowany z oficjalnych statystyk sezonu; minimum 450 minut"
+"h5": "Aktualizowany z oficjalnych statystyk sezonu; minimum 450 minut",
+"most_in": "Najwięcej transferów do klubu",
+"most_out": "Najwięcej odejść",
+"latest": "Najnowsze potwierdzone transfery",
+"league_moves": "Transfery według ligi"
 },
 "sv": {
 "title": "Transfermarknad",
@@ -864,7 +928,11 @@
 "h2": "Mål och assist per 90 minuter efter position (30 %)",
 "h3": "Spelade minuter den här säsongen (25 %)",
 "h4": "Justerat för ålder och ligans styrka",
-"h5": "Uppdateras från säsongens officiella statistik; minst 450 minuter"
+"h5": "Uppdateras från säsongens officiella statistik; minst 450 minuter",
+"most_in": "Flest värvningar",
+"most_out": "Flest avgångar",
+"latest": "Senaste bekräftade övergångar",
+"league_moves": "Övergångar per liga"
 },
 "vi": {
 "title": "Thị trường chuyển nhượng",
@@ -915,7 +983,11 @@
 "h2": "Bàn thắng và kiến tạo mỗi 90 phút theo vị trí (30%)",
 "h3": "Số phút thi đấu mùa này (25%)",
 "h4": "Điều chỉnh theo tuổi và sức mạnh giải đấu",
-"h5": "Cập nhật từ thống kê chính thức mùa này; cần ít nhất 450 phút"
+"h5": "Cập nhật từ thống kê chính thức mùa này; cần ít nhất 450 phút",
+"most_in": "Chiêu mộ nhiều nhất",
+"most_out": "Ra đi nhiều nhất",
+"latest": "Chuyển nhượng xác nhận mới nhất",
+"league_moves": "Chuyển nhượng theo giải"
 },
 "th": {
 "title": "ตลาดซื้อขาย",
@@ -966,7 +1038,11 @@
 "h2": "ประตูและแอสซิสต์ต่อ 90 นาทีตามตำแหน่ง (30%)",
 "h3": "นาทีที่ลงเล่นฤดูกาลนี้ (25%)",
 "h4": "ปรับตามอายุและความแข็งแกร่งของลีก",
-"h5": "อัปเดตจากสถิติทางการฤดูกาลนี้ ต้องลงเล่นอย่างน้อย 450 นาที"
+"h5": "อัปเดตจากสถิติทางการฤดูกาลนี้ ต้องลงเล่นอย่างน้อย 450 นาที",
+"most_in": "เซ็นสัญญามากที่สุด",
+"most_out": "ปล่อยออกมากที่สุด",
+"latest": "การย้ายที่ยืนยันล่าสุด",
+"league_moves": "การย้ายตามลีก"
 },
 "no": {
 "title": "Overgangsmarked",
@@ -1017,6 +1093,10 @@
 "h2": "Mål og målgivende per 90 minutter etter posisjon (30 %)",
 "h3": "Spilte minutter denne sesongen (25 %)",
 "h4": "Justert for alder og ligastyrke",
-"h5": "Oppdateres fra sesongens offisielle statistikk; minst 450 minutter"
+"h5": "Oppdateres fra sesongens offisielle statistikk; minst 450 minutter",
+"most_in": "Flest signeringer",
+"most_out": "Flest avganger",
+"latest": "Siste bekreftede overganger",
+"league_moves": "Overganger per liga"
 }
 }
