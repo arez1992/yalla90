@@ -111,3 +111,21 @@ class ManagersKnowTheNewLanguages(unittest.TestCase):
         self.assertEqual(k["signup_nudge"]["value"], 10.0)
         self.assertIn("sitemap_urls", k)
         self.assertFalse([s for s in S if s["key"] == "EDITOR:lang_packs"])
+
+
+class ManagersKnowPlayerComparison(unittest.TestCase):
+    setUp = ManagersV2.setUp
+    tearDown = ManagersV2.tearDown
+
+    def test_comparison_briefing_and_kpis(self):
+        import learning
+        managers_v2.run(site(100), self.store, self.data, self.ctx, NOW)
+        self.assertIn("Player Comparison", learning.lessons(self.store, "CDO"))
+        c = site(100)
+        c.executescript("CREATE TABLE metric_counts(day TEXT, kind TEXT, key TEXT, n INTEGER, PRIMARY KEY(day,kind,key));")
+        day = (NOW - timedelta(days=1)).strftime("%Y-%m-%d")
+        c.executemany("INSERT INTO metric_counts VALUES(?,?,?,?)", [(day, "section", "compare", 12), (day, "compare_pair", "7-vs-8", 5)])
+        S, K = managers_v2._language_and_signup(c, self.data, NOW)
+        k = {x["key"]: x for x in K}
+        self.assertEqual(k["compare_views"]["value"], 12)
+        self.assertIn("7-vs-8 (5)", k["compare_pairs"]["label"])

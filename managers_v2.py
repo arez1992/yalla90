@@ -39,17 +39,17 @@ CREATE TABLE IF NOT EXISTS mgr_runs(at TEXT PRIMARY KEY, checks INTEGER NOT NULL
 
 ROLES = ("CEO", "COO", "CFO", "CTO", "CMO", "CDO", "CCO", "CPO", "CRO", "EDITOR", "QA", "BD")
 DUTIES = {
-    "CEO": ["قۆناغی گەشە: 1,000 → 5,000 → 10,000 → 25,000 → 50,000 → 100,000 سەردانیکەر لە ڕۆژێکدا", "هەڵسەنگاندنی گشتیی YALLA90", "کۆکردنەوەی ئەنجامی بەڕێوەبەران و بڕیاری کۆتایی لە ڕووداوەکاندا", "نمرەی ڕۆژانەی هەموو بەڕێوەبەران", "٢٠ زمان: چاودێریی گەشەی بازاڕە نوێکان (ئەڵمانیا، ئیتاڵیا، هۆڵەندا، ژاپۆن، کۆریا، پۆڵەندا، سوید، ڤێتنام، تایلەند، نەرویج)"],
+    "CEO": ["قۆناغی گەشە: 1,000 → 5,000 → 10,000 → 25,000 → 50,000 → 100,000 سەردانیکەر لە ڕۆژێکدا", "هەڵسەنگاندنی گشتیی YALLA90", "کۆکردنەوەی ئەنجامی بەڕێوەبەران و بڕیاری کۆتایی لە ڕووداوەکاندا", "نمرەی ڕۆژانەی هەموو بەڕێوەبەران", "٢٠ زمان: چاودێریی گەشەی بازاڕە نوێکان (ئەڵمانیا، ئیتاڵیا، هۆڵەندا، ژاپۆن، کۆریا، پۆڵەندا، سوید، ڤێتنام، تایلەند، نەرویج)", "Explore YALLA90: بەشە نوێکان یەک بە یەک (یەکەم: Player Comparison) — گەشەی سەردان لێیانەوە"],
     "COO": ["کاری ئۆتۆماتیکیی ڕاپۆرتی گەڕ و نوێکردنەوەی داتای یارییەکان", "چاودێریی هەموو کارە ئۆتۆماتیکییەکان", "دۆزینەوەی کاری شکستخواردوو و گیرخواردوو", "دڵنیابوون لە کارکردنی بەشی هەواڵ و گواستنەوە و شیکاری"],
     "CFO": ["چاودێریی داهاتی AdSense و Premium", "چاودێریی خەرجیی AI بەرامبەر بودجە", "ڕێگای کڕین: دەستپێکراو بەرامبەر تەواوبوو"],
-    "CTO": ["پەڕەکانی تیم و یاریزان خێرا و بێ هەڵە بن (Player index، PWA، Web Push)", "خێرایی سایت (PageSpeed)", "هەڵەکانی پەیوەندی بە Google", "تەندروستیی پەڕە سەرەکییەکان", "قەبارەی Sitemap (کەمتر لە 45,000 لینک) و Google Sign-in (GOOGLE_CLIENT_ID)"],
-    "CMO": ["سەردانیکەر بەپێی بەش (هەواڵ، شیکاری، تیم، یاریزان...) و بەپێی زمانی ماڵپەڕ", "Sitemap ی تیم، یاریزان و Google News — ژمارەی پەڕەکان بۆ Google", "سەردانیکەرانی ڕۆژانە بەرامبەر هەفتەی پێشوو", "کلیکی Google (Search Console)", "دۆزینەوەی کەمبوونەوەی سەردان", "سەردانیکەری زمانە نوێکان (de, it, nl, ja, ko, pl, sv, vi, th, no) و پەڕەکانیان لە Google"],
-    "CDO": ["تەواوبوونی داتای یارییەکان (ڕووداو، لاینئەپ، ئامار) و خشتە/گۆڵکارانی خولەکان", "تازەیی پێشبینی و داتا", "ئەنجامی یاری کە نەگەیشتووە", "سنووری API-Football", "MLS (253): خشتە، گۆڵکاران و یارییەکان — بە تایبەت بۆ سەردانیکەرانی ئەمریکا"],
+    "CTO": ["پەڕەکانی تیم و یاریزان خێرا و بێ هەڵە بن (Player index، PWA، Web Push)", "خێرایی سایت (PageSpeed)", "هەڵەکانی پەیوەندی بە Google", "تەندروستیی پەڕە سەرەکییەکان", "قەبارەی Sitemap (کەمتر لە 45,000 لینک) و Google Sign-in (GOOGLE_CLIENT_ID)", "Player Comparison: گەڕانی یاریزان (/api/compare/search) و خێرایی پەڕەکان"],
+    "CMO": ["سەردانیکەر بەپێی بەش (هەواڵ، شیکاری، تیم، یاریزان...) و بەپێی زمانی ماڵپەڕ", "Sitemap ی تیم، یاریزان و Google News — ژمارەی پەڕەکان بۆ Google", "سەردانیکەرانی ڕۆژانە بەرامبەر هەفتەی پێشوو", "کلیکی Google (Search Console)", "دۆزینەوەی کەمبوونەوەی سەردان", "سەردانیکەری زمانە نوێکان (de, it, nl, ja, ko, pl, sv, vi, th, no) و پەڕەکانیان لە Google", "Player Comparison: سەردانی /compare و پەڕەکانی بەراورد، و بەراوردە بەناوبانگەکان لە Google (sitemap-compare.xml)"],
+    "CDO": ["تەواوبوونی داتای یارییەکان (ڕووداو، لاینئەپ، ئامار) و خشتە/گۆڵکارانی خولەکان", "تازەیی پێشبینی و داتا", "ئەنجامی یاری کە نەگەیشتووە", "سنووری API-Football", "MLS (253): خشتە، گۆڵکاران و یارییەکان — بە تایبەت بۆ سەردانیکەرانی ئەمریکا", "Player Comparison: یاریزانانی خاوەن ئاماری وەرز (API-Football) و ڕیزی داواکاری ئامار (players?id)"],
     "CCO": ["سیاسەتە یاسایییەکان بڵاوکراونەتەوە", "ئاشکراکردنی ڕیکلام (AdSense)", "پاراستنی مافی چاپ لە هەواڵەکاندا", "دەقە یاساییەکان بە ٢٠ زمان: زمانە نوێکان تا بڵاوکردنەوەی دووبارەی خاوەن دەقی ئینگلیزی دەبینن"],
-    "CPO": ["فۆڵۆکردنی تیمەکان و ئاگادارکردنەوەی Push (گەڕانەوەی بەکارهێنەر)", "گۆڕینی سەردانیکەر بۆ ئەندام", "گەڕانەوەی ئەندامان", "بەشی بەسوود و لاواز", "خۆتۆمارکردن: کارتی بانگهێشت (پیشاندان → کلیک) و هەژماری نوێ بە Google"],
+    "CPO": ["فۆڵۆکردنی تیمەکان و ئاگادارکردنەوەی Push (گەڕانەوەی بەکارهێنەر)", "گۆڕینی سەردانیکەر بۆ ئەندام", "گەڕانەوەی ئەندامان", "بەشی بەسوود و لاواز", "خۆتۆمارکردن: کارتی بانگهێشت (پیشاندان → کلیک) و هەژماری نوێ بە Google", "Player Comparison: بەراوردە زۆر بینراوەکان (Trending) و گەڕانەوەی بەکارهێنەر بۆ بەشەکە"],
     "CRO": ["تۆماری خەرجیی ناڕوون لە AI", "ڕەزامەندییە چاوەڕوانکراوەکان", "پارەدانی گیرخواردوو"],
-    "EDITOR": ["ڕاپۆرتی هەفتانەی گەڕەکان بۆ هەر خولێک", "ڕاپۆرت بۆ هەموو یارییە تەواوبووەکان", "ڕاپۆرتی ڕاگیراو لەلایەن QA", "هەواڵی گواستنەوە", "وەرگێڕانی ٢٠ زمان: دەقی ئینگلیزیی ماوە لە پەڕەی زمانە نوێکاندا"],
-    "QA": ["پشکنینی پەڕەی تیم، یاریزان، ڕاپۆرتی گەڕ و لینکی شکاو", "پشکنینی پەڕە سەرەکییەکان (Broken Links)", "دروستیی ژمارەکانی شیکاری", "پشکنینی ڕاپۆرتەکان", "پشکنینی پەڕەکان بە ٢٠ زمان (hreflang، ناونیشان، تەواویی وەرگێڕان)"],
+    "EDITOR": ["ڕاپۆرتی هەفتانەی گەڕەکان بۆ هەر خولێک", "ڕاپۆرت بۆ هەموو یارییە تەواوبووەکان", "ڕاپۆرتی ڕاگیراو لەلایەن QA", "هەواڵی گواستنەوە", "وەرگێڕانی ٢٠ زمان: دەقی ئینگلیزیی ماوە لە پەڕەی زمانە نوێکاندا", "Player Comparison: دەقی شیکاری بە ٢٠ زمان تەنها لە ژمارە ڕاستەقینەکانەوە"],
+    "QA": ["پشکنینی پەڕەی تیم، یاریزان، ڕاپۆرتی گەڕ و لینکی شکاو", "پشکنینی پەڕە سەرەکییەکان (Broken Links)", "دروستیی ژمارەکانی شیکاری", "پشکنینی ڕاپۆرتەکان", "پشکنینی پەڕەکان بە ٢٠ زمان (hreflang، ناونیشان، تەواویی وەرگێڕان)", "Player Comparison: پەڕەکانی /compare کار بکەن، هیچ ژمارەیەکی نەبوو وەک سفر پیشان نەدرێت"],
     "BD": ["ژمارەی پرۆفایلی یانە و یاریزان بۆ Media Kit", "Media Kit ی هەفتانە بە ژمارە ڕاستەقینەکان", "بازاڕە بەهێزەکان بۆ هاوبەشی", "سەرچاوەی داهاتی نوێ", "Media Kit بۆ بازاڕە نوێکان بەپێی سەردانیکەری ڕاستەقینەی هەر زمانێک"],
 }
 # what a manager may do alone / only with the owner's approval / never
@@ -421,6 +421,29 @@ def _language_and_signup(c, data, now):
     if shown >= 200 and clicked * 100 < shown:
         S.append(sig("CPO", "signup_nudge", "warn", "کارتی خۆتۆمارکردن کەم کلیک دەکرێت",
                      f"لە {shown} جار پیشاندان تەنها {clicked} کلیک (کەمتر لە ١٪). دەق یان کاتی پیشاندان تاقی بکەرەوە."))
+    # Player Comparison — visits, trending pairs and data coverage (real counts only)
+    cmp_views = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='section' AND key='compare' AND day>=?", (week,))
+    K.append(kpi("CMO", "compare_views", "سەردانی Player Comparison (٧ ڕۆژ)", cmp_views, None))
+    try:
+        top = c.execute("SELECT key, SUM(n) FROM metric_counts WHERE kind='compare_pair' AND day>=? GROUP BY key ORDER BY 2 DESC LIMIT 3",
+                        (week,)).fetchall() if c else []
+    except sqlite3.Error:
+        top = []
+    K.append(kpi("CPO", "compare_pairs", "بەراوردە زۆر بینراوەکان: " + (" · ".join(f"{k} ({n})" for k, n in top) if top else "هێشتا نییە"),
+                 sum(n for _, n in top), None))
+    try:
+        import compare
+        profiles, _ = compare.data()
+        with_season = sum(1 for p in profiles.values() if p.get("season"))
+        K.append(kpi("CDO", "compare_data", "یاریزانی خاوەن ئاماری وەرز بۆ بەراورد", with_season, 100))
+        K.append(kpi("CDO", "compare_demand", "داواکاریی ئاماری یاریزان لە ڕیزدا (players?id)", len(compare.DEMAND), None))
+        pop = compare.popular(limit=40)
+        K.append(kpi("EDITOR", "compare_indexed", "بەراوردی ئامادە بۆ Google (sitemap-compare)", len(pop), 10))
+        if profiles and with_season < 20:
+            S.append(sig("CDO", "compare_data", "warn", "ئاماری وەرز بۆ Player Comparison کەمە",
+                         f"تەنها {with_season} یاریزان ئاماری وەرزیان هەیە. topscorers/topassists و players?id بپشکنە."))
+    except Exception:
+        pass
     # CTO — Google sign-in configured, sitemap within Google's 50,000-URL limit
     import os as _os
     K.append(kpi("CTO", "google_signin", "Google Sign-in چالاکە (GOOGLE_CLIENT_ID)", 1 if _os.environ.get("GOOGLE_CLIENT_ID") else 0, None))
@@ -456,19 +479,42 @@ BRIEF_BODY = {
 }
 
 
+BRIEF2 = "Player Comparison — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF2_BODY = {
+    "ALL": ("بەشی نوێ: Player Comparison (Explore YALLA90 لە پەڕەی سەرەکی، لە نێوان All leagues و Free pick of the day). "
+            "پەڕەکان: /compare (هەڵبژاردنی دوو یاریزان بە گەڕان) و /compare/{id}-{name}-vs-{id}-{name} بە ٢٠ زمان. "
+            "ناوەڕۆک: زانیاری یاریزان (تەمەن، نەتەوە، بەرزی، کێش، یانە، پۆست، ژمارە)، بەراوردی ئامار (کۆی گشتی و بۆ هەر ٩٠ خولەک)، "
+            "ڕاداری ئاست، ئاستی ئەم دواییە، شیکاریی خۆکار تەنها لە ژمارەکانەوە، بەراوردە بەناوبانگەکان و هاوبەشکردن. "
+            "سەرچاوە: ئاماری وەرزی API-Football (topscorers/topassists/players?id) یان یارییە بەدواداچووەکانی YALLA90؛ "
+            "هەردوو یاریزان هەمیشە لەسەر هەمان بنەما بەراورد دەکرێن. ژمارەی نەبوو هەرگیز وەک سفر پیشان نادرێت. "
+            "بەهای بازاڕ پیشان نادرێت چونکە سەرچاوەی مۆڵەتدارمان نییە. تەنها بەراوردە بەناوبانگەکان index دەکرێن؛ ئەوانی تر noindex."),
+    "CMO": "KPI ی نوێ: سەردانی Player Comparison (٧ ڕۆژ). بەراوردە بەناوبانگەکان لە sitemap-compare.xml دان.",
+    "CPO": "KPI ی نوێ: بەراوردە زۆر بینراوەکان — ئەمانە ڕاستەوخۆ دەبنە Trending لە پەڕەکەدا.",
+    "CDO": "KPI ی نوێ: یاریزانی خاوەن ئاماری وەرز و ڕیزی داواکاری players?id (زۆرترین ٦٠).",
+    "EDITOR": "KPI ی نوێ: ژمارەی بەراوردی ئامادە بۆ Google. دەقی شیکاری لە langpacks/compare.json دایە.",
+    "QA": "/compare و /sitemap-compare.xml لە پشکنینی تەندروستیی پەڕەکاندان.",
+    "CTO": "/api/compare/search و /compare لە پشکنینی تەندروستیدان.",
+    "CEO": "Explore YALLA90 بەشەکان یەک بە یەک زیاد دەکات؛ یەکەمیان Player Comparison ە. بەشەکانی تر دواتر بە فەرمانی خاوەن.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY))
+
+
 def brief(store):
     """Write the change briefing once into every manager's memory (read by every AI task through core.context)."""
     import learning
-    try:
-        with store.open() as db:
-            done = db.execute("SELECT 1 FROM memory WHERE title=? LIMIT 1", (learning.PREFIX + BRIEF,)).fetchone()
-    except Exception:
-        done = None
-    if done:
-        return False
-    for role in ROLES:
-        learning.remember(store, role, BRIEF, BRIEF_BODY["ALL"] + ("\n" + BRIEF_BODY[role] if role in BRIEF_BODY else ""))
-    return True
+    wrote = False
+    for title, body in BRIEFS:
+        try:
+            with store.open() as db:
+                done = db.execute("SELECT 1 FROM memory WHERE title=? LIMIT 1", (learning.PREFIX + title,)).fetchone()
+        except Exception:
+            done = None
+        if done:
+            continue
+        for role in ROLES:
+            learning.remember(store, role, title, body["ALL"] + ("\n" + body[role] if role in body else ""))
+        wrote = True
+    return wrote
 
 
 def _remember(db, role, kind, title, body):

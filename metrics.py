@@ -72,7 +72,7 @@ def section(path):
     first = (path.strip("/").split("/") or [""])[0]
     return {"": "home", "match": "match", "analysis": "analysis", "news": "news", "transfers": "transfers", "team": "team",
             "player": "player", "league": "league", "latest": "latest", "leaderboard": "leaderboard", "legal": "legal",
-            "about": "about"}.get(first, "other")
+            "about": "about", "compare": "compare"}.get(first, "other")
 
 
 def summary(c, now, days=7):

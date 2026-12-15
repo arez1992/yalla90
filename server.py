@@ -671,7 +671,7 @@ def _v2_tick(data):
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
         paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
-                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js"]
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
             import club_pages, round_reports
@@ -2385,6 +2385,79 @@ def player_page(ident: str, language: str = "en"):
                                  image=p.get("photo"))
 
 
+def _compare_views(days=7):
+    """Most viewed comparison pairs (real human page views, counted below) for the trending list."""
+    try:
+        with closing(db()) as c:
+            since = (now_utc() - dt.timedelta(days=days)).strftime("%Y-%m-%d")
+            rows = c.execute("SELECT key, SUM(n) FROM metric_counts WHERE kind='compare_pair' AND day>=? GROUP BY key "
+                             "ORDER BY 2 DESC LIMIT 12", (since,)).fetchall()
+        return tuple(k for k, n in rows if n >= 3)
+    except sqlite3.Error:
+        return ()
+
+
+@app.get("/compare")
+@app.get("/lang/{language}/compare")
+def compare_home(language: str = "en"):
+    import compare
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    pop = compare.popular(_compare_views())
+    canonical = PUBLIC_URL + compare.prefix(language) + "/compare"
+    alts = [(l, PUBLIC_URL + compare.prefix(l) + "/compare") for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + "/compare")]
+    return analysis_release.page(language, compare.tr(language, "title"), canonical, compare.landing(language, pop), alts,
+                                 active="home", show_title=False, description=compare.tr(language, "sub"))
+
+
+@app.get("/compare/{ident}")
+@app.get("/lang/{language}/compare/{ident}")
+def compare_pair(ident: str, request: Request, language: str = "en"):
+    import compare
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    ids = compare.parse_pair(ident)
+    if not ids or ids[0] == ids[1]:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    a, b = compare.player(ids[0], data or {}), compare.player(ids[1], data or {})
+    if not a or not b:
+        raise HTTPException(404)
+    path = compare.pair_path(language, a, b)
+    if ident != path.rsplit("/", 1)[1]:
+        return RedirectResponse(path, status_code=308)
+    pop = compare.popular(_compare_views())
+    first, second = sorted((a, b), key=lambda p: p["id"])
+    canonical = PUBLIC_URL + compare.pair_path(language, first, second)
+    alts = [(l, PUBLIC_URL + compare.pair_path(l, first, second)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + compare.pair_path("en", first, second))]
+    head = "" if compare.indexable(a["id"], b["id"], pop) else '<meta name="robots" content="noindex,follow">'
+    ua = request.headers.get("user-agent", "")
+    if ua and not BOT.search(ua) and not limited("cmp:" + client_ip(request) + ident, 3, 3600):
+        try:
+            import metrics
+            with closing(db()) as c, c:
+                metrics.bump(c, "compare_pair", f"{first['id']}-vs-{second['id']}")
+        except Exception:
+            pass
+    title = compare.tr(language, "h1", a=a["name"], b=b["name"])
+    return analysis_release.page(language, title, canonical, compare.comparison(language, a, b, pop), alts, active="home",
+                                 show_title=False, description=compare.tr(language, "desc", a=a["name"], b=b["name"]),
+                                 head=head, image=a.get("photo") or "")
+
+
+@app.get("/api/compare/search")
+def compare_search(q: str = ""):
+    import compare
+    return JSONResponse(compare.search(q[:60]), headers={"Cache-Control": "public, max-age=600"})
+
+
+@app.get("/sitemap-compare.xml", include_in_schema=False)
+def compare_sitemap():
+    import compare
+    return Response(compare.sitemap(PUBLIC_URL, list(seo.LANGUAGES), compare.popular(_compare_views(), limit=40)),
+                    media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
+
+
 @app.get("/sitemap-teams.xml", include_in_schema=False)
 @app.get("/sitemap-players.xml", include_in_schema=False)
 def club_sitemaps(request: Request):
@@ -2492,7 +2565,7 @@ def ads_txt():
 def seo_robots():
     rules = "User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /private/\n"
     if os.environ.get("SEO_NOINDEX") != "1":
-        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\nSitemap: {PUBLIC_URL}/sitemap-transfers.xml\nSitemap: {PUBLIC_URL}/sitemap-teams.xml\nSitemap: {PUBLIC_URL}/sitemap-players.xml\nSitemap: {PUBLIC_URL}/news-sitemap.xml\n"
+        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\nSitemap: {PUBLIC_URL}/sitemap-transfers.xml\nSitemap: {PUBLIC_URL}/sitemap-teams.xml\nSitemap: {PUBLIC_URL}/sitemap-players.xml\nSitemap: {PUBLIC_URL}/sitemap-compare.xml\nSitemap: {PUBLIC_URL}/news-sitemap.xml\n"
     return Response(rules, media_type="text/plain")
 
 

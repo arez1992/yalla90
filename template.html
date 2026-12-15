@@ -150,10 +150,16 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .cta span{font-size:13px;color:var(--mute)}
 .cta button{flex:none;min-height:42px;padding:0 16px;border-radius:999px;background:var(--gold);color:light-dark(#fff,#1a1406);font-weight:700;font-size:14px}
 @media(max-width:520px){.cta{flex-wrap:wrap}.cta button{width:100%}}
+.xp{margin:2px 0 14px;background:var(--sf2);border:1px solid var(--line);border-radius:20px;padding:14px}
+.xp h2{margin:0 0 10px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.xp a{display:flex;gap:14px;align-items:center;background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:14px;text-decoration:none;color:var(--ink);box-shadow:0 1px 3px #0000000d}
+.xp a:active{transform:scale(.99)}.xp .xi{flex:none;width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc,#1f7a4c) 14%,transparent);color:var(--acc,#1f7a4c)}
+.xp .xi svg{width:30px;height:30px}.xp b{display:block;font-size:17px}.xp small{display:block;color:var(--mute);font-size:13px;margin-top:3px;line-height:1.4}.xp em{margin-inline-start:auto;font-style:normal;font-size:20px;color:var(--mute)}
+[dir=rtl] .xp em{transform:scaleX(-1)}
 </style>
 <div class="w layout">
 <main>
-  <!--HOME_ONLY_START--><div id="feat"></div>
+  <!--HOME_ONLY_START--><div id="explore"></div><div id="feat"></div>
   <div id="cta"></div><!--HOME_ONLY_END-->
 
 <style>
@@ -975,7 +981,9 @@ async function refreshMe(){if(!API||!tok)return;try{const was=!!ME?.premium;ME=a
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMe()});
 setInterval(()=>{if(ME&&!ME.premium)refreshMe()},60000);
 
-function renderAll(){renderLang();renderStatic();if(!D){$('list').dataset.ready=1;$('list').innerHTML=`<div class="empty">${esc(L.nodata)}</div>`;return}if(matchPage){renderList()}else{renderDays();renderLgs();renderList();renderAcc()}if(!$('ov').hidden)renderModal()}
+const EXPLORE={"en": ["Explore YALLA90", "Player Comparison", "Two players side by side: goals, assists, passing, duels and form"], "ar": ["اكتشف YALLA90", "مقارنة اللاعبين", "لاعبان جنباً إلى جنب: الأهداف، التمريرات الحاسمة، التمرير، الالتحامات والمستوى"], "ku": ["YALLA90 بپشکنە", "بەراوردکردنی یاریزانان", "دوو یاریزان لە تەنیشت یەک: گۆڵ، ئەسیست، پاس، ململانێ و ئاست"], "es": ["Explora YALLA90", "Comparador de jugadores", "Dos jugadores frente a frente: goles, asistencias, pases, duelos y forma"], "pt": ["Explore o YALLA90", "Comparação de jogadores", "Dois jogadores lado a lado: gols, assistências, passes, duelos e forma"], "fr": ["Découvrir YALLA90", "Comparateur de joueurs", "Deux joueurs côte à côte : buts, passes décisives, passes, duels et forme"], "tr": ["YALLA90'ı keşfet", "Oyuncu Karşılaştırma", "İki oyuncu yan yana: gol, asist, pas, ikili mücadele ve form"], "fa": ["YALLA90 را کاوش کنید", "مقایسه بازیکنان", "دو بازیکن کنار هم: گل، پاس گل، پاس، نبردها و فرم"], "id": ["Jelajahi YALLA90", "Perbandingan Pemain", "Dua pemain berdampingan: gol, assist, umpan, duel, dan performa"], "hi": ["YALLA90 देखें", "खिलाड़ी तुलना", "दो खिलाड़ी आमने-सामने: गोल, असिस्ट, पास, द्वंद्व और फ़ॉर्म"], "de": ["YALLA90 entdecken", "Spielervergleich", "Zwei Spieler nebeneinander: Tore, Vorlagen, Pässe, Zweikämpfe und Form"], "it": ["Esplora YALLA90", "Confronto giocatori", "Due giocatori a confronto: gol, assist, passaggi, duelli e forma"], "nl": ["Ontdek YALLA90", "Spelersvergelijking", "Twee spelers naast elkaar: doelpunten, assists, passes, duels en vorm"], "ja": ["YALLA90を探す", "選手比較", "2人の選手を並べて比較：ゴール、アシスト、パス、デュエル、調子"], "ko": ["YALLA90 둘러보기", "선수 비교", "두 선수를 나란히: 골, 도움, 패스, 경합, 폼"], "pl": ["Odkryj YALLA90", "Porównanie zawodników", "Dwóch zawodników obok siebie: gole, asysty, podania, pojedynki i forma"], "sv": ["Utforska YALLA90", "Spelarjämförelse", "Två spelare sida vid sida: mål, assist, passningar, dueller och form"], "vi": ["Khám phá YALLA90", "So sánh cầu thủ", "Hai cầu thủ cạnh nhau: bàn thắng, kiến tạo, chuyền bóng, tranh chấp và phong độ"], "th": ["สำรวจ YALLA90", "เปรียบเทียบนักเตะ", "นักเตะสองคนเทียบกัน: ประตู แอสซิสต์ การจ่ายบอล การดวล และฟอร์ม"], "no": ["Utforsk YALLA90", "Spillersammenligning", "To spillere side om side: mål, målgivende, pasninger, dueller og form"]};
+function renderExplore(){const el=$('explore');if(!el||matchPage)return;if(location.pathname.replace(/^\/lang\/[a-z]+/,'').replace(/\/$/,'')!==''){el.innerHTML='';return}const t=EXPLORE[lang==='ckb'?'ku':lang]||EXPLORE.en,base=pagePath(lang,'');el.innerHTML=`<section class="xp" aria-label="${esc(t[0])}"><h2>${esc(t[0])}</h2><a href="${base==='/'?'':base}/compare"><span class="xi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0-3-3.85"/></svg></span><span><b>${esc(t[1])}</b><small>${esc(t[2])}</small></span><em>›</em></a></section>`}
+function renderAll(){renderLang();renderStatic();try{renderExplore()}catch(e){}if(!D){$('list').dataset.ready=1;$('list').innerHTML=`<div class="empty">${esc(L.nodata)}</div>`;return}if(matchPage){renderList()}else{renderDays();renderLgs();renderList();renderAcc()}if(!$('ov').hidden)renderModal()}
 function setLang(k){
   lang=I[k]?k:'en';L=I[lang];setNum();renderAll();
 }

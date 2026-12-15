@@ -154,7 +154,7 @@ def build_index():
                 r = players.setdefault(pl["id"], {"id": pl["id"], "name": pl.get("name") or "", "photo": pl.get("photo"),
                                                   "team": tid, "team_name": team.get("name"), "pos": g.get("position"),
                                                   "no": g.get("number"), "apps": 0, "min": 0, "g": 0, "a": 0, "sh": 0, "on": 0,
-                                                  "kp": 0, "yc": 0, "rc": 0, "ratings": [], "fixtures": []})
+                                                  "kp": 0, "yc": 0, "rc": 0, "ratings": [], "fixtures": [], **_extra()})
                 r["team"], r["team_name"] = tid, team.get("name") or r["team_name"]
                 r["pos"] = g.get("position") or r["pos"]
                 r["no"] = g.get("number") or r["no"]
@@ -163,9 +163,11 @@ def build_index():
                 r["g"] += v("goals", "total"); r["a"] += v("goals", "assists")
                 r["sh"] += v("shots", "total"); r["on"] += v("shots", "on"); r["kp"] += v("passes", "key")
                 r["yc"] += v("cards", "yellow"); r["rc"] += v("cards", "red")
+                _more(r, st, fixture)
                 try:
                     if g.get("rating"):
                         r["ratings"].append(float(g["rating"]))
+                        r["form"].append((int(fixture) if str(fixture).isdigit() else 0, round(float(g["rating"]), 1)))
                 except (TypeError, ValueError):
                     pass
                 r["fixtures"].append(fixture)
@@ -173,13 +175,40 @@ def build_index():
     for r in players.values():
         r["rating"] = round(sum(r["ratings"]) / len(r["ratings"]), 2) if r["ratings"] else None
         del r["ratings"]
+        r["form"] = sorted(r["form"])[-10:]
     _add_squad_players(players, by_team)
     return players, by_team
 
 
+def _extra():
+    """Further per-match statistics for the player comparison (passing, dribbles, duels, defending, goalkeeping)."""
+    return {"pas": 0, "pacc_n": 0, "drb": 0, "drb_att": 0, "duels": 0, "duelw": 0, "tkl": 0, "int": 0, "saves": 0,
+            "conceded": 0, "form": []}
+
+
+def _num(x):
+    try:
+        return int(float(x or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _more(r, st, fixture):
+    g = lambda grp, k: _num((st.get(grp) or {}).get(k))
+    pas = g("passes", "total")
+    acc = (st.get("passes") or {}).get("accuracy")
+    if pas and acc not in (None, ""):
+        r["pas"] += pas
+        r["pacc_n"] += min(pas, _num(str(acc).rstrip("%")))   # per-match value is the number of completed passes
+    r["drb"] += g("dribbles", "success"); r["drb_att"] += g("dribbles", "attempts")
+    r["duels"] += g("duels", "total"); r["duelw"] += g("duels", "won")
+    r["tkl"] += g("tackles", "total"); r["int"] += g("tackles", "interceptions")
+    r["saves"] += g("goals", "saves"); r["conceded"] += g("goals", "conceded")
+
+
 def _blank(pid, name, team, team_name, pos=None, no=None):
     return {"id": pid, "name": name, "photo": PLAYER_IMG % pid, "team": team, "team_name": team_name, "pos": pos, "no": no,
-            "apps": 0, "min": 0, "g": 0, "a": 0, "sh": 0, "on": 0, "kp": 0, "yc": 0, "rc": 0, "rating": None, "fixtures": []}
+            "apps": 0, "min": 0, "g": 0, "a": 0, "sh": 0, "on": 0, "kp": 0, "yc": 0, "rc": 0, "rating": None, "fixtures": [], **_extra()}
 
 
 def _add_squad_players(players, by_team):

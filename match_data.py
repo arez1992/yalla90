@@ -110,6 +110,12 @@ def fetch(key, endpoint, params):
 def jobs(matches, now):
     """Small active/recent window. Detailed refresh needs no visitor signal."""
     yield from _match_jobs(matches, now)
+    try:
+        import compare
+        for pid, season in list(compare.DEMAND.items())[:compare.DEMAND_CAP]:
+            yield "players", {"id": str(pid), "season": season}, 3 * 86400   # player comparison: season record + bio
+    except Exception:
+        pass
     for lid, season in LEAGUE_SEASONS.items():
         yield "standings", {"league": str(lid), "season": season}, 6 * 3600
         yield "players/topscorers", {"league": str(lid), "season": season}, 12 * 3600
