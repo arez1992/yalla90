@@ -446,51 +446,115 @@ def days_granted(c, since):
 
 # ---------------------------------------------------------------- page
 CSS = """
-.qz{display:grid;gap:16px;margin-top:6px}
-.qz-hero{background:#111512;color:#fff;border-radius:22px;padding:22px 18px;position:relative;overflow:hidden;text-align:center}
-.qz-hero:after{content:"";position:absolute;inset:auto -30% -60% -30%;height:120%;background:radial-gradient(closest-side,#c6ff3d22,transparent);pointer-events:none}
-.qz-hero svg{width:40px;height:40px;color:#c6ff3d}.qz-hero>b{display:block;color:#c6ff3d;font-size:26px;font-weight:900}
-.qz-hero h1{margin:4px 0;font-size:clamp(22px,6vw,30px);color:#fff}.qz-hero p{margin:0;color:#ffffffb3;font-size:14px}
-.qz-me{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;position:relative;z-index:1}
-.qz-me div{background:#ffffff14;border-radius:14px;padding:10px 6px}.qz-me b{display:block;font-size:20px;color:#fff}.qz-me span{font-size:12px;color:#ffffffb3}
-.qz-lv{margin-top:10px;position:relative;z-index:1;font-size:13px;color:#ffffffcc}.qz-bar{height:6px;border-radius:9px;background:#ffffff22;margin-top:6px;overflow:hidden}
-.qz-bar i{display:block;height:100%;background:#c6ff3d;border-radius:9px}
-.qz-card{background:var(--sf);border:1px solid var(--line);border-radius:18px;padding:16px}
-.qz-card h2{margin:0 0 12px;font-size:17px}
-.qz-daily{display:grid;gap:10px}.qz-daily small{color:var(--mute)}
-.qz-go{display:block;width:100%;min-height:50px;border-radius:14px;background:var(--acc,#1f7a4c);color:#fff;font-weight:800;font-size:16px}
-.qz-go[disabled]{opacity:.55}
+.qz{display:grid;gap:16px;margin-top:6px}.qz h2 svg,.qz-ic svg{width:20px;height:20px}
+.qz-hero{background:radial-gradient(120% 90% at 100% 0,#2b3d16 0,#111512 55%);color:#fff;border-radius:26px;padding:22px 18px 18px;position:relative;overflow:hidden}
+.qz-hero:before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:30px solid #c6ff3d10}
+.qz-hero:after{content:"";position:absolute;left:-40px;bottom:-80px;width:200px;height:200px;border-radius:50%;background:radial-gradient(closest-side,#1f7a4c66,transparent)}
+.qz-hero>*{position:relative;z-index:1}
+.qz-top1{display:flex;align-items:center;gap:14px}
+.qz-ring{--p:0;width:74px;height:74px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(#c6ff3d calc(var(--p)*1%),#ffffff1c 0)}
+.qz-ring div{width:60px;height:60px;border-radius:50%;background:#151b14;display:grid;place-items:center;text-align:center;line-height:1}
+.qz-ring small{display:block;font-size:9.5px;color:#ffffff99;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.qz-ring b{font-size:24px;color:#c6ff3d;font-weight:900}
+.qz-brand{display:inline-flex;align-items:center;gap:6px;color:#c6ff3d;font-weight:900;font-size:12px;letter-spacing:.08em}.qz-brand svg{width:16px;height:16px}
+.qz-hero h1{margin:4px 0 2px;font-size:clamp(25px,7vw,34px);color:#fff;line-height:1.1;letter-spacing:-.01em}.qz-hero p{margin:0;color:#ffffffb0;font-size:14px;line-height:1.45}
+.qz-me{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.qz-me div{background:#ffffff0f;border:1px solid #ffffff17;border-radius:16px;padding:10px 6px;text-align:center}
+.qz-me b{display:block;font-size:22px;color:#fff;font-weight:900;font-variant-numeric:tabular-nums}.qz-me span{font-size:11.5px;color:#ffffffa0;font-weight:700}
+.qz-me div:first-child b{color:#ffd76a}.qz-me div:nth-child(2) b:before{content:"🔥 ";font-size:16px}
+.qz-lv{margin-top:12px;font-size:12.5px;color:#ffffffc8;font-weight:700}.qz-bar{height:8px;border-radius:9px;background:#ffffff1c;margin-top:7px;overflow:hidden}
+.qz-bar i{display:block;height:100%;background:linear-gradient(90deg,#7fd34e,#c6ff3d);border-radius:9px;transition:width .6s}
+.qz-day{position:relative;overflow:hidden;border-radius:24px;padding:18px;color:#111512;background:linear-gradient(135deg,#c6ff3d,#8fe04f 55%,#4cc38a);box-shadow:0 14px 34px #6bbf3a40;display:grid;gap:12px}
+.qz-day:after{content:"";position:absolute;right:-40px;bottom:-50px;width:170px;height:170px;border-radius:50%;background:#ffffff2e}
+.qz-day>*{position:relative;z-index:1}
+.qz-day .hd{display:flex;align-items:center;gap:10px}.qz-day .hd svg{width:26px;height:26px;flex:none}.qz-day .hd b{font-size:20px;font-weight:900}
+.qz-day .tag{margin-inline-start:auto;background:#111512;color:#c6ff3d;font-weight:900;font-size:11.5px;letter-spacing:.06em;border-radius:999px;padding:5px 10px;white-space:nowrap}
+.qz-day .chips{display:flex;gap:6px;flex-wrap:wrap}.qz-day .chips span{background:#1115121a;border-radius:999px;padding:6px 10px;font-size:12.5px;font-weight:800}
+.qz-day .qz-go{background:#111512;color:#c6ff3d;min-height:56px;font-size:17px;border-radius:16px;box-shadow:0 8px 20px #11151240;display:flex;align-items:center;justify-content:center;gap:10px}
+.qz-day .qz-go:not([disabled]){animation:qzp 2.4s ease-in-out infinite}@keyframes qzp{50%{transform:scale(1.02)}}
+.qz-day small{font-size:12.5px;font-weight:700;color:#111512c0}.qz-day #qzDaily:empty{display:none}
+.qz-cd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800}.qz-cd b{font-variant-numeric:tabular-nums;font-size:15px;background:#ffffff70;border-radius:10px;padding:3px 8px}
+.qz-card{background:var(--sf);border:1px solid var(--line);border-radius:22px;padding:16px}
+.qz-card h2{margin:0 0 14px;font-size:17px;display:flex;align-items:center;gap:8px}.qz-card h2 svg{color:var(--acc,#1f7a4c)}
+.qz-go{display:block;width:100%;min-height:50px;border-radius:14px;background:var(--acc,#1f7a4c);color:#fff;font-weight:800;font-size:16px;border:0;cursor:pointer}
+.qz-go[disabled]{opacity:.55;animation:none}
 .qz-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(min-width:760px){.qz-modes{grid-template-columns:repeat(3,1fr)}}
-.qz-modes button{display:grid;gap:4px;justify-items:center;padding:14px 8px;border:1px solid var(--line);border-radius:16px;background:var(--sf2);color:inherit;font:inherit;text-align:center}
-.qz-modes i{font-style:normal;font-size:24px}.qz-modes b{font-size:14px}.qz-modes small{color:var(--mute);font-size:11.5px}
-.qz-tabs{display:flex;gap:6px;background:var(--sf2);border-radius:999px;padding:4px;margin-bottom:10px}
-.qz-tabs button{flex:1;min-height:36px;border-radius:999px;font-weight:700;font-size:13px;color:var(--mute)}
+.qz-modes button{position:relative;display:grid;gap:6px;justify-items:start;text-align:start;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--sf);color:inherit;font:inherit;cursor:pointer;overflow:hidden;transition:transform .15s,box-shadow .15s,border-color .15s}
+.qz-modes button:hover,.qz-modes button:focus-visible{transform:translateY(-2px);box-shadow:0 10px 22px #00000014;border-color:var(--c)}
+.qz-modes button:after{content:"";position:absolute;inset:auto -20px -30px auto;width:90px;height:90px;border-radius:50%;background:var(--c);opacity:.09}
+.qz-ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;background:var(--c)}
+.qz-modes b{font-size:14.5px;line-height:1.25}.qz-modes small{color:var(--mute);font-size:12px;font-weight:600}
+.qz-modes em{font-style:normal;font-size:11.5px;font-weight:800;color:var(--c);display:inline-flex;align-items:center;gap:4px}
+.qz-modes .wide{grid-column:1/-1}@media(max-width:759px){.qz-modes button:last-child:nth-child(even){grid-column:1/-1}}
+.qz-tabs{display:flex;gap:4px;background:var(--sf2);border-radius:999px;padding:4px;margin-bottom:12px}
+.qz-tabs button{flex:1;min-height:38px;border-radius:999px;font-weight:800;font-size:13px;color:var(--mute);border:0;background:none;cursor:pointer}
 .qz-tabs button[aria-pressed=true]{background:var(--sf);color:var(--ink);box-shadow:0 1px 4px #0002}
-.qz-lb{list-style:none;margin:0;padding:0}.qz-lb li{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
-.qz-lb li:last-child{border:0}.qz-lb i{font-style:normal;text-align:center;font-weight:800}.qz-lb b{font-variant-numeric:tabular-nums}
-.qz-ach{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.qz-ach div{border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:12px;opacity:.45}
-.qz-ach div.on{opacity:1;border-color:var(--acc,#1f7a4c)}.qz-ach i{display:block;font-style:normal;font-size:22px}
-.qz-levels{list-style:none;margin:0;padding:0}.qz-levels li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
-.qz-levels li:last-child{border:0}.qz-levels li.on{font-weight:800;color:var(--acc,#1f7a4c)}
-.qz-rules{margin:0;padding-inline-start:20px;display:grid;gap:6px;line-height:1.5;font-size:14px}
-.qz-note{color:var(--mute);font-size:12px;margin:8px 0 0}
-.qz-play{position:fixed;inset:0;z-index:80;background:#0c100d;color:#fff;display:flex;flex-direction:column;padding:18px;overflow:auto}
-.qz-play[hidden]{display:none}.qz-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ffffffb3}
-.qz-top button{color:#fff;font-size:22px;width:40px;height:40px}
-.qz-time{height:6px;border-radius:9px;background:#ffffff1f;margin:10px 0 18px;overflow:hidden}.qz-time i{display:block;height:100%;background:#c6ff3d;transition:width .25s linear}
-.qz-q{font-size:clamp(19px,5vw,24px);font-weight:800;line-height:1.35;margin:0 0 18px}
-.qz-opts{display:grid;gap:10px}.qz-opts button{min-height:56px;border-radius:14px;background:#ffffff12;color:#fff;font:inherit;font-size:16px;text-align:start;padding:10px 14px;border:2px solid transparent}
-.qz-opts button.ok{background:#1f7a4c;border-color:#c6ff3d}.qz-opts button.bad{background:#7a1f1f}
-.qz-msg{min-height:24px;margin:14px 0 0;font-weight:700}.qz-diff{display:inline-block;padding:2px 10px;border-radius:999px;background:#ffffff1a;font-size:12px}
-.qz-res{text-align:center;margin:auto 0;display:grid;gap:12px}.qz-res b{font-size:48px;color:#c6ff3d}.qz-res .qz-go{background:#c6ff3d;color:#111}
-.qz-res button.ghost{background:transparent;border:1px solid #ffffff55;color:#fff}
+.qz-lb{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.qz-lb li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--sf2)}
+.qz-lb li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.qz-lb li:nth-child(1){background:linear-gradient(90deg,#ffd76a40,var(--sf2))}.qz-lb li:nth-child(2){background:linear-gradient(90deg,#c9d1d940,var(--sf2))}
+.qz-lb li:nth-child(3){background:linear-gradient(90deg,#e0a26a40,var(--sf2))}
+.qz-lb i{font-style:normal;text-align:center;font-weight:900;font-size:15px}.qz-lb b{font-variant-numeric:tabular-nums;font-size:13.5px;color:var(--acc,#1f7a4c)}
+.qz-lb:empty:before{content:"—";display:block;text-align:center;color:var(--mute);padding:14px}
+.qz-ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.qz-ach div{border:1px dashed var(--line);border-radius:16px;padding:12px 6px;text-align:center;font-size:11.5px;line-height:1.35;color:var(--mute);font-weight:700}
+.qz-ach i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 6px;border-radius:50%;background:var(--sf2);font-style:normal;font-size:22px;filter:grayscale(1);opacity:.5}
+.qz-ach div.on{border-style:solid;border-color:color-mix(in srgb,var(--acc,#1f7a4c) 55%,var(--line));color:var(--ink);background:color-mix(in srgb,var(--acc,#1f7a4c) 6%,var(--sf))}
+.qz-ach div.on i{filter:none;opacity:1;background:#ffd76a40}
+.qz-levels{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:lv}
+.qz-levels li{counter-increment:lv;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;font-size:14px}
+.qz-levels li:before{content:counter(lv);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--sf2);font-weight:900;font-size:12.5px;color:var(--mute)}
+.qz-levels li b{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.qz-levels li.on{background:#111512;color:#fff;font-weight:800}.qz-levels li.on:before{background:#c6ff3d;color:#111512}.qz-levels li.on b{color:#c6ff3d}
+.qz-rules{margin:0;padding:0;list-style:none;display:grid;gap:8px;line-height:1.5;font-size:14px}
+.qz-rules li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px}.qz-rules li:before{content:"✓";color:var(--acc,#1f7a4c);font-weight:900}
+details.qz-card summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}
+details.qz-card summary::-webkit-details-marker{display:none}details.qz-card summary:after{content:"+";margin-inline-start:auto;font-size:20px;color:var(--mute)}
+details.qz-card[open] summary:after{content:"–"}details.qz-card[open] summary{margin-bottom:12px}details.qz-card summary svg{width:20px;height:20px;color:var(--acc,#1f7a4c)}
+.qz-note{color:var(--mute);font-size:12px;margin:10px 0 0;line-height:1.5}
+.qz-play{position:fixed;inset:0;z-index:80;background:radial-gradient(120% 70% at 50% 0,#1d2a14,#0c100d 60%);color:#fff;display:flex;flex-direction:column;padding:18px;overflow:auto}
+.qz-play>*{width:100%;max-width:620px;margin-inline:auto}
+.qz-play[hidden]{display:none}.qz-play .qz-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ffffffb3;font-weight:700}
+.qz-play .qz-top button{color:#fff;font-size:22px;width:40px;height:40px;border-radius:50%;background:#ffffff14;border:0}
+.qz-time{height:8px;border-radius:9px;background:#ffffff1f;margin:12px 0 22px;overflow:hidden}.qz-time i{display:block;height:100%;background:linear-gradient(90deg,#c6ff3d,#7fd34e);transition:width .25s linear}
+.qz-q{font-size:clamp(20px,5.4vw,26px);font-weight:900;line-height:1.35;margin:0 0 20px}
+.qz-opts{display:grid;gap:10px}.qz-opts button{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:center;min-height:60px;border-radius:16px;background:#ffffff10;color:#fff;font:inherit;font-size:16px;font-weight:700;text-align:start;padding:10px 12px;border:2px solid #ffffff14;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.qz-opts button:active{transform:scale(.98)}.qz-opts button:hover{border-color:#c6ff3d66}
+.qz-opts button i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#ffffff17;font-style:normal;font-weight:900;font-size:14px;color:#c6ff3d}
+.qz-opts button.ok{background:#1f7a4c;border-color:#c6ff3d}.qz-opts button.ok i{background:#c6ff3d;color:#111512}.qz-opts button.bad{background:#7a1f1f;border-color:#ff6b6b}
+.qz-msg{min-height:24px;margin:16px 0 0;font-weight:800;text-align:center}.qz-diff{display:inline-block;padding:2px 10px;border-radius:999px;background:#ffffff1a;font-size:12px;color:#ffd76a}
+.qz-res{text-align:center;margin:auto;display:grid;gap:12px;max-width:420px}.qz-res b{font-size:56px;color:#c6ff3d;font-weight:900;line-height:1}
+.qz-res .qz-go{background:#c6ff3d;color:#111;min-height:54px}
+.qz-res .ghost{background:transparent;border:1px solid #ffffff55;color:#fff}
 """
 ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
         '<path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24A2.5 2.5 0 0 1 9.5 2z"/>'
         '<path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24A2.5 2.5 0 0 0 14.5 2z"/></svg>')
-MODE_UI = (("classic", "🧠", "classic", "classic_sub"), ("world-cup", "🏆", "wc", None), ("champions-league", "⭐", "ucl", None),
-           ("euro", "🇪🇺", "euro", None), ("premier-league", "🦁", "pl", None), ("ballon-dor", "🥇", "bd", None))
+# mode, icon (history.svg key or "brain"), title key, sub key, colour
+MODE_UI = (("classic", "brain", "classic", "classic_sub", "#1f7a4c"), ("world-cup", "world-cup", "wc", None, "#c99a1e"),
+           ("champions-league", "champions-league", "ucl", None, "#2b59c3"), ("euro", "euro", "euro", None, "#1d4ed8"),
+           ("premier-league", "premier-league", "pl", None, "#6d28d9"), ("ballon-dor", "ballon-dor", "bd", None, "#b7791f"))
 ACH_ICON = {"a_first": "🎯", "a_perfect": "💯", "a_fire": "🔥", "a_historian": "📜", "a_speed": "⚡", "a_veteran": "🎖️", "a_champion": "👑"}
+_SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+UI_SVG = {"play": '<path d="M7 4v16l13-8L7 4Z" fill="currentColor"/>', "cal": '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+          "grid": '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+          "podium": '<path d="M8 21V11H3v10M16 21v-7h5v7M8 21h8V7H8z"/>', "medal": '<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 7 5-3 5 3-1.5-7"/>',
+          "up": '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>'}
+
+
+def _svg(k):
+    if k == "brain":
+        return ICON
+    if k in UI_SVG:
+        return _SV + UI_SVG[k] + "</svg>"
+    return history.svg(k)
+
+
+def _reset_in(now=None):
+    """Seconds until the next daily challenge (midnight, Baghdad time)."""
+    import datetime as _dt
+    now = (now or _dt.datetime.now(_dt.timezone.utc)).astimezone(ZONE)
+    nxt = (now + _dt.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return int((nxt - now).total_seconds())
 
 
 def page(lang, board):
@@ -499,30 +563,44 @@ def page(lang, board):
     T = {k: tr(lang, k) for k in keys}
     import compare
     T["login"] = compare.tr(lang, "lock_btn")
-    modes = "".join(f'<button type="button" data-mode="{m}"><i>{ic}</i><b>{escape(tr(lang, t))}</b>'
-                    f'{f"<small>{escape(tr(lang, s))}</small>" if s else ""}</button>' for m, ic, t, s in MODE_UI)
+    from collections import Counter as _C
+    per_topic = _C(q["topic"] for q in BANK.values())
+    def mode_btn(m, ic, t, sub, col):
+        n = len(BANK) if m == "classic" else per_topic.get(TOPIC_OF.get(m), 0)
+        wide = ' class="wide"' if m == "classic" else ""
+        return (f'<button type="button" data-mode="{m}"{wide} style="--c:{col}"><span class="qz-ic">{_svg(ic)}</span>'
+                f'<b>{escape(tr(lang, t))}</b>{f"<small>{escape(tr(lang, sub))}</small>" if sub else ""}'
+                f'<em>{_svg("play").replace("<svg ", "<svg width=10 height=10 ", 1)} <bdi>{escape(tr(lang, "q_count", n=n))}</bdi></em></button>')
+    modes = "".join(mode_btn(*x) for x in MODE_UI)
     lb = "".join(f'<li><i>{["🥇", "🥈", "🥉"][r["rank"] - 1] if r["rank"] <= 3 else r["rank"]}</i>'
                  f'<span><bdi>{escape(r["name"] or tr(lang, "fan") + " #" + r["tag"])}</bdi></span><b>{r["xp"]:,} XP</b></li>' for r in board)
     levels = "".join(f'<li data-lv="{i}"><span>{escape(name)}</span><b>{start:,} XP</b></li>' for i, (start, name) in enumerate(LEVELS, 1))
     ach = "".join(f'<div data-a="{k}"><i>{ACH_ICON[k]}</i>{escape(tr(lang, k))}</div>' for k in ACH_ICON)
     rules = "".join(f"<li>{escape(tr(lang, k))}</li>" for k in ("r1", "r2", "r3", "r4", "r5"))
     stat = lambda k, label: f'<div><b data-s="{k}">—</b><span>{escape(label)}</span></div>'
+    h2 = lambda k, text_: f'<h2>{_svg(k)}{escape(text_)}</h2>'
     return (f"<style>{CSS}</style><div class='qz'>"
-            f'<section class="qz-hero">{ICON}<b>YALLA90</b><h1>{escape(tr(lang, "title"))}</h1><p>{escape(tr(lang, "sub"))}</p>'
+            f'<section class="qz-hero"><div class="qz-top1"><div class="qz-ring" id="qzRing"><div><span><small>{escape(tr(lang, "level"))}</small>'
+            f'<b id="qzLvN">1</b></span></div></div><div><span class="qz-brand">{ICON} YALLA90</span><h1>{escape(tr(lang, "title"))}</h1>'
+            f'<p>{escape(tr(lang, "sub"))}</p></div></div>'
             f'<div class="qz-me">{stat("rank", tr(lang, "rank"))}{stat("streak", tr(lang, "streak"))}{stat("xp", "XP")}</div>'
             f'<div class="qz-lv" id="qzLv" hidden><span></span><div class="qz-bar"><i style="width:0"></i></div></div></section>'
-            f'<section class="qz-card qz-daily"><h2>📅 {escape(tr(lang, "daily"))}</h2><small>{escape(tr(lang, "daily_sub"))}</small>'
-            f'<button class="qz-go" type="button" data-mode="daily">{escape(tr(lang, "play"))}</button><small id="qzDaily"></small></section>'
-            f'<section class="qz-card"><h2>🎮 {escape(tr(lang, "topics"))}</h2><div class="qz-modes">{modes}</div>'
-            f'<p class="qz-note">{escape(tr(lang, "bank"))} · {len(BANK)}</p></section>'
-            f'<section class="qz-card"><h2>🏆 {escape(tr(lang, "leaderboard"))}</h2><div class="qz-tabs">'
+            f'<section class="qz-day qz-daily"><div class="hd">{_svg("cal")}<b>{escape(tr(lang, "daily"))}</b><span class="tag">+XP</span></div>'
+            f'<div class="chips"><span>{escape(tr(lang, "q_count", n=N_QUESTIONS))}</span><span>⏱ {escape(tr(lang, "per_q", n=SECONDS))}</span>'
+            f'<span>🔥 {escape(tr(lang, "streak"))}</span></div>'
+            f'<button class="qz-go" type="button" data-mode="daily">{_svg("play").replace("<svg ", "<svg width=18 height=18 ", 1)}<span>{escape(tr(lang, "play"))}</span></button>'
+            f'<small id="qzDaily"></small>'
+            f'<div class="qz-cd"><span>{escape(tr(lang, "next_in"))}</span><b dir="ltr" id="qzCd" data-s0="{_reset_in()}">--:--:--</b></div></section>'
+            f'<section class="qz-card">{h2("grid", tr(lang, "topics"))}<div class="qz-modes">{modes}</div>'
+            f'<p class="qz-note">✓ {escape(tr(lang, "bank"))} · {len(BANK)}</p></section>'
+            f'<section class="qz-card">{h2("podium", tr(lang, "leaderboard"))}<div class="qz-tabs">'
             + "".join(f'<button type="button" data-p="{p}" aria-pressed="{"true" if p == "week" else "false"}">{escape(tr(lang, p))}</button>'
                       for p in ("week", "month", "all")) +
             f'</div><ol class="qz-lb" id="qzLb">{lb}</ol></section>'
-            f'<section class="qz-card"><h2>🎖️ {escape(tr(lang, "achievements"))}</h2><div class="qz-ach" id="qzAch">{ach}</div></section>'
-            f'<section class="qz-card"><h2>📈 {escape(tr(lang, "level"))}</h2><ol class="qz-levels" id="qzLevels">{levels}</ol></section>'
-            f'<section class="qz-card"><h2>ℹ️ {escape(tr(lang, "rules_t"))}</h2><ul class="qz-rules">{rules}</ul>'
-            f'<p class="qz-note">{escape(tr(lang, "reward_note"))}</p></section></div>'
+            f'<section class="qz-card">{h2("medal", tr(lang, "achievements"))}<div class="qz-ach" id="qzAch">{ach}</div></section>'
+            f'<section class="qz-card">{h2("up", tr(lang, "level"))}<ol class="qz-levels" id="qzLevels">{levels}</ol></section>'
+            f'<details class="qz-card"><summary>{_svg("info")}{escape(tr(lang, "rules_t"))}</summary><ul class="qz-rules">{rules}</ul>'
+            f'<p class="qz-note">{escape(tr(lang, "reward_note"))}</p></details></div>'
             f'<div class="qz-play" id="qzPlay" hidden role="dialog" aria-modal="true"></div>'
             + script(lang, T))
 
@@ -538,16 +616,16 @@ def script(lang, T):
             "const me=async()=>{if(!tok)return;try{const s=await api('/api/quiz/me');document.querySelector('[data-s=rank]').textContent=s.rank?'#'+fmt(s.rank):'—';"
             "document.querySelector('[data-s=streak]').textContent=fmt(s.streak);document.querySelector('[data-s=xp]').textContent=fmt(s.xp);"
             "const lv=$('#qzLv');lv.hidden=false;lv.querySelector('span').textContent=T.level+' '+s.level+' · '+s.level_title+(s.next_level?' · '+fmt(s.xp)+' / '+fmt(s.next_level)+' XP':'');"
-            "lv.querySelector('i').style.width=(s.next_level?Math.min(100,s.xp*100/s.next_level):100)+'%';"
+            "lv.querySelector('i').style.width=(s.next_level?Math.min(100,s.xp*100/s.next_level):100)+'%';const pc=s.next_level?Math.min(100,s.xp*100/s.next_level):100;const rg=$('#qzRing');if(rg)rg.style.setProperty('--p',pc);const ln=$('#qzLvN');if(ln)ln.textContent=s.level;"
             "document.querySelectorAll('#qzLevels li').forEach(li=>li.classList.toggle('on',+li.dataset.lv===s.level));"
             "document.querySelectorAll('#qzAch div').forEach(d=>d.classList.toggle('on',s.achievements.includes(d.dataset.a)));"
-            "if(s.daily_done){const b=document.querySelector('.qz-daily .qz-go');b.disabled=true;$('#qzDaily').textContent=T.done_today}}catch(e){}};"
+            "if(s.daily_done){const b=document.querySelector('.qz-daily .qz-go');b.disabled=true;b.lastChild.textContent='✓';$('#qzDaily').textContent=T.done_today}}catch(e){}};"
             "document.querySelectorAll('.qz-tabs button').forEach(b=>b.onclick=async()=>{document.querySelectorAll('.qz-tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));"
             "try{const j=await api('/api/quiz/leaderboard?p='+b.dataset.p);$('#qzLb').innerHTML=j.map(r=>`<li><i>${r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank}</i><span><bdi>${esc(r.name||T.fan+' #'+r.tag)}</bdi></span><b>${fmt(r.xp)} XP</b></li>`).join('')}catch(e){}});"
             "const box=$('#qzPlay');let S=null,timer=null,t0=0,left=0;"
             "const close=()=>{clearInterval(timer);box.hidden=true;document.body.style.overflow='';me()};"
             "const show=q=>{S=q;left=q.left;t0=Date.now();box.innerHTML=`<div class=qz-top><span>${esc(f(T.q_of,{i:q.i+1,n:q.n}))} · <span class=qz-diff>${({easy:'★',medium:'★★',hard:'★★★'})[q.diff]||''}</span></span><button type=button aria-label=× data-x>×</button></div>"
-            "<div class=qz-time><i style=\"width:${left*100/q.seconds}%\"></i></div><p class=qz-q>${esc(q.text)}</p><div class=qz-opts>${q.options.map((o,i)=>`<button type=button data-i=${i}>${esc(o)}</button>`).join('')}</div>"
+            "<div class=qz-time><i style=\"width:${left*100/q.seconds}%\"></i></div><p class=qz-q>${esc(q.text)}</p><div class=qz-opts>${q.options.map((o,i)=>`<button type=button data-i=${i}><i>${'ABCD'[i]}</i><span>${esc(o)}</span></button>`).join('')}</div>"
             "${q.practice?`<p class=qz-note style=color:#ffffffaa>${esc(T.practice)}</p>`:''}<p class=qz-msg></p>`;box.querySelector('[data-x]').onclick=close;"
             "const bar=box.querySelector('.qz-time i');clearInterval(timer);timer=setInterval(()=>{const l=Math.max(0,left-(Date.now()-t0)/1000);bar.style.width=(l*100/q.seconds)+'%';if(l<=0){clearInterval(timer);pick(-1)}},250);"
             "box.querySelectorAll('.qz-opts button').forEach(b=>b.onclick=()=>pick(+b.dataset.i))};"
@@ -564,7 +642,7 @@ def script(lang, T):
             "catch(e){if(e.status===401)return login();$('#qzDaily').textContent=String(e.message)==='daily_done'?T.done_today:String(e.message)}};"
             "document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>play(b.dataset.mode));"
             "const c=new URLSearchParams(location.search).get('c');if(c)play('friend',c);"
-            "if(!tok){const d=$('.qz-daily .qz-go');d.textContent=T.login;$('#qzDaily').textContent=" + json.dumps(tr(lang, "lock")) + "}me()})()</script>")
+            "const cd=$('#qzCd');if(cd){let r=+cd.dataset.s0;const t0=Date.now(),pad=n=>String(n).padStart(2,'0');const tk=()=>{const x=Math.max(0,r-Math.floor((Date.now()-t0)/1000));cd.textContent=pad(x/3600|0)+':'+pad(x%3600/60|0)+':'+pad(x%60)};tk();setInterval(tk,1000)}if(!tok){const d=$('.qz-daily .qz-go');d.lastChild.textContent=T.login;$('#qzDaily').textContent=" + json.dumps(tr(lang, "lock")) + "}me()})()</script>")
 
 
 def sitemap_urls(origin, langs):
