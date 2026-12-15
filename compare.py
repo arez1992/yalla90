@@ -549,7 +549,8 @@ def preview(lang, a, b):
     import club_pages
     vs = []
     for cls, p in (("a", a), ("b", b)):
-        vs.append(f'<a class="{cls}" href="{escape(club_pages.player_path(lang, p["id"], p["name"]), quote=True)}"><div class="pc-ph">{_img(p.get("photo"), p["name"])}</div>'
+        href = f' href="{escape(club_pages.player_path(lang, p["id"], p["name"]), quote=True)}"' if club_pages.has_player(p["id"]) else ""
+        vs.append(f'<a class="{cls}"{href}><div class="pc-ph">{_img(p.get("photo"), p["name"])}</div>'
                   f'<strong><bdi>{escape(p["name"])}</bdi></strong><small><bdi>{escape(p.get("team_name") or "")}</bdi></small>'
                   + (f'<small>{escape(p["nat"])}</small>' if p.get("nat") else "") + "</a>")
     out = [f'<section class="pc-card"><div class="pc-vs">{vs[0]}<span class="pc-vsl">{escape(tr(lang, "vs").upper())}</span>{vs[1]}</div></section>']

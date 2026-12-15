@@ -18,6 +18,7 @@ MIN_MINUTES = 450
 TOP = 15
 _LOCK = threading.Lock()
 _CACHE = {}
+_TEAMS = set()          # clubs that have a team page on this site
 FEE = re.compile(r"([€$£])\s*([\d.,]+)\s*([MKmk]?)")
 TEAM_ID = re.compile(r"/teams/(\d+)\.png")
 CREST = "https://media.api-sports.io/football/teams/%s.png"
@@ -200,6 +201,8 @@ def trends(c, rows, now):
 
 
 def data(c, site, now):
+    _TEAMS.clear()
+    _TEAMS.update(str(k) for k in (site.get("teams") or {}))
     with _LOCK:
         hit = _CACHE.get("d")
         if hit and time.time() - hit[0] < TTL:
@@ -262,6 +265,20 @@ def _img(url, cls=""):
     return f'<img src="{escape(url, quote=True)}" alt="" loading="lazy" referrerpolicy="no-referrer"{f" class={cls}" if cls else ""}>' if url else "<span></span>"
 
 
+def _team_a(lang, tid, name, inner):
+    import club_pages
+    if str(tid) in _TEAMS:
+        return f'<a href="{escape(club_pages.team_path(lang, tid, name), quote=True)}">{inner}</a>'
+    return f"<div>{inner}</div>"
+
+
+def _player_a(lang, pid, name, inner):
+    import club_pages
+    if club_pages.has_player(pid):
+        return f'<a href="{escape(club_pages.player_path(lang, pid, name), quote=True)}">{inner}</a>'
+    return inner
+
+
 def _fee_text(lang, m):
     if m["cur"] and m["value"]:
         return money(m["value"], m["cur"])
@@ -274,12 +291,11 @@ def _fee_text(lang, m):
 
 def _move_li(lang, i, m):
     import club_pages
-    href = club_pages.player_path(lang, m["pid"], m["player"]) if m["pid"] else None
-    name = f'<strong><bdi>{escape(m["player"])}</bdi></strong>'
+    name = _player_a(lang, m["pid"], m["player"], f'<strong><bdi>{escape(m["player"])}</bdi></strong>')
     route = (f'<small class="mk-move">{_img(CREST % m["from_id"]) if m["from_id"] else ""}<bdi>{escape(m["from"] or "—")}</bdi>'
              f'<span aria-hidden="true">→</span>{_img(CREST % m["to_id"])}<bdi>{escape(m["to"])}</bdi></small>'
              f'<small><bdi dir="ltr">{escape(m["day"])}</bdi></small>')
-    inner = (f'<a href="{escape(href, quote=True)}">{name}</a>' if href else name) + route
+    inner = name + route
     title = "" if m["value"] or m["cur"] in ("free", "loan") else f' title="{escape(tr(lang, "undisclosed"), quote=True)}"'
     return (f'<li><i>{i}</i>{_img(PLAYER % m["pid"]) if m["pid"] else "<span></span>"}<div>{inner}</div>'
             + (f'<b{title}>{escape(_fee_text(lang, m))}</b></li>' if m["value"] else f'<b{title}><small>{escape(_fee_text(lang, m))}</small></b></li>'))
@@ -290,15 +306,16 @@ def _club_li(lang, i, r, key):
     v = r[key]
     cls = "" if key != "net" else (" class=down" if v > 0 else " class=up")
     sign = "-" if key == "net" and v < 0 else ""
-    return (f'<li><i>{i}</i>{_img(CREST % r["id"], "cr")}<a href="{escape(club_pages.team_path(lang, r["id"], r["name"]), quote=True)}">'
-            f'<strong><bdi>{escape(r["name"])}</bdi></strong><small>↓ {r["in"]} · ↑ {r["out"]}</small></a>'
+    return (f'<li><i>{i}</i>{_img(CREST % r["id"], "cr")}'
+            + _team_a(lang, r["id"], r["name"], f'<strong><bdi>{escape(r["name"])}</bdi></strong><small>↓ {r["in"]} · ↑ {r["out"]}</small>') +
             f'<b{cls}><bdi dir="ltr">{sign}{escape(money(abs(v)))}</bdi></b></li>')
 
 
 def _count_li(lang, i, r, key):
     import club_pages
-    return (f'<li><i>{i}</i>{_img(CREST % r["id"], "cr")}<a href="{escape(club_pages.team_path(lang, r["id"], r["name"]), quote=True)}">'
-            f'<strong><bdi>{escape(r["name"])}</bdi></strong><small>↓ {r["in"]} · ↑ {r["out"]}</small></a><b>{r[key]}</b></li>')
+    return (f'<li><i>{i}</i>{_img(CREST % r["id"], "cr")}'
+            + _team_a(lang, r["id"], r["name"], f'<strong><bdi>{escape(r["name"])}</bdi></strong><small>↓ {r["in"]} · ↑ {r["out"]}</small>')
+            + f'<b>{r[key]}</b></li>')
 
 
 def _idx_badge(v):
@@ -307,12 +324,16 @@ def _idx_badge(v):
 
 def _player_li(lang, i, r, extra=""):
     import club_pages
-    href = club_pages.player_path(lang, r["id"], r["name"])
     pos = {"F": "F", "M": "M", "D": "D", "G": "G"}.get(r.get("pos") or "", "")
     meta = " · ".join(x for x in (r.get("team_name") or "", tr(lang, "age", n=r["age"]) if r.get("age") else "", pos) if x)
     return (f'<li data-pos="{pos}" data-age="{r.get("age") or 99}"><i>{i}</i>{_img(r.get("photo") or PLAYER % r["id"])}'
-            f'<a href="{escape(href, quote=True)}"><strong><bdi>{escape(r["name"])}</bdi></strong><small><bdi>{escape(meta)}</bdi></small></a>'
-            f'<b>{_idx_badge(r["idx"])}{extra}</b></li>')
+            + _wrap(_player_a(lang, r["id"], r["name"], f'<strong><bdi>{escape(r["name"])}</bdi></strong><small><bdi>{escape(meta)}</bdi></small>'))
+            + f'<b>{_idx_badge(r["idx"])}{extra}</b></li>')
+
+
+def _wrap(html):
+    """Keep the grid cell a single element whether or not it is a link."""
+    return html if html.startswith("<a ") else f"<span>{html}</span>"
 
 
 def kpis(lang, d, now):
@@ -436,8 +457,9 @@ def index_html(lang, d):
     club_rank = sorted(((tid, c["name"], sum(sorted(c["v"], reverse=True)[:11]) / min(11, len(c["v"])), len(c["v"]))
                         for tid, c in by_club.items() if len(c["v"]) >= 5), key=lambda x: -x[2])[:10]
     import club_pages
-    clubs_l = "".join(f'<li><i>{i}</i>{_img(CREST % tid, "cr")}<a href="{escape(club_pages.team_path(lang, tid, name), quote=True)}">'
-                      f'<strong><bdi>{escape(name)}</bdi></strong><small>{n}</small></a><b>{_idx_badge(round(v))}</b></li>'
+    clubs_l = "".join(f'<li><i>{i}</i>{_img(CREST % tid, "cr")}'
+                      + _team_a(lang, tid, name, f'<strong><bdi>{escape(name)}</bdi></strong><small>{n}</small>')
+                      + f'<b>{_idx_badge(round(v))}</b></li>'
                       for i, (tid, name, v, n) in enumerate(club_rank, 1))
     how = "".join(f"<li>{escape(tr(lang, k))}</li>" for k in ("h1", "h2", "h3", "h4", "h5"))
     return (f'<p class="mk-note" style="margin:0 0 10px">ℹ️ {escape(tr(lang, "idx_note"))}</p><div class="mk-chips" id="mkF">{chips}</div>'

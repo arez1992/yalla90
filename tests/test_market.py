@@ -63,6 +63,15 @@ class Market(ClubPwaRoutes):
         self.assertEqual(cl["33"]["income"], 0)                # loans and undisclosed fees are not summed
         self.assertEqual(cl["50"]["in"], 2)
 
+    def test_no_link_to_pages_that_do_not_exist(self):
+        m = {"player": "Unknown Kid", "pid": 987654, "day": "2026-11-29", "to": "Small Club", "to_id": "77777",
+             "from": "Other", "from_id": "88888", "kind": "Loan", "cur": "loan", "value": None}
+        market._TEAMS.clear()
+        html = market._move_li("en", 1, m)
+        self.assertNotIn("/player/", html)
+        self.assertIn("Unknown Kid", html)
+        self.assertNotIn("/team/", market._count_li("en", 1, {"id": "77777", "name": "Small Club", "in": 1, "out": 0}, "in"))
+
     def test_value_index_rules(self):
         s = {"min": 2000, "rating": 7.8, "g": 20, "a": 8, "pos": "F", "league_id": 39}
         top = market.value_index(s, 24)

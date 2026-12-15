@@ -253,6 +253,14 @@ def _add_squad_players(players, by_team):
                 by_team[str(team["id"])].add(pl["id"])
 
 
+def has_player(pid):
+    """True when /player/{id} exists (only players we track have a page)."""
+    try:
+        return str(pid).isdigit() and int(pid) in index()[0]
+    except Exception:
+        return False
+
+
 def player_link(lang, pid, inner):
     """Wrap a player's name in a link to their profile when we have one."""
     try:

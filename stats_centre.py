@@ -260,10 +260,10 @@ def chips(lang, site, current):
 def _player_li(lang, i, v, r, key):
     import club_pages
     unit = "%" if key == "pacc" else ""
-    href = club_pages.player_path(lang, r["id"], r["name"])
-    return (f'<li><i>{i}</i>{_img(r.get("photo") or club_pages.PLAYER_IMG % r["id"])}'
-            f'<a href="{escape(href, quote=True)}"><strong><bdi>{escape(r["name"])}</bdi></strong>'
-            f'<small><bdi>{escape(r.get("team_name") or "")}</bdi></small></a><b>{_num(v)}{unit}</b></li>')
+    inner = f'<strong><bdi>{escape(r["name"])}</bdi></strong><small><bdi>{escape(r.get("team_name") or "")}</bdi></small>'
+    link = (f'<a href="{escape(club_pages.player_path(lang, r["id"], r["name"]), quote=True)}">{inner}</a>'
+            if club_pages.has_player(r["id"]) else f"<span>{inner}</span>")
+    return f'<li><i>{i}</i>{_img(r.get("photo") or club_pages.PLAYER_IMG % r["id"])}{link}<b>{_num(v)}{unit}</b></li>'
 
 
 def _team_li(lang, i, v, r, site, digits=2):
