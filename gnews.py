@@ -41,10 +41,15 @@ def entries(c, now=None):
     return out[:LIMIT]
 
 
+def news_language(lang):
+    """Google News takes two-letter ISO 639-1 codes: Kurdish is "ku" there (the pages keep hreflang "ckb")."""
+    return "ku" if lang == "ku" else seo.language_tag(lang)
+
+
 def sitemap(origin, c, now=None):
     items = "".join(
         f"<url><loc>{escape(origin + p)}</loc><news:news><news:publication><news:name>YALLA90</news:name>"
-        f"<news:language>{seo.language_tag(lang)}</news:language></news:publication>"
+        f"<news:language>{news_language(lang)}</news:language></news:publication>"
         f"<news:publication_date>{escape(str(when))}</news:publication_date><news:title>{escape(title)}</news:title></news:news></url>"
         for p, lang, title, when in entries(c, now))
     return ('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '

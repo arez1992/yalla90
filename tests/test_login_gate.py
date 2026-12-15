@@ -13,3 +13,10 @@ class LoggedInNeverAskedToLogIn(unittest.TestCase):
         for f in ("market.py", "analysis_center.py", "compare.py", "stats_centre.py", "history.py"):
             src = open(f, encoding="utf-8").read()
             self.assertIn("y90fail(", src, f)
+
+
+class GoogleNewsLanguage(unittest.TestCase):
+    def test_kurdish_uses_iso_639_1_in_news_sitemap(self):
+        import gnews
+        self.assertEqual(gnews.news_language("ku"), "ku")
+        self.assertEqual(gnews.news_language("ar"), "ar")
