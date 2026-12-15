@@ -507,7 +507,12 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
             bg = FEATURE_BG() if FEATURE_BG else None
         except Exception:
             bg = None
-        return intel.hub(lang, featured, merged, bg) + f'<p class="aa-note" style="margin-top:14px">{escape(t(lang, 37))}</p>'
+        try:
+            import analysis_center
+            center = analysis_center.strip(lang)
+        except Exception:
+            center = ""
+        return center + intel.hub(lang, featured, merged, bg) + f'<p class="aa-note" style="margin-top:14px">{escape(t(lang, 37))}</p>'
 
     def match_link(language, m):
         """Internal link back to the full match page (predictions, line-ups, stats)."""

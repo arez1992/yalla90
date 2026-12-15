@@ -671,7 +671,7 @@ def _v2_tick(data):
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
         paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
-                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/market", "/sitemap-compare.xml"]
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/market", "/analysis/center", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
             import club_pages, round_reports
@@ -2774,6 +2774,76 @@ def quiz_leaderboard(p: str = "week"):
         return JSONResponse(quiz.leaderboard(c, p, now_utc()), headers={"Cache-Control": "public, max-age=60"})
 
 
+def _ac_bump(request, kind):
+    ua = request.headers.get("user-agent", "")
+    if ua and not BOT.search(ua) and not limited("acv:" + client_ip(request) + kind, 6, 3600):
+        try:
+            import metrics
+            with closing(db()) as c, c:
+                metrics.bump(c, "analysis_center", kind)
+        except Exception:
+            pass
+
+
+@app.get("/analysis/center")
+@app.get("/lang/{language}/analysis/center")
+def analysis_center_hub(request: Request, language: str = "en"):
+    import analysis_center, analysis_engine
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    try:
+        topics = analysis_engine.topics(data or {})
+    except Exception:
+        topics = []
+    _ac_bump(request, "center")
+    canonical = PUBLIC_URL + analysis_center.path(language)
+    alts = [(l, PUBLIC_URL + analysis_center.path(l)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + analysis_center.path("en"))]
+    return analysis_release.page(language, analysis_center.tr(language, "hub_title"), canonical,
+                                 analysis_center.hub(language, data or {}, topics), alts, active="home", show_title=False,
+                                 description=analysis_center.tr(language, "hub_sub"))
+
+
+def _ac_article(kind, ident, language):
+    import analysis_center
+    if language not in seo.LANGUAGES or kind not in analysis_center.KINDS or not re.fullmatch(r"[\w-]{1,40}", ident or ""):
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    if kind == "transfers":
+        with closing(db()) as c, c:
+            art = analysis_center.build(kind, language, data or {}, ident, c, now_utc())
+    else:
+        art = analysis_center.build(kind, language, data or {}, ident)
+    if not art:
+        raise HTTPException(404)
+    return art
+
+
+def _ac_route(kind):
+    def view(request: Request, ident: str, language: str = "en"):
+        import analysis_center
+        art = _ac_article(kind, ident, language)
+        _ac_bump(request, kind)
+        canonical = PUBLIC_URL + analysis_center.path(language, kind, ident)
+        alts = [(l, PUBLIC_URL + analysis_center.path(l, kind, ident)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + analysis_center.path("en", kind, ident))]
+        return analysis_release.page(language, art["title"], canonical, analysis_center.page(language, kind, ident, art), alts,
+                                     active="home", show_title=False, description=art["desc"][:300])
+    app.get(f"/analysis/{kind}/{{ident}}")(view)
+    app.get(f"/lang/{{language}}/analysis/{kind}/{{ident}}")(view)
+
+
+for _k in ("competition", "team", "tactics", "player", "transfers", "stats"):
+    _ac_route(_k)
+
+
+@app.get("/api/analysis-center/full")
+def analysis_center_full(k: str = "", i: str = "", lang: str = "en", authorization: str = Header(None)):
+    """The full analysis needs an account (site rule for Explore sections)."""
+    user_from(authorization)
+    art = _ac_article(k, i, lang)
+    return JSONResponse({"html": art["full"]}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/market")
 @app.get("/lang/{language}/market")
 def market_page(request: Request, language: str = "en"):
@@ -2841,7 +2911,8 @@ def compare_sitemap():
                       + "".join(stats_centre.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}))
                       + "".join(__import__("history").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
                       + "".join(__import__("quiz").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
-                      + "".join(__import__("market").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES))) + "</urlset>")
+                      + "".join(__import__("market").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
+                      + "".join(__import__("analysis_center").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {})) + "</urlset>")
     return Response(xml,
                     media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
 

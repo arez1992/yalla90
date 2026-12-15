@@ -492,6 +492,8 @@ def _language_and_signup(c, data, now):
     K.append(kpi("CFO", "quiz_reward_days", "ڕۆژی Premium وەک خەڵاتی کویز (ئەم مانگە)", qr, None))
     mv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='market_view' AND day>=?", (week,))
     K.append(kpi("CMO", "market_views", "سەردانی Transfer Market (٧ ڕۆژ)", mv, None))
+    acv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='analysis_center' AND day>=?", (week,))
+    K.append(kpi("EDITOR", "analysis_center_views", "سەردانی ناوەندی شیکردنەوە (٦ جۆر، ٧ ڕۆژ)", acv, None))
     # Smart Analysis Engine — today's plan (only when the server has built one; never estimated here)
     try:
         import analysis_engine
@@ -674,7 +676,23 @@ BRIEF10_BODY = {
     "QA": "ژمارەی ڕەتکراوەکان و هۆکارەکانیان هەفتانە بپشکنە.",
     "CMO": "یارییە ٩٠+ ـەکان باشترینن بۆ سۆشیال میدیا.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY))
+BRIEF11 = "Analysis Center — قۆناغی دووەمی Smart Analysis Engine — ١٥ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF11_BODY = {
+    "ALL": ("شەش جۆری نوێی شیکردنەوە زیاد کران بە ٢٠ زمان (/analysis/center): "
+            "١) Competition (/analysis/competition/{خول}): کێبڕکێی نازناو، چوار پلەی یەکەم، دابەزین، خشتەی فۆڕم. "
+            "٢) Team (/analysis/team/{تیم}): خاڵی بەهێز/لاواز بەپێی پلەی هێرش و بەرگری، ماڵەوە و دەرەوە، فۆڕم. "
+            "٣) Tactical (/analysis/tactics/{تیم}): فۆرمەیشن و شێواز تەنها لە ئاماری تیمی API-Football؛ بێ داتا پەڕە دروست ناکرێت. "
+            "٤) Player (/analysis/player/{یاریزان}): هەر ٩٠ خولەک و ڕێژەی بەراورد بە یاریزانانی هەمان خول و پۆست (لانیکەم ٢٧٠ خولەک). "
+            "٥) Transfer (/analysis/transfers/{خول}): هاتن، ڕۆیشتن، بە خواستن، بەخۆڕایی، چالاکترین یانەکان و Value Index. "
+            "٦) Statistical (/analysis/stats/{خول}): گۆڵ، سوودی ماڵەوە، BTTS و ٢.٥ بەراورد لە نێوان خولەکاندا (لانیکەم ٢٠ یاری). "
+            "پوختە بۆ هەمووان و Google ـە؛ شیکردنەوەی تەواو هەژماری دەوێت. هەموو ڕستەیەک لە داتای ڕاستەقینەوە حیساب دەکرێت؛ خەرجی AI نییە. "
+            "Competition/Stats/Transfers لە sitemap-compare.xml دان. پەڕەی /analysis ئێستا لینکی شەش جۆرەکەی لە سەرەوەیە."),
+    "EDITOR": "بابەتە دۆزراوەکانی Smart Analysis Engine ڕاستەوخۆ بە Competition Analysis دەبەسترێنەوە؛ بۆ سۆشیال میدیا بەکاریان بهێنە.",
+    "CMO": "KPI ی نوێ: سەردانی ناوەندی شیکردنەوە. Competition و Transfer Analysis باشترینن بۆ Google.",
+    "CDO": "ئەگەر Tactical Analysis بۆ تیمێک 404 بوو، ئاماری تیمەکە (teams/statistics) لە ڕیزی API ـدا نییە.",
+    "QA": "دڵنیابە پوختە بێ چوونەژوورەوە دەردەکەوێت و تەواوەکەی تەنها بە هەژمار.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY))
 
 
 def brief(store):
