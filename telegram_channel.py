@@ -448,16 +448,17 @@ def weekly(now, origin):
             "photo": f"{origin}/share/pillar/{kind}.png?lang=en&f=post", "button": (label, url(origin, path))}
 
 
-CTA = {"free": "🎯 Fan Predictions: predict the exact score and win Premium days\n💬 Live Discussion opens on the match page",
-       "premium": "🎯 Fan Predictions: post your score before kick-off and climb the leaderboard",
-       "digest": "🎯 Fan Predictions on every match · 💬 Live Discussion with fans worldwide",
+PRIZE = "🏆 Top Fan Predictors win free YALLA90 Premium!"
+CTA = {"free": "🎯 Fan Predictions: predict the exact score before kick-off\n💬 Live Discussion opens on the match page",
+       "premium": "🎯 Post your Fan Prediction before kick-off and climb the leaderboard",
+       "digest": "🎯 Fan Predictions on every match today · 💬 Live Discussion with fans worldwide",
        "lineups": "🎯 Last chance for your Fan Prediction · 💬 Live Discussion is open",
-       "kickoff": "💬 Join the Live Discussion now — talk the match with fans from 20 languages",
+       "kickoff": "💬 Join the Live Discussion now — talk the match with fans in 20 languages",
        "result": "💬 Talk about the result in the Live Discussion · 🎯 Fan Predictions for the next match",
        "news": "💬 Live Discussion and 🎯 Fan Predictions on every match at YALLA90",
        "results": "🎯 Think you can beat us? Make your Fan Predictions and climb the leaderboard",
        "record": "🎯 Think you can beat us? Make your Fan Predictions and climb the leaderboard",
-       "fans": "🎯 Fan Predictions reset every Monday · 💬 Live Discussion on every match"}
+       "fans": "🎯 The Fan Predictions table resets every Monday · 💬 Live Discussion on every match"}
 CTA_DEFAULT = "🎯 Fan Predictions · 💬 Live Discussion on every match"
 
 
@@ -465,7 +466,7 @@ def with_link(post):
     """Every post also carries the community call (Fan Predictions, Live Discussion) and the website link as visible text."""
     if not post.get("button"):
         return post
-    post["text"] = post["text"] + "\n\n" + CTA.get(post.get("kind"), CTA_DEFAULT)
+    post["text"] = post["text"] + "\n\n" + CTA.get(post.get("kind"), CTA_DEFAULT) + "\n" + PRIZE
     full = post["button"][1]
     shown = full.split("?")[0].replace("https://", "").replace("http://", "").rstrip("/")
     tags = "#YALLA90 #Football #Predictions"

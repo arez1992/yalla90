@@ -174,3 +174,4 @@ class EveryPostIsACard(unittest.TestCase):
         for p in posts:
             self.assertTrue(p.get("photo") or p.get("card"), p["kind"])
             self.assertTrue("Fan Predictions" in p["text"] or "Live Discussion" in p["text"], p["kind"])
+            self.assertIn("win free YALLA90 Premium", p["text"], p["kind"])
