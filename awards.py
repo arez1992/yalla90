@@ -27,6 +27,9 @@ FORMATIONS = ((4, 3, 3), (4, 4, 2), (4, 2, 3, 1), (3, 5, 2), (3, 4, 3), (5, 3, 2
 W_PLAYER = {"rating": 30, "position": 25, "impact": 20, "opponent": 10, "discipline": 5, "consistency": 10}
 W_COACH = {"result": 30, "team": 25, "opponent": 20, "expect": 15, "tactics": 10}
 LOGO = "https://media.api-sports.io/football/teams/%s.png"
+AWARDS_MODEL = "v2"
+SELECT_W = {"rating": 0.55, "engine": 0.35, "consistency": 0.10}    # weekly selection: real match rating leads
+LEAGUE_ORDER = ("39", "140", "78", "135", "61")                     # Premier League, LaLiga, Bundesliga, Serie A, Ligue 1
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS award_matches(fixture TEXT PRIMARY KEY, week TEXT NOT NULL, kickoff TEXT NOT NULL,
@@ -299,13 +302,16 @@ def _weekly_players(matches):
             r.update(team=p["team"], team_name=p["team_name"], logo=p.get("logo"), age=p.get("age") or r.get("age"))
     out = []
     for r in rows.values():
-        avg = sum(r["scores"]) / len(r["scores"])
+        avg = sum(r["scores"]) / len(r["scores"])                             # engine match part, 0-90
         consistency = 0.6 if len(r["scores"]) == 1 else _clamp(1 - statistics.pstdev(r["scores"]) / 20)
-        total = (avg + W_PLAYER["consistency"] * consistency) / 10           # 0-10 scale
+        rating = sum(r["ratings"]) / len(r["ratings"]) if r["ratings"] else None
+        # selection (v2): the real match rating leads, the position statistics / impact / opponent / discipline follow
+        raw = (SELECT_W["rating"] * (_norm(rating, 6.0, 9.0) if rating is not None else avg / 90)
+               + SELECT_W["engine"] * avg / 90 + SELECT_W["consistency"] * consistency) * 10
         out.append({"id": r["id"], "name": r["name"], "team": r["team"], "team_name": r["team_name"], "logo": r["logo"],
-                    "pos": max(r["pos"], key=r["pos"].get), "score": round(total, 1), "raw": total, "matches": len(r["scores"]),
-                    "g": r["g"], "a": r["a"], "saves": r["saves"], "clean": r["clean"], "min": r["min"], "age": r.get("age"),
-                    "rating": round(sum(r["ratings"]) / len(r["ratings"]), 1) if r["ratings"] else None})
+                    "pos": max(r["pos"], key=r["pos"].get), "score": round(rating if rating is not None else raw, 1), "raw": raw,
+                    "yscore": round(raw, 1), "matches": len(r["scores"]), "g": r["g"], "a": r["a"], "saves": r["saves"],
+                    "clean": r["clean"], "min": r["min"], "age": r.get("age"), "rating": round(rating, 1) if rating is not None else None})
     out.sort(key=lambda x: (-x["raw"], -x["min"], x["name"]))
     return out
 
@@ -344,7 +350,7 @@ def best_xi(players):
     if not best:
         return None
     name, total, xi = best
-    return {"formation": name, "score": round(total / 11, 1), "players": xi}
+    return {"formation": name, "score": round(sum(p["score"] for p in xi) / 11, 1), "players": xi}
 
 
 def build_scope(matches):
@@ -367,14 +373,15 @@ def build_week(c, week):
         leagues.setdefault(m["league"]["id"], {"meta": m["league"], "matches": []})["matches"].append(m)
     scopes = {"global": build_scope(rows)}
     names = {}
-    for lid, v in sorted(leagues.items(), key=lambda kv: -len(kv[1]["matches"])):
+    rank = lambda lid: LEAGUE_ORDER.index(lid) if lid in LEAGUE_ORDER else len(LEAGUE_ORDER)
+    for lid, v in sorted(leagues.items(), key=lambda kv: (rank(kv[0]), -len(kv[1]["matches"]))):
         if len(v["matches"]) >= MIN_MATCHES_LEAGUE:
             s = build_scope(v["matches"])
             if s["xi"]:
                 scopes[lid] = s
                 names[lid] = v["meta"]
     monday, sunday = week_range(week)
-    return {"week": week, "from": monday.isoformat(), "to": sunday.isoformat(), "matches": len(rows),
+    return {"week": week, "model": AWARDS_MODEL, "from": monday.isoformat(), "to": sunday.isoformat(), "matches": len(rows),
             "leagues": names, "scopes": scopes}
 
 
@@ -395,7 +402,7 @@ def verify(week_data):
 def publish_due(c, now):
     """Publish every complete, verified week not yet published (newest first is what the page shows)."""
     migrate(c)
-    done = {r[0] for r in c.execute("SELECT week FROM award_weeks")}
+    done = {w for w, d in c.execute("SELECT week, data FROM award_weeks") if json.loads(d).get("model") == AWARDS_MODEL}
     weeks = [r[0] for r in c.execute("SELECT DISTINCT week FROM award_matches")]
     out = []
     for w in sorted(weeks):
@@ -460,6 +467,8 @@ CSS = """
 .aw-pl .r{position:absolute;top:-8px;inset-inline-end:-14px;background:#c6ff3d;color:#0e1310;font-weight:900;font-size:11.5px;border-radius:8px;padding:2px 6px;box-shadow:0 2px 6px #0005}
 .aw-pl .n{background:#0e1310e6;border-radius:8px;padding:3px 6px;font-size:11px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aw-pl .p{font-size:9.5px;font-weight:900;color:#c6ff3d;letter-spacing:.06em}
+.aw-pl .r.hi{background:#c6ff3d}.aw-pl .r.gold{background:linear-gradient(135deg,#ffe08a,#f5b301);color:#2b1d00;box-shadow:0 0 0 2px #0e1310,0 0 14px #f5b30188}
+.aw-pl .f{font-size:10px;font-weight:800;color:#fff;background:#ffffff1f;border-radius:6px;padding:1px 5px}
 .aw-xif{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 6px 4px;border-top:1px solid #ffffff1c;margin-top:12px}
 .aw-xif b{font-size:34px;color:#c6ff3d;font-weight:900;line-height:1}.aw-xif span{display:block;text-align:end}.aw-xif strong{color:#c6ff3d;font-size:15px;letter-spacing:.03em;text-transform:uppercase}
 .aw-xif small{display:block;color:#ffffff99;font-size:12px}
@@ -546,8 +555,23 @@ def pitch(lang, xi):
         href = _player_href(lang, p)
         tag, attr = ("a", f' href="{escape(href, quote=True)}" data-ln="hub"') if href else ("span", "")
         crest = _logo(p.get("logo"), p.get("team_name") or "") or f"<i>{escape(_initials(p['name']))}</i>"
-        return (f'<{tag} class="aw-pl"{attr}><span class="c">{crest}<span class="r">{p["score"]:.1f}</span></span>'
-                f'<span class="n"><bdi>{escape(p["name"])}</bdi></span><span class="p">{escape(tr(lang, "pos_" + p["pos"]))}</span></{tag}>')
+        tier = " gold" if p["score"] >= 8.5 else " hi" if p["score"] >= 7.5 else ""
+        facts = []
+        if p["pos"] == "G":
+            if p.get("saves"):
+                facts.append(f'🧤{p["saves"]}')
+            if p.get("clean"):
+                facts.append("🛡")
+        else:
+            if p.get("g"):
+                facts.append(f'⚽{p["g"]}')
+            if p.get("a"):
+                facts.append(f'🅰{p["a"]}')
+            if p["pos"] == "D" and p.get("clean"):
+                facts.append("🛡")
+        fx = f'<span class="f" dir="ltr">{" ".join(facts)}</span>' if facts else ""
+        return (f'<{tag} class="aw-pl"{attr}><span class="c">{crest}<span class="r{tier}">{p["score"]:.1f}</span></span>'
+                f'<span class="n"><bdi>{escape(p["name"])}</bdi></span><span class="p">{escape(tr(lang, "pos_" + p["pos"]))}</span>{fx}</{tag}>')
     body = "".join(f'<div class="aw-row">{"".join(node(p) for p in rows[k])}</div>' for k in ("F", "M", "D", "G") if rows[k])
     return (f'<div class="aw-xi"><div class="aw-pitch" dir="ltr"><span class="box"></span>{body}</div>'
             f'<div class="aw-xif"><b>{xi["score"]:.1f}</b><span><strong>{escape(tr(lang, "totw"))}</strong>'
@@ -593,7 +617,10 @@ def ranking(lang, rows):
 
 
 def engine(lang):
-    pw = "".join(f'<div class="aw-w"><span>{escape(tr(lang, "e_" + k))}</span><b>{v}%</b><i style="--w:{v}%"></i></div>' for k, v in W_PLAYER.items())
+    sel = ((tr(lang, "rating"), 55), (tr(lang, "engine"), 35), (tr(lang, "e_consistency"), 10))
+    pw = "".join(f'<div class="aw-w"><span>{escape(t)}</span><b>{v}%</b><i style="--w:{v}%"></i></div>' for t, v in sel)
+    pw += "".join(f'<div class="aw-w" style="opacity:.75;padding-inline-start:12px"><span>· {escape(tr(lang, "e_" + k))}</span><b>{v}</b><i style="--w:{v * 100 // 90}%"></i></div>'
+                  for k, v in W_PLAYER.items() if k != "consistency")
     cw = "".join(f'<div class="aw-w"><span>{escape(tr(lang, "c_" + k))}</span><b>{v}%</b><i style="--w:{v}%"></i></div>' for k, v in W_COACH.items())
     return (f'<section class="aw-card"><h2>{_ic("gear")}{escape(tr(lang, "engine"))}</h2><div class="aw-eng"><div><h3>{escape(tr(lang, "player_engine"))}</h3>{pw}</div>'
             f'<div><h3>{escape(tr(lang, "coach_engine"))}</h3>{cw}</div></div><p class="aw-note">{escape(tr(lang, "engine_note"))}</p></section>')
@@ -613,7 +640,8 @@ def scope_html(lang, s):
 def full(lang, data, archive):
     """Everything for signed-in visitors: all leagues, every award, top 10, the engine and the archive."""
     names = data.get("leagues") or {}
-    keys = list(data["scopes"])
+    order = lambda k: (0, 0) if k == "global" else (1, LEAGUE_ORDER.index(k) if k in LEAGUE_ORDER else len(LEAGUE_ORDER))
+    keys = sorted(data["scopes"], key=lambda k: (order(k), list(data["scopes"]).index(k)))
     chips = "".join(f'<button type="button" data-aw="{escape(k)}" aria-pressed="{"true" if k == "global" else "false"}">'
                     f'{escape(tr(lang, "global") if k == "global" else (names.get(k) or {}).get("name") or k)}</button>' for k in keys)
     views = "".join(f'<div data-awv="{escape(k)}"{"" if k == "global" else " hidden"}>{scope_html(lang, data["scopes"][k])}</div>' for k in keys)
