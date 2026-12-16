@@ -676,6 +676,7 @@ def _v2_tick(data):
     if time.time() - _V2_LAST[0] < 1800:
         return
     _V2_LAST[0] = time.time()
+    _storage_guard()
     try:
         _awards_tick()
     except Exception:
@@ -819,9 +820,23 @@ from contextlib import asynccontextmanager
 
 
 @asynccontextmanager
+def _storage_guard(report=False):
+    """Free regenerable cache files and truncate oversized SQLite WAL files on the data volume."""
+    try:
+        import sources, storage_guard
+        roots = [os.path.dirname(DB_PATH), sources.CACHE]
+        storage_guard.trim_cards(os.path.join(os.path.dirname(DB_PATH), "share-cards"))
+        storage_guard.checkpoint(roots)
+        if report:
+            storage_guard.report(roots)
+    except Exception as e:
+        print(f"[storage] guard failed: {e}", flush=True)
+
+
 async def lifespan(_app):
     if not SECRET_KEY or len(SECRET_KEY) < 32:
         raise SystemExit("Set SECRET_KEY to a random string of at least 32 characters")
+    _storage_guard(report=True)
     init_db()
     if os.environ.get("DISABLE_SCHEDULER") != "1":
         threading.Thread(target=scheduler, daemon=True).start()
