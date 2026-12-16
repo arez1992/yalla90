@@ -216,6 +216,7 @@ def _match_jobs(matches, now):
 FINAL = {"FT", "AET", "PEN", "AWD", "WO", "CANC", "PST", "ABD"}
 BATCH = 20          # API-Football fixtures?ids= returns up to 20 complete fixtures (events, line-ups, statistics, players)
 BATCHES_PER_PASS = 2
+LAST = {"skip": ""}
 LIVE_EVERY = 150    # seconds between full refreshes of a live match (one request covers 20 live matches)
 
 
@@ -353,7 +354,9 @@ def collect_locked(db, key, matches, transport, batch_only=False):
     if balance == -1:
         balance = None
     if resume > clock or attempts >= CAP or (balance is not None and balance <= RESERVE):
+        LAST["skip"] = f"quota: attempts {attempts}/{CAP}, balance {balance}, reserve {RESERVE}, paused {max(0, resume - clock)}s"
         return 0
+    LAST["skip"] = ""
     # Enrichment is paced through the day so the evening's live matches always have quota left:
     # by hour h only (h/24 + 0.15) of the background allowance may be spent.
     day_share = (now.hour * 3600 + now.minute * 60) / 86400

@@ -507,7 +507,10 @@ def match_live_loop():
             data, _ = public_snapshot()
             rows = match_data.live_window(seo.fixtures(data or {}).values(), now_utc())
             if rows:
-                match_data.collect(setting("api_football_key"), rows, batch_only=True)
+                n = match_data.collect(setting("api_football_key"), rows, batch_only=True)
+                if not n:
+                    print(f"match live pass: {len(rows)} live/near matches, nothing refreshed {match_data.LAST.get('skip') or ''}",
+                          file=sys.stderr)
         except Exception as e:
             print(f"match live pass: {e}", file=sys.stderr)
         time.sleep(match_data.LIVE_EVERY)
