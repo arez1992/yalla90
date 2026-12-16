@@ -8,6 +8,7 @@ from contextlib import closing
 
 WAL_LIMIT = 64 * 1024 * 1024
 CARD_TTL = 3600
+CARD_CAP = 300 * 1024 * 1024
 
 
 def _files(roots):
@@ -36,21 +37,46 @@ def report(roots, top=25):
     return total
 
 
-def trim_cards(card_dir, max_age=CARD_TTL):
-    """Generated share-card PNGs are rebuilt on demand; crests are kept."""
+def trim_cards(card_dir, max_age=CARD_TTL, max_bytes=CARD_CAP):
+    """Generated share-card PNGs are rebuilt on demand: remove those older than max_age, then the oldest until the
+    folder is under max_bytes. Cached crests are kept."""
     n = 0
     now = time.time()
+    keep = []
     for p in glob.glob(os.path.join(card_dir, "*.png")):
-        name = os.path.basename(p)
-        if name.startswith("crest-"):
+        if os.path.basename(p).startswith("crest-"):
             continue
         try:
-            if now - os.path.getmtime(p) > max_age:
+            st = os.stat(p)
+            if now - st.st_mtime > max_age:
                 os.remove(p)
                 n += 1
+            else:
+                keep.append((st.st_mtime, st.st_size, p))
+        except OSError:
+            pass
+    total = sum(s for _, s, _ in keep)
+    for _, size, p in sorted(keep):
+        if total <= max_bytes:
+            break
+        try:
+            os.remove(p)
+            total -= size
+            n += 1
         except OSError:
             pass
     return n
+
+
+_LAST = [0.0]
+
+
+def trim_cards_soon(card_dir, every=120):
+    """Cheap to call on every card request: trims at most once per `every` seconds."""
+    if time.time() - _LAST[0] < every:
+        return 0
+    _LAST[0] = time.time()
+    return trim_cards(card_dir)
 
 
 def checkpoint(roots, limit=WAL_LIMIT):

@@ -1656,8 +1656,9 @@ def card_background_file(name: str):
 
 
 @app.get("/share/pillar/{kind}.png")
-def pillar_share_card(kind: str, lang: str = "en", f: str = "post", w: str = "", s: str = "global"):
+def pillar_share_card(request: Request, kind: str, lang: str = "en", f: str = "post", w: str = "", s: str = "global"):
     """Share cards of Football Awards, Global Power Rankings and Wonderkids (post 4:5 or story 9:16)."""
+    card_request_ok(request)
     import sharecards
     if kind not in ("awards", "power", "wonderkids") or lang not in seo.LANGUAGES or f not in sharecards.SIZES \
             or (w and not re.fullmatch(r"\d{4}-W\d{2}", w)) or not re.fullmatch(r"[a-z0-9]{1,12}", s or ""):
@@ -1692,8 +1693,9 @@ def pillar_share_card(kind: str, lang: str = "en", f: str = "post", w: str = "",
 
 
 @app.get("/share/analysis/{mid}.png")
-def analysis_share_card(mid: str, lang: str = "en"):
+def analysis_share_card(request: Request, mid: str, lang: str = "en"):
     """The modern analysis card: last-5 comparison before kick-off, score, scorers and statistics afterwards."""
+    card_request_ok(request)
     import analysis_card, news
     if not re.fullmatch(r"[\w-]{1,40}", mid) or lang not in seo.LANGUAGES:
         raise HTTPException(404)
@@ -1710,7 +1712,8 @@ def analysis_share_card(mid: str, lang: str = "en"):
 
 
 @app.get("/share/{mid}.png")
-def share_card(mid: str, lang: str = "en"):
+def share_card(request: Request, mid: str, lang: str = "en"):
+    card_request_ok(request)
     import share_card as sc
     if not re.fullmatch(r"[\w-]{1,40}", mid) or lang not in seo.LANGUAGES:
         raise HTTPException(404)
@@ -2393,6 +2396,23 @@ def client_country(request):
 
 
 BOT = re.compile(r"bot|crawl|spider|slurp|preview|monitor|curl|wget|python|headless|yalla90-qa|lighthouse|pagespeed", re.I)
+CARD_CRAWLERS = ("ClaudeBot", "anthropic-ai", "GPTBot", "CCBot", "Googlebot-Image", "Bytespider", "Amazonbot", "PerplexityBot",
+                 "meta-externalagent", "Applebot", "bingbot", "AhrefsBot", "SemrushBot", "DotBot", "MJ12bot", "PetalBot", "YandexBot")
+SOCIAL_PREVIEW = re.compile(r"facebookexternalhit|facebookcatalog|Twitterbot|WhatsApp|TelegramBot|Slackbot|Discordbot|LinkedInBot|"
+                            r"Pinterest|redditbot|SkypeUriPreview|vkShare|Viber|Snapchat|iMessage|Iframely|Embedly", re.I)
+
+
+def card_request_ok(request):
+    """Share cards are made for people and for social link previews; other crawlers get 403 (they otherwise fetch
+    every card in every language). Also trims the card folder now and then."""
+    try:
+        import storage_guard
+        storage_guard.trim_cards_soon(os.path.join(os.path.dirname(DB_PATH), "share-cards"))
+    except Exception:
+        pass
+    ua = request.headers.get("user-agent", "")
+    if ua and BOT.search(ua) and not SOCIAL_PREVIEW.search(ua):
+        raise HTTPException(403)
 
 
 def visitor_hash(request, day):
@@ -3562,7 +3582,10 @@ def ads_txt():
 
 @app.get("/robots.txt")
 def seo_robots():
-    rules = "User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /private/\n"
+    base = "Disallow: /admin\nDisallow: /api/\nDisallow: /private/\n"
+    rules = "User-agent: *\n" + base
+    # Share-card images are for social previews; AI and image crawlers fetching every card in every language filled the disk.
+    rules += "".join(f"\nUser-agent: {ua}\n" for ua in CARD_CRAWLERS) + base + "Disallow: /share/\n\n"
     if os.environ.get("SEO_NOINDEX") != "1":
         rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\nSitemap: {PUBLIC_URL}/sitemap-transfers.xml\nSitemap: {PUBLIC_URL}/sitemap-teams.xml\nSitemap: {PUBLIC_URL}/sitemap-players.xml\nSitemap: {PUBLIC_URL}/sitemap-compare.xml\nSitemap: {PUBLIC_URL}/news-sitemap.xml\n"
     return Response(rules, media_type="text/plain")
