@@ -1,3 +1,4 @@
+import os
 """Localized public pages built exclusively from the site's public fixture data."""
 import datetime as dt
 import json
@@ -209,11 +210,36 @@ ABOUT = {"ar": "من نحن", "ku": "دەربارەی ئێمە", "es": "Quiénes
          "nl": "Over ons", "ja": "私たちについて", "ko": "회사 소개", "pl": "O nas", "sv": "Om oss", "vi": "Giới thiệu", "th": "เกี่ยวกับเรา", "no": "Om oss"}
 
 
+TELEGRAM_URL = os.environ.get("TELEGRAM_CHANNEL_URL", "https://t.me/YALLA90Global")
+TELEGRAM_JOIN = {"en": "Join us on Telegram", "ar": "انضم إلينا على تيليجرام", "ku": "لە تەلەگرام بەشداربە", "es": "Únete en Telegram",
+                 "pt": "Junte-se a nós no Telegram", "fr": "Rejoignez-nous sur Telegram", "tr": "Telegram'da bize katıl",
+                 "fa": "در تلگرام به ما بپیوندید", "id": "Gabung di Telegram", "hi": "Telegram पर जुड़ें", "de": "Folge uns auf Telegram",
+                 "it": "Unisciti su Telegram", "nl": "Volg ons op Telegram", "ja": "Telegramに参加", "ko": "텔레그램 참여하기",
+                 "pl": "Dołącz na Telegramie", "sv": "Gå med på Telegram", "vi": "Tham gia Telegram", "th": "เข้าร่วมใน Telegram",
+                 "no": "Bli med på Telegram"}
+TELEGRAM_SUB = {"en": "Free predictions, live results and weekly awards", "ar": "توقعات مجانية ونتائج مباشرة وجوائز أسبوعية",
+                "ku": "پێشبینیی فری، ئەنجامی ڕاستەوخۆ و خەڵاتی هەفتانە"}
+TELEGRAM_ICON = ('<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="12" fill="#fff"/>'
+                 '<path d="M5.4 11.8l11.3-4.4c.5-.2 1 .1.8.9l-1.9 9c-.1.6-.5.8-1 .5l-2.9-2.1-1.4 1.3c-.2.2-.3.3-.6.3l.2-3 5.4-4.9'
+                 'c.2-.2 0-.3-.3-.1l-6.7 4.2-2.9-.9c-.6-.2-.6-.6.1-.9z" fill="#229ED9"/></svg>')
+
+
+def telegram_join(language):
+    """Footer button to the YALLA90 Telegram channel (inline styles: every page template gets the same look)."""
+    label = escape(TELEGRAM_JOIN.get(language, TELEGRAM_JOIN["en"]))
+    sub = escape(TELEGRAM_SUB.get(language, TELEGRAM_SUB["en"]))
+    return (f'<div class="y90-tg" style="margin:14px 0 4px;display:flex;flex-direction:column;align-items:center;gap:6px">'
+            f'<a href="{TELEGRAM_URL}" target="_blank" rel="noopener" data-tg-join '
+            f'style="display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:999px;background:#229ED9;'
+            f'color:#fff;font-weight:700;font-size:14px;text-decoration:none;line-height:1.2">{TELEGRAM_ICON}<span>{label}</span></a>'
+            f'<small style="opacity:.7;font-size:12px">{sub}</small></div>')
+
+
 def legal_links(language):
     return " · ".join(
         f'<a href="{legal.url(language, key)}">{escape(document["title"])}</a>'
         for key, document in legal.COPY[language]["pages"].items()
-    ) + f' · <a href="/about">{ABOUT.get(language, "About")}</a>'
+    ) + f' · <a href="/about">{ABOUT.get(language, "About")}</a>' + telegram_join(language)
 
 
 LEGAL_PAGE_FIELDS = {
