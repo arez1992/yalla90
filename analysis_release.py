@@ -258,7 +258,7 @@ def page(language, title, canonical, content, alternates=(), active="analysis", 
     meta="".join(f'<link rel="alternate" hreflang="{seo.language_tag(lang)}" href="{escape(url,quote=True)}">'
                  for lang,url in alternates)
     if description:
-        image=image or (canonical.split("/",3)[0]+"//"+canonical.split("/",3)[2]+"/og-image.png" if canonical.startswith("http") else "")
+        image=image or (canonical.split("/",3)[0]+"//"+canonical.split("/",3)[2]+"/og-image.png?v=2" if canonical.startswith("http") else "")
         meta+=(f'<meta name="description" content="{escape(description[:300],quote=True)}">'
                f'<meta property="og:type" content="article"><meta property="og:site_name" content="YALLA90">'
                f'<meta property="og:title" content="{escape(title,quote=True)}"><meta property="og:description" content="{escape(description[:300],quote=True)}">'

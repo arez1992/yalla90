@@ -174,7 +174,7 @@ def metadata(origin, language, data, match_id, match, verification, legal_page=N
     elements.extend(f'<link rel="alternate" hreflang="{language_tag(code)}" href="{escape(origin + alternate)}">'
                     for code, alternate in alternates(match_id, legal_page))
     og = {"type": "website", "site_name": "YALLA90", "title": title, "description": description,
-          "url": url, "image": origin + "/og-image.png", "image:width": "1200", "image:height": "630",
+          "url": url, "image": origin + "/og-image.png?v=2", "image:width": "1200", "image:height": "630",
           "image:alt": "YALLA90"}
     if match:
         # The shareable match card doubles as the link preview in WhatsApp, Telegram and Facebook.
