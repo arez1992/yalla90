@@ -99,7 +99,7 @@ def safe_target(path):
     return path
 
 
-def today(data, live, picked, free, now):
+def today(data, live, picked, free, now, lang="en"):
     """Matches for the app: live now, then the next 30 hours (big matches first within each day)."""
     import auto_analysis
     import seo
@@ -124,7 +124,17 @@ def today(data, live, picked, free, now):
             big = tiers.match(data, m) == 1
         except Exception:
             big = False
-        out.append({"id": str(mid), "league": (leagues.get(str(m.get("league"))) or {}).get("name") or "",
+        pick = None
+        if str(mid) in free and m.get("pH") is not None:            # the free analysis' public numbers, as on the site
+            home, away = auto_analysis.team(data, m["hk"])[0], auto_analysis.team(data, m["ak"])[0]
+            k = (m.get("tip") or {}).get("k")
+            try:
+                label = auto_analysis.tip_label(lang, k, home, away) if k else None
+            except Exception:
+                label = None
+            pick = {"pH": m.get("pH"), "pD": m.get("pD"), "pA": m.get("pA"), "tip": label,
+                    "p": (m.get("tip") or {}).get("p")}
+        out.append({"id": str(mid), "league": (leagues.get(str(m.get("league"))) or {}).get("name") or "", "pick": pick,
                     "home": auto_analysis.team(data, m["hk"])[0], "away": auto_analysis.team(data, m["ak"])[0],
                     "hl": logo(m["hk"]), "al": logo(m["ak"]), "kickoff": m["kickoff"], "big": big,
                     "st": st, "el": ev.get("el"), "hg": ev.get("hg"), "ag": ev.get("ag"),
@@ -132,3 +142,31 @@ def today(data, live, picked, free, now):
     live_now = lambda r: r["st"] not in (None, "NS", "TBD", "FT", "AET", "PEN")
     out.sort(key=lambda r: (not live_now(r), r["kickoff"][:10], not r["big"], r["kickoff"]))
     return out[:60]
+
+
+def prefix(lang):
+    return "" if lang == "en" else f"/lang/{lang}"
+
+
+def explore(c, lang):
+    """In-app previews of the site's sections; each opens the full page in the browser."""
+    import news
+    import transfers
+    nl = lang if lang in news.T else "en"
+    items = []
+    for f in news.reports(c, 8):
+        try:
+            items.append({"title": news.headline(f, nl), "path": news.path(nl, f), "league": (f.get("league") or {}).get("name") or "",
+                          "hl": (f.get("home") or {}).get("logo"), "al": (f.get("away") or {}).get("logo"), "kickoff": f.get("kickoff")})
+        except Exception:
+            continue
+    moves = []
+    for st in transfers.stories(c, 6, status="official"):
+        head = transfers.text(st, lang).get("headline") or st.get("player") or ""
+        moves.append({"title": head, "player": st.get("player"), "path": transfers.path(lang if lang in news.T else "en", st),
+                      "from": st.get("from_name"), "to": st.get("to_name"), "fl": st.get("from_logo"), "tl": st.get("to_logo"),
+                      "fee": st.get("fee")})
+    pre = prefix(lang)
+    pillars = [{"key": k, "path": pre + p, "img": f"/share/pillar/{k}.png?lang={lang}&f=post"}
+               for k, p in (("awards", "/awards"), ("power", "/power-rankings"), ("wonderkids", "/wonderkids"))]
+    return {"pillars": pillars, "news": items, "transfers": moves, "news_path": news.path(nl), "transfers_path": transfers.path(lang if lang in news.T else "en")}

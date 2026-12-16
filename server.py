@@ -2392,8 +2392,20 @@ def tg_today(lang: str = "en"):
     import auto_analysis, tgapp, telegram_channel
     data, _ = public_snapshot()
     data = data or {}
-    out = tgapp.today(data, telegram_channel._live(), auto_analysis.picked_ids(data), auto_analysis.free_ids(data), now_utc())
+    lang = "ku" if lang == "ckb" else lang
+    lang = lang if lang in seo.LANGUAGES else "en"
+    out = tgapp.today(data, telegram_channel._live(), auto_analysis.picked_ids(data), auto_analysis.free_ids(data), now_utc(), lang)
     return JSONResponse({"matches": out, "t": iso(now_utc())}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/tg/explore")
+def tg_explore(lang: str = "en"):
+    import tgapp
+    lang = "ku" if lang == "ckb" else lang
+    lang = lang if lang in seo.LANGUAGES else "en"
+    with closing(db()) as c, c:
+        out = tgapp.explore(c, lang)
+    return JSONResponse(out, headers={"Cache-Control": "public, max-age=300"})
 
 
 @app.get("/api/tg/me")
