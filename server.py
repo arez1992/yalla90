@@ -1055,6 +1055,7 @@ async def _register(request: Request):
                 referral.attach(c, uid, t, b.get("ref"), request.client.host if request.client else "", now_utc())
             except Exception:
                 pass
+            _signup_source(c, request)
             u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     except sqlite3.IntegrityError:
         raise HTTPException(409, "email already registered")
@@ -1116,6 +1117,7 @@ async def _google_signin(request: Request):
                 metrics.bump(c, "google_signup")
             except Exception:
                 pass
+            _signup_source(c, request)
             u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     except sqlite3.IntegrityError:
         raise HTTPException(409, "email already registered")
@@ -1801,6 +1803,27 @@ def analysis_share_card(request: Request, mid: str, lang: str = "en"):
             facts = news.report(c, mid)
     path = analysis_card.render(data, match, lang, Path(DB_PATH).parent / "share-cards", facts=facts)
     return FileResponse(path, media_type="image/jpeg" if str(path).endswith(".jpg") else "image/png", headers={"Cache-Control": "public, max-age=900"})
+
+
+@app.get("/share/ft/{mid}.png")
+def ft_share_card(request: Request, mid: str):
+    """Full-time result card: final score, scorers from the published report and our pick checked ✓/✗ (English)."""
+    card_request_ok(request)
+    import news, predict, sharecards, telegram_channel
+    if not re.fullmatch(r"\d{1,12}", mid):
+        raise HTTPException(404)
+    data, _ = public_snapshot()
+    arch = predict.load_archive().get(mid)
+    match = dict(arch, id=mid) if arch and arch.get("hg") is not None else None
+    if not match:
+        raise HTTPException(404)
+    with closing(db()) as c, c:
+        facts = news.report(c, mid)
+    h, a = telegram_channel.names(data or {}, match)
+    k = (match.get("tip") or {}).get("k")
+    path = sharecards.result_card(data or {}, match, facts, telegram_channel.tip_text(k, h, a),
+                                  telegram_channel.tip_hit(k, match["hg"], match["ag"]), Path(DB_PATH).parent / "share-cards")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=900"})
 
 
 @app.get("/share/{mid}.png")
@@ -2549,6 +2572,25 @@ def count_visit(request):
             import metrics
             metrics.page(c, request.url.path, request.headers.get("referer", ""), request.url.query,
                          urllib.parse.urlsplit(PUBLIC_URL).hostname or "", day)
+            src = metrics.source(request.headers.get("referer", ""), request.url.query, urllib.parse.urlsplit(PUBLIC_URL).hostname or "")
+            if src and src != "direct":                      # where today's visitor came from (same daily hash, no cookie)
+                c.execute(VISIT_SOURCE)
+                c.execute("INSERT OR IGNORE INTO visit_source(day,h,src) VALUES(?,?,?)", (day, h, src))
+    except sqlite3.Error:
+        pass
+
+
+VISIT_SOURCE = "CREATE TABLE IF NOT EXISTS visit_source(day TEXT NOT NULL, h TEXT NOT NULL, src TEXT NOT NULL, PRIMARY KEY(day,h))"
+
+
+def _signup_source(c, request):
+    """New account: count it under the source this visitor arrived from today (telegram, google, facebook ...)."""
+    try:
+        import metrics
+        day = now_utc().strftime("%Y-%m-%d")
+        c.execute(VISIT_SOURCE)
+        row = c.execute("SELECT src FROM visit_source WHERE day=? AND h=?", (day, visitor_hash(request, day))).fetchone()
+        metrics.bump(c, "signup_source", row[0] if row else "direct")
     except sqlite3.Error:
         pass
 

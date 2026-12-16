@@ -98,6 +98,8 @@
           tile('کارتی شەیرکراو', b.community.share_cards), tile('هاتوو بە بانگهێشت', b.community.referral_signups)]));
         const src = Object.entries(b.sources || {});
         if (src.length) { const p = el('p', 'سەرچاوە: ' + src.map(([k, v]) => (SRC[k] || k) + ' ' + v).join(' · '), 'hint'); p.style.marginTop = '10px'; c.append(p); }
+        const ss = Object.entries(b.signup_sources || {});
+        if (ss.length) c.append(el('p', 'ئەکاونتی نوێ بەپێی سەرچاوە: ' + ss.map(([k, v]) => (SRC[k] || k) + ' ' + v).join(' · '), 'hint'));
         const cc = Object.entries(b.countries || {});
         if (cc.length) c.append(el('p', 'وڵات: ' + cc.map(([k, v]) => k + ' ' + v).join(' · '), 'hint'));
         list.push(c);

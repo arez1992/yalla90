@@ -37,7 +37,7 @@ class Channel(unittest.TestCase):
         self.assertEqual(tc.tip_text("O25", "A", "B"), "Over 2.5 goals")
 
     def test_posts_drive_to_site_and_send_once(self):
-        finished = [{"id": "900", "league": "140", "kickoff": (self.now - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        finished = [{"id": "900", "league": "140", "kickoff": (self.now - timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ"),
                      "hk": "1", "ak": "2", "hg": 2, "ag": 0, "tip": {"k": "H", "p": 0.5}}]
         c = sqlite3.connect(":memory:")
         with patch.object(tc, "_finished", return_value=finished), patch.object(tc, "send", return_value={"message_id": 1}) as send:
@@ -56,6 +56,7 @@ class Channel(unittest.TestCase):
             self.assertIn("Barcelona to win", free["text"])
             res = next(call.args[0] for call in send.call_args_list if call.args[0]["kind"] == "result")
             self.assertIn("2–0", res["text"])
+            self.assertIn("/share/ft/900.png", res["photo"])
             self.assertIn("✅", res["text"])
             self.assertEqual(tc.tick(c, _data(self.now), self.now, "https://yalla90.app"), 0)
             self.assertEqual(n, send.call_count)
@@ -71,3 +72,30 @@ class Channel(unittest.TestCase):
         with patch.object(tc, "_finished", return_value=rows):
             post = tc.results_digest(_data(late), late, "https://yalla90.app")
         self.assertIn("2/3 correct (67%)", post["text"])
+
+
+class FullTime(unittest.TestCase):
+    def test_waits_for_report_then_lists_scorers(self):
+        now = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        m = {"id": "900", "league": "140", "kickoff": "2026-12-14T10:00:00Z", "hk": "1", "ak": "2", "hg": 2, "ag": 0, "tip": {"k": "H"}}
+        with patch.object(tc, "_finished", return_value=[m]), patch("auto_analysis.picked_ids", return_value={"900"}):
+            self.assertEqual(tc.final_results(_data(now), now, "https://x", report=lambda f: None), [])
+            facts = {"events": [{"code": "goal", "player": "Yamal", "min": 12, "side": "home"},
+                                {"code": "pen", "player": "Lewandowski", "min": 70, "side": "home"}]}
+            post = tc.final_results(_data(now), now, "https://x", report=lambda f: facts)[0]
+            self.assertIn("Yamal 12'", post["text"])
+            self.assertIn("Lewandowski 70' pen", post["text"])
+            late = now + timedelta(hours=2)
+            self.assertEqual(len(tc.final_results(_data(late), late, "https://x", report=lambda f: None)), 1)
+
+
+class ResultCard(unittest.TestCase):
+    def test_draws_card(self):
+        import tempfile, sharecards
+        from PIL import Image
+        data = {"teams": {"1": ["A", "A", "#000", "#fff", None], "2": ["B", "B", "#000", "#fff", None]}, "leagues": {}}
+        m = {"id": "5", "league": "1", "kickoff": "2026-12-14T10:00:00Z", "hk": "1", "ak": "2", "hg": 1, "ag": 0}
+        with tempfile.TemporaryDirectory() as d, patch("sharecards.crest", return_value=None):
+            p = sharecards.result_card(data, m, {"score": [1, 0], "events": [{"code": "goal", "side": "home", "player": "X", "min": 9}]},
+                                       "A to win", True, d)
+            self.assertEqual(Image.open(p).size, (1080, 1350))

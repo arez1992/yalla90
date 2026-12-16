@@ -90,9 +90,12 @@ def send(post):
 
 
 # ---------------------------------------------------------------- posts
-def _names(data, m):
+def names(data, m):
     import auto_analysis
     return auto_analysis.team(data, m["hk"])[0], auto_analysis.team(data, m["ak"])[0]
+
+
+_names = names
 
 
 def _league(data, m):
@@ -165,8 +168,9 @@ def _finished(now):
     return out
 
 
-def final_results(data, now, origin):
-    """Each analysed match as soon as it has a final score."""
+def final_results(data, now, origin, report=None):
+    """Each analysed match once it has a final score. It waits (up to 3 h after kick-off) for the published match report,
+    so the card and the text carry every scorer; report(fixture) returns those facts or None."""
     import auto_analysis
     picked = auto_analysis.picked_ids(data)
     fresh = (now - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")   # live results only, no backlog
@@ -175,15 +179,26 @@ def final_results(data, now, origin):
         ident = str(m["id"])
         if ident not in picked or m["kickoff"] < fresh:
             continue
+        facts = report(ident) if report else None
+        late = m["kickoff"] < (now - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if report and not facts and not late:
+            continue
         h, a = _names(data, m)
         lines = [f"🏁 <b>FULL TIME</b> · {escape(_league(data, m))}", f"<b>{escape(h)} {m['hg']}–{m['ag']} {escape(a)}</b>"]
+        goals = {}
+        for e in (facts or {}).get("events") or []:
+            if e.get("code") in ("goal", "pen", "own"):
+                mark = f'{e["min"]}\'' + (" pen" if e["code"] == "pen" else " og" if e["code"] == "own" else "")
+                goals.setdefault(e.get("player") or "?", []).append(mark)
+        if goals:
+            lines.append("⚽ " + escape(" · ".join(f'{p} {", ".join(v)}' for p, v in goals.items()), quote=False))
         k = (m.get("tip") or {}).get("k")
         tip, hit = tip_text(k, h, a), tip_hit(k, m["hg"], m["ag"])
         if tip and hit is not None:
             lines.append(f"🎯 YALLA90 pick: {escape(tip)} {'✅' if hit else '❌'}")
         lines += ["", "Scorers, statistics and the match review 👇"]
         out.append({"key": f"ft:{ident}", "kind": "result", "text": "\n".join(lines),
-                    "photo": f"{origin}/share/analysis/{ident}.png?lang=en",
+                    "photo": f"{origin}/share/ft/{ident}.png?v=1",
                     "button": ("📰 Match review", url(origin, f"/analysis/review/{ident}"))})
     return out
 
@@ -243,13 +258,13 @@ def with_link(post):
     return post
 
 
-def due(data, now, origin):
+def due(data, now, origin, report=None):
     local = now.astimezone(BAGHDAD)
     posts = []
     if local.hour >= 10:
         posts.append(morning_digest(data, now, origin))
     posts += free_analyses(data, now, origin)
-    posts += final_results(data, now, origin)
+    posts += final_results(data, now, origin, report)
     if local.hour == 23 and local.minute >= 30:
         posts.append(results_digest(data, now, origin))
     posts.append(weekly(now, origin))
@@ -264,7 +279,14 @@ def tick(c, data, now, origin):
     day = now.strftime("%Y-%m-%d")
     sent_today = c.execute("SELECT COUNT(*) FROM tg_posts WHERE substr(sent,1,10)=?", (day,)).fetchone()[0]
     n = 0
-    for post in due(data, now, origin):
+    def report(fixture):
+        try:
+            import news
+            return news.report(c, fixture)
+        except Exception:
+            return None
+
+    for post in due(data, now, origin, report):
         if sent_today + n >= MAX_PER_DAY:
             break
         if c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["key"],)).fetchone():

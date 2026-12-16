@@ -7,7 +7,7 @@ Devanagari) get English labels; names are drawn as they are.
 """
 import hashlib
 import time
-from datetime import date
+from datetime import date, datetime
 from html import escape
 from pathlib import Path
 
@@ -484,3 +484,81 @@ def widget(lang, src, name):
 def _js(s):
     import json
     return json.dumps(s)
+
+
+# ---------------------------------------------------------------- Full-time result card (Telegram and sharing)
+def result_card(data, match, facts, pick, hit, cache):
+    """A finished match: FULL TIME, crests, final score, every scorer (from the published report) and our pick ✓/✗.
+    pick: the pick in words or None; hit: True/False/None. English (the Telegram channel's language)."""
+    import league_seo
+    ng = sum(1 for e in (facts or {}).get("events") or [] if e.get("code") in ("goal", "pen", "own"))
+    hg, ag = (facts or {}).get("score") or [match.get("hg"), match.get("ag")]
+    out, fresh = _out(cache, f'ft1|{match["id"]}|{hg}|{ag}|{ng}|{pick}|{hit}')
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h, GREEN if hit else RED if hit is False else LIME)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _brand(img, d, 56)
+    _pill(d, W / 2, y + 58, "FULL TIME", font(34))
+    league = ((data.get("leagues") or {}).get(str(match["league"])) or {}).get("name", "")
+    when = datetime.fromisoformat(match["kickoff"].replace("Z", "+00:00"))
+    sub = f"{league}  ·  {when:%d %b %Y}".strip(" ·")
+    d.text((W / 2, y + 122), sub, font=fit(d, sub, 30, W - 160, False), fill=MUTE, anchor="mm")
+
+    teams = data.get("teams") or {}
+    cy = y + 300
+    for team, cx in ((match["hk"], 220), (match["ak"], W - 220)):
+        fields = teams.get(str(team), [team])
+        _crest(img, fields[4] if len(fields) > 4 else TEAM_LOGO % team, cx, cy, 200, cache)
+        name = league_seo.names(data, team)
+        d.text((cx, cy + 140), name, font=fit(d, name, 38, 380), fill=WHITE, anchor="mm")
+    d.text((W / 2, cy - 6), f"{hg} – {ag}", font=font(130), fill=WHITE, anchor="mm")
+    if (facts or {}).get("pen") and None not in facts["pen"]:
+        d.text((W / 2, cy + 80), f'({facts["pen"][0]}–{facts["pen"][1]} pens)', font=font(28, False), fill=MUTE, anchor="mm")
+
+    scorers = {}
+    for e in (facts or {}).get("events") or []:
+        if e.get("code") in ("goal", "pen", "own"):
+            mark = f'{e["min"]}\'' + (" (P)" if e["code"] == "pen" else " (OG)" if e["code"] == "own" else "")
+            scorers.setdefault((e["side"], e["player"]), []).append(mark)
+    lines = {"home": [], "away": []}
+    for (side, name), mins in scorers.items():
+        lines.setdefault(side, []).append(f'{name}  {" ".join(mins)}')
+    top = cy + 210
+    rows = max(len(lines["home"]), len(lines["away"]))
+    if rows:
+        lh = max(30, min(44, 300 // rows))
+        fs = 30 if lh >= 40 else 25
+        d.line([(80, top - 20), (W - 80, top - 20)], fill=(40, 48, 42), width=2)
+        for side, x, anchor in (("home", 90, "lm"), ("away", W - 90, "rm")):
+            for i, text in enumerate(lines[side]):
+                yy = top + 10 + i * lh
+                bx = x - 2 if anchor == "lm" else x - 12
+                d.ellipse([bx, yy - 6, bx + 14, yy + 8], fill=LIME)
+                tx = x + 26 if anchor == "lm" else x - 26
+                d.text((tx, yy), text, font=fit(d, text, fs, 420, False), fill=WHITE, anchor=anchor)
+        top += 30 + rows * lh
+
+    if pick and hit is not None:                       # our pick, checked against the final score
+        py = min(max(top + 50, cy + 300), h - 390)
+        color = GREEN if hit else RED
+        d.rounded_rectangle([80, py, W - 80, py + 196], radius=34, fill=PANEL, outline=color, width=4)
+        d.text((W / 2, py + 40), "YALLA90 PICK", font=font(26), fill=MUTE, anchor="mm")
+        d.text((W / 2, py + 90), pick, font=fit(d, pick, 42, W - 240), fill=WHITE, anchor="mm")
+        verdict = "CORRECT" if hit else "MISSED"
+        vf = font(30)
+        vw = d.textlength(verdict, font=vf) + 110
+        d.rounded_rectangle([(W - vw) / 2, py + 128, (W + vw) / 2, py + 174], radius=22, fill=color)
+        ix, iy = (W - vw) / 2 + 34, py + 151
+        if hit:
+            d.line([(ix - 10, iy), (ix - 2, iy + 9), (ix + 13, iy - 10)], fill=WHITE, width=6, joint="curve")
+        else:
+            d.line([(ix - 9, iy - 9), (ix + 9, iy + 9)], fill=WHITE, width=6)
+            d.line([(ix - 9, iy + 9), (ix + 9, iy - 9)], fill=WHITE, width=6)
+        d.text((W / 2 + 22, iy), verdict, font=vf, fill=WHITE, anchor="mm")
+    _footer(d, h, "Match reports, stats and the next predictions")
+    tmp = out.with_suffix(".tmp")
+    img.convert("RGB").save(tmp, "JPEG", quality=88)
+    tmp.replace(out)
+    return out

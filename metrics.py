@@ -114,6 +114,7 @@ def summary(c, now, days=7):
             "pageviews": q("SELECT COALESCE(SUM(n),0) FROM pageviews WHERE day BETWEEN ? AND ?", start, end),
             "registrations": q("SELECT COUNT(*) FROM users WHERE substr(created,1,10) BETWEEN ? AND ?", start, end),
             "sources": counts("source", start, end),
+            "signup_sources": counts("signup_source", start, end),
             "funnel": {"premium_opened": opened, "payment_started": orders, "paid": paid,
                        "open_to_paid_pct": round(paid * 100 / opened, 1) if opened else None,
                        "started_to_paid_pct": round(paid * 100 / orders, 1) if orders else None},
