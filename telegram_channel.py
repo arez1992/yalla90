@@ -20,7 +20,7 @@ from html import escape
 from zoneinfo import ZoneInfo
 
 BAGHDAD = ZoneInfo("Asia/Baghdad")
-MAX_PER_DAY = 30
+MAX_PER_DAY = 60
 UTM = "utm_source=telegram&utm_medium=channel"
 SCHEMA = "CREATE TABLE IF NOT EXISTS tg_posts(key TEXT PRIMARY KEY, sent TEXT NOT NULL, kind TEXT, message_id INTEGER)"
 TIPS = {"H": "{h} to win", "D": "Draw", "A": "{a} to win", "1X": "{h} or draw", "X2": "{a} or draw", "BTTS": "Both teams to score"}
@@ -110,6 +110,166 @@ def _time(iso):
         return ""
 
 
+def _big(data, m):
+    try:
+        import tiers
+        return tiers.match(data, m) == 1
+    except Exception:
+        return False
+
+
+def _iso(t):
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def premium_teasers(data, now, origin):
+    """Big Premium analyses 1–4 h before kick-off: a teaser only (the pick and probabilities stay on the site)."""
+    import auto_analysis
+    free, picked = auto_analysis.free_ids(data), auto_analysis.picked_ids(data)
+    lo, hi = _iso(now + timedelta(hours=1)), _iso(now + timedelta(hours=4))
+    out = []
+    for m in data.get("matches", []):
+        ident = str(m["id"])
+        if ident in free or ident not in picked or not (lo <= m["kickoff"] <= hi) or not _big(data, m):
+            continue
+        h, a = _names(data, m)
+        lines = [f"⭐ <b>PREMIUM ANALYSIS</b> · {escape(_league(data, m))}", f"<b>{escape(h)} vs {escape(a)}</b>",
+                 f"🕒 Kick-off {_time(m['kickoff'])}", "",
+                 "Our win probabilities, the pick, expected goals and the key players for this big match are ready for Premium members. 🔒"]
+        out.append({"key": f"prem:{ident}", "kind": "premium", "text": "\n".join(lines),
+                    "photo": f"{origin}/share/{ident}.png?lang=en",
+                    "button": ("⭐ Unlock the analysis", url(origin, f"/analysis/match/{ident}"))})
+    return out
+
+
+def _lineups(record):
+    """[(team id, team name, formation, coach, [11 names])] from the API-Football fixture record."""
+    out = []
+    for l in (record or {}).get("lineups") or []:
+        xi = [(p.get("player") or {}).get("name") for p in l.get("startXI") or []]
+        xi = [n for n in xi if n]
+        if len(xi) >= 11:
+            out.append((str((l.get("team") or {}).get("id")), (l.get("team") or {}).get("name") or "", l.get("formation") or "",
+                        (l.get("coach") or {}).get("name") or "", xi[:11]))
+    return out
+
+
+def lineups(data, now, origin, record=None):
+    """Confirmed line-ups of big matches (published about an hour before kick-off)."""
+    if not record:
+        return []
+    import auto_analysis
+    picked = auto_analysis.picked_ids(data)
+    lo, hi = _iso(now), _iso(now + timedelta(minutes=80))
+    out = []
+    for m in data.get("matches", []):
+        ident = str(m["id"])
+        if not (lo <= m["kickoff"] <= hi) or not _big(data, m):
+            continue
+        teams = _lineups(record(ident))
+        if len(teams) != 2:
+            continue
+        h, a = _names(data, m)
+        lines = [f"📋 <b>CONFIRMED LINE-UPS</b> · {escape(_league(data, m))}", f"<b>{escape(h)} vs {escape(a)}</b> · {_time(m['kickoff'])}"]
+        for _, name, formation, coach, xi in teams:
+            lines += ["", f"<b>{escape(name)}</b>" + (f" ({escape(formation)})" if formation else ""), escape(", ".join(xi))]
+            if coach:
+                lines.append(f"Coach: {escape(coach)}")
+        path = f"/analysis/match/{ident}" if ident in picked else f"/match/{ident}"
+        out.append({"key": f"xi:{ident}", "kind": "lineups", "text": "\n".join(lines),
+                    "button": ("📊 Match centre", url(origin, path))})
+    return out
+
+
+def kickoffs(data, now, origin, record=None):
+    """Big matches as they kick off, with the venue, and a link to follow them live."""
+    import auto_analysis
+    picked = auto_analysis.picked_ids(data)
+    lo, hi = _iso(now - timedelta(minutes=15)), _iso(now)
+    out = []
+    for m in data.get("matches", []) + data.get("past", []):
+        ident = str(m.get("id", ""))
+        if not (lo <= m.get("kickoff", "") <= hi) or not _big(data, m):
+            continue
+        h, a = _names(data, m)
+        fx = ((record(ident) if record else None) or {}).get("fixture") or {}
+        venue = " · ".join(x for x in ((fx.get("venue") or {}).get("name"), (fx.get("venue") or {}).get("city")) if x)
+        lines = [f"🟢 <b>KICK-OFF</b> · {escape(_league(data, m))}", f"<b>{escape(h)} vs {escape(a)}</b>"]
+        if venue:
+            lines.append(f"🏟 {escape(venue)}")
+        if fx.get("referee"):
+            lines.append(f"🧑‍⚖️ {escape(fx['referee'])}")
+        lines += ["", "Live score, events and statistics on YALLA90 👇"]
+        path = f"/analysis/match/{ident}" if ident in picked else f"/match/{ident}"
+        out.append({"key": f"ko:{ident}", "kind": "kickoff", "text": "\n".join(lines),
+                    "button": ("🔴 Follow live", url(origin, path))})
+    return out
+
+
+def news_reports(data, now, origin, reports=None):
+    """Published match reports of big matches (skipped when the full-time post already went out)."""
+    import news
+    out = []
+    recent = _iso(now - timedelta(hours=30))
+    for f in (reports() if reports else []):
+        if f.get("kickoff", "") < recent:
+            continue
+        m = {"hk": f["home"]["id"], "ak": f["away"]["id"], "league": (f.get("league") or {}).get("id")}
+        if not _big(data, m):
+            continue
+        try:
+            lead = next((t for k, t in news.story_parts(f, "en") if k == "lead"), "")
+            title = news.headline(f, "en")
+        except Exception:
+            continue
+        lines = [f"📰 <b>MATCH REPORT</b> · {escape((f.get('league') or {}).get('name') or '')}", f"<b>{escape(title)}</b>"]
+        if lead:
+            lines += ["", escape(lead[:600])]
+        out.append({"key": f"news:{f['fixture']}", "skip_if": f"ft:{f['fixture']}", "kind": "news", "text": "\n".join(lines),
+                    "photo": f"{origin}/share/analysis/{f['fixture']}.png?lang=en",
+                    "button": ("📰 Read the report", url(origin, news.path("en", f)))})
+    return out
+
+
+def weekly_record(data, now, origin):
+    """Sunday 22:30: the real hit rate of the last 7 days."""
+    local = now.astimezone(BAGHDAD)
+    if local.weekday() != 6 or (local.hour, local.minute) < (22, 30):
+        return None
+    since = _iso(now - timedelta(days=7))
+    n = hits = 0
+    for m in _finished(now, days=8):
+        if m["kickoff"] < since:
+            continue
+        hit = tip_hit((m.get("tip") or {}).get("k"), m["hg"], m["ag"])
+        if hit is not None:
+            n += 1
+            hits += hit
+    if n < 5:
+        return None
+    text = ("📈 <b>OUR WEEK IN NUMBERS</b>", "",
+            f"🎯 <b>{hits}/{n} predictions correct ({round(hits * 100 / n)}%)</b> in the last 7 days.",
+            "Every pick is published before kick-off and checked against the official result — wins and misses.")
+    return {"key": f"record:{local.strftime('%G-W%V')}", "kind": "record", "text": "\n".join(text),
+            "button": ("✅ See every result", url(origin, "/latest"))}
+
+
+def weekly_fans(now, origin, top=None):
+    """Sunday 21:00: the week's top 3 fan predictors (public profile names only)."""
+    local = now.astimezone(BAGHDAD)
+    if local.weekday() != 6 or local.hour < 21 or not top:
+        return None
+    rows = [r for r in (top() or []) if r.get("name")][:3]
+    if len(rows) < 3:
+        return None
+    medals = ("🥇", "🥈", "🥉")
+    lines = ["🏆 <b>FAN LEADERBOARD · THIS WEEK</b>", ""]
+    lines += [f"{medals[i]} <b>{escape(r['name'])}</b> — {r['points']} pts" for i, r in enumerate(rows)]
+    lines += ["", "Predict the scores, climb the table and win Premium days. The week resets on Monday 👇"]
+    return {"key": f"fans:{local.strftime('%G-W%V')}", "kind": "fans", "text": "\n".join(lines),
+            "button": ("🏆 Leaderboard", url(origin, "/leaderboard"))}
+
+
 def morning_digest(data, now, origin):
     import auto_analysis, tiers
     today = now.strftime("%Y-%m-%d")
@@ -156,11 +316,11 @@ def free_analyses(data, now, origin):
     return out
 
 
-def _finished(now):
-    """Predictions finished in the last 36 h (the same archive the site's results list uses)."""
+def _finished(now, days=1.5):
+    """Predictions finished recently (the same archive the site's results list uses)."""
     import archive_policy, predict, sources
     evidence = archive_policy.live_evidence(sources.LIVE_FILE)
-    recent = (now - timedelta(hours=36)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    recent = (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = []
     for mid, a in predict.load_archive().items():
         if a["kickoff"] >= recent and a.get("hg") is not None and archive_policy.eligible(a, now, evidence.get(mid)):
@@ -258,16 +418,22 @@ def with_link(post):
     return post
 
 
-def due(data, now, origin, report=None):
+def due(data, now, origin, report=None, record=None, reports=None, top=None):
     local = now.astimezone(BAGHDAD)
     posts = []
     if local.hour >= 10:
         posts.append(morning_digest(data, now, origin))
     posts += free_analyses(data, now, origin)
+    posts += premium_teasers(data, now, origin)
+    posts += lineups(data, now, origin, record)
+    posts += kickoffs(data, now, origin, record)
     posts += final_results(data, now, origin, report)
+    posts += news_reports(data, now, origin, reports)
     if local.hour == 23 and local.minute >= 30:
         posts.append(results_digest(data, now, origin))
     posts.append(weekly(now, origin))
+    posts.append(weekly_fans(now, origin, top))
+    posts.append(weekly_record(data, now, origin))
     return [with_link(p) for p in posts if p]
 
 
@@ -286,10 +452,33 @@ def tick(c, data, now, origin):
         except Exception:
             return None
 
-    for post in due(data, now, origin, report):
+    def record(fixture):
+        try:
+            import intel
+            return intel.record(fixture)
+        except Exception:
+            return None
+
+    def reports():
+        try:
+            import news
+            return news.reports(c, limit=40)
+        except Exception:
+            return []
+
+    def top():
+        try:
+            import championships, community
+            return community.rankings(c, championships.window_start(now, "week"), {"id": None, "created": None}, "week")[:10]
+        except Exception:
+            return []
+
+    for post in due(data, now, origin, report, record, reports, top):
         if sent_today + n >= MAX_PER_DAY:
             break
         if c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["key"],)).fetchone():
+            continue
+        if post.get("skip_if") and c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["skip_if"],)).fetchone():
             continue
         try:
             res = send(post)

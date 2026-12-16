@@ -99,3 +99,58 @@ class ResultCard(unittest.TestCase):
             p = sharecards.result_card(data, m, {"score": [1, 0], "events": [{"code": "goal", "side": "home", "player": "X", "min": 9}]},
                                        "A to win", True, d)
             self.assertEqual(Image.open(p).size, (1080, 1350))
+
+
+class MorePosts(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 13, 18, 0, tzinfo=timezone.utc)   # Sunday 21:00 Baghdad
+        self.big = patch.object(tc, "_big", return_value=True)
+        self.big.start()
+
+    def tearDown(self):
+        self.big.stop()
+
+    def test_premium_teaser_has_no_pick(self):
+        data = _data(self.now)
+        with patch("auto_analysis.free_ids", return_value=set()), patch("auto_analysis.picked_ids", return_value={"900"}):
+            post = tc.premium_teasers(data, self.now, "https://x")[0]
+        self.assertNotIn("50%", post["text"])
+        self.assertNotIn("to win", post["text"])
+        self.assertIn("/share/900.png", post["photo"])
+
+    def test_lineups_and_kickoff(self):
+        data = _data(self.now)
+        data["matches"][0]["kickoff"] = (self.now + timedelta(minutes=50)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rec = {"fixture": {"venue": {"name": "Camp Nou", "city": "Barcelona"}, "referee": "A. Ref"},
+               "lineups": [{"team": {"id": 1, "name": "Barcelona"}, "formation": "4-3-3", "coach": {"name": "Flick"},
+                            "startXI": [{"player": {"name": f"B{i}"}} for i in range(11)]},
+                           {"team": {"id": 2, "name": "Real Madrid"}, "formation": "4-4-2", "coach": {"name": "X"},
+                            "startXI": [{"player": {"name": f"R{i}"}} for i in range(11)]}]}
+        with patch("auto_analysis.picked_ids", return_value=set()):
+            post = tc.lineups(data, self.now, "https://x", record=lambda f: rec)[0]
+            self.assertIn("Barcelona</b> (4-3-3)", post["text"])
+            self.assertIn("B10", post["text"])
+            self.assertIn("/match/900", post["button"][1])
+            later = self.now + timedelta(minutes=55)
+            ko = tc.kickoffs(data, later, "https://x", record=lambda f: rec)[0]
+            self.assertIn("Camp Nou", ko["text"])
+
+    def test_fans_and_record(self):
+        top = lambda: [{"name": "a", "points": 30}, {"name": None, "points": 25}, {"name": "b", "points": 20}, {"name": "c", "points": 9}]
+        post = tc.weekly_fans(self.now, "https://x", top)
+        self.assertIn("🥇 <b>a</b> — 30 pts", post["text"])
+        self.assertIn("🥉 <b>c</b>", post["text"])
+        late = datetime(2026, 12, 13, 19, 40, tzinfo=timezone.utc)
+        rows = [{"kickoff": "2026-12-12T15:00:00Z", "hg": 1, "ag": 0, "tip": {"k": "H"}}] * 6
+        with patch.object(tc, "_finished", return_value=rows):
+            self.assertIn("6/6", tc.weekly_record({}, late, "https://x")["text"])
+
+    def test_skip_report_when_full_time_sent(self):
+        c = sqlite3.connect(":memory:")
+        c.execute(tc.SCHEMA)
+        c.execute("INSERT INTO tg_posts VALUES('ft:7','x','result',1)")
+        post = {"key": "news:7", "skip_if": "ft:7", "kind": "news", "text": "t"}
+        with patch.dict(os.environ, {"TELEGRAM_CHANNEL_POSTS": "1", "TELEGRAM_CHANNEL_BOT_TOKEN": "x", "TELEGRAM_CHANNEL_ID": "@y"}), \
+                patch.object(tc, "due", return_value=[post]), patch.object(tc, "send") as send:
+            self.assertEqual(tc.tick(c, {"matches": []}, self.now, "https://x"), 0)
+            send.assert_not_called()
