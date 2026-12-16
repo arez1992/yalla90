@@ -27,9 +27,25 @@ FORMATIONS = ((4, 3, 3), (4, 4, 2), (4, 2, 3, 1), (3, 5, 2), (3, 4, 3), (5, 3, 2
 W_PLAYER = {"rating": 30, "position": 25, "impact": 20, "opponent": 10, "discipline": 5, "consistency": 10}
 W_COACH = {"result": 30, "team": 25, "opponent": 20, "expect": 15, "tactics": 10}
 LOGO = "https://media.api-sports.io/football/teams/%s.png"
-AWARDS_MODEL = "v2"
+AWARDS_MODEL = "v3"
 SELECT_W = {"rating": 0.55, "engine": 0.35, "consistency": 0.10}    # weekly selection: real match rating leads
 LEAGUE_ORDER = ("39", "140", "78", "135", "61")                     # Premier League, LaLiga, Bundesliga, Serie A, Ligue 1
+STRONG = {"2", "3", "88", "94", "144", "203"}                         # UCL, UEL, Eredivisie, Primeira Liga, Pro League, Süper Lig
+
+
+def covered():
+    """League ids the site covers (config.LEAGUES): awards never use matches from other competitions."""
+    try:
+        import config
+        return {str(x[0]) for x in config.LEAGUES if x[0]}
+    except Exception:
+        return set()
+
+
+def league_factor(lid):
+    """Global scope only: a rating earned in a stronger competition counts more."""
+    lid = str(lid)
+    return 1.0 if lid in LEAGUE_ORDER else 0.94 if lid in STRONG else 0.88
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS award_matches(fixture TEXT PRIMARY KEY, week TEXT NOT NULL, kickoff TEXT NOT NULL,
@@ -288,7 +304,7 @@ def ingest(c, db_path, predictions=None, now=None):
 
 
 # ---------------------------------------------------------------- the week's awards
-def _weekly_players(matches):
+def _weekly_players(matches, weighted=False):
     rows = {}
     for m in matches:
         for p in m["players"]:
@@ -300,6 +316,7 @@ def _weekly_players(matches):
                 r["ratings"].append(p["rating"])
             r["pos"][p["pos"]] = r["pos"].get(p["pos"], 0) + 1
             r.update(team=p["team"], team_name=p["team_name"], logo=p.get("logo"), age=p.get("age") or r.get("age"))
+            r["lf"] = max(r.get("lf", 0), league_factor(m["league"]["id"]) if weighted else 1.0)
     out = []
     for r in rows.values():
         avg = sum(r["scores"]) / len(r["scores"])                             # engine match part, 0-90
@@ -307,7 +324,7 @@ def _weekly_players(matches):
         rating = sum(r["ratings"]) / len(r["ratings"]) if r["ratings"] else None
         # selection (v2): the real match rating leads, the position statistics / impact / opponent / discipline follow
         raw = (SELECT_W["rating"] * (_norm(rating, 6.0, 9.0) if rating is not None else avg / 90)
-               + SELECT_W["engine"] * avg / 90 + SELECT_W["consistency"] * consistency) * 10
+               + SELECT_W["engine"] * avg / 90 + SELECT_W["consistency"] * consistency) * 10 * r.get("lf", 1.0)
         out.append({"id": r["id"], "name": r["name"], "team": r["team"], "team_name": r["team_name"], "logo": r["logo"],
                     "pos": max(r["pos"], key=r["pos"].get), "score": round(rating if rating is not None else raw, 1), "raw": raw,
                     "yscore": round(raw, 1), "matches": len(r["scores"]), "g": r["g"], "a": r["a"], "saves": r["saves"],
@@ -353,8 +370,8 @@ def best_xi(players):
     return {"formation": name, "score": round(sum(p["score"] for p in xi) / 11, 1), "players": xi}
 
 
-def build_scope(matches):
-    players = _weekly_players(matches)
+def build_scope(matches, weighted=False):
+    players = _weekly_players(matches, weighted)
     coaches = _weekly_coaches(matches)
     top = lambda pos: next((p for p in players if p["pos"] == pos), None)
     young = next((p for p in players if p.get("age") is not None and p["age"] <= YOUNG_AGE), None)
@@ -365,13 +382,15 @@ def build_scope(matches):
 
 def build_week(c, week):
     """The awards of a week from its stored matches: global plus every league with enough matches."""
+    cov = covered()
     rows = [json.loads(r[0]) for r in c.execute("SELECT data FROM award_matches WHERE week=? ORDER BY kickoff", (week,))]
+    rows = [m for m in rows if not cov or m["league"]["id"] in cov]
     if not rows:
         return None
     leagues = {}
     for m in rows:
         leagues.setdefault(m["league"]["id"], {"meta": m["league"], "matches": []})["matches"].append(m)
-    scopes = {"global": build_scope(rows)}
+    scopes = {"global": build_scope(rows, weighted=True)}
     names = {}
     rank = lambda lid: LEAGUE_ORDER.index(lid) if lid in LEAGUE_ORDER else len(LEAGUE_ORDER)
     for lid, v in sorted(leagues.items(), key=lambda kv: (rank(kv[0]), -len(kv[1]["matches"]))):
