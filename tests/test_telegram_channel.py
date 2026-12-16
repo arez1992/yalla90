@@ -246,3 +246,20 @@ class Phase1(unittest.TestCase):
         self.assertEqual(out["site_visits"], 6)
         self.assertEqual(out["signups"], 2)
         self.assertEqual(out["best_kinds"][0], {"kind": "free", "clicks_per_post": 3.0})
+
+
+class CardsMatchTheirMatch(unittest.TestCase):
+    def test_each_live_card_gets_its_own_league(self):
+        now = datetime(2026, 12, 16, 21, 0, tzinfo=timezone.utc)
+        ko = (now - timedelta(minutes=50)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        data = {"teams": {}, "leagues": {"143": {"name": "Copa del Rey"}, "137": {"name": "Coppa Italia"}},
+                "matches": [{"id": "1", "league": "143", "kickoff": ko, "hk": "1", "ak": "2"},
+                            {"id": "2", "league": "137", "kickoff": ko, "hk": "3", "ak": "4"}]}
+        live = {"1": {"st": "HT", "hg": 0, "ag": 1}, "2": {"st": "HT", "hg": 0, "ag": 0}}
+        seen = []
+        with patch.object(tc, "_big", return_value=True), patch("auto_analysis.picked_ids", return_value=set()), \
+                patch("auto_analysis.team", side_effect=lambda d, k: [f"T{k}"]), \
+                patch("sharecards.live_card", side_effect=lambda *a: seen.append(a[7])):
+            for p in tc.live_alerts(data, now, "https://x", live=live):
+                p["card"]("/tmp")
+        self.assertEqual(seen, ["Copa del Rey", "Coppa Italia"])

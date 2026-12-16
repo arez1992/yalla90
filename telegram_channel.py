@@ -530,7 +530,7 @@ def live_alerts(data, now, origin, record=None, live=None):
         if ev["st"] == "HT":
             out.append({"key": f"ht:{ident}", "kind": "halftime",
                         "text": f"⏸ <b>HALF-TIME</b> · {escape(league)}\n<b>{escape(h)} {hg}–{ag} {escape(a)}</b>\n\nStatistics and the live discussion 👇",
-                        "card": lambda cache, m=m, hg=hg, ag=ag: __import__("sharecards").live_card(data, m, "HALF-TIME", hg, ag, None, None, league, cache),
+                        "card": lambda cache, m=m, hg=hg, ag=ag, lg=league: __import__("sharecards").live_card(data, m, "HALF-TIME", hg, ag, None, None, lg, cache),
                         "button": ("🔴 Follow live", url(origin, path))})
             continue
         if hg + ag == 0:
@@ -540,7 +540,7 @@ def live_alerts(data, now, origin, record=None, live=None):
         if scorer:
             lines.append(f"🎯 {escape(scorer)}")
         out.append({"key": f"goal:{ident}:{hg}-{ag}", "kind": "goal", "text": "\n".join(lines),
-                     "card": lambda cache, m=m, hg=hg, ag=ag, el=el, sc=scorer: __import__("sharecards").live_card(data, m, "GOAL!", hg, ag, el, sc, league, cache),
+                     "card": lambda cache, m=m, hg=hg, ag=ag, el=el, sc=scorer, lg=league: __import__("sharecards").live_card(data, m, "GOAL!", hg, ag, el, sc, lg, cache),
                      "button": ("🔴 Follow live", url(origin, path))})
     return out
 

@@ -734,11 +734,11 @@ def live_card(data, m, title, hg, ag, minute, scorer, league, cache, accent=LIME
     d = ImageDraw.Draw(img, "RGBA")
     y = _tg_head(img, d, title, league, accent=accent)
     cy = y + 250
-    for key, cx in ((m["hk"], 175), (m["ak"], W - 175)):
+    for key, cx in ((m["hk"], 190), (m["ak"], W - 190)):
         name, logo = _team(data, key)
         _crest(img, logo, cx, cy, 190, cache)
         d = ImageDraw.Draw(img, "RGBA")
-        d.text((cx, cy + 145), name, font=fit(d, name, 38, 330), fill=WHITE, anchor="mm")
+        d.text((cx, cy + 145), name, font=fit(d, name, 38, 300), fill=WHITE, anchor="mm")
     d.text((W / 2, cy - 10), f"{hg} – {ag}", font=font(112), fill=WHITE, anchor="mm")
     if minute:
         _pill(d, W / 2, cy + 95, f"{minute}'", font(30), fg=WHITE, bg=RED if title != "HALF-TIME" else PANEL, h=52)
