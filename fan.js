@@ -276,6 +276,35 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
 .fan-tile b{display:block;font-size:26px;color:var(--acc);margin-top:4px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fan-board{background:var(--sf);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 6px 24px #0000000d}
 .fan-board .fan-seg{margin-bottom:14px}
+.fan-board{position:relative;overflow:hidden}
+.fan-board h2{display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 12px}
+.fan-pod.empty{opacity:.55}.fan-pod.empty .ava{box-shadow:inset 0 0 0 2px var(--line);color:var(--mute)}
+.fan-pod.empty .step{background:repeating-linear-gradient(135deg,var(--sf2) 0 10px,var(--line) 10px 20px)!important;color:var(--mute)}
+.fan-pod .step{box-shadow:inset 0 -6px 0 #0000001a}
+.fan-pod.p1 .ava{width:66px;height:66px;font-size:26px;position:relative}
+.fan-pod.p1 .ava:after{content:"👑";position:absolute;top:-18px;inset-inline-start:50%;transform:translateX(-50%);font-size:20px}
+.fan-board .fan-rows{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.fan-board .fan-rows li{display:grid;grid-template-columns:34px 36px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:var(--sf2)}
+.fan-board .fan-rows li.me{background:var(--accbg,#e3f5ec);box-shadow:inset 0 0 0 2px var(--acc)}
+.fan-board .fan-rows .n{font-weight:900;color:var(--mute);text-align:center;font-variant-numeric:tabular-nums}
+.fan-board .fan-rows .a{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:var(--sf);color:var(--acc);box-shadow:inset 0 0 0 2px var(--line)}
+.fan-board .fan-rows .w{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fan-board .fan-rows .p{font-weight:900;color:var(--acc);background:var(--sf);border-radius:999px;padding:4px 12px;font-variant-numeric:tabular-nums}
+.fan-lb-hero{position:relative;overflow:hidden;border-radius:24px;padding:24px 20px;margin-bottom:12px;color:#fff;
+background:radial-gradient(120% 140% at 100% 0,#2b4a12 0,#0c100d 55%)}
+.fan-lb-hero:after{content:"🏆";position:absolute;inset-inline-end:-8px;bottom:-26px;font-size:130px;opacity:.12;transform:rotate(-12deg)}
+.fan-lb-hero .b{display:inline-flex;gap:6px;align-items:center;background:#c6ff3d;color:#0c100d;font-weight:900;font-size:12px;letter-spacing:.08em;border-radius:999px;padding:6px 12px}
+.fan-lb-hero h1{font-size:clamp(28px,6vw,40px);margin:12px 0 6px;line-height:1.1}
+.fan-lb-hero p{margin:0 0 16px;color:#ffffffc4;line-height:1.6;max-width:560px}
+.fan-lb-hero .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.fan-lb-hero .chips span{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff26;font-weight:800;font-size:13px}
+.fan-lb-hero a.cta{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 20px;border-radius:999px;background:#c6ff3d;color:#0c100d;font-weight:900;text-decoration:none}
+.fan-rules-grid .fan-rule{position:relative;padding:14px 14px 14px 14px;border:1px solid var(--line)}
+.fan-rule i{font-style:normal;font-size:22px;display:block;margin-bottom:6px}
+.fan-rule.r5{background:linear-gradient(135deg,#e7f9d0,var(--sf2))}.fan-rule.r3{background:linear-gradient(135deg,#dff1ff,var(--sf2))}
+.fan-rule.r2{background:linear-gradient(135deg,#fff3d6,var(--sf2))}.fan-rule.r0 b{color:var(--mute)}
+.fan-reward{border:1px solid var(--line)}.fan-reward.gold{background:linear-gradient(135deg,#fff1c7,var(--sf2))}.fan-reward.crown{background:linear-gradient(135deg,#efe3ff,var(--sf2))}
+.fan-reward i{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--sf)}
 .fan-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:10px 0 16px;max-width:560px;margin-inline:auto}
 .fan-pod{text-align:center;min-width:0}
 .fan-pod .ava{width:52px;height:52px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:20px;background:var(--sf2);box-shadow:inset 0 0 0 3px currentColor}
@@ -435,10 +464,12 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
         const top=list.filter(r=>r.position<=3).slice(0,3);
         const rest=list.filter(r=>!top.includes(r));
         const pod=(r,i)=>r?h('div',{class:'fan-pod p'+(i+1)},h('div',{class:'ava',text:(who(r)[0]||'?').toUpperCase()}),h('div',{class:'who',text:who(r)}),
-          h('div',{class:'pts',text:num(r.points)+' '+x[11]}),h('div',{class:'step',text:num(r.position)})):h('div');
+          h('div',{class:'pts',text:num(r.points)+' '+x[11]}),h('div',{class:'step',text:num(r.position)})):
+          h('div',{class:'fan-pod empty p'+(i+1)},h('div',{class:'ava',text:'?'}),h('div',{class:'who',text:'—'}),h('div',{class:'pts',text:'\u00a0'}),h('div',{class:'step',text:num(i+1)}));
         const podium=h('div',{class:'fan-podium'},pod(top[1],1),pod(top[0],0),pod(top[2],2));
-        const rows=rest.map(r=>h('tr',{class:r.is_me?'me':null},h('td',{class:'pos'},String(r.position).padStart(2,'0')),h('td',{},who(r)),h('td',{class:'pt'},num(r.points))));
-        body.replaceChildren(podium,rows.length?h('table',{},h('thead',{},h('tr',{},h('th',{text:x[10]}),h('th',{text:x[36]}),h('th',{class:'pt',text:x[11]}))),h('tbody',{},rows)):h('div'));
+        const rows=rest.map(r=>h('li',{class:r.is_me?'me':null},h('span',{class:'n',text:num(r.position)}),h('span',{class:'a',text:(who(r)[0]||'?').toUpperCase()}),
+          h('span',{class:'w',text:who(r)}),h('span',{class:'p',text:num(r.points)+' '+x[11]})));
+        body.replaceChildren(podium,rows.length?h('ol',{class:'fan-rows'},rows):h('div'));
       }catch(e){ body.replaceChildren(h('p',{class:'fan-note bad',text:e.message})); }
     }
     load('week');
@@ -888,12 +919,15 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
   // ---------- standalone pages: /leaderboard and /profile
   const lbPage=document.querySelector('#fan-leaderboard-page');
   if(lbPage){
-    const rule=(n,label)=>h('div',{class:'fan-rule'},h('b',{text:'+'+num(n)}),h('span',{text:label}));
-    lbPage.append(h('p',{class:'fan-lead',text:lp[0]}));
+    const rule=(n,label,ic)=>h('div',{class:'fan-rule r'+n},h('i',{text:ic}),h('b',{dir:'ltr',style:'text-align:start',text:'+'+num(n)}),h('span',{text:label}));
+    const tc=fanTopCopy[lang]||fanTopCopy.en;
+    lbPage.append(h('section',{class:'fan-lb-hero'},h('span',{class:'b',text:'🏆 YALLA90 · '+m[17]}),h('h1',{text:m[17]}),h('p',{text:lp[0]}),
+      h('div',{class:'chips'},h('span',{text:'🏆 '+lp[7]}),h('span',{text:'👑 '+lp[8]})),
+      h('a',{class:'cta',href:(document.querySelector('.site-nav a')?.getAttribute('href')||'/')+'#list'},'⚽ '+tc[3])));
     const board=h('div'); lbPage.append(board); leaderboard(board);
     lbPage.append(h('div',{class:'fan-two'},
-      h('section',{class:'fan-card'},h('h2',{text:lp[1]}),h('div',{class:'fan-rules-grid'},rule(5,lp[2]),rule(3,lp[3]),rule(2,lp[4]),rule(0,lp[5]))),
-      h('section',{class:'fan-card'},h('h2',{text:lp[6]}),h('div',{class:'fan-reward'},h('i',{text:'🏆'}),h('span',{text:lp[7]})),h('div',{class:'fan-reward'},h('i',{text:'👑'}),h('span',{text:lp[8]})))));
+      h('section',{class:'fan-card'},h('h2',{text:'📐 '+lp[1]}),h('div',{class:'fan-rules-grid'},rule(5,lp[2],'🎯'),rule(3,lp[3],'⚖️'),rule(2,lp[4],'✅'),rule(0,lp[5],'✖️'))),
+      h('section',{class:'fan-card'},h('h2',{text:'🎁 '+lp[6]}),h('div',{class:'fan-reward gold'},h('i',{text:'🏆'}),h('span',{text:lp[7]})),h('div',{class:'fan-reward crown'},h('i',{text:'👑'}),h('span',{text:lp[8]})))));
   }
   const pfPage=document.querySelector('#fan-profile-page');
   if(pfPage){

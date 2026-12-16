@@ -3794,7 +3794,7 @@ def _fan_shell(language, active, title, inner):
     path = site_nav.prefix(language) + "/" + active
     return analysis_release.page(language, title, PUBLIC_URL + path, inner, active=active, auto_alternates=True,
                                  description=f"{title} · YALLA90 — football predictions, fan rankings and weekly champions.",
-                                 body_attrs=' data-fan-enabled="1"',
+                                 body_attrs=' data-fan-enabled="1"', show_title=active != "leaderboard",
                                  tail='<script defer src="/assets/fan.js?v='+ASSET_VERSION+'"></script>')
 
 
