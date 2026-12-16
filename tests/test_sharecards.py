@@ -1,0 +1,80 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+import sharecards
+
+
+def _week():
+    pos = ["G", "D", "D", "D", "D", "M", "M", "M", "F", "F", "F"]
+    pl = [{"name": f"Player Number {i}", "pos": p, "score": 7.0 + i / 10, "logo": None} for i, p in enumerate(pos)]
+    return {"week": "2026-W50", "model": "v3", "from": "2026-12-07", "to": "2026-12-13", "matches": 40,
+            "scopes": {"global": {"xi": {"formation": "4-3-3", "score": 8.1, "players": pl},
+                                  "player": {"name": "Player Number 10", "score": 9.0, "logo": None},
+                                  "coach": {"name": "Coach", "score": 8.0, "logo": None}}}}
+
+
+def _power():
+    return {"at": "2026-12-15T10:00:00", "clubs": [{"rank": i + 1, "grp": "main", "id": i, "logo": None, "name": f"Club {i}", "country": "Spain",
+                                                    "league_name": "La Liga", "idx": 90 - i, "move": (i % 3) - 1} for i in range(14)]
+            + [{"rank": 1, "grp": "g2", "id": 99, "logo": None, "name": "Isolated", "country": "X", "league_name": "Y", "idx": 99, "move": None}]}
+
+
+def _kids():
+    return [{"rank": i + 1, "official": True, "team": None, "name": f"Kid {i}", "age": 18, "team_name": "Club", "nat": "Spain",
+             "idx": 90 - i, "cls": "c_elite"} for i in range(12)] + [{"rank": None, "official": False, "team": None, "name": "Unranked",
+                                                                       "age": 17, "team_name": "", "nat": "", "idx": 99, "cls": "c_gen"}]
+
+
+class ShareCards(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cache = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_sizes_and_languages(self):
+        for lang in ("en", "ku", "ar", "ja"):
+            for f, h in sharecards.SIZES.items():
+                for path in (sharecards.awards_card(_week(), lang, f, self.cache), sharecards.power_card(_power(), lang, f, self.cache),
+                             sharecards.wonderkids_card(_kids(), lang, f, self.cache)):
+                    with Image.open(path) as im:
+                        self.assertEqual(im.size, (1080, h))
+
+    def test_cache_reused(self):
+        a = sharecards.power_card(_power(), "en", "post", self.cache)
+        b = sharecards.power_card(_power(), "en", "post", self.cache)
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, sharecards.power_card(_power(), "en", "story", self.cache))
+
+    def test_no_font_language_falls_back(self):
+        self.assertEqual(sharecards.card_lang("ja"), "en")
+        self.assertEqual(sharecards.card_lang("ku"), "ku")
+
+    def test_widget(self):
+        html = sharecards.widget("ku", "/share/pillar/power.png?lang=ku", "yalla90-power-rankings")
+        self.assertIn('class="sc-btn"', html)
+        self.assertIn("/share/pillar/power.png?lang=ku", html)
+        self.assertIn("navigator.share", html)
+        self.assertIn("کارتی هاوبەشکردن", html)
+        self.assertEqual(set(sharecards.LABELS), {"en", "ku", "ar", "es", "pt", "fr", "tr", "fa", "id", "hi", "de", "it", "nl", "ja", "ko",
+                                                   "pl", "sv", "vi", "th", "no"})
+
+
+class ShareRoute(unittest.TestCase):
+    def test_route_rejects_bad_input(self):
+        import os
+        os.environ.setdefault("SECRET_KEY", "k" * 40)
+        from fastapi.testclient import TestClient
+        import server
+        cl = TestClient(server.app)
+        self.assertEqual(cl.get("/share/pillar/other.png").status_code, 404)
+        self.assertEqual(cl.get("/share/pillar/power.png?f=wide").status_code, 404)
+        self.assertEqual(cl.get("/share/pillar/awards.png?w=bad").status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -587,6 +587,8 @@ def hub(lang, data):
     out.append(insights(lang, data))
     out.append(f'<section class="pw-card" data-pwpub><h2>{escape(tr(lang, "top10"))}<a href="{escape(path(lang, "top-100"), quote=True)}">{escape(tr(lang, "see_all"))} →</a></h2>'
                f'{table(lang, rows[:10])}</section>')
+    import sharecards
+    out.append(sharecards.widget(lang, f"/share/pillar/power.png?lang={lang}", "yalla90-power-rankings"))
     out.append(gate(lang, "hub"))
     out.append(method(lang, data) + "</div>")
     return "".join(out) + SCRIPT.replace("__P__", json.dumps(prefix(lang))) + internal_links.BEACON

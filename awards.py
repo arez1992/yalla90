@@ -703,6 +703,8 @@ def page(lang, data, progress=None):
     out.append(f'<div id="awFull" data-w="{escape(data["week"])}" data-l="{escape(lang)}"><section class="aw-card aw-lock"><span style="font-size:30px">🔒</span>'
                f'<b>{escape(compare.tr(lang, "lock_title"))}</b><p>{escape(tr(lang, "lock"))}</p>'
                f'<button class="aw-go" type="button" data-login>{escape(compare.tr(lang, "lock_btn"))}</button></section></div>')
+    import sharecards
+    out.append(sharecards.widget(lang, f"/share/pillar/awards.png?lang={lang}&w={data['week']}", "yalla90-team-of-the-week-" + data["week"]))
     out.append(f'<button class="aw-share" id="awShare" type="button" data-done="{escape(tr(lang, "copied"), quote=True)}">↗ {escape(tr(lang, "share"))}</button></div>')
     return "".join(out) + SCRIPT.replace("__P__", json.dumps(prefix(lang))) + internal_links.BEACON
 

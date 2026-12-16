@@ -406,7 +406,7 @@ def featured(lang, r, label):
 
 def hub(lang, rows, young_of_week=None):
     """Public hub: counts, the top 10, categories and the method; the full lists need a free account."""
-    import internal_links
+    import internal_links, sharecards
     st = stats(rows)
     off = [r for r in rows if r["official"]]
     cats = "".join(f'<a href="{escape(path(lang, k), quote=True)}"><b>{escape(tr(lang, "cat_" + k))}</b><small>{escape(tr(lang, "l_" + k))}</small>'
@@ -417,7 +417,7 @@ def hub(lang, rows, young_of_week=None):
     body = (f"<style>{CSS}</style><div class='wk'>{hero(lang, st)}{nav(lang)}"
             + (featured(lang, off[0], tr(lang, "top_talent")) if off else "") + yw +
             f'<section class="wk-card"><h2>{LIST}{escape(tr(lang, "l_top_100"))}<a href="{escape(path(lang, "top-100"), quote=True)}">{escape(tr(lang, "see_all"))} →</a></h2>'
-            f'{table(lang, off[:10])}</section>'
+            f'{table(lang, off[:10])}</section>' + (sharecards.widget(lang, f"/share/pillar/wonderkids.png?lang={lang}", "yalla90-wonderkids") if off else "") +
             f'<section class="wk-card"><h2>{STAR}{escape(tr(lang, "categories"))}</h2><div class="wk-cats">{cats}</div></section>'
             + gate(lang, "hub") + method(lang) + "</div>")
     return body + _script(lang, rows) + internal_links.BEACON

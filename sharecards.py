@@ -1,0 +1,330 @@
+"""Share cards for the three intelligence pillars: Football Awards, Global Power Rankings, Wonderkids Center.
+
+Each card is a PNG in the YALLA90 identity (black, neon lime, white), in two sizes: post 1080x1350 (Instagram/Facebook)
+and story 1080x1920 (Stories/TikTok). Only data that is already public on the page is drawn; no player photos (club crests
+from API-Football only). Cards are cached on disk for 15 minutes. Languages the server has no font for (CJK, Thai,
+Devanagari) get English labels; names are drawn as they are.
+"""
+import hashlib
+import time
+from datetime import date
+from html import escape
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+from share_card import LOGO, crest, fit, font
+
+W = 1080
+SIZES = {"post": 1350, "story": 1920}
+TTL = 900
+INK, LIME, GOLD, WHITE, MUTE, PANEL = (8, 11, 9), (198, 255, 61), (245, 179, 1), (246, 250, 246), (150, 164, 154), (24, 30, 26)
+GREEN, RED = (47, 175, 98), (225, 72, 60)
+RTL = ("ar", "ku", "fa")
+NO_FONT = ("ja", "ko", "th", "hi")
+TEAM_LOGO = "https://media.api-sports.io/football/teams/%s.png"
+
+
+def card_lang(lang):
+    return "en" if lang in NO_FONT else lang
+
+
+def _bg(h, accent=LIME):
+    img = Image.new("RGB", (W, h), INK)
+    glow = Image.new("RGB", (W // 4, h // 4), (0, 0, 0))
+    g = ImageDraw.Draw(glow)
+    g.ellipse([150, -70, 340, 110], fill=tuple(int(c * .32) for c in accent))
+    g.ellipse([-90, h // 4 - 150, 110, h // 4 + 30], fill=(14, 70, 40))
+    glow = glow.filter(ImageFilter.GaussianBlur(30)).resize((W, h), Image.BILINEAR)
+    img = ImageChops.add(img, glow)
+    d = ImageDraw.Draw(img)
+    for x in range(-h, W, 54):
+        d.line([(x, h), (x + h, 0)], fill=(16, 22, 18), width=2)
+    return img
+
+
+def _brand(img, d, y=60):
+    try:
+        logo = Image.open(LOGO).convert("RGBA")
+        logo.thumbnail((280, 90), Image.LANCZOS)
+        img.paste(logo, ((W - logo.width) // 2, y), logo)
+        return y + logo.height
+    except OSError:
+        d.text((W / 2, y + 40), "YALLA90", font=font(64), fill=LIME, anchor="mm")
+        return y + 80
+
+
+def _pill(d, cx, cy, text, f, fg=INK, bg=LIME, pad=26, h=56):
+    w = d.textlength(text, font=f) + pad * 2
+    d.rounded_rectangle([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], radius=h // 2, fill=bg)
+    d.text((cx, cy), text, font=f, fill=fg, anchor="mm")
+
+
+def _footer(d, h, line):
+    d.line([(80, h - 150), (W - 80, h - 150)], fill=(40, 48, 42), width=2)
+    d.text((W / 2, h - 102), "YALLA90.APP", font=font(40), fill=WHITE, anchor="mm")
+    d.text((W / 2, h - 58), line, font=fit(d, line, 26, W - 160, False), fill=MUTE, anchor="mm")
+
+
+def _crest(img, url, cx, cy, size, cache, ring=None):
+    cache = Path(cache)
+    d = ImageDraw.Draw(img)
+    r = size // 2
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=WHITE, outline=ring, width=6 if ring else 0)
+    c = crest(url, cache, int(size * .72)) if url else None
+    if c is not None:
+        img.paste(c, (int(cx - c.width / 2), int(cy - c.height / 2)), c if c.mode == "RGBA" else None)
+
+
+def _out(cache, key):
+    cache = Path(cache)
+    cache.mkdir(parents=True, exist_ok=True)
+    out = cache / ("pillar-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".png")
+    fresh = out.exists() and time.time() - out.stat().st_mtime < TTL
+    return out, fresh
+
+
+def _dates(a, b):
+    a, b = date.fromisoformat(a), date.fromisoformat(b)
+    return f"\u2066{a:%d.%m} – {b:%d.%m.%Y}\u2069"
+
+
+# ---------------------------------------------------------------- Football Awards: Team of the Week
+def awards_card(week, lang, fmt, cache):
+    import awards
+    h = SIZES[fmt]
+    lg = card_lang(lang)
+    key = f"aw1|{week['week']}|{week.get('model')}|{lg}|{fmt}"
+    out, fresh = _out(cache, key)
+    if fresh:
+        return out
+    g = week["scopes"]["global"]
+    img = _bg(h)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _brand(img, d, 56 if fmt == "post" else 110) + 30
+    _pill(d, W / 2, y + 28, awards.tr(lg, "totw").upper(), font(34))
+    sub = f'{awards.tr(lg, "week", n=int(week["week"][-2:]))} · {_dates(week["from"], week["to"])} · {awards.tr(lg, "matches_n", n=week["matches"])}'
+    d.text((W / 2, y + 96), sub, font=fit(d, sub, 30, W - 140, False), fill=MUTE, anchor="mm")
+    # pitch
+    top = y + 140
+    ph = 660 if fmt == "post" else 960
+    pitch = Image.new("RGB", (W - 120, ph), (36, 92, 52))
+    pd = ImageDraw.Draw(pitch)
+    for i in range(8):
+        if i % 2:
+            pd.rectangle([0, i * ph // 8, W, (i + 1) * ph // 8], fill=(33, 85, 48))
+    pd.rectangle([18, 18, W - 138, ph - 18], outline=(255, 255, 255, 90), width=3)
+    pd.arc([(W - 120) // 2 - 110, -110, (W - 120) // 2 + 110, 110], 0, 180, fill=(120, 170, 130), width=3)
+    pd.rectangle([(W - 120) // 2 - 190, ph - 140, (W - 120) // 2 + 190, ph - 18], outline=(120, 170, 130), width=3)
+    mask = Image.new("L", pitch.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, pitch.width, pitch.height], radius=36, fill=255)
+    img.paste(pitch, (60, top), mask)
+    d = ImageDraw.Draw(img, "RGBA")
+    rows = {"F": [], "M": [], "D": [], "G": []}
+    for p in g["xi"]["players"]:
+        rows[p["pos"]].append(p)
+    lines = [k for k in ("F", "M", "D", "G") if rows[k]]
+    step = (ph - 60) / len(lines)
+    for li, k in enumerate(lines):
+        ps = rows[k]
+        cy = top + 30 + step * li + step * .42
+        for i, p in enumerate(ps):
+            cx = 60 + (W - 120) * (i + 1) / (len(ps) + 1)
+            ring = GOLD if p["score"] >= 8.5 else LIME
+            cs = 84 if fmt == "post" else 104
+            _crest(img, p.get("logo"), cx, cy, cs, cache, ring)
+            d = ImageDraw.Draw(img, "RGBA")
+            rb = font(28)
+            txt = f'{p["score"]:.1f}'
+            bw = d.textlength(txt, font=rb) + 22
+            d.rounded_rectangle([cx + cs // 4, cy - cs // 2 - 12, cx + cs // 4 + bw, cy - cs // 2 + 26], radius=12, fill=GOLD if p["score"] >= 8.5 else LIME)
+            d.text((cx + cs // 4 + bw / 2, cy - cs // 2 + 7), txt, font=rb, fill=INK, anchor="mm")
+            room = (W - 120) / (len(ps) + 1) - 12
+            nm = p["name"]
+            if d.textlength(nm, font=font(22)) > room and " " in nm:
+                nm = nm.split()[-1]
+            nf = fit(d, nm, 24, room)
+            nw = d.textlength(nm, font=nf) + 20
+            d.rounded_rectangle([cx - nw / 2, cy + cs // 2 + 6, cx + nw / 2, cy + cs // 2 + 40], radius=10, fill=(8, 11, 9, 225))
+            d.text((cx, cy + cs // 2 + 23), nm, font=nf, fill=WHITE, anchor="mm")
+    # bottom: team score + player of the week (+ coach on stories)
+    rtl = lang in RTL
+    by = top + ph + 26
+    cards = [("score", None), ("player", g.get("player"))] + ([("coach", g.get("coach"))] if fmt == "story" else [])
+    cards = [c for c in cards if c[0] == "score" or c[1]]
+    ch = 150
+    yy = by
+    i = 0
+    while i < len(cards):
+        pair = cards[i:i + 2] if fmt == "post" or i == 0 else cards[i:i + 1]
+        pair = cards[i:i + 2]
+        n = len(pair)
+        gap = 20
+        cw = (W - 160 - gap * (n - 1)) / n
+        for j, (kind, who) in enumerate(pair):
+            jj = n - 1 - j if rtl else j
+            x0 = 80 + jj * (cw + gap)
+            d.rounded_rectangle([x0, yy, x0 + cw, yy + ch], radius=28, fill=(255, 255, 255, 20), outline=(198, 255, 61, 90) if kind == "player" else (255, 255, 255, 40), width=2)
+            if kind == "score":
+                lab = awards.tr(lg, "score_label")
+                d.text((x0 + cw / 2, yy + 36), lab, font=fit(d, lab, 22, cw - 40, False), fill=MUTE, anchor="mm")
+                d.text((x0 + cw / 2, yy + 84), f'{g["xi"]["score"]:.1f}', font=font(60), fill=LIME, anchor="mm")
+                fl = awards.tr(lg, "formation", f="\u2066" + g["xi"]["formation"] + "\u2069")
+                d.text((x0 + cw / 2, yy + 128), fl, font=fit(d, fl, 22, cw - 40, False), fill=WHITE, anchor="mm")
+                continue
+            cx = x0 + cw - 62 if rtl else x0 + 62
+            _crest(img, who.get("logo"), cx, yy + ch / 2, 84, cache, GOLD if kind == "player" else None)
+            d = ImageDraw.Draw(img, "RGBA")
+            tx = x0 + cw - 124 if rtl else x0 + 124
+            an = "rm" if rtl else "lm"
+            room = cw - 150
+            lab = awards.tr(lg, kind).upper()
+            d.text((tx, yy + 38), lab, font=fit(d, lab, 20, room), fill=GOLD if kind == "player" else LIME, anchor=an)
+            d.text((tx, yy + 78), who["name"], font=fit(d, who["name"], 32, room), fill=WHITE, anchor=an)
+            d.text((tx, yy + 120), f'{who["score"]:.1f}', font=font(34), fill=LIME, anchor=an)
+        yy += ch + 20
+        i += n
+    _footer(d, h, awards.tr(lg, "tagline"))
+    img.save(out, "PNG")
+    return out
+
+
+# ---------------------------------------------------------------- ranked lists (Power Rankings, Wonderkids)
+def _list_card(lang, fmt, cache, key, title, subtitle, rows, tagline, accent=LIME):
+    """rows: [(rank, logo_url, name, sub, value_text, value_0_100, chip_text, chip_rgb)]"""
+    h = SIZES[fmt]
+    out, fresh = _out(cache, key)
+    if fresh:
+        return out
+    rtl = lang in RTL
+    img = _bg(h, accent)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _brand(img, d, 56 if fmt == "post" else 110) + 34
+    tf = fit(d, title, 66, W - 120)
+    d.text((W / 2, y + 40), title, font=tf, fill=WHITE, anchor="mm")
+    _pill(d, W / 2, y + 120, subtitle, fit(d, subtitle, 28, W - 220), fg=INK, bg=accent, h=52)
+    top = y + 180
+    n = len(rows)
+    rh = min(100, (h - top - 190) / max(n, 1))
+    for i, (rank, logo, name, sub, val, frac, chip, chip_c) in enumerate(rows):
+        ry = top + i * rh
+        hi = i < 3
+        d.rounded_rectangle([60, ry + 6, W - 60, ry + rh - 6], radius=24, fill=(255, 255, 255, 30 if hi else 16),
+                            outline=(accent + (150,)) if i == 0 else None, width=3 if i == 0 else 0)
+        cy = ry + rh / 2
+        rx, lx, nx, vx = (W - 100, W - 190, W - 250, 110) if rtl else (100, 190, 250, W - 100)
+        d.text((rx, cy), str(rank), font=font(40 if hi else 34), fill=accent if hi else MUTE, anchor="mm")
+        if logo:
+            _crest(img, logo, lx, cy, int(rh * .62), cache)
+            d = ImageDraw.Draw(img, "RGBA")
+        an = "rm" if rtl else "lm"
+        vf = font(42)
+        van = "lm" if rtl else "rm"
+        d.text((vx, cy - 2), val, font=vf, fill=accent if hi else WHITE, anchor=van)
+        vw = d.textlength(val, font=vf)
+        room = abs(vx - nx) - vw - 30
+        if chip:
+            cf = fit(d, chip, 21, 230)
+            cw = d.textlength(chip, font=cf) + 22
+            x0 = vx + vw + 16 if rtl else vx - vw - 16 - cw
+            d.rounded_rectangle([x0, cy - 16, x0 + cw, cy + 14], radius=15, fill=chip_c)
+            d.text((x0 + cw / 2, cy - 1), chip, font=cf, fill=INK, anchor="mm")
+            room -= cw + 16
+        d.text((nx, cy - 15), name, font=fit(d, name, 34, room), fill=WHITE, anchor=an)
+        d.text((nx, cy + 19), sub, font=fit(d, sub, 23, room, False), fill=MUTE, anchor=an)
+        if frac is not None:
+            x0, x1 = min(nx, vx), max(nx, vx)
+            yb = ry + rh - 13
+            d.rounded_rectangle([x0, yb, x1, yb + 4], radius=2, fill=(255, 255, 255, 26))
+            span = (x1 - x0) * max(0, min(1, frac / 100))
+            d.rounded_rectangle([x1 - span, yb, x1, yb + 4] if rtl else [x0, yb, x0 + span, yb + 4], radius=2, fill=accent + (220,))
+    _footer(d, h, tagline)
+    img.save(out, "PNG")
+    return out
+
+
+def power_card(data, lang, fmt, cache):
+    import power
+    lg = card_lang(lang)
+    rows = power.main_rows(data)[:10 if fmt == "post" else 12]
+    day = data["at"][:10]
+    items = []
+    for r in rows:
+        mv = r.get("move")
+        chip, col = (None, None) if mv is None else (("=", MUTE) if mv == 0 else ((f"▲ {mv}" if mv > 0 else f"▼ {-mv}"), GREEN if mv > 0 else RED))
+        items.append((r["rank"], r.get("logo") or TEAM_LOGO % r["id"], r["name"], f'{r["country"]} · {r["league_name"]}', f'{r["idx"]:.1f}', r["idx"], chip, col))
+    key = f"pw1|{data['at'][:13]}|{lg}|{fmt}"
+    title = power.tr(lg, "h1b")
+    sub = f'{power.tr(lg, "top10")} · {day[8:10]}.{day[5:7]}.{day[:4]}'
+    return _list_card(lang, fmt, cache, key, title, sub, items, power.tr(lg, "by") + " · " + power.tr(lg, "motto"))
+
+
+CLASS_RGB = {"c_gen": LIME, "c_elite": (134, 239, 172), "c_high": (147, 197, 253), "c_rising": (253, 230, 138), "c_prom": (229, 231, 235), "c_dev": (229, 231, 235)}
+
+
+def wonderkids_card(rows, lang, fmt, cache):
+    import wonderkids
+    lg = card_lang(lang)
+    off = [r for r in rows if r["official"]][:10 if fmt == "post" else 12]
+    items = [(r["rank"], TEAM_LOGO % r["team"] if r.get("team") else None, r["name"],
+              " · ".join(x for x in (wonderkids.tr(lg, "age_n", n=r["age"]), r["team_name"], r["nat"]) if x),
+              f'{r["idx"]:.1f}', r["idx"], wonderkids.tr(lg, r["cls"]), CLASS_RGB.get(r["cls"], LIME)) for r in off]
+    stamp = time.strftime("%Y-%m-%d")
+    key = f"wk1|{stamp}|{off[0]['idx'] if off else 0}|{lg}|{fmt}"
+    title = wonderkids.tr(lg, "title").upper() if lg != "ku" and lg not in RTL else wonderkids.tr(lg, "title")
+    sub = f'TOP {len(off)} · {time.strftime("%d.%m.%Y")}'
+    return _list_card(lang, fmt, cache, key, title, sub, items, wonderkids.tr(lg, "tagline"))
+
+
+# ---------------------------------------------------------------- page widget (button + sheet with preview, save, share)
+LABELS = {"en": ("Share card", "Save image", "Share", "Post", "Story"), "ku": ("کارتی هاوبەشکردن", "پاشەکەوتکردنی وێنە", "هاوبەشکردن", "پۆست", "ستۆری"),
+          "ar": ("بطاقة المشاركة", "حفظ الصورة", "مشاركة", "منشور", "ستوري"), "es": ("Tarjeta para compartir", "Guardar imagen", "Compartir", "Post", "Story"),
+          "pt": ("Cartão para partilhar", "Guardar imagem", "Partilhar", "Post", "Story"), "fr": ("Carte à partager", "Enregistrer l'image", "Partager", "Post", "Story"),
+          "tr": ("Paylaşım kartı", "Görseli kaydet", "Paylaş", "Gönderi", "Hikâye"), "fa": ("کارت اشتراک", "ذخیره تصویر", "اشتراک", "پست", "استوری"),
+          "id": ("Kartu bagikan", "Simpan gambar", "Bagikan", "Post", "Story"), "hi": ("शेयर कार्ड", "इमेज सेव करें", "शेयर करें", "पोस्ट", "स्टोरी"),
+          "de": ("Share-Karte", "Bild speichern", "Teilen", "Post", "Story"), "it": ("Card da condividere", "Salva immagine", "Condividi", "Post", "Storia"),
+          "nl": ("Deelkaart", "Afbeelding opslaan", "Delen", "Post", "Story"), "ja": ("シェアカード", "画像を保存", "シェア", "投稿", "ストーリー"),
+          "ko": ("공유 카드", "이미지 저장", "공유", "게시물", "스토리"), "pl": ("Karta do udostępnienia", "Zapisz obraz", "Udostępnij", "Post", "Relacja"),
+          "sv": ("Delningskort", "Spara bild", "Dela", "Inlägg", "Story"), "vi": ("Thẻ chia sẻ", "Lưu ảnh", "Chia sẻ", "Bài đăng", "Story"),
+          "th": ("การ์ดแชร์", "บันทึกรูป", "แชร์", "โพสต์", "สตอรี่"), "no": ("Delingskort", "Lagre bilde", "Del", "Innlegg", "Story")}
+
+WIDGET_CSS = """
+.sc-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border-radius:16px;border:0;cursor:pointer;
+font:inherit;font-weight:900;font-size:16px;color:#0b0f0c;background:linear-gradient(90deg,#c6ff3d,#7fd34e);box-shadow:0 10px 24px #7fd34e40}
+.sc-btn svg{width:20px;height:20px}
+.sc-sheet{position:fixed;inset:0;z-index:90;background:#000c;display:flex;align-items:flex-end;justify-content:center}.sc-sheet[hidden]{display:none}
+.sc-box{width:100%;max-width:520px;max-height:96vh;overflow:auto;background:#0b0f0c;color:#fff;border-radius:24px 24px 0 0;padding:14px 16px 22px;display:grid;gap:12px}
+.sc-top{display:flex;justify-content:space-between;align-items:center}.sc-top b{font-size:16px}.sc-top button{width:40px;height:40px;border-radius:50%;border:0;background:#ffffff1a;color:#fff;font-size:20px}
+.sc-fmt{display:flex;gap:6px;background:#ffffff12;border-radius:999px;padding:4px}.sc-fmt button{flex:1;min-height:38px;border-radius:999px;border:0;background:none;color:#ffffffb0;font-weight:800}
+.sc-fmt button[aria-pressed=true]{background:#c6ff3d;color:#0b0f0c}
+.sc-img{display:grid;place-items:center;min-height:240px;background:#ffffff08;border-radius:16px;overflow:hidden}.sc-img img{width:100%;height:auto;display:block}
+.sc-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sc-acts a,.sc-acts button{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;font-weight:900;font-size:15px;text-decoration:none;border:0;cursor:pointer}
+.sc-acts a{background:#ffffff1a;color:#fff}.sc-acts button{background:#c6ff3d;color:#0b0f0c}
+"""
+ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>')
+
+
+def widget(lang, src, name):
+    """Button + bottom sheet: preview the card, switch post/story, save the PNG or share it (Web Share with the file)."""
+    t = LABELS.get(lang) or LABELS["en"]
+    return (f'<style>{WIDGET_CSS}</style><button class="sc-btn" type="button" id="scOpen">{ICON}{escape(t[0])}</button>'
+            f'<div class="sc-sheet" id="scSheet" hidden role="dialog" aria-modal="true" aria-label="{escape(t[0], quote=True)}"><div class="sc-box">'
+            f'<div class="sc-top"><b>{escape(t[0])}</b><button type="button" id="scClose" aria-label="×">×</button></div>'
+            f'<div class="sc-fmt"><button type="button" data-f="post" aria-pressed="true">{escape(t[3])} · 4:5</button><button type="button" data-f="story" aria-pressed="false">{escape(t[4])} · 9:16</button></div>'
+            f'<div class="sc-img"><img id="scImg" alt="" decoding="async"></div>'
+            f'<div class="sc-acts"><a id="scSave" download="{escape(name, quote=True)}.png">↓ {escape(t[1])}</a><button type="button" id="scShare">↗ {escape(t[2])}</button></div></div></div>'
+            "<script>(()=>{const S=document.getElementById('scSheet'),I=document.getElementById('scImg'),A=document.getElementById('scSave');let f='post';"
+            f"const src={_js(src)};const url=()=>src+(src.includes('?')?'&':'?')+'f='+f;"
+            "const show=()=>{I.src=url();A.href=url();A.download=" + _js(name) + "+'-'+f+'.png'};"
+            "document.getElementById('scOpen').onclick=()=>{S.hidden=false;show()};document.getElementById('scClose').onclick=()=>S.hidden=true;"
+            "S.addEventListener('click',e=>{if(e.target===S)S.hidden=true});"
+            "S.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=b.dataset.f;S.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));show()});"
+            "document.getElementById('scShare').onclick=async()=>{try{const r=await fetch(url());const bl=await r.blob();const file=new File([bl]," + _js(name) + "+'.png',{type:'image/png'});"
+            "if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title,url:location.href});return}"
+            "if(navigator.share){await navigator.share({title:document.title,url:location.href});return}A.click()}catch(e){}}})()</script>")
+
+
+def _js(s):
+    import json
+    return json.dumps(s)

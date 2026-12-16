@@ -1640,6 +1640,42 @@ def card_background_file(name: str):
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
+@app.get("/share/pillar/{kind}.png")
+def pillar_share_card(kind: str, lang: str = "en", f: str = "post", w: str = ""):
+    """Share cards of Football Awards, Global Power Rankings and Wonderkids (post 4:5 or story 9:16)."""
+    import sharecards
+    if kind not in ("awards", "power", "wonderkids") or lang not in seo.LANGUAGES or f not in sharecards.SIZES \
+            or (w and not re.fullmatch(r"\d{4}-W\d{2}", w)):
+        raise HTTPException(404)
+    cache = Path(DB_PATH).parent / "share-cards"
+    with closing(db()) as c, c:
+        if kind == "awards":
+            import awards
+            week = awards.load(c, w or None)
+            if not week or not (week.get("scopes", {}).get("global") or {}).get("xi"):
+                raise HTTPException(404)
+            path = sharecards.awards_card(week, lang, f, cache)
+        elif kind == "power":
+            import power
+            d = power.load(c)
+            if not d or not power.main_rows(d):
+                raise HTTPException(404)
+            path = sharecards.power_card(d, lang, f, cache)
+        else:
+            import wonderkids
+            rows = wonderkids.data(c)
+            if not any(r["official"] for r in rows or []):
+                raise HTTPException(404)
+            path = sharecards.wonderkids_card(rows, lang, f, cache)
+    try:
+        import metrics
+        with closing(db()) as c, c:
+            metrics.bump(c, "share_card_" + kind, f)
+    except Exception:
+        pass
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=600"})
+
+
 @app.get("/share/analysis/{mid}.png")
 def analysis_share_card(mid: str, lang: str = "en"):
     """The modern analysis card: last-5 comparison before kick-off, score, scorers and statistics afterwards."""
