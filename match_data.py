@@ -216,6 +216,7 @@ def _match_jobs(matches, now):
 FINAL = {"FT", "AET", "PEN", "AWD", "WO", "CANC", "PST", "ABD"}
 BATCH = 20          # API-Football fixtures?ids= returns up to 20 complete fixtures (events, line-ups, statistics, players)
 BATCHES_PER_PASS = 2
+LIVE_EVERY = 150    # seconds between full refreshes of a live match (one request covers 20 live matches)
 
 
 def _goals_match(fixture):
@@ -241,8 +242,8 @@ def _complete(fixture, received, kickoff):
 
 
 def batch_targets(db, matches, now):
-    """Fixture ids whose stored record is missing, unfinished or lacks events/line-ups (finished in the last 3 days),
-    plus matches starting within 75 minutes that still have no line-ups."""
+    """Fixture ids to refresh with one fixtures?ids= request: live matches (always, every LIVE_EVERY seconds), records
+    finished in the last 3 days that lack events/line-ups, and matches starting within 75 minutes with no line-ups."""
     clock, out = stamp(), []
     for row in matches:
         mid = str(row.get("id", ""))
@@ -261,7 +262,13 @@ def batch_targets(db, matches, now):
                 record, received = (items[0] if items else {}), stored[1]
             except (ValueError, zlib.error, IndexError, TypeError):
                 pass
-        if 2 * 3600 <= age <= 3 * 86400:
+        status = ((record.get("fixture") or {}).get("status") or {}).get("short")
+        if 0 <= age < 2 * 3600 or (2 * 3600 <= age < 4 * 3600 and status not in FINAL):
+            # Live: the whole record (score, goal events, line-ups, statistics) every LIVE_EVERY seconds, so the
+            # match page and the Telegram cards never show a score without its goals or a live match without line-ups.
+            if clock - received >= LIVE_EVERY:
+                out.append((-1, ko, mid))
+        elif 2 * 3600 <= age <= 3 * 86400:
             if not _complete(record, received, ko) and clock - received >= 1200:
                 out.append((0 if age < 12 * 3600 else 1, -ko, mid))
         elif -75 * 60 <= age < 0 and not record.get("lineups") and clock - received >= 600:
@@ -290,7 +297,7 @@ def store_fixtures(db, payload, wanted):
     return saved
 
 
-def collect(key, matches, transport=fetch):
+def collect(key, matches, transport=fetch, batch_only=False):
     """One bounded pass. Persist quota before networking and fail closed on errors."""
     if not key:
         return 0
@@ -311,7 +318,7 @@ def collect(key, matches, transport=fetch):
         with closing(sqlite3.connect(location)) as db:
             db.execute(f"PRAGMA max_page_count={MAX_DB // db.execute('PRAGMA page_size').fetchone()[0]}")
             db.executescript(SCHEMA)
-            return collect_locked(db, key, matches, transport)
+            return collect_locked(db, key, matches, transport, batch_only)
     finally:
         os.close(lock)
 
@@ -323,7 +330,7 @@ def used_pages_bytes(db):
     return (pages-free_pages)*page_size
 
 
-def collect_locked(db, key, matches, transport):
+def collect_locked(db, key, matches, transport, batch_only=False):
     now = datetime.now(timezone.utc)
     today, clock = now.date().isoformat(), stamp()
     with db:
@@ -332,7 +339,7 @@ def collect_locked(db, key, matches, transport):
     matches = list(matches)
     batches = batch_targets(db, matches, now)
     candidates = {}
-    for endpoint, params, ttl in jobs(matches, now):
+    for endpoint, params, ttl in ([] if batch_only else jobs(matches, now)):
         cache_id = cache_key(endpoint, params)
         if cache_id in candidates:
             continue
@@ -423,3 +430,16 @@ def collect_locked(db, key, matches, transport):
             print(f"Match Center request failed: {endpoint}", file=sys.stderr)
             break
     return successes
+
+
+def live_window(matches, now):
+    """Matches from 75 minutes before kick-off to 4 hours after: what the fast live pass refreshes."""
+    out = []
+    for row in matches:
+        try:
+            age = (now - datetime.fromisoformat(row["kickoff"].replace("Z", "+00:00"))).total_seconds()
+        except (KeyError, ValueError, TypeError):
+            continue
+        if -75 * 60 <= age <= 4 * 3600:
+            out.append(row)
+    return out

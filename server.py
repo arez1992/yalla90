@@ -497,6 +497,22 @@ def telegram_channel_loop():
         time.sleep(120)
 
 
+def match_live_loop():
+    """Fast pass for live matches (between the 10-minute scheduler runs): their full records (goal events,
+    line-ups, statistics) are refreshed every ~2.5 minutes with one batched API request per 20 matches."""
+    import match_data
+    time.sleep(60)
+    while True:
+        try:
+            data, _ = public_snapshot()
+            rows = match_data.live_window(seo.fixtures(data or {}).values(), now_utc())
+            if rows:
+                match_data.collect(setting("api_football_key"), rows, batch_only=True)
+        except Exception as e:
+            print(f"match live pass: {e}", file=sys.stderr)
+        time.sleep(match_data.LIVE_EVERY)
+
+
 def live_loop():
     while True:
         try:
@@ -865,6 +881,7 @@ async def lifespan(_app):
         threading.Thread(target=live_loop, daemon=True).start()
     if os.environ.get("DISABLE_SCHEDULER") != "1":
         threading.Thread(target=telegram_channel_loop, daemon=True).start()
+        threading.Thread(target=match_live_loop, daemon=True).start()
     if os.environ.get("ENABLE_MATCH_DATA") == "1":
         threading.Thread(target=match_collection_loop, daemon=True).start()
     if os.environ.get("DISABLE_SCHEDULER") != "1":

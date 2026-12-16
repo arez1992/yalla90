@@ -51,8 +51,8 @@ class MatchCenterTests(unittest.TestCase):
     def test_enrichment_is_paced_but_live_matches_keep_quota(self):
         calls = []
         def transport(key, endpoint, params):
-            calls.append((endpoint, str(params.get("id") or params.get("fixture") or params.get("h2h"))))
-            return [{"fixture": {"id": int(params.get("id") or params.get("fixture") or 0)}}], 5000
+            calls.append((endpoint, str(params.get("id") or params.get("ids") or params.get("fixture") or params.get("h2h"))))
+            return [{"fixture": {"id": int(params.get("id") or params.get("ids") or params.get("fixture") or 0)}}], 5000
         now = datetime.now(timezone.utc)
         live = {"id": 7, "league": "39", "hk": "1", "ak": "2", "kickoff": (now - timedelta(minutes=60)).isoformat()}
         later = {"id": 8, "league": "39", "hk": "3", "ak": "4", "kickoff": (now + timedelta(hours=20)).isoformat()}
