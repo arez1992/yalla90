@@ -95,10 +95,38 @@ def _upload(fields, path):
     return out["result"]
 
 
+BOT = {}
+
+
+def app_link(kind=None):
+    """t.me link that opens the YALLA90 Mini App (needs the bot's Main Mini App set in @BotFather; TELEGRAM_MINIAPP=1)."""
+    if os.environ.get("TELEGRAM_MINIAPP") != "1":
+        return None
+    if "username" not in BOT:
+        try:
+            BOT["username"] = _call("getMe", {}).get("username")
+        except Exception:
+            return None
+    u = BOT.get("username")
+    return f"https://t.me/{u}?startapp={(kind or 'ch')[:20]}" if u else None
+
+
+def setup_menu(origin):
+    """The bot chat's menu button opens the Mini App (done once per process)."""
+    if BOT.get("menu"):
+        return
+    _call("setChatMenuButton", {"menu_button": {"type": "web_app", "text": "YALLA90", "web_app": {"url": origin + "/tg"}}})
+    BOT["menu"] = True
+
+
 def send(post):
     """post: {"text", "button": (label, url), "photo": url, "photo_file": path}. Falls back to text when the image fails."""
     chat = os.environ.get("TELEGRAM_CHANNEL_ID", "")
-    markup = {"inline_keyboard": [[{"text": post["button"][0], "url": post["button"][1]}]]} if post.get("button") else None
+    rows = [[{"text": post["button"][0], "url": post["button"][1]}]] if post.get("button") else []
+    app = app_link(post.get("kind"))
+    if app:
+        rows.append([{"text": "🎮 Predict & Quiz in Telegram", "url": app}])
+    markup = {"inline_keyboard": rows} if rows else None
     base = {"chat_id": chat, "parse_mode": "HTML"}
     if markup:
         base["reply_markup"] = markup
@@ -833,6 +861,12 @@ def intelligence(c, now, days=7):
     best = [(k, round(clicks.get(k, 0) / n, 2)) for k, n in posts.items() if n]
     best.sort(key=lambda x: -x[1])
     out["best_kinds"] = [{"kind": k, "clicks_per_post": v} for k, v in best[:5] if v]
+    out["app"] = count("tg_app")                  # Mini App: open, signin, signup, link, tab_*, match, pick, quiz, premium, out
+    out["app_handoffs"] = count("tg_handoff")     # pages opened in the browser from the Mini App, by section
+    try:
+        out["app_accounts"] = c.execute("SELECT COUNT(*) FROM tg_accounts").fetchone()[0]
+    except Exception:
+        out["app_accounts"] = 0
     return out
 
 

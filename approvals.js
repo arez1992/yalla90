@@ -61,6 +61,11 @@
     row('پۆست بەپێی جۆر', tg.posts_by_kind);
     row('کلیک بەپێی جۆری پۆست', tg.clicks_by_kind);
     if ((tg.best_kinds || []).length) c.append(el('p', '🏆 باشترین جۆری پۆست (کلیک بۆ هەر پۆستێک): ' + tg.best_kinds.map(b => (TGK[b.kind] || b.kind) + ' ' + b.clicks_per_post).join(' · ')));
+    const ap = tg.app || {};
+    c.append(el('h4', '📱 Mini App'));
+    c.append(grid([tile('کردنەوەی ئەپ', ap.open ?? 0), tile('ئەکاونتی تەلەگرام', tg.app_accounts ?? 0), tile('ئەکاونتی نوێ لە ئەپەوە', ap.signup ?? 0),
+      tile('پێشبینی لە ئەپدا', ap.pick ?? 0), tile('کویز لە ئەپدا', ap.quiz ?? 0), tile('کلیک لە Premium', ap.premium ?? 0)]));
+    row('چوون بۆ سایت لە ئەپەوە (بەپێی بەش)', tg.app_handoffs);
     if ((tg.members || []).length > 1) c.append(el('p', 'ئەندامان ڕۆژ بە ڕۆژ: ' + tg.members.map(m => m.day.slice(5) + ' ' + m.members).join(' · '), 'hint'));
     return c;
   }

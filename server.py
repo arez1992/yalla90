@@ -489,6 +489,10 @@ def telegram_channel_loop():
                 with closing(db()) as c:
                     telegram_channel.tick(c, data, now_utc(), PUBLIC_URL, Path(DB_PATH).parent / "share-cards")
                     try:
+                        telegram_channel.setup_menu(PUBLIC_URL)
+                    except Exception as e:
+                        print(f"telegram menu button: {e}", file=sys.stderr)
+                    try:
                         telegram_channel.record_members(c, now_utc())
                     except Exception as e:
                         print(f"telegram channel members: {e}", file=sys.stderr)
@@ -851,7 +855,8 @@ def scheduler():
 
 # --------------------------------------------------------------- web app
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from zoneinfo import ZoneInfo
 from fastapi.middleware.gzip import GZipMiddleware
 
 from contextlib import asynccontextmanager
@@ -1192,6 +1197,15 @@ async def metric_event(request: Request):
                     conversion.record(c, str(body.get("s", "")), str(body.get("m", "")), conversion.device(ua),
                                       str(body.get("l", "")), str(body.get("p", "")), str(body.get("r", "")))
             except Exception:
+                pass
+        return Response(status_code=204)
+    if kind == "tg_app" and isinstance(body, dict):          # Telegram Mini App events (aggregate counts only)
+        step = str(body.get("s", ""))[:20]
+        if re.fullmatch(r"[a-z_]{2,20}", step) and ua and not BOT.search(ua) and not limited("tga:" + client_ip(request), 300, 3600):
+            try:
+                with closing(db()) as c, c:
+                    metrics.bump(c, "tg_app", step)
+            except sqlite3.Error:
                 pass
         return Response(status_code=204)
     if kind in metrics.CLIENT_KINDS and ua and not BOT.search(ua) and not limited("m:" + client_ip(request) + kind, 20, 3600):
@@ -2284,6 +2298,161 @@ async def _typed(request):
     except Exception:
         b = {}
     return {k: str(v).strip() for k, v in (b or {}).items() if v and "•" not in str(v)}
+
+
+# --------------------------------------------------------------- Telegram Mini App (tgapp.py, page /tg)
+def _tg_user(b):
+    import tgapp
+    user = tgapp.check_init_data(str((b or {}).get("initData") or ""), tgapp.token())
+    if not user:
+        raise HTTPException(401, "telegram_auth_failed")
+    return user
+
+
+def _tg_lang(user):
+    code = str(user.get("language_code") or "en").split("-")[0].lower()
+    code = "ku" if code in ("ckb", "ku") else code
+    return code if code in seo.LANGUAGES else "en"
+
+
+def _tg_metric(kind, key=""):
+    try:
+        import metrics
+        with closing(db()) as c, c:
+            metrics.bump(c, kind, key)
+    except Exception:
+        pass
+
+
+@app.post("/api/tg/auth")
+async def tg_auth(request: Request):
+    """Mini App sign-in with Telegram. Known Telegram user: a session at once. New one: needs consent (+ country)."""
+    import tgapp
+    if limited("tga:" + client_ip(request), 60, 3600):
+        raise HTTPException(429, "too many attempts")
+    b = await request.json()
+    user = _tg_user(b)
+    lang = _tg_lang(user)
+    with closing(db()) as c, c:
+        uid = tgapp.linked_user(c, user["id"])
+        if uid:
+            u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+            if u:
+                _tg_metric("tg_app", "signin")
+                return {"token": make_token(u["id"]), "me": me(u), "lang": lang}
+        if not b.get("consent"):
+            cc = client_country(request) if country_selection_enabled() else None
+            return {"need": "consent", "lang": lang, "country_required": country_selection_enabled(),
+                    "suggested": cc if cc in ACCOUNT_COUNTRIES else None}
+        c.execute("BEGIN IMMEDIATE")
+        policy, language = require_policy(c, b)
+        country = selected_country(b) if country_selection_enabled() else None
+        t = iso(now_utc())
+        try:
+            cur = c.execute(
+                "INSERT INTO users(email,pw,created,is_admin,country,consent_at,consent_version,consent_language,account_country,account_country_at_registration) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (f"tg{user['id']}@telegram.yalla90.app", "telegram!" + secrets.token_hex(16), t, 0,
+                 client_country(request), t, policy["version"], language, country, country))
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "account_exists")
+        uid = cur.lastrowid
+        tgapp.link(c, user["id"], uid, lang, t)
+        try:
+            import metrics
+            metrics.bump(c, "signup_source", "telegram")
+            metrics.bump(c, "tg_app", "signup")
+        except Exception:
+            pass
+        u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    return {"token": make_token(uid), "me": me(u), "lang": lang, "created": True}
+
+
+@app.post("/api/tg/link")
+async def tg_link(request: Request):
+    """Use an existing YALLA90 account (e-mail + password) in the Mini App."""
+    import tgapp
+    b = await request.json()
+    user = _tg_user(b)
+    email, pw = str(b.get("email", "")).strip().lower(), str(b.get("password", ""))
+    if limited("login:" + client_ip(request)) or limited("login:" + email):
+        raise HTTPException(429, "too many attempts")
+    with closing(db()) as c, c:
+        u = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+        if not u or not check_pw(pw, u["pw"]):
+            raise HTTPException(401, "wrong email or password")
+        if not tgapp.link(c, user["id"], u["id"], _tg_lang(user), iso(now_utc())):
+            raise HTTPException(409, "already_linked")
+    _tg_metric("tg_app", "link")
+    return {"token": make_token(u["id"]), "me": me(u)}
+
+
+@app.get("/api/tg/today")
+def tg_today(lang: str = "en"):
+    import auto_analysis, tgapp, telegram_channel
+    data, _ = public_snapshot()
+    data = data or {}
+    out = tgapp.today(data, telegram_channel._live(), auto_analysis.picked_ids(data), auto_analysis.free_ids(data), now_utc())
+    return JSONResponse({"matches": out, "t": iso(now_utc())}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/tg/me")
+def tg_me(authorization: str = Header(None)):
+    """What the app's header and missions need: Premium, quiz XP/streak, today's predictions, quiz done today."""
+    import quiz
+    u = user_from(authorization)
+    day = now_utc().astimezone(ZoneInfo("Asia/Baghdad")).strftime("%Y-%m-%d")
+    with closing(db()) as c, c:
+        q = quiz.stats(c, u, now_utc())
+        try:
+            picks = c.execute("SELECT COUNT(*) FROM fan_picks WHERE user_id=? AND account_created=? AND substr(submitted,1,10)>=?",
+                              (u["id"], u["created"], (now_utc() - dt.timedelta(hours=20)).strftime("%Y-%m-%d"))).fetchone()[0]
+        except sqlite3.Error:
+            picks = 0
+        quiz_today = c.execute("SELECT 1 FROM quiz_results WHERE user_id=? AND account_created=? AND day=? AND mode='daily'",
+                               (u["id"], u["created"], quiz.day_of(now_utc()))).fetchone() is not None
+    m = me(u)
+    return JSONResponse({"premium": m["premium"], "until": m["until"] if m["premium"] else None, "legal_renewal": m["legal_renewal"],
+                         "quiz": {k: q.get(k) for k in ("xp", "level", "level_title", "streak", "rank", "xp_today") if k in q},
+                         "picks_today": picks, "quiz_today": quiz_today, "day": day},
+                        headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/tg/handoff")
+async def tg_handoff(request: Request, authorization: str = Header(None)):
+    """A one-time, 3-minute link that opens a YALLA90 page in the phone's browser, already signed in."""
+    import tgapp
+    u = user_from(authorization)
+    if limited("tgh:" + str(u["id"]), 120, 3600):
+        raise HTTPException(429, "too many attempts")
+    with closing(db()) as c, c:
+        code = tgapp.new_handoff(c, u["id"])
+    return JSONResponse({"code": code, "ttl": tgapp.HANDOFF_SECONDS}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/go/{code}", include_in_schema=False)
+def tg_go(code: str, to: str = "/"):
+    import tgapp
+    target = tgapp.safe_target(to)
+    with closing(db()) as c, c:
+        uid = tgapp.use_handoff(c, code)
+    if uid:
+        _tg_metric("tg_handoff", (target.split("#")[0].split("?")[0].strip("/").split("/") or ["home"])[0] or "home")
+    sep = "&" if "?" in target.split("#")[0] else "?"
+    path, _, frag = target.partition("#")
+    dest = path + sep + "utm_source=telegram&utm_medium=miniapp" + ("#" + frag if frag else "")
+    tok = make_token(uid) if uid else ""
+    body = ("<!doctype html><meta charset=utf-8><meta name=robots content=noindex><meta name=viewport content='width=device-width'>"
+            "<title>YALLA90</title><script>try{" + (f"localStorage.setItem('kp_tok',{json.dumps(tok)});" if tok else "")
+            + f"}}catch(e){{}}location.replace({json.dumps(dest)})</script>")
+    return HTMLResponse(body, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
+@app.get("/tg", include_in_schema=False)
+def tg_page():
+    import tgapp_page
+    _tg_metric("tg_app", "open")
+    return HTMLResponse(tgapp_page.HTML, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
 
 
 @app.get("/api/admin/telegram-channel")
