@@ -16,6 +16,7 @@ import config
 import sys
 
 RESERVE = 1700
+LIVE_FLOOR = 500   # live match pages may still use the reserve down to this (a few dozen batched requests a day)
 URGENCY = {}   # fixture id -> 0 live/just finished, 1 near, 2 other
 PLAYER_FIXTURES = set()
 LEAGUE_SEASONS = {}   # big leagues -> current season, for the home tables and top-scorer slides (set by the server)   # the day's analysed fixtures; set by the server from auto_analysis.picked_ids
@@ -353,8 +354,19 @@ def collect_locked(db, key, matches, transport, batch_only=False):
     attempts, balance, resume = row or (0, None, 0)
     if balance == -1:
         balance = None
-    if resume > clock or attempts >= CAP or (balance is not None and balance <= RESERVE):
-        LAST["skip"] = f"quota: attempts {attempts}/{CAP}, balance {balance}, reserve {RESERVE}, paused {max(0, resume - clock)}s"
+    floor = RESERVE
+    if balance is not None and LIVE_FLOOR < balance <= RESERVE and resume <= clock:
+        # The prediction reserve is reached: only matches being played (or about to start) are still refreshed,
+        # one batched request per 20 matches, down to LIVE_FLOOR. Everything else waits for tomorrow's quota.
+        live_rows = live_window(matches, now)
+        batches = batch_targets(db, live_rows, now)[:1]
+        candidates = {}
+        floor = LIVE_FLOOR
+        if not batches:
+            LAST["skip"] = f"reserve reached (balance {balance}); no live match due"
+            return 0
+    if resume > clock or attempts >= CAP or (balance is not None and balance <= floor):
+        LAST["skip"] = f"quota: attempts {attempts}/{CAP}, balance {balance}, floor {floor}, paused {max(0, resume - clock)}s"
         return 0
     LAST["skip"] = ""
     # Enrichment is paced through the day so the evening's live matches always have quota left:
@@ -391,7 +403,7 @@ def collect_locked(db, key, matches, transport, batch_only=False):
         work.insert(0, ("", (0, "status", {})))
         balance = RESERVE+1
     for cache_id, (_, endpoint, params) in work:
-        if attempts >= CAP or balance <= RESERVE or datetime.now(timezone.utc).date() != now.date():
+        if attempts >= CAP or balance <= floor or datetime.now(timezone.utc).date() != now.date():
             break
         if (used_pages_bytes(db) > MAX_DB-RECEIPT_PAGES_HEADROOM
                 or shutil.disk_usage(path().parent).free < MIN_DISK):

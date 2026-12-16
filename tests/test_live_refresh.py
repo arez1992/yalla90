@@ -39,3 +39,28 @@ class LiveRefresh(unittest.TestCase):
                 {"id": "b", "kickoff": (now + timedelta(minutes=60)).isoformat()},
                 {"id": "c", "kickoff": (now + timedelta(hours=3)).isoformat()}]
         self.assertEqual([r["id"] for r in match_data.live_window(rows, now)], ["a", "b"])
+
+
+class ReserveStillServesLiveMatches(unittest.TestCase):
+    def test_live_batch_runs_below_reserve_enrichment_does_not(self):
+        import os, tempfile
+        from pathlib import Path
+        calls = []
+        def transport(key, endpoint, params):
+            calls.append((endpoint, dict(params)))
+            ids = (params.get("ids") or "").split("-")
+            return [{"fixture": {"id": int(i), "status": {"short": "2H"}}, "events": [], "lineups": []} for i in ids if i], 1600
+        now = datetime.now(timezone.utc)
+        live = {"id": 7, "league": "39", "hk": "1", "ak": "2", "kickoff": (now - timedelta(minutes=60)).isoformat()}
+        later = {"id": 8, "league": "39", "hk": "3", "ak": "4", "kickoff": (now + timedelta(hours=20)).isoformat()}
+        with tempfile.TemporaryDirectory() as d, patch.object(match_data, "path", return_value=Path(d) / "mc.sqlite"):
+            def setup(key, endpoint, params):
+                if endpoint == "status":
+                    return None, 5000
+                raise ValueError("stop")
+            match_data.collect("k", [live, later], setup)
+            with sqlite3.connect(Path(d) / "mc.sqlite") as db:
+                db.execute("UPDATE quota SET attempts=10,remaining=1650,resume=0")
+            match_data.collect("k", [live, later], transport)
+        self.assertEqual([c[0] for c in calls], ["fixtures"])
+        self.assertEqual(calls[0][1], {"ids": "7"})
