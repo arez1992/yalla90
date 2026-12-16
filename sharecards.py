@@ -562,3 +562,163 @@ def result_card(data, match, facts, pick, hit, cache):
     img.convert("RGB").save(tmp, "JPEG", quality=88)
     tmp.replace(out)
     return out
+
+
+# ---------------------------------------------------------------- Telegram channel cards (English, post size)
+def _team(data, key):
+    import league_seo
+    fields = (data.get("teams") or {}).get(str(key)) or [str(key)]
+    return league_seo.names(data, key), (fields[4] if len(fields) > 4 and fields[4] else TEAM_LOGO % key)
+
+
+def _tg_head(img, d, pill, sub, accent=LIME):
+    y = _brand(img, d, 50)
+    _pill(d, W / 2, y + 52, pill, font(32), bg=accent)
+    if sub:
+        d.text((W / 2, y + 112), sub, font=fit(d, sub, 28, W - 160, False), fill=MUTE, anchor="mm")
+    return y + 160
+
+
+def _save(img, out):
+    tmp = out.with_suffix(".tmp")
+    img.convert("RGB").save(tmp, "JPEG", quality=88)
+    tmp.replace(out)
+    return out
+
+
+def match_list_card(data, title, sub, rows, footer, cache, summary=None):
+    """rows: [{"hk", "ak", "mid": "18:00" or "2–1", "tag": "FREE"/"PREMIUM"/None, "hit": True/False/None}]"""
+    key = "tgl1|" + title + sub + repr(rows) + repr(summary)
+    out, fresh = _out(cache, key)
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, title, sub)
+    rows = rows[:12]
+    bottom = h - 170 - (120 if summary else 0)
+    rh = min(110, (bottom - y) // max(1, len(rows)))
+    y += max(0, (bottom - y - rh * len(rows)) // 2)       # centre a short list
+    prefetch([_team(data, r[k])[1] for r in rows for k in ("hk", "ak")], cache)
+    cs = int(rh * .5)
+    for i, r in enumerate(rows):
+        ry = y + i * rh + rh // 2
+        d.rounded_rectangle([60, ry - rh // 2 + 5, W - 60, ry + rh // 2 - 5], radius=18, fill=PANEL)
+        hn, hl = _team(data, r["hk"])
+        an, al = _team(data, r["ak"])
+        _crest(img, hl, 110, ry, cs, cache)
+        _crest(img, al, W - 110, ry, cs, cache)
+        d = ImageDraw.Draw(img, "RGBA")
+        fs = 28 if rh >= 80 else 23
+        d.text((150, ry), hn, font=fit(d, hn, fs, 300), fill=WHITE, anchor="lm")
+        d.text((W - 150, ry), an, font=fit(d, an, fs, 300), fill=WHITE, anchor="rm")
+        color = GREEN if r.get("hit") else RED if r.get("hit") is False else WHITE
+        d.text((W / 2, ry - (10 if r.get("tag") else 0)), r["mid"], font=font(fs + 4), fill=color, anchor="mm")
+        if r.get("tag"):
+            d.text((W / 2, ry + 20), r["tag"], font=font(16), fill=LIME if r["tag"] == "FREE" else GOLD, anchor="mm")
+    if summary:
+        sy = h - 250
+        d.rounded_rectangle([140, sy, W - 140, sy + 92], radius=46, fill=LIME)
+        d.text((W / 2, sy + 46), summary, font=fit(d, summary, 38, W - 340), fill=INK, anchor="mm")
+    _footer(d, h, footer)
+    return _save(img, out)
+
+
+def lineups_card(data, m, teams, league, cache):
+    """teams: [(team id, name, formation, coach, [11 names])] home first."""
+    out, fresh = _out(cache, "tgx1|" + repr((m["id"], teams)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, "CONFIRMED LINE-UPS", league)
+    for i, (tid, name, formation, coach, xi) in enumerate(teams[:2]):
+        cx = W // 4 if i == 0 else 3 * W // 4
+        _crest(img, _team(data, m["hk"] if i == 0 else m["ak"])[1], cx, y + 70, 120, cache)
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((cx, y + 160), name, font=fit(d, name, 34, 460), fill=WHITE, anchor="mm")
+        if formation:
+            _pill(d, cx, y + 210, formation, font(24), h=40, pad=18)
+        d.rounded_rectangle([cx - 245, y + 245, cx + 245, y + 245 + 11 * 54 + 20], radius=22, fill=PANEL)
+        for j, p in enumerate(xi[:11]):
+            yy = y + 273 + j * 54
+            d.text((cx - 215, yy), str(j + 1), font=font(22), fill=LIME, anchor="lm")
+            d.text((cx - 175, yy), p, font=fit(d, p, 26, 400, False), fill=WHITE, anchor="lm")
+        if coach:
+            d.text((cx, y + 245 + 11 * 54 + 50), f"Coach: {coach}", font=fit(d, f"Coach: {coach}", 22, 470, False), fill=MUTE, anchor="mm")
+    _footer(d, h, "Predict the score and join the live discussion")
+    return _save(img, out)
+
+
+def kickoff_card(data, m, league, venue, cache):
+    out, fresh = _out(cache, "tgk1|" + repr((m["id"], venue)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h, GREEN)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, "KICK-OFF", league, accent=GREEN)
+    cy = y + 260
+    for key, cx in ((m["hk"], 260), (m["ak"], W - 260)):
+        name, logo = _team(data, key)
+        _crest(img, logo, cx, cy, 260, cache)
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((cx, cy + 180), name, font=fit(d, name, 42, 440), fill=WHITE, anchor="mm")
+    d.text((W / 2, cy), "VS", font=font(80), fill=LIME, anchor="mm")
+    if venue:
+        d.text((W / 2, cy + 280), venue, font=fit(d, venue, 30, W - 200, False), fill=MUTE, anchor="mm")
+    by = h - 420
+    d.ellipse([W / 2 - 150, by + 18, W / 2 - 126, by + 42], fill=RED)
+    d.text((W / 2 + 14, by + 30), "LIVE NOW", font=font(40), fill=WHITE, anchor="mm")
+    d.text((W / 2, by + 100), "Live score · Live discussion · Fan predictions", font=fit(d, "Live score · Live discussion · Fan predictions", 28, W - 200, False), fill=MUTE, anchor="mm")
+    _footer(d, h, "Follow the match live on YALLA90")
+    return _save(img, out)
+
+
+def number_card(title, big, line, sub, cache, accent=LIME):
+    out, fresh = _out(cache, "tgn1|" + repr((title, big, line, sub)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h, accent)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, title, sub)
+    d.text((W / 2, y + 300), big, font=font(230), fill=accent, anchor="mm")
+    d.text((W / 2, y + 480), line, font=fit(d, line, 44, W - 160), fill=WHITE, anchor="mm")
+    d.text((W / 2, y + 560), "Every pick is published before kick-off", font=font(28, False), fill=MUTE, anchor="mm")
+    d.text((W / 2, y + 600), "and checked against the official result.", font=font(28, False), fill=MUTE, anchor="mm")
+    _footer(d, h, "Free predictions every day on YALLA90")
+    return _save(img, out)
+
+
+def fans_card(rows, sub, cache):
+    """rows: [{"name", "points"}] top 3 (public names only)."""
+    out, fresh = _out(cache, "tgf1|" + repr((rows, sub)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h, GOLD)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, "FAN LEADERBOARD", sub, accent=GOLD)
+    tag = "Predict the scores · Climb the table · Win Premium days"
+    d.text((W / 2, y + 10), tag, font=fit(d, tag, 26, W - 160, False), fill=MUTE, anchor="mm")
+    base = h - 190
+    for place, cx, hgt in ((0, W // 2, 380), (1, W // 2 - 320, 300), (2, W // 2 + 320, 250)):
+        if place >= len(rows):
+            continue
+        r = rows[place]
+        color = (GOLD, (200, 205, 210), (205, 127, 50))[place]
+        top = base - hgt
+        d.rounded_rectangle([cx - 145, top, cx + 145, base], radius=24, fill=PANEL, outline=color, width=4)
+        d.text((cx, top + 62), str(place + 1), font=font(86), fill=color, anchor="mm")
+        d.text((cx, top + 140), r["name"], font=fit(d, r["name"], 32, 260), fill=WHITE, anchor="mm")
+        d.text((cx, top + 185), f'{r["points"]} pts', font=font(30), fill=color, anchor="mm")
+        d.ellipse([cx - 66, top - 160, cx + 66, top - 28], fill=color)
+        d.text((cx, top - 94), (r["name"] or "?")[0].upper(), font=font(68), fill=INK, anchor="mm")
+        if place == 0:
+            d.polygon([(cx - 50, top - 168), (cx - 56, top - 214), (cx - 26, top - 190), (cx, top - 226),
+                       (cx + 26, top - 190), (cx + 56, top - 214), (cx + 50, top - 168)], fill=GOLD)
+    _footer(d, h, "Fan predictions on every match at YALLA90")
+    return _save(img, out)

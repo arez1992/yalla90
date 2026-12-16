@@ -74,14 +74,39 @@ def _call(method, payload):
     return out["result"]
 
 
+def _upload(fields, path):
+    """sendPhoto with the card file attached (multipart), for cards drawn here rather than served by URL."""
+    import uuid
+    token = os.environ.get("TELEGRAM_CHANNEL_BOT_TOKEN", "")
+    b = uuid.uuid4().hex
+    body = b""
+    for k, v in fields.items():
+        v = json.dumps(v) if isinstance(v, dict) else str(v)
+        body += f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+    body += f'--{b}\r\nContent-Disposition: form-data; name="photo"; filename="card.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode()
+    body += open(path, "rb").read() + f"\r\n--{b}--\r\n".encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendPhoto", data=body, method="POST",
+                                 headers={"Content-Type": f"multipart/form-data; boundary={b}"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        out = json.loads(r.read().decode())
+    if not out.get("ok"):
+        raise RuntimeError(out.get("description") or "telegram error")
+    return out["result"]
+
+
 def send(post):
-    """post: {"text", "button": (label, url), "photo": url or None}. Falls back to text when the image fails."""
+    """post: {"text", "button": (label, url), "photo": url, "photo_file": path}. Falls back to text when the image fails."""
     chat = os.environ.get("TELEGRAM_CHANNEL_ID", "")
     markup = {"inline_keyboard": [[{"text": post["button"][0], "url": post["button"][1]}]]} if post.get("button") else None
     base = {"chat_id": chat, "parse_mode": "HTML"}
     if markup:
         base["reply_markup"] = markup
-    if post.get("photo"):
+    if post.get("photo_file"):
+        try:
+            return _upload(dict(base, caption=post["text"][:1024]), post["photo_file"])
+        except Exception as e:
+            print(f"telegram channel: card upload failed ({e}); sending text", file=sys.stderr)
+    elif post.get("photo"):
         try:
             return _call("sendPhoto", dict(base, photo=post["photo"], caption=post["text"][:1024]))
         except Exception as e:
@@ -176,7 +201,9 @@ def lineups(data, now, origin, record=None):
             if coach:
                 lines.append(f"Coach: {escape(coach)}")
         path = f"/analysis/match/{ident}" if ident in picked else f"/match/{ident}"
+        league = f"{_league(data, m)} · {_time(m['kickoff'])}"
         out.append({"key": f"xi:{ident}", "kind": "lineups", "text": "\n".join(lines),
+                    "card": lambda cache, m=m, teams=teams, league=league: __import__("sharecards").lineups_card(data, m, teams, league, cache),
                     "button": ("📊 Match centre", url(origin, path))})
     return out
 
@@ -202,6 +229,7 @@ def kickoffs(data, now, origin, record=None):
         lines += ["", "Live score, events and statistics on YALLA90 👇"]
         path = f"/analysis/match/{ident}" if ident in picked else f"/match/{ident}"
         out.append({"key": f"ko:{ident}", "kind": "kickoff", "text": "\n".join(lines),
+                    "card": lambda cache, m=m, lg=_league(data, m), v=venue: __import__("sharecards").kickoff_card(data, m, lg, v, cache),
                     "button": ("🔴 Follow live", url(origin, path))})
     return out
 
@@ -251,6 +279,8 @@ def weekly_record(data, now, origin):
             f"🎯 <b>{hits}/{n} predictions correct ({round(hits * 100 / n)}%)</b> in the last 7 days.",
             "Every pick is published before kick-off and checked against the official result — wins and misses.")
     return {"key": f"record:{local.strftime('%G-W%V')}", "kind": "record", "text": "\n".join(text),
+            "card": lambda cache: __import__("sharecards").number_card("OUR WEEK IN NUMBERS", f"{round(hits * 100 / n)}%",
+                                                                       f"{hits} of {n} predictions correct", "Last 7 days", cache),
             "button": ("✅ See every result", url(origin, "/latest"))}
 
 
@@ -267,6 +297,7 @@ def weekly_fans(now, origin, top=None):
     lines += [f"{medals[i]} <b>{escape(r['name'])}</b> — {r['points']} pts" for i, r in enumerate(rows)]
     lines += ["", "Predict the scores, climb the table and win Premium days. The week resets on Monday 👇"]
     return {"key": f"fans:{local.strftime('%G-W%V')}", "kind": "fans", "text": "\n".join(lines),
+            "card": lambda cache: __import__("sharecards").fans_card(rows, "This week's top predictors", cache),
             "button": ("🏆 Leaderboard", url(origin, "/leaderboard"))}
 
 
@@ -286,7 +317,12 @@ def morning_digest(data, now, origin):
         fire = "🔥 " if tiers.match(data, m) == 1 else ""
         lines.append(f"{tag} {_time(m['kickoff'])} · {fire}<b>{escape(h)} – {escape(a)}</b>")
     lines += ["", "🆓 free analysis · ⭐ Premium", "Win probabilities, form, key players and our pick for every match 👇"]
+    rows = [{"hk": m["hk"], "ak": m["ak"], "mid": _time(m["kickoff"]).replace(" GMT", ""),
+             "tag": "FREE" if str(m["id"]) in free else "PREMIUM"} for m in ms]
+    sub = f"{now.strftime('%A %d %B')} · kick-off times GMT"
     return {"key": f"digest:{today}", "kind": "digest", "text": "\n".join(lines),
+            "card": lambda cache: __import__("sharecards").match_list_card(data, "TODAY'S ANALYSES", sub, rows,
+                                                                            "Free analyses and fan predictions every day", cache),
             "button": ("📊 Open today's analyses", url(origin, "/analysis"))}
 
 
@@ -371,7 +407,7 @@ def results_digest(data, now, origin):
     if not rows:
         return None
     rows.sort(key=lambda m: m["kickoff"])
-    lines, hits, counted = [f"📋 <b>PREDICTION RESULTS</b> · {local.strftime('%d %B')}", ""], 0, 0
+    lines, hits, counted, card_rows = [f"📋 <b>PREDICTION RESULTS</b> · {local.strftime('%d %B')}", ""], 0, 0, []
     for m in rows[:25]:
         h, a = _names(data, m)
         hit = tip_hit(m["tip"]["k"], m["hg"], m["ag"])
@@ -380,13 +416,18 @@ def results_digest(data, now, origin):
         counted += 1
         hits += hit
         lines.append(f"{'✅' if hit else '❌'} {escape(h)} {m['hg']}–{m['ag']} {escape(a)}")
+        card_rows.append({"hk": m["hk"], "ak": m["ak"], "mid": f"{m['hg']}–{m['ag']}", "hit": bool(hit)})
     if not counted:
         return None
     if len(rows) > 25:
         lines.append(f"… and {len(rows) - 25} more on the site")
     lines += ["", f"🎯 <b>{hits}/{counted} correct ({round(hits * 100 / counted)}%)</b>",
               "Every pick is published before kick-off and checked against the official result."]
+    summary = f"{hits}/{counted} CORRECT · {round(hits * 100 / counted)}%"
+    sub = local.strftime("%A %d %B") + ("" if len(card_rows) <= 12 else f" · first 12 of {len(card_rows)}")
     return {"key": f"results:{local.strftime('%Y-%m-%d')}", "kind": "results", "text": "\n".join(lines),
+            "card": lambda cache: __import__("sharecards").match_list_card(data, "PREDICTION RESULTS", sub, card_rows,
+                                                                            "Every pick checked against the official result", cache, summary),
             "button": ("✅ All results", url(origin, "/latest"))}
 
 
@@ -407,10 +448,24 @@ def weekly(now, origin):
             "photo": f"{origin}/share/pillar/{kind}.png?lang=en&f=post", "button": (label, url(origin, path))}
 
 
+CTA = {"free": "🎯 Fan Predictions: predict the exact score and win Premium days\n💬 Live Discussion opens on the match page",
+       "premium": "🎯 Fan Predictions: post your score before kick-off and climb the leaderboard",
+       "digest": "🎯 Fan Predictions on every match · 💬 Live Discussion with fans worldwide",
+       "lineups": "🎯 Last chance for your Fan Prediction · 💬 Live Discussion is open",
+       "kickoff": "💬 Join the Live Discussion now — talk the match with fans from 20 languages",
+       "result": "💬 Talk about the result in the Live Discussion · 🎯 Fan Predictions for the next match",
+       "news": "💬 Live Discussion and 🎯 Fan Predictions on every match at YALLA90",
+       "results": "🎯 Think you can beat us? Make your Fan Predictions and climb the leaderboard",
+       "record": "🎯 Think you can beat us? Make your Fan Predictions and climb the leaderboard",
+       "fans": "🎯 Fan Predictions reset every Monday · 💬 Live Discussion on every match"}
+CTA_DEFAULT = "🎯 Fan Predictions · 💬 Live Discussion on every match"
+
+
 def with_link(post):
-    """Every post also carries the website link as visible text (the button alone is easy to miss)."""
+    """Every post also carries the community call (Fan Predictions, Live Discussion) and the website link as visible text."""
     if not post.get("button"):
         return post
+    post["text"] = post["text"] + "\n\n" + CTA.get(post.get("kind"), CTA_DEFAULT)
     full = post["button"][1]
     shown = full.split("?")[0].replace("https://", "").replace("http://", "").rstrip("/")
     tags = "#YALLA90 #Football #Predictions"
@@ -437,7 +492,7 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None):
     return [with_link(p) for p in posts if p]
 
 
-def tick(c, data, now, origin):
+def tick(c, data, now, origin, cache=None):
     """Send what is due and not sent yet (at most MAX_PER_DAY a day). Returns the number sent."""
     if not enabled() or not data:
         return 0
@@ -480,6 +535,11 @@ def tick(c, data, now, origin):
             continue
         if post.get("skip_if") and c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["skip_if"],)).fetchone():
             continue
+        if post.get("card") and cache:
+            try:
+                post["photo_file"] = str(post["card"](cache))
+            except Exception as e:
+                print(f"telegram channel: card for {post['key']} failed: {e}", file=sys.stderr)
         try:
             res = send(post)
         except Exception as e:

@@ -154,3 +154,23 @@ class MorePosts(unittest.TestCase):
                 patch.object(tc, "due", return_value=[post]), patch.object(tc, "send") as send:
             self.assertEqual(tc.tick(c, {"matches": []}, self.now, "https://x"), 0)
             send.assert_not_called()
+
+
+class EveryPostIsACard(unittest.TestCase):
+    def test_all_kinds_have_an_image_and_community_call(self):
+        now = datetime(2026, 12, 14, 20, 40, tzinfo=timezone.utc)      # Monday 23:40 Baghdad
+        data = _data(now)
+        data["matches"][0]["kickoff"] = (now + timedelta(minutes=50)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rec = {"lineups": [{"team": {"id": i, "name": n}, "startXI": [{"player": {"name": f"P{j}"}} for j in range(11)]}
+                           for i, n in ((1, "Barcelona"), (2, "Real Madrid"))]}
+        fin = [{"id": "901", "league": "140", "kickoff": "2026-12-14T17:00:00Z", "hk": "1", "ak": "2", "hg": 1, "ag": 0, "tip": {"k": "H"}}]
+        with patch.object(tc, "_big", return_value=True), patch.object(tc, "_finished", return_value=fin), \
+                patch("auto_analysis.daily_picks", return_value={"2026-12-14": ["900"]}), \
+                patch("auto_analysis.picked_ids", return_value={"900", "901"}):
+            posts = tc.due(data, now, "https://x", report=lambda f: {"events": []}, record=lambda f: rec, reports=lambda: [],
+                           top=lambda: [])
+        kinds = {p["kind"] for p in posts}
+        self.assertTrue({"digest", "lineups", "result", "results", "awards"} <= kinds, kinds)
+        for p in posts:
+            self.assertTrue(p.get("photo") or p.get("card"), p["kind"])
+            self.assertTrue("Fan Predictions" in p["text"] or "Live Discussion" in p["text"], p["kind"])

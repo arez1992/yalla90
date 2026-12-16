@@ -487,7 +487,7 @@ def telegram_channel_loop():
             try:
                 data, _ = public_snapshot()
                 with closing(db()) as c:
-                    telegram_channel.tick(c, data, now_utc(), PUBLIC_URL)
+                    telegram_channel.tick(c, data, now_utc(), PUBLIC_URL, Path(DB_PATH).parent / "share-cards")
             except Exception as e:
                 print(f"telegram channel: {e}", file=sys.stderr)
         time.sleep(300)
@@ -2264,7 +2264,7 @@ def telegram_channel_status(authorization: str = Header(None)):
         sent = [dict(zip(("key", "sent", "kind"), r)) for r in
                 c.execute("SELECT key,sent,kind FROM tg_posts ORDER BY sent DESC LIMIT 40")]
         sent_keys = {r["key"] for r in sent}
-    preview = [{"key": p["key"], "text": p["text"], "photo": p.get("photo"), "button": p.get("button")}
+    preview = [{"key": p["key"], "text": p["text"], "photo": p.get("photo"), "card": bool(p.get("card")), "button": p.get("button")}
                for p in telegram_channel.due(data or {}, now, PUBLIC_URL) if p["key"] not in sent_keys]
     return {"enabled": telegram_channel.enabled(), "channel": os.environ.get("TELEGRAM_CHANNEL_ID", ""),
             "sent": sent, "due_now": preview}
