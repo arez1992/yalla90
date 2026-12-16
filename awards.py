@@ -681,7 +681,8 @@ def hero(lang, data=None):
 
 
 SCRIPT = """<script>(()=>{const P=__P__;const tabs=()=>document.querySelectorAll('[data-aw]').forEach(b=>b.onclick=()=>{
-document.querySelectorAll('[data-aw]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('[data-awv]').forEach(v=>v.hidden=v.dataset.awv!==b.dataset.aw)});
+document.querySelectorAll('[data-aw]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('[data-awv]').forEach(v=>v.hidden=v.dataset.awv!==b.dataset.aw);
+const F2=document.getElementById('awFull');if(window.y90card&&F2){const k=b.dataset.aw,g=k==='global';y90card('/share/pillar/awards.png?'+new URLSearchParams({lang:F2.dataset.l,w:F2.dataset.w}).toString()+(g?'':'&s='+encodeURIComponent(k)),'yalla90-team-of-the-week-'+F2.dataset.w+(g?'':'-'+k),g?'':b.textContent.trim())}});
 const F=document.getElementById('awFull');if(F){let t=null;try{t=localStorage.getItem('kp_tok')}catch(e){}const lock=F.querySelector('.aw-lock');
 F.querySelector('[data-login]').addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});
 if(t){lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=aw-load>…</div>');fetch('/api/awards/full?'+new URLSearchParams({w:F.dataset.w,lang:F.dataset.l}),{headers:{Authorization:'Bearer '+t}})

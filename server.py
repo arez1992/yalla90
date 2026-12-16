@@ -1641,20 +1641,20 @@ def card_background_file(name: str):
 
 
 @app.get("/share/pillar/{kind}.png")
-def pillar_share_card(kind: str, lang: str = "en", f: str = "post", w: str = ""):
+def pillar_share_card(kind: str, lang: str = "en", f: str = "post", w: str = "", s: str = "global"):
     """Share cards of Football Awards, Global Power Rankings and Wonderkids (post 4:5 or story 9:16)."""
     import sharecards
     if kind not in ("awards", "power", "wonderkids") or lang not in seo.LANGUAGES or f not in sharecards.SIZES \
-            or (w and not re.fullmatch(r"\d{4}-W\d{2}", w)):
+            or (w and not re.fullmatch(r"\d{4}-W\d{2}", w)) or not re.fullmatch(r"[a-z0-9]{1,12}", s or ""):
         raise HTTPException(404)
     cache = Path(DB_PATH).parent / "share-cards"
     with closing(db()) as c, c:
         if kind == "awards":
             import awards
             week = awards.load(c, w or None)
-            if not week or not (week.get("scopes", {}).get("global") or {}).get("xi"):
+            if not week or not (week.get("scopes", {}).get(s) or {}).get("xi"):
                 raise HTTPException(404)
-            path = sharecards.awards_card(week, lang, f, cache)
+            path = sharecards.awards_card(week, lang, f, cache, s)
         elif kind == "power":
             import power
             d = power.load(c)

@@ -44,6 +44,16 @@ class ShareCards(unittest.TestCase):
                     with Image.open(path) as im:
                         self.assertEqual(im.size, (1080, h))
 
+    def test_league_scope(self):
+        week = _week()
+        week["scopes"]["39"] = dict(week["scopes"]["global"], matches=8)
+        week["leagues"] = {"39": {"name": "Premier League"}}
+        g = sharecards.awards_card(week, "en", "post", self.cache)
+        pl = sharecards.awards_card(week, "en", "post", self.cache, "39")
+        self.assertNotEqual(g, pl)
+        with Image.open(pl) as im:
+            self.assertEqual(im.size, (1080, 1350))
+
     def test_cache_reused(self):
         a = sharecards.power_card(_power(), "en", "post", self.cache)
         b = sharecards.power_card(_power(), "en", "post", self.cache)
@@ -74,6 +84,7 @@ class ShareRoute(unittest.TestCase):
         self.assertEqual(cl.get("/share/pillar/other.png").status_code, 404)
         self.assertEqual(cl.get("/share/pillar/power.png?f=wide").status_code, 404)
         self.assertEqual(cl.get("/share/pillar/awards.png?w=bad").status_code, 404)
+        self.assertEqual(cl.get("/share/pillar/awards.png?s=../x").status_code, 404)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ GREEN, RED = (47, 175, 98), (225, 72, 60)
 RTL = ("ar", "ku", "fa")
 NO_FONT = ("ja", "ko", "th", "hi")
 TEAM_LOGO = "https://media.api-sports.io/football/teams/%s.png"
+LEAGUE_LOGO = "https://media.api-sports.io/football/leagues/%s.png"
 
 
 def card_lang(lang):
@@ -90,24 +91,45 @@ def _dates(a, b):
 
 
 # ---------------------------------------------------------------- Football Awards: Team of the Week
-def awards_card(week, lang, fmt, cache):
+def awards_card(week, lang, fmt, cache, scope="global"):
     import awards
     h = SIZES[fmt]
     lg = card_lang(lang)
-    key = f"aw1|{week['week']}|{week.get('model')}|{lg}|{fmt}"
+    key = f"aw2|{week['week']}|{week.get('model')}|{scope}|{lg}|{fmt}"
     out, fresh = _out(cache, key)
     if fresh:
         return out
-    g = week["scopes"]["global"]
+    g = week["scopes"][scope]
     img = _bg(h)
     d = ImageDraw.Draw(img, "RGBA")
-    y = _brand(img, d, 56 if fmt == "post" else 110) + 30
-    _pill(d, W / 2, y + 28, awards.tr(lg, "totw").upper(), font(34))
-    sub = f'{awards.tr(lg, "week", n=int(week["week"][-2:]))} · {_dates(week["from"], week["to"])} · {awards.tr(lg, "matches_n", n=week["matches"])}'
-    d.text((W / 2, y + 96), sub, font=fit(d, sub, 30, W - 140, False), fill=MUTE, anchor="mm")
+    y = _brand(img, d, 50 if fmt == "post" else 110) + 26
+    # competition banner: league crest + name (or "Global")
+    if scope == "global":
+        lname, llogo = awards.tr(lg, "global"), None
+    else:
+        lname = ((week.get("leagues") or {}).get(scope) or {}).get("name") or scope
+        llogo = LEAGUE_LOGO % scope
+    nf = fit(d, lname, 46, W - 300)
+    tw = d.textlength(lname, font=nf)
+    bw = tw + (130 if llogo else 80)
+    x0 = (W - bw) / 2
+    d.rounded_rectangle([x0, y, x0 + bw, y + 84], radius=42, fill=(255, 255, 255, 22), outline=LIME + (170,), width=3)
+    rtl = lang in RTL
+    if llogo:
+        lx = x0 + bw - 46 if rtl else x0 + 46
+        _crest(img, llogo, lx, y + 42, 64, cache)
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((x0 + 40 + tw / 2 if rtl else x0 + 90 + tw / 2, y + 42), lname, font=nf, fill=WHITE, anchor="mm")
+    else:
+        d.text((W / 2, y + 42), lname, font=nf, fill=WHITE, anchor="mm")
+    y += 104
+    _pill(d, W / 2, y + 24, awards.tr(lg, "totw").upper(), font(30), h=50)
+    sub = f'{awards.tr(lg, "week", n=int(week["week"][-2:]))} · {_dates(week["from"], week["to"])} · {awards.tr(lg, "matches_n", n=g.get("matches") or week["matches"])}'
+    d.text((W / 2, y + 82), sub, font=fit(d, sub, 28, W - 140, False), fill=MUTE, anchor="mm")
+    y -= 14
     # pitch
     top = y + 140
-    ph = 660 if fmt == "post" else 960
+    ph = 600 if fmt == "post" else 900
     pitch = Image.new("RGB", (W - 120, ph), (36, 92, 52))
     pd = ImageDraw.Draw(pitch)
     for i in range(8):
@@ -131,7 +153,7 @@ def awards_card(week, lang, fmt, cache):
         for i, p in enumerate(ps):
             cx = 60 + (W - 120) * (i + 1) / (len(ps) + 1)
             ring = GOLD if p["score"] >= 8.5 else LIME
-            cs = 84 if fmt == "post" else 104
+            cs = 76 if fmt == "post" else 104
             _crest(img, p.get("logo"), cx, cy, cs, cache, ring)
             d = ImageDraw.Draw(img, "RGBA")
             rb = font(28)
@@ -306,21 +328,24 @@ ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width
 
 
 def widget(lang, src, name):
-    """Button + bottom sheet: preview the card, switch post/story, save the PNG or share it (Web Share with the file)."""
+    """Button + bottom sheet: preview the card, switch post/story, save the PNG or share it (Web Share with the file).
+    window.y90card(src, name, label) switches the card (e.g. to the league the visitor picked)."""
     t = LABELS.get(lang) or LABELS["en"]
-    return (f'<style>{WIDGET_CSS}</style><button class="sc-btn" type="button" id="scOpen">{ICON}{escape(t[0])}</button>'
+    return (f'<style>{WIDGET_CSS}</style><button class="sc-btn" type="button" id="scOpen">{ICON}<span>{escape(t[0])}<bdi id="scLbl"></bdi></span></button>'
             f'<div class="sc-sheet" id="scSheet" hidden role="dialog" aria-modal="true" aria-label="{escape(t[0], quote=True)}"><div class="sc-box">'
             f'<div class="sc-top"><b>{escape(t[0])}</b><button type="button" id="scClose" aria-label="×">×</button></div>'
             f'<div class="sc-fmt"><button type="button" data-f="post" aria-pressed="true">{escape(t[3])} · 4:5</button><button type="button" data-f="story" aria-pressed="false">{escape(t[4])} · 9:16</button></div>'
             f'<div class="sc-img"><img id="scImg" alt="" decoding="async"></div>'
             f'<div class="sc-acts"><a id="scSave" download="{escape(name, quote=True)}.png">↓ {escape(t[1])}</a><button type="button" id="scShare">↗ {escape(t[2])}</button></div></div></div>'
             "<script>(()=>{const S=document.getElementById('scSheet'),I=document.getElementById('scImg'),A=document.getElementById('scSave');let f='post';"
-            f"const src={_js(src)};const url=()=>src+(src.includes('?')?'&':'?')+'f='+f;"
-            "const show=()=>{I.src=url();A.href=url();A.download=" + _js(name) + "+'-'+f+'.png'};"
+            f"let src={_js(src)},nm={_js(name)};"
+            "const url=()=>src+(src.includes('?')?'&':'?')+'f='+f;"
+            "const show=()=>{I.src=url();A.href=url();A.download=nm+'-'+f+'.png'};"
+            "window.y90card=(s,n,l)=>{src=s;nm=n;const L=document.getElementById('scLbl');if(L)L.textContent=l?' · '+l:'';if(!S.hidden)show()};"
             "document.getElementById('scOpen').onclick=()=>{S.hidden=false;show()};document.getElementById('scClose').onclick=()=>S.hidden=true;"
             "S.addEventListener('click',e=>{if(e.target===S)S.hidden=true});"
             "S.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=b.dataset.f;S.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));show()});"
-            "document.getElementById('scShare').onclick=async()=>{try{const r=await fetch(url());const bl=await r.blob();const file=new File([bl]," + _js(name) + "+'.png',{type:'image/png'});"
+            "document.getElementById('scShare').onclick=async()=>{try{const r=await fetch(url());const bl=await r.blob();const file=new File([bl],nm+'.png',{type:'image/png'});"
             "if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title,url:location.href});return}"
             "if(navigator.share){await navigator.share({title:document.title,url:location.href});return}A.click()}catch(e){}}})()</script>")
 
