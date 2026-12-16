@@ -542,11 +542,14 @@ function fx(st,m,r){try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({
 // a visitor who never had an account on this device gets the sign-up form, not the log-in form
 function authMode(){try{return localStorage.getItem('y90_had')?'login':'signup'}catch(_){return 'signup'}}
 function markHad(){try{localStorage.setItem('y90_had','1')}catch(_){}}
+// resolves once the plans/config and the signed-in account are known (no sign-up form for a signed-in fan,
+// and the Google button is ready when the form opens)
+let bootDone;const BOOTED=new Promise(r=>bootDone=r);
 async function boot(){
   try{renderAll()}catch(e){}
   try{API=await api('/api/plans')}catch(e){API=null}
   if(API&&tok){try{ME=await api('/api/me');try{localStorage.setItem('kp_prem',ME.premium?'1':'0')}catch(_){}if(ME.premium)await loadPremium()}catch(e){if(e.status===401){tok=null;try{localStorage.removeItem('kp_tok')}catch(_){}}}}
-  renderAll();
+  try{renderAll()}finally{bootDone()}
 }
 async function loadPremium(){
   try{const P=await api('/api/premium');for(const m of M){const p=P.matches[m.id];if(p)Object.assign(m,p)}}catch(e){}
@@ -943,7 +946,7 @@ function gScript(){
 }
 async function gMount(){
   const el=$('gBtn');if(!el||!gOn())return;
-  try{await gScript()}catch(_){el.remove();return}
+  try{await gScript()}catch(_){el.nextElementSibling?.remove();el.remove();return}
   if(!window.google?.accounts?.id||!$('gBtn'))return;
   google.accounts.id.initialize({client_id:API.google,callback:gCred,ux_mode:'popup',auto_select:false});
   google.accounts.id.renderButton($('gBtn'),{theme:'outline',size:'large',shape:'pill',text:mode==='login'||mode==='plans-login'?'signin_with':'continue_with',locale:lang==='ckb'?'ku':lang,width:Math.min(320,$('gBtn').clientWidth||300)});
@@ -1000,10 +1003,10 @@ async function gCred(resp){
   }catch(_){}
 })();
 $('premBtn').addEventListener('click',()=>openModal('plans'));
-if(location.hash==='#premium')setTimeout(()=>openModal('plans'),600);
+if(location.hash==='#premium')BOOTED.then(()=>openModal('plans'));
 function profileHref(){const a=document.querySelector('.site-nav a');const h=a?a.getAttribute('href'):'/';return (h==='/'?'':h)+'/profile'}
 $('accBtn').addEventListener('click',()=>{if(ME&&document.body.dataset.fanEnabled){location.href=profileHref();return}openModal(ME?'account':authMode())});
-if(location.hash==='#login'||location.hash==='#signup')setTimeout(()=>{if(!ME)openModal(location.hash==='#signup'?'signup':authMode());else if(document.body.dataset.fanEnabled)location.href=profileHref()},700);
+if(location.hash==='#login'||location.hash==='#signup')BOOTED.then(()=>{if(!ME)openModal(location.hash==='#signup'?'signup':authMode());else if(document.body.dataset.fanEnabled)location.href=profileHref()});
 // premium turns on by itself: re-check the account when the visitor comes back to the tab, and every minute
 async function refreshMe(){if(!API||!tok)return;try{const was=!!ME?.premium;ME=await api('/api/me');if(ME.premium&&!was){await loadPremium();renderAll()}else renderStatic()}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMe()});
