@@ -547,7 +547,9 @@ async function loadPremium(){
   try{const P=await api('/api/premium');for(const m of M){const p=P.matches[m.id];if(p)Object.assign(m,p)}}catch(e){}
 }
 
-function renderLang(){$('lang').innerHTML=ORDER.filter(k=>I[k]).map(k=>`<option value="${k}" lang="${k}" ${k===lang?'selected':''}>${esc(I[k].name)}</option>`).join('')}
+// Language menu: Latin-script languages A–Z by their own name, then right-to-left, then the other scripts.
+const LANG_MENU=["id","de","en","es","fr","it","nl","no","pl","pt","sv","vi","tr","ar","fa","ckb","hi","th","ja","ko"];
+function renderLang(){$('lang').innerHTML=LANG_MENU.concat(ORDER.filter(k=>!LANG_MENU.includes(k))).filter(k=>I[k]).map(k=>`<option value="${k}" lang="${k}" ${k===lang?'selected':''}>${esc(I[k].name)}</option>`).join('')}
 function renderStatic(){
   document.documentElement.lang=lang;document.documentElement.dir=L.dir;
   document.querySelectorAll('[data-t]').forEach(el=>{const k=el.dataset.t;if(/^n\d$/.test(k))el.textContent=nu(k[1]);else if(typeof L[k]==='string')el.textContent=nu(L[k])});

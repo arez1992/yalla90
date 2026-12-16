@@ -125,10 +125,34 @@ def jobs(matches, now):
             yield "players", {"id": str(pid), "season": season}, 3 * 86400   # player comparison: season record + bio
     except Exception:
         pass
+    yield from squad_jobs(matches)
     for lid, season in LEAGUE_SEASONS.items():
         yield "standings", {"league": str(lid), "season": season}, 6 * 3600
         yield "players/topscorers", {"league": str(lid), "season": season}, 12 * 3600
         yield "players/topassists", {"league": str(lid), "season": season}, 12 * 3600
+
+
+SQUAD_LEAGUES = ("39", "140", "78", "135", "61", "88", "94", "144", "203")   # big five + Eredivisie, Primeira, Pro League, Süper Lig
+SQUAD_PAGES = 3          # players?team= answers 20 players a page; three pages cover a first-team squad and its young players
+SQUAD_TTL = 5 * 86400    # under RETENTION, so a squad's season record is always on hand
+
+
+def squad_jobs(matches):
+    """Every player's season record for the clubs of the strongest leagues (players?team=&season=), so the Wonderkids
+    Index and player comparisons see whole squads, not only the scorer and assist leaders. ~100 requests a day."""
+    seasons = {str(k): v for k, v in LEAGUE_SEASONS.items()}
+    teams = {}
+    for row in matches:
+        lid = str(row.get("league", ""))
+        if lid in SQUAD_LEAGUES and lid in seasons:
+            for side in ("hk", "ak"):
+                t = str(row.get(side) or "")
+                if t.isdecimal():
+                    teams.setdefault(t, seasons[lid])
+    for t, season in sorted(teams.items()):
+        for page in range(1, SQUAD_PAGES + 1):
+            params = {"team": t, "season": season} if page == 1 else {"team": t, "season": season, "page": str(page)}
+            yield "players", params, SQUAD_TTL
 
 
 def _match_jobs(matches, now):

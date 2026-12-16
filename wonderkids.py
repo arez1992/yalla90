@@ -267,7 +267,7 @@ CSS = """
 .wk-lists a{flex:none;padding:8px 13px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:13px;font-weight:800;background:var(--sf)}
 .wk-lists a[aria-current]{background:#0c100d;color:#c6ff3d;border-color:#0c100d}
 .wk-tbl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.wk-tbl li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--sf2)}
+.wk-tbl li{display:grid;grid-template-columns:26px 44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--sf2)}
 .wk-tbl li>i{font-style:normal;font-weight:900;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
 .wk-tbl li:nth-child(1)>i{color:#c99a1e}.wk-tbl li:nth-child(2)>i{color:#8a94a6}.wk-tbl li:nth-child(3)>i{color:#b7791f}
 .wk-tbl a{color:inherit;text-decoration:none;font-weight:800;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -301,6 +301,16 @@ CSS = """
 .wk-pro .top b{font-size:38px;font-weight:900;color:var(--acc,#1f7a4c);line-height:1}.wk-pro .top em{font-style:normal;font-weight:900;font-size:12px;border-radius:999px;padding:4px 10px;background:var(--cc);color:#0c100d}
 .wk-pro ul{margin:0;padding-inline-start:18px;display:grid;gap:4px;font-size:13.5px;line-height:1.5}
 .wk-spark{width:100%;height:60px}
+.wk-ph{position:relative;width:44px;height:44px;flex:none}.wk-ph>img:first-child,.wk-ph>span{width:44px;height:44px;border-radius:50%;object-fit:cover;display:block;background:#e8eee9;box-shadow:0 0 0 2px var(--cc,#c6ff3d)}
+.wk-ph>span{display:grid;place-items:center;font-weight:900;color:#1f7a4c}
+.wk-ph .cr{position:absolute;inset-inline-start:-3px;bottom:-3px;width:19px;height:19px;border-radius:50%;background:#fff;padding:1px;object-fit:contain;box-shadow:0 1px 3px #0005}
+.wk-feat .who{display:flex;align-items:center;gap:14px;min-width:0}.wk-feat .wk-ph,.wk-feat .wk-ph>img:first-child,.wk-feat .wk-ph>span{width:76px;height:76px}
+.wk-feat .wk-ph .cr{width:28px;height:28px}
+.wk-rise{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.wk-rise::-webkit-scrollbar{display:none}
+.wk-rise a,.wk-rise div{flex:none;width:132px;display:grid;justify-items:center;gap:6px;padding:12px 8px;border-radius:18px;background:var(--sf2);text-decoration:none;color:var(--ink);text-align:center}
+.wk-rise .wk-ph,.wk-rise .wk-ph>img:first-child,.wk-rise .wk-ph>span{width:58px;height:58px}
+.wk-rise b{font-size:13px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wk-rise small{color:var(--mute);font-size:11px}
+.wk-rise u{text-decoration:none;font-weight:900;color:#1f9d55;font-size:13px}
 """
 _SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
 STAR = _SV + '<path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8L3.5 9.2l5.9-.9L12 3Z"/></svg>'
@@ -319,6 +329,22 @@ def _player_href(lang, r):
     return None
 
 
+PHOTO = "https://media.api-sports.io/football/players/%s.png"
+CREST = "https://media.api-sports.io/football/teams/%s.png"
+
+
+def _photo(r):
+    """API-Football player photo with the club crest as a small badge (initial if the photo fails)."""
+    crest = ""
+    if r.get("team"):
+        import league_seo
+        crest = (f'<img class="cr" src="{escape(league_seo.small(CREST % r["team"]), quote=True)}" alt="" width="19" height="19" '
+                 f'loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">')
+    init = escape((r["name"] or "?")[:1])
+    return (f'<span class="wk-ph {r.get("cls", "")}"><img src="{PHOTO % int(r["id"])}" alt="" width="44" height="44" loading="lazy" decoding="async" '
+            f'referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span>{init}</span>\'">{crest}</span>')
+
+
 def _row(lang, r, i=None):
     href = _player_href(lang, r)
     name = (f'<a href="{escape(href, quote=True)}" data-ln="hub"><bdi>{escape(r["name"])}</bdi></a>' if href
@@ -327,7 +353,7 @@ def _row(lang, r, i=None):
     if r.get("delta"):
         delta = f'<u class="{"up" if r["delta"] > 0 else "dn"}" dir="ltr">{"▲" if r["delta"] > 0 else "▼"} {abs(r["delta"]):.1f}</u>'
     sub = " · ".join(x for x in (tr(lang, "age_n", n=r["age"]), tr(lang, "pos_" + r["pos"]), r["team_name"], r["nat"]) if x)
-    return (f'<li><i>{i if i is not None else r.get("rank", "–")}</i><span>{name}<small><bdi>{escape(sub)}</bdi></small></span>'
+    return (f'<li><i>{i if i is not None else r.get("rank", "–")}</i>{_photo(r)}<span>{name}<small><bdi>{escape(sub)}</bdi></small></span>'
             f'<span class="wk-ix {r["cls"]}"><b>{r["idx"]:.1f}</b><em>{escape(tr(lang, r["cls"]))}</em>{delta}</span></li>')
 
 
@@ -399,9 +425,24 @@ def featured(lang, r, label):
         return ""
     href = _player_href(lang, r)
     tag, attr = ("a", f' href="{escape(href, quote=True)}" data-ln="hub"') if href else ("div", "")
-    return (f'<{tag} class="wk-feat"{attr}><small>{escape(label)}</small><div class="r"><span><strong><bdi>{escape(r["name"])}</bdi></strong><br>'
-            f'<span><bdi>{escape(" · ".join(x for x in (tr(lang, "age_n", n=r["age"]), tr(lang, "pos_" + r["pos"]), r["team_name"]) if x))}</bdi></span></span>'
+    return (f'<{tag} class="wk-feat"{attr}><small>{escape(label)}</small><div class="r"><span class="who">{_photo(r)}<span><strong><bdi>{escape(r["name"])}</bdi></strong><br>'
+            f'<span><bdi>{escape(" · ".join(x for x in (tr(lang, "age_n", n=r["age"]), tr(lang, "pos_" + r["pos"]), r["team_name"]) if x))}</bdi></span></span></span>'
             f'<span class="ix">{r["idx"]:.1f}</span></div><span>{escape(tr(lang, r["cls"]))} · {escape(tr(lang, "conf", n=r["conf"]))}</span></{tag}>')
+
+
+def rising_strip(lang, off, n=8):
+    """The biggest risers since last week's snapshot (real Talent Index change; hidden when there is none yet)."""
+    up = sorted([r for r in off if (r.get("delta") or 0) > 0], key=lambda r: -r["delta"])[:n]
+    if not up:
+        return ""
+    cards = []
+    for r in up:
+        href = _player_href(lang, r)
+        tag, attr = ("a", f' href="{escape(href, quote=True)}" data-ln="hub"') if href else ("div", "")
+        cards.append(f'<{tag}{attr}>{_photo(r)}<b><bdi>{escape(r["name"])}</bdi></b><small><bdi>{escape(r["team_name"])}</bdi></small>'
+                     f'<u dir="ltr">▲ {r["delta"]:.1f} · {r["idx"]:.1f}</u></{tag}>')
+    return (f'<section class="wk-card"><h2>{STAR}{escape(tr(lang, "l_rising"))}<a href="{escape(path(lang, "rising"), quote=True)}">'
+            f'{escape(tr(lang, "see_all"))} →</a></h2><div class="wk-rise">{"".join(cards)}</div></section>')
 
 
 def hub(lang, rows, young_of_week=None):
@@ -417,7 +458,7 @@ def hub(lang, rows, young_of_week=None):
     body = (f"<style>{CSS}</style><div class='wk'>{hero(lang, st)}{nav(lang)}"
             + (featured(lang, off[0], tr(lang, "top_talent")) if off else "") + yw +
             f'<section class="wk-card"><h2>{LIST}{escape(tr(lang, "l_top_100"))}<a href="{escape(path(lang, "top-100"), quote=True)}">{escape(tr(lang, "see_all"))} →</a></h2>'
-            f'{table(lang, off[:10])}</section>' + (sharecards.widget(lang, f"/share/pillar/wonderkids.png?lang={lang}", "yalla90-wonderkids") if off else "") +
+            f'{table(lang, off[:10])}</section>' + rising_strip(lang, off) + (sharecards.widget(lang, f"/share/pillar/wonderkids.png?lang={lang}", "yalla90-wonderkids") if off else "") +
             f'<section class="wk-card"><h2>{STAR}{escape(tr(lang, "categories"))}</h2><div class="wk-cats">{cats}</div></section>'
             + gate(lang, "hub") + method(lang) + "</div>")
     return body + _script(lang, rows) + internal_links.BEACON

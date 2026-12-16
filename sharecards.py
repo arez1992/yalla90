@@ -18,7 +18,7 @@ from share_card import LOGO, crest, fit, font
 W = 1080
 SIZES = {"post": 1350, "story": 1920}
 TTL = 900
-CARD_VERSION = "5"          # bump when a card design changes, so browsers fetch the new image
+CARD_VERSION = "6"          # bump when a card design changes, so browsers fetch the new image
 INK, LIME, GOLD, WHITE, MUTE, PANEL = (8, 11, 9), (198, 255, 61), (245, 179, 1), (246, 250, 246), (150, 164, 154), (24, 30, 26)
 GREEN, RED = (47, 175, 98), (225, 72, 60)
 RTL = ("ar", "ku", "fa")
@@ -283,7 +283,7 @@ def awards_card(week, lang, fmt, cache, scope="global"):
 
 
 # ---------------------------------------------------------------- ranked lists (Power Rankings, Wonderkids)
-def _list_card(lang, fmt, cache, key, title, subtitle, rows, tagline, accent=LIME, hero=False, hero_label="INDEX"):
+def _list_card(lang, fmt, cache, key, title, subtitle, rows, tagline, accent=LIME, hero=False, hero_label="INDEX", podium=False):
     """rows: [(rank, logo_url, name, sub, value_text, value_0_100, chip_text, chip_rgb)]"""
     h = SIZES[fmt]
     out, fresh = _out(cache, key)
@@ -323,11 +323,39 @@ def _list_card(lang, fmt, cache, key, title, subtitle, rows, tagline, accent=LIM
         d.text((vx, top + hh / 2 + 40), hero_label, font=fit(d, hero_label, 22, 220, False), fill=MUTE, anchor="lm" if rtl else "rm")
         rows = rows[1:]
         top += hh + 6
+    first = 1
+    if podium and len(rows) >= 3:          # the top three as a podium: No. 1 in the middle, larger
+        ph = 262 if fmt == "post" else 340
+        order = (rows[2], rows[0], rows[1]) if rtl else (rows[1], rows[0], rows[2])
+        colw = (W - 120 - 24) / 3
+        for k, (rank, logo, name, sub, val, frac, chip, chip_c) in enumerate(order):
+            x0 = 60 + k * (colw + 12)
+            main = rank == 1
+            y0 = top + (0 if main else 26)
+            d.rounded_rectangle([x0, y0, x0 + colw, top + ph - 8], radius=30, fill=(255, 255, 255, 34 if main else 20),
+                                outline=(accent + (210,)) if main else (255, 255, 255, 40), width=3 if main else 2)
+            cx = x0 + colw / 2
+            d.text((cx, y0 + 34), f"#{rank}", font=font(30 if main else 26), fill=accent if main else MUTE, anchor="mm")
+            cs = (100 if main else 84) if fmt == "post" else (120 if main else 100)
+            _crest(img, logo, cx, y0 + 56 + cs / 2, cs, cache, accent if main else None)
+            d = ImageDraw.Draw(img, "RGBA")
+            ny = y0 + 74 + cs
+            d.text((cx, ny), name, font=fit(d, name, 32 if main else 28, colw - 28), fill=WHITE, anchor="mm")
+            d.text((cx, ny + 46), val, font=font(52 if main else 42), fill=accent if main else WHITE, anchor="mm")
+            if chip:                       # movement chip in the column's top corner
+                cf = font(18)
+                cw = d.textlength(chip, font=cf) + 18
+                xr = x0 + 14 if rtl else x0 + colw - 14 - cw
+                d.rounded_rectangle([xr, y0 + 20, xr + cw, y0 + 46], radius=13, fill=chip_c)
+                d.text((xr + cw / 2, y0 + 33), chip, font=cf, fill=INK, anchor="mm")
+        rows = rows[3:]
+        first = 4
+        top += ph + 4
     n = len(rows)
     rh = min(100, (h - top - 190) / max(n, 1))
     for i, (rank, logo, name, sub, val, frac, chip, chip_c) in enumerate(rows):
-        i += 1 if hero else 0
-        ry = top + (i - (1 if hero else 0)) * rh
+        i += first - 1 if (podium and first > 1) else (1 if hero else 0)
+        ry = top + (i - (first - 1 if (podium and first > 1) else (1 if hero else 0))) * rh
         hi = i < 3
         d.rounded_rectangle([60, ry + 6, W - 60, ry + rh - 6], radius=24, fill=(255, 255, 255, 30 if hi else 16),
                             outline=(accent + (150,)) if i == 0 else None, width=3 if i == 0 else 0)
@@ -355,7 +383,7 @@ def _list_card(lang, fmt, cache, key, title, subtitle, rows, tagline, accent=LIM
             room -= cw + 16
         d.text((nx, cy - 16), name, font=fit(d, name, 34, room), fill=WHITE, anchor=an)
         d.text((nx, cy + 15), sub, font=fit(d, sub, 22, room, False), fill=MUTE, anchor=an)
-        if frac is not None:
+        if frac is not None and not podium:
             x0, x1 = min(nx, vx), max(nx, vx)
             yb = ry + rh - 10
             d.rounded_rectangle([x0, yb, x1, yb + 4], radius=2, fill=(255, 255, 255, 26))
@@ -376,10 +404,10 @@ def power_card(data, lang, fmt, cache):
         mv = r.get("move")
         chip, col = (None, None) if mv is None else (("=", MUTE) if mv == 0 else ((f"▲ {mv}" if mv > 0 else f"▼ {-mv}"), GREEN if mv > 0 else RED))
         items.append((r["rank"], r.get("logo") or TEAM_LOGO % r["id"], r["name"], f'{r["country"]} · {r["league_name"]}', f'{r["idx"]:.1f}', r["idx"], chip, col))
-    key = f"pw1|{data['at'][:13]}|{lg}|{fmt}"
+    key = f"pw2|{data['at'][:13]}|{lg}|{fmt}"
     title = power.tr(lg, "h1b")
     sub = f'{power.tr(lg, "top10")} · {day[8:10]}.{day[5:7]}.{day[:4]}'
-    return _list_card(lang, fmt, cache, key, title, sub, items, power.tr(lg, "by") + " · " + power.tr(lg, "motto"))
+    return _list_card(lang, fmt, cache, key, title, sub, items, power.tr(lg, "by") + " · " + power.tr(lg, "motto"), podium=True)
 
 
 CLASS_RGB = {"c_gen": LIME, "c_elite": (134, 239, 172), "c_high": (147, 197, 253), "c_rising": (253, 230, 138), "c_prom": (229, 231, 235), "c_dev": (229, 231, 235)}
@@ -394,7 +422,7 @@ def wonderkids_card(rows, lang, fmt, cache):
               f'{r["idx"]:.1f}', r["idx"], wonderkids.tr(lg, r["cls"]), CLASS_RGB.get(r["cls"], LIME)) for r in off]
     prefetch([x for it in items for x in it[1]], cache)
     stamp = time.strftime("%Y-%m-%d")
-    key = f"wk2|{stamp}|{off[0]['idx'] if off else 0}|{lg}|{fmt}"
+    key = f"wk3|{stamp}|{off[0]['idx'] if off else 0}|{lg}|{fmt}"
     title = wonderkids.tr(lg, "title").upper() if lg != "ku" and lg not in RTL else wonderkids.tr(lg, "title")
     sub = f'TOP {len(off)} · {time.strftime("%d.%m.%Y")}'
     return _list_card(lang, fmt, cache, key, title, sub, items, wonderkids.tr(lg, "tagline"), hero=True,
