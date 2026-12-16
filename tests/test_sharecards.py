@@ -89,3 +89,24 @@ class ShareRoute(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Rounds(unittest.TestCase):
+    def test_round_of(self):
+        import awards
+        self.assertEqual(awards.round_of(["Regular Season - 16"] * 9 + [""]), "16")
+        self.assertEqual(awards.round_of(["Regular Season - 15", "Regular Season - 16"]), "15–16")
+        self.assertEqual(awards.round_of(["League Stage - 6"] * 3), "League Stage - 6")
+        self.assertEqual(awards.round_of([]), "")
+
+    def test_round_label(self):
+        import awards
+        data = {"leagues": {"39": {"name": "Premier League", "round": "16"}, "2": {"name": "UCL", "round": "League Stage - 6"}}}
+        self.assertIn("16", awards.round_label("en", data, "39"))
+        self.assertTrue(awards.round_label("en", data, "39").startswith("Matchweek"))
+        self.assertEqual(awards.round_label("en", data, "2"), "League Stage - 6")
+        self.assertEqual(awards.round_label("en", data, "global"), "")
+        import json
+        from pathlib import Path
+        packs = json.loads((Path(awards.__file__).parent / "langpacks" / "awards.json").read_text(encoding="utf-8"))
+        self.assertTrue(all("{n}" in v["round"] for v in packs.values()))

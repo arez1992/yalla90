@@ -53,7 +53,7 @@ def _awards(lang, c, cta):
         lines.append((awards.tr(lang, "coach"), f'{co["name"]} · {co["score"]:.1f}'))
     if g.get("xi"):
         lines.append((awards.tr(lang, "totw"), awards.tr(lang, "formation", f="\u2066" + g["xi"]["formation"] + "\u2069")))
-    return _slide("awards", awards.tr(lang, "short"), f'{awards.tr(lang, "week", n=int(d["week"][-2:]))} · {d["week"][:4]}',
+    return _slide("awards", awards.tr(lang, "short"), "\u2066" + awards.dates(d) + "\u2069",
                   lines, awards.path(lang), cta, [p.get("logo"), (co or {}).get("logo")])
 
 

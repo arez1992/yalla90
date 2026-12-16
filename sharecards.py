@@ -123,8 +123,20 @@ def awards_card(week, lang, fmt, cache, scope="global"):
     else:
         d.text((W / 2, y + 42), lname, font=nf, fill=WHITE, anchor="mm")
     y += 104
-    _pill(d, W / 2, y + 24, awards.tr(lg, "totw").upper(), font(30), h=50)
-    sub = f'{awards.tr(lg, "week", n=int(week["week"][-2:]))} · {_dates(week["from"], week["to"])} · {awards.tr(lg, "matches_n", n=g.get("matches") or week["matches"])}'
+    totw = awards.tr(lg, "totw").upper()
+    rl = awards.round_label(lg, week, scope)
+    pf = font(30)
+    if rl:
+        rl = rl.upper()
+        w1, w2 = d.textlength(totw, font=pf) + 52, d.textlength(rl, font=pf) + 52
+        gap = 14
+        left = (W - w1 - w2 - gap) / 2
+        a_c, b_c = (left + w2 + gap + w1 / 2, left + w2 / 2) if rtl else (left + w1 / 2, left + w1 + gap + w2 / 2)
+        _pill(d, a_c, y + 24, totw, pf, h=50)
+        _pill(d, b_c, y + 24, rl, pf, fg=INK, bg=GOLD, h=50)
+    else:
+        _pill(d, W / 2, y + 24, totw, pf, h=50)
+    sub = f'{_dates(week["from"], week["to"])} · {awards.tr(lg, "matches_n", n=g.get("matches") or week["matches"])}'
     d.text((W / 2, y + 82), sub, font=fit(d, sub, 28, W - 140, False), fill=MUTE, anchor="mm")
     y -= 14
     # pitch

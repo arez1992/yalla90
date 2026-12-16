@@ -54,7 +54,8 @@
   "week": "Week {n}",
   "player_engine": "Players",
   "coach_engine": "Coaches",
-  "copied": "Link copied"
+  "copied": "Link copied",
+  "round": "Matchweek {n}"
  },
  "ku": {
   "title": "خەڵاتەکانی تۆپی پێی YALLA90",
@@ -111,7 +112,8 @@
   "week": "هەفتەی {n}",
   "player_engine": "یاریزانان",
   "coach_engine": "ڕاهێنەران",
-  "copied": "لینکەکە کۆپی کرا"
+  "copied": "لینکەکە کۆپی کرا",
+  "round": "گەڕی {n}"
  },
  "ar": {
   "title": "جوائز YALLA90 لكرة القدم",
@@ -168,7 +170,8 @@
   "week": "الأسبوع {n}",
   "player_engine": "اللاعبون",
   "coach_engine": "المدربون",
-  "copied": "تم نسخ الرابط"
+  "copied": "تم نسخ الرابط",
+  "round": "الجولة {n}"
  },
  "es": {
   "title": "Premios de Fútbol YALLA90",
@@ -225,7 +228,8 @@
   "week": "Semana {n}",
   "player_engine": "Jugadores",
   "coach_engine": "Entrenadores",
-  "copied": "Enlace copiado"
+  "copied": "Enlace copiado",
+  "round": "Jornada {n}"
  },
  "pt": {
   "title": "Prémios de Futebol YALLA90",
@@ -282,7 +286,8 @@
   "week": "Semana {n}",
   "player_engine": "Jogadores",
   "coach_engine": "Treinadores",
-  "copied": "Link copiado"
+  "copied": "Link copiado",
+  "round": "Jornada {n}"
  },
  "fr": {
   "title": "Trophées Football YALLA90",
@@ -339,7 +344,8 @@
   "week": "Semaine {n}",
   "player_engine": "Joueurs",
   "coach_engine": "Entraîneurs",
-  "copied": "Lien copié"
+  "copied": "Lien copié",
+  "round": "Journée {n}"
  },
  "tr": {
   "title": "YALLA90 Futbol Ödülleri",
@@ -396,7 +402,8 @@
   "week": "{n}. hafta",
   "player_engine": "Oyuncular",
   "coach_engine": "Teknik direktörler",
-  "copied": "Bağlantı kopyalandı"
+  "copied": "Bağlantı kopyalandı",
+  "round": "{n}. Hafta"
  },
  "fa": {
   "title": "جوایز فوتبال YALLA90",
@@ -453,7 +460,8 @@
   "week": "هفته {n}",
   "player_engine": "بازیکنان",
   "coach_engine": "مربیان",
-  "copied": "پیوند کپی شد"
+  "copied": "پیوند کپی شد",
+  "round": "هفته {n}"
  },
  "id": {
   "title": "Penghargaan Sepak Bola YALLA90",
@@ -510,7 +518,8 @@
   "week": "Pekan {n}",
   "player_engine": "Pemain",
   "coach_engine": "Pelatih",
-  "copied": "Tautan disalin"
+  "copied": "Tautan disalin",
+  "round": "Pekan {n}"
  },
  "hi": {
   "title": "YALLA90 फ़ुटबॉल अवॉर्ड्स",
@@ -567,7 +576,8 @@
   "week": "सप्ताह {n}",
   "player_engine": "खिलाड़ी",
   "coach_engine": "कोच",
-  "copied": "लिंक कॉपी हुआ"
+  "copied": "लिंक कॉपी हुआ",
+  "round": "मैचवीक {n}"
  },
  "de": {
   "title": "YALLA90 Fußball-Awards",
@@ -624,7 +634,8 @@
   "week": "Woche {n}",
   "player_engine": "Spieler",
   "coach_engine": "Trainer",
-  "copied": "Link kopiert"
+  "copied": "Link kopiert",
+  "round": "{n}. Spieltag"
  },
  "it": {
   "title": "Premi Calcio YALLA90",
@@ -681,7 +692,8 @@
   "week": "Settimana {n}",
   "player_engine": "Giocatori",
   "coach_engine": "Allenatori",
-  "copied": "Link copiato"
+  "copied": "Link copiato",
+  "round": "Giornata {n}"
  },
  "nl": {
   "title": "YALLA90 Voetbal Awards",
@@ -738,7 +750,8 @@
   "week": "Week {n}",
   "player_engine": "Spelers",
   "coach_engine": "Trainers",
-  "copied": "Link gekopieerd"
+  "copied": "Link gekopieerd",
+  "round": "Speelronde {n}"
  },
  "ja": {
   "title": "YALLA90 フットボールアワード",
@@ -795,7 +808,8 @@
   "week": "第{n}週",
   "player_engine": "選手",
   "coach_engine": "監督",
-  "copied": "リンクをコピーしました"
+  "copied": "リンクをコピーしました",
+  "round": "第{n}節"
  },
  "ko": {
   "title": "YALLA90 풋볼 어워드",
@@ -852,7 +866,8 @@
   "week": "{n}주차",
   "player_engine": "선수",
   "coach_engine": "감독",
-  "copied": "링크가 복사되었습니다"
+  "copied": "링크가 복사되었습니다",
+  "round": "{n}라운드"
  },
  "pl": {
   "title": "Nagrody Piłkarskie YALLA90",
@@ -909,7 +924,8 @@
   "week": "Tydzień {n}",
   "player_engine": "Piłkarze",
   "coach_engine": "Trenerzy",
-  "copied": "Link skopiowany"
+  "copied": "Link skopiowany",
+  "round": "Kolejka {n}"
  },
  "sv": {
   "title": "YALLA90 Fotbollspriser",
@@ -966,7 +982,8 @@
   "week": "Vecka {n}",
   "player_engine": "Spelare",
   "coach_engine": "Tränare",
-  "copied": "Länken kopierad"
+  "copied": "Länken kopierad",
+  "round": "Omgång {n}"
  },
  "vi": {
   "title": "Giải thưởng Bóng đá YALLA90",
@@ -1023,7 +1040,8 @@
   "week": "Tuần {n}",
   "player_engine": "Cầu thủ",
   "coach_engine": "HLV",
-  "copied": "Đã sao chép liên kết"
+  "copied": "Đã sao chép liên kết",
+  "round": "Vòng {n}"
  },
  "th": {
   "title": "รางวัลฟุตบอล YALLA90",
@@ -1080,7 +1098,8 @@
   "week": "สัปดาห์ที่ {n}",
   "player_engine": "นักเตะ",
   "coach_engine": "โค้ช",
-  "copied": "คัดลอกลิงก์แล้ว"
+  "copied": "คัดลอกลิงก์แล้ว",
+  "round": "นัดที่ {n}"
  },
  "no": {
   "title": "YALLA90 Fotballpriser",
@@ -1137,6 +1156,7 @@
   "week": "Uke {n}",
   "player_engine": "Spillere",
   "coach_engine": "Trenere",
-  "copied": "Lenken er kopiert"
+  "copied": "Lenken er kopiert",
+  "round": "Runde {n}"
  }
 }

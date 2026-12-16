@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 from itertools import product
 import json
+import re
 from pathlib import Path
 import sqlite3
 import statistics
@@ -27,7 +28,7 @@ FORMATIONS = ((4, 3, 3), (4, 4, 2), (4, 2, 3, 1), (3, 5, 2), (3, 4, 3), (5, 3, 2
 W_PLAYER = {"rating": 30, "position": 25, "impact": 20, "opponent": 10, "discipline": 5, "consistency": 10}
 W_COACH = {"result": 30, "team": 25, "opponent": 20, "expect": 15, "tactics": 10}
 LOGO = "https://media.api-sports.io/football/teams/%s.png"
-AWARDS_MODEL = "v3"
+AWARDS_MODEL = "v4"
 SELECT_W = {"rating": 0.55, "engine": 0.35, "consistency": 0.10}    # weekly selection: real match rating leads
 LEAGUE_ORDER = ("39", "140", "78", "135", "61")                     # Premier League, LaLiga, Bundesliga, Serie A, Ligue 1
 STRONG = {"2", "3", "88", "94", "144", "203"}                         # UCL, UEL, Eredivisie, Primeira Liga, Pro League, Süper Lig
@@ -93,6 +94,37 @@ def week_done(week, now):
     return now >= end
 
 
+def round_of(rounds):
+    """The league round of a week's matches: "16" (Regular Season - 16), "15–16" when it spans two, else the cup stage text."""
+    rounds = [r for r in rounds if r]
+    if not rounds:
+        return ""
+    nums = sorted({int(m.group(1)) for r in rounds for m in [re.search(r"^Regular Season\s*-\s*(\d+)$", r)] if m})
+    if nums and len(nums) * 2 >= len(set(rounds)):
+        return str(nums[0]) if len(nums) == 1 else f"{nums[0]}–{nums[-1]}"
+    return max(set(rounds), key=rounds.count)
+
+
+def round_label(lang, data, scope):
+    """"Matchweek 16" for a league scope; "" for the global scope or when the round is unknown."""
+    if scope == "global":
+        return ""
+    r = ((data.get("leagues") or {}).get(scope) or {}).get("round") or ""
+    if not r:
+        return ""
+    return tr(lang, "round", n="\u2066" + r + "\u2069") if r[0].isdigit() else r
+
+
+def _range(week):
+    a, b = week_range(week)
+    return f"{a:%d.%m} – {b:%d.%m.%Y}"
+
+
+def dates(data):
+    f, t = data["from"], data["to"]
+    return f"{f[8:10]}.{f[5:7]} – {t[8:10]}.{t[5:7]}.{t[:4]}"
+
+
 def _parse(s):
     try:
         t = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
@@ -155,7 +187,8 @@ def match_from_record(rec, ages=None):
     if not players:
         return None
     return {"id": str(fx["id"]), "kickoff": when.astimezone(timezone.utc).isoformat(), "week": week_of(when),
-            "league": {"id": str(lg.get("id") or ""), "name": lg.get("name") or "", "country": lg.get("country") or ""},
+            "league": {"id": str(lg.get("id") or ""), "name": lg.get("name") or "", "country": lg.get("country") or "",
+                       "round": lg.get("round") or ""},
             "h": {"id": home["id"], "name": home.get("name") or "", "logo": home.get("logo")},
             "a": {"id": away["id"], "name": away.get("name") or "", "logo": away.get("logo")},
             "hg": int(goals["home"]), "ag": int(goals["away"]), "coach": coach, "tstats": tstats, "players": players}
@@ -284,9 +317,18 @@ def ingest(c, db_path, predictions=None, now=None):
     migrate(c)
     recs, ages = read_cache(db_path)
     have = {r[0] for r in c.execute("SELECT fixture FROM award_matches")}
+    no_round = {r[0] for r in c.execute("SELECT fixture FROM award_matches WHERE data NOT LIKE '%\"round\"%'")}
     added = 0
     for rec in recs:
         fid = str(((rec.get("fixture") or {}).get("id")) or "")
+        if fid in no_round:                       # matches stored before rounds were kept: add the league round only
+            rnd = (rec.get("league") or {}).get("round") or ""
+            row = c.execute("SELECT data FROM award_matches WHERE fixture=?", (fid,)).fetchone()
+            if row:
+                d = json.loads(row[0])
+                d.setdefault("league", {})["round"] = rnd
+                c.execute("UPDATE award_matches SET data=? WHERE fixture=?", (json.dumps(d, separators=(",", ":")), fid))
+            continue
         if not fid or fid in have:
             continue
         m = match_from_record(rec, ages)
@@ -398,7 +440,8 @@ def build_week(c, week):
             s = build_scope(v["matches"])
             if s["xi"]:
                 scopes[lid] = s
-                names[lid] = v["meta"]
+                names[lid] = {k: v["meta"].get(k) for k in ("id", "name", "country")}
+                names[lid]["round"] = round_of([m["league"].get("round") for m in v["matches"]])
     monday, sunday = week_range(week)
     return {"week": week, "model": AWARDS_MODEL, "from": monday.isoformat(), "to": sunday.isoformat(), "matches": len(rows),
             "leagues": names, "scopes": scopes}
@@ -458,6 +501,8 @@ def current(c, now):
 
 # ---------------------------------------------------------------- pages
 CSS = """
+.aw-rd{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:0 0 12px;padding:12px;border-radius:18px;background:#0b0f0c;color:#fff;font-size:15px}
+.aw-rd span{background:#c6ff3d;color:#0b0f0c;font-weight:900;border-radius:999px;padding:4px 12px}.aw-rd em{font-style:normal;color:#ffffffb0;font-size:13px}
 .aw{display:grid;gap:16px;margin-top:6px}
 .aw-hero{background:radial-gradient(120% 80% at 50% -10%,#2b4a17 0,#0e1310 60%);color:#fff;border-radius:26px;padding:24px 18px 20px;text-align:center;position:relative;overflow:hidden;isolation:isolate}
 .aw-hero:before{content:"";position:absolute;inset:auto -30% -55% -30%;height:90%;background:radial-gradient(closest-side,#c6ff3d26,transparent);z-index:-1}
@@ -663,8 +708,15 @@ def full(lang, data, archive):
     keys = sorted(data["scopes"], key=lambda k: (order(k), list(data["scopes"]).index(k)))
     chips = "".join(f'<button type="button" data-aw="{escape(k)}" aria-pressed="{"true" if k == "global" else "false"}">'
                     f'{escape(tr(lang, "global") if k == "global" else (names.get(k) or {}).get("name") or k)}</button>' for k in keys)
-    views = "".join(f'<div data-awv="{escape(k)}"{"" if k == "global" else " hidden"}>{scope_html(lang, data["scopes"][k])}</div>' for k in keys)
-    arch = "".join(f'<a href="{escape(path(lang, w), quote=True)}"{" aria-current=page" if w == data["week"] else ""}>{escape(tr(lang, "week", n=_week_no(w)))} · {w[:4]}</a>'
+    def head(k):
+        if k == "global":
+            return ""
+        rl = round_label(lang, data, k)
+        nm = (names.get(k) or {}).get("name") or k
+        return (f'<div class="aw-rd"><b><bdi>{escape(nm)}</bdi></b>' + (f'<span>{escape(rl)}</span>' if rl else "")
+                + f'<em dir="ltr">{dates(data)}</em></div>')
+    views = "".join(f'<div data-awv="{escape(k)}"{"" if k == "global" else " hidden"}>{head(k)}{scope_html(lang, data["scopes"][k])}</div>' for k in keys)
+    arch = "".join(f'<a href="{escape(path(lang, w), quote=True)}"{" aria-current=page" if w == data["week"] else ""}><bdi dir="ltr">{_range(w)}</bdi></a>'
                    for w in archive)
     return (f'<section class="aw-card"><h2>{_ic("team")}{escape(tr(lang, "by_league"))}</h2><div class="aw-scopes" role="group">{chips}</div></section>'
             f'<div class="aw" style="margin:0">{views}</div>{engine(lang)}'
@@ -674,8 +726,7 @@ def full(lang, data, archive):
 def hero(lang, data=None):
     wk = ""
     if data:
-        wk = (f'<span class="aw-wk">{escape(tr(lang, "week", n=_week_no(data["week"])))} · <b dir="ltr">{data["from"][8:10]}.{data["from"][5:7]} – '
-              f'{data["to"][8:10]}.{data["to"][5:7]}.{data["to"][:4]}</b> · {escape(tr(lang, "matches_n", n=data["matches"]))}</span>')
+        wk = f'<span class="aw-wk"><b dir="ltr">{dates(data)}</b> · {escape(tr(lang, "matches_n", n=data["matches"]))}</span>'
     return (f'<section class="aw-hero"><div class="aw-cup">{CUP}</div><span class="b">YALLA90</span><h1>{escape(tr(lang, "title").replace("YALLA90", "").strip())}</h1>'
             f'<div class="pw">{escape(tr(lang, "tagline"))}</div><div class="mt">{escape(tr(lang, "motto"))}</div><p>{escape(tr(lang, "sub"))}</p>{wk}</section>')
 
