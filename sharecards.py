@@ -18,6 +18,7 @@ from share_card import LOGO, crest, fit, font
 W = 1080
 SIZES = {"post": 1350, "story": 1920}
 TTL = 900
+CARD_VERSION = "3"          # bump when a card design changes, so browsers fetch the new image
 INK, LIME, GOLD, WHITE, MUTE, PANEL = (8, 11, 9), (198, 255, 61), (245, 179, 1), (246, 250, 246), (150, 164, 154), (24, 30, 26)
 GREEN, RED = (47, 175, 98), (225, 72, 60)
 RTL = ("ar", "ku", "fa")
@@ -95,7 +96,7 @@ def awards_card(week, lang, fmt, cache, scope="global"):
     import awards
     h = SIZES[fmt]
     lg = card_lang(lang)
-    key = f"aw2|{week['week']}|{week.get('model')}|{scope}|{lg}|{fmt}"
+    key = f"aw3|{week['week']}|{week.get('model')}|{scope}|{awards.round_label(lg, week, scope)}|{lg}|{fmt}"
     out, fresh = _out(cache, key)
     if fresh:
         return out
@@ -351,7 +352,7 @@ def widget(lang, src, name):
             f'<div class="sc-acts"><a id="scSave" download="{escape(name, quote=True)}.png">↓ {escape(t[1])}</a><button type="button" id="scShare">↗ {escape(t[2])}</button></div></div></div>'
             "<script>(()=>{const S=document.getElementById('scSheet'),I=document.getElementById('scImg'),A=document.getElementById('scSave');let f='post';"
             f"let src={_js(src)},nm={_js(name)};"
-            "const url=()=>src+(src.includes('?')?'&':'?')+'f='+f;"
+            "const url=()=>src+(src.includes('?')?'&':'?')+'f='+f+'&v=" + CARD_VERSION + "';"
             "const show=()=>{I.src=url();A.href=url();A.download=nm+'-'+f+'.png'};"
             "window.y90card=(s,n,l)=>{src=s;nm=n;const L=document.getElementById('scLbl');if(L)L.textContent=l?' · '+l:'';if(!S.hidden)show()};"
             "document.getElementById('scOpen').onclick=()=>{S.hidden=false;show()};document.getElementById('scClose').onclick=()=>S.hidden=true;"
