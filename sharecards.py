@@ -389,7 +389,7 @@ def wonderkids_card(rows, lang, fmt, cache):
     import wonderkids
     lg = card_lang(lang)
     off = [r for r in rows if r["official"]][:8 if fmt == "post" else 12]
-    items = [(r["rank"], (PLAYER_PHOTO % r["id"], TEAM_LOGO % r["team"] if r.get("team") else None), r["name"],
+    items = [(r["rank"], (PLAYER_PHOTO % r["id"] if r.get("id") else None, TEAM_LOGO % r["team"] if r.get("team") else None), r["name"],
               " · ".join(x for x in (wonderkids.tr(lg, "age_n", n=r["age"]), r["team_name"], r["nat"]) if x),
               f'{r["idx"]:.1f}', r["idx"], wonderkids.tr(lg, r["cls"]), CLASS_RGB.get(r["cls"], LIME)) for r in off]
     prefetch([x for it in items for x in it[1]], cache)
