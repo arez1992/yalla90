@@ -43,7 +43,7 @@ def trim_cards(card_dir, max_age=CARD_TTL, max_bytes=CARD_CAP):
     n = 0
     now = time.time()
     keep = []
-    for p in glob.glob(os.path.join(card_dir, "*.png")):
+    for p in glob.glob(os.path.join(card_dir, "*.png")) + glob.glob(os.path.join(card_dir, "*.jpg")):
         if os.path.basename(p).startswith("crest-"):
             continue
         try:

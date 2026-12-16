@@ -18,7 +18,7 @@ from share_card import LOGO, crest, fit, font
 W = 1080
 SIZES = {"post": 1350, "story": 1920}
 TTL = 900
-CARD_VERSION = "3"          # bump when a card design changes, so browsers fetch the new image
+CARD_VERSION = "4"          # bump when a card design changes, so browsers fetch the new image
 INK, LIME, GOLD, WHITE, MUTE, PANEL = (8, 11, 9), (198, 255, 61), (245, 179, 1), (246, 250, 246), (150, 164, 154), (24, 30, 26)
 GREEN, RED = (47, 175, 98), (225, 72, 60)
 RTL = ("ar", "ku", "fa")
@@ -81,7 +81,7 @@ def _crest(img, url, cx, cy, size, cache, ring=None):
 def _out(cache, key):
     cache = Path(cache)
     cache.mkdir(parents=True, exist_ok=True)
-    out = cache / ("pillar-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".png")
+    out = cache / ("pillar-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".jpg")
     fresh = out.exists() and time.time() - out.stat().st_mtime < TTL
     return out, fresh
 
@@ -220,7 +220,7 @@ def awards_card(week, lang, fmt, cache, scope="global"):
         yy += ch + 20
         i += n
     _footer(d, h, awards.tr(lg, "tagline"))
-    img.save(out, "PNG")
+    img.convert("RGB").save(out, "JPEG", quality=90)
     return out
 
 
@@ -274,7 +274,7 @@ def _list_card(lang, fmt, cache, key, title, subtitle, rows, tagline, accent=LIM
             span = (x1 - x0) * max(0, min(1, frac / 100))
             d.rounded_rectangle([x1 - span, yb, x1, yb + 4] if rtl else [x0, yb, x0 + span, yb + 4], radius=2, fill=accent + (220,))
     _footer(d, h, tagline)
-    img.save(out, "PNG")
+    img.convert("RGB").save(out, "JPEG", quality=90)
     return out
 
 
@@ -349,16 +349,16 @@ def widget(lang, src, name):
             f'<div class="sc-top"><b>{escape(t[0])}</b><button type="button" id="scClose" aria-label="×">×</button></div>'
             f'<div class="sc-fmt"><button type="button" data-f="post" aria-pressed="true">{escape(t[3])} · 4:5</button><button type="button" data-f="story" aria-pressed="false">{escape(t[4])} · 9:16</button></div>'
             f'<div class="sc-img"><img id="scImg" alt="" decoding="async"></div>'
-            f'<div class="sc-acts"><a id="scSave" download="{escape(name, quote=True)}.png">↓ {escape(t[1])}</a><button type="button" id="scShare">↗ {escape(t[2])}</button></div></div></div>'
+            f'<div class="sc-acts"><a id="scSave" download="{escape(name, quote=True)}.jpg">↓ {escape(t[1])}</a><button type="button" id="scShare">↗ {escape(t[2])}</button></div></div></div>'
             "<script>(()=>{const S=document.getElementById('scSheet'),I=document.getElementById('scImg'),A=document.getElementById('scSave');let f='post';"
             f"let src={_js(src)},nm={_js(name)};"
             "const url=()=>src+(src.includes('?')?'&':'?')+'f='+f+'&v=" + CARD_VERSION + "';"
-            "const show=()=>{I.src=url();A.href=url();A.download=nm+'-'+f+'.png'};"
+            "const show=()=>{I.src=url();A.href=url();A.download=nm+'-'+f+'.jpg'};"
             "window.y90card=(s,n,l)=>{src=s;nm=n;const L=document.getElementById('scLbl');if(L)L.textContent=l?' · '+l:'';if(!S.hidden)show()};"
             "document.getElementById('scOpen').onclick=()=>{S.hidden=false;show()};document.getElementById('scClose').onclick=()=>S.hidden=true;"
             "S.addEventListener('click',e=>{if(e.target===S)S.hidden=true});"
             "S.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=b.dataset.f;S.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));show()});"
-            "document.getElementById('scShare').onclick=async()=>{try{const r=await fetch(url());const bl=await r.blob();const file=new File([bl],nm+'.png',{type:'image/png'});"
+            "document.getElementById('scShare').onclick=async()=>{try{const r=await fetch(url());const bl=await r.blob();const file=new File([bl],nm+'.jpg',{type:'image/jpeg'});"
             "if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title,url:location.href});return}"
             "if(navigator.share){await navigator.share({title:document.title,url:location.href});return}A.click()}catch(e){}}})()</script>")
 

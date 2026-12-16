@@ -150,7 +150,7 @@ def render(data, match, lang, cache, facts=None):
     done = facts is not None or match.get("hg") is not None
     tag, bg = card_backgrounds.chosen(cache.parent, "report" if done else "analysis")
     key = f'a5|{match["id"]}|{lang}|{match.get("hg")}|{match.get("ag")}|{bool(facts)}|{tag}'
-    out = cache / ("analysis-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".png")
+    out = cache / ("analysis-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".jpg")
     if out.exists() and time.time() - out.stat().st_mtime < TTL:
         return out
     c = COPY.get(lang, COPY["en"])
@@ -278,6 +278,6 @@ def render(data, match, lang, cache, facts=None):
     d.text((W / 2, 1229), "yalla90.app", font=font(40), fill=INK, anchor="mm")
     d.text((W / 2, 1298), c[9], font=fit(d, c[9], 26, W - 200, False), fill=MUTE, anchor="mm")
     tmp = out.with_suffix(".tmp")
-    img.save(tmp, "PNG")
+    img.convert("RGB").save(tmp, "JPEG", quality=88)
     tmp.replace(out)
     return out

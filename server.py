@@ -1689,7 +1689,7 @@ def pillar_share_card(request: Request, kind: str, lang: str = "en", f: str = "p
             metrics.bump(c, "share_card_" + kind, f)
     except Exception:
         pass
-    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=600"})
+    return FileResponse(path, media_type="image/jpeg" if str(path).endswith(".jpg") else "image/png", headers={"Cache-Control": "public, max-age=600"})
 
 
 @app.get("/share/analysis/{mid}.png")
@@ -1708,7 +1708,7 @@ def analysis_share_card(request: Request, mid: str, lang: str = "en"):
         with closing(db()) as c, c:
             facts = news.report(c, mid)
     path = analysis_card.render(data, match, lang, Path(DB_PATH).parent / "share-cards", facts=facts)
-    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=900"})
+    return FileResponse(path, media_type="image/jpeg" if str(path).endswith(".jpg") else "image/png", headers={"Cache-Control": "public, max-age=900"})
 
 
 @app.get("/share/{mid}.png")
@@ -1722,7 +1722,7 @@ def share_card(request: Request, mid: str, lang: str = "en"):
     if not match:
         raise HTTPException(404)
     path = sc.render(data, match, lang, Path(DB_PATH).parent / "share-cards")
-    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=600"})
+    return FileResponse(path, media_type="image/jpeg" if str(path).endswith(".jpg") else "image/png", headers={"Cache-Control": "public, max-age=600"})
 
 
 @app.get("/api/me")

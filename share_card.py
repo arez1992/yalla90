@@ -88,7 +88,7 @@ def render(data, match, lang, cache):
     import card_backgrounds
     tag, bg = card_backgrounds.chosen(cache.parent, "match")
     key = f'{match["id"]}|{lang}|{pub}|{match.get("hg")}|{match.get("ag")}|{match.get("pH")}|v3|{tag}'
-    out = cache / ("card-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".png")
+    out = cache / ("card-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".jpg")
     if out.exists() and time.time() - out.stat().st_mtime < TTL:
         return out
     c = COPY.get(lang, COPY["en"])
@@ -161,6 +161,6 @@ def render(data, match, lang, cache):
     d.text((W / 2, 1215), "yalla90.app", font=font(58), fill=LIME, anchor="mm")
     d.text((W / 2, 1275), c[6], font=fit(d, c[6], 28, W - 200, False), fill=MUTE, anchor="mm")
     tmp = out.with_suffix(".tmp")
-    img.save(tmp, "PNG")
+    img.convert("RGB").save(tmp, "JPEG", quality=88)
     tmp.replace(out)
     return out
