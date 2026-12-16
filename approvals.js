@@ -41,6 +41,43 @@
   const SRC = { direct: 'ڕاستەوخۆ', google: 'Google', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp',
     telegram: 'Telegram', youtube: 'YouTube', x: 'X', bing: 'Bing', yandex: 'Yandex', campaign: 'کەمپەین', other: 'تر' };
   const ROLE = { CEO: 'CEO', CMO: 'بازاڕگەری', CFO: 'دارایی', CPO: 'بەرهەم', CTO: 'تەکنیکی', COO: 'کارگێڕی', EDITOR: 'نووسەران', CDO: 'داتا' };
+  const REASON = { pw_short: 'وشەی نهێنی کورت', consent_missing: 'ڕەزامەندی نیشانە نەکرا', country_missing: 'وڵات هەڵنەبژێردرا',
+    email_invalid: 'ئیمەیڵی هەڵە', email_exists: 'ئیمەیڵ پێشتر هەیە', wrong_password: 'وشەی نهێنی هەڵە', rate_limited: 'هەوڵی زۆر',
+    policies_unpublished: 'مەرجەکان بڵاو نەکراون', google_failed: 'Google سەرکەوتوو نەبوو', google_off: 'Google ڕێکنەخراوە',
+    server_error: 'هەڵەی سێرڤەر', network: 'ئینتەرنێت پچڕا' };
+  const PAGE = { home: 'سەرەکی', awards: 'Awards', power: 'Power Rankings', wonderkids: 'Wonderkids', compare: 'بەراورد', stats: 'ئامار',
+    history: 'مێژوو', quiz: 'کویز', market: 'بازاڕ', analysis: 'شیکاری', match: 'یاری', news: 'هەواڵ', team: 'یانە', player: 'یاریزان', league: 'خول', other: 'تر' };
+  function conversionCard(cv, tile, grid) {
+    const c = card(), w = cv.last_7_days, t = cv.today;
+    c.append(el('h3', '🧭 User Conversion Intelligence · بۆچی سەردانکەر ئەکاونت دروست ناکات'),
+      el('p', 'تەنها ژمارەی ڕاستەقینە. «سەردانکەری ڕاستەقینە» ئەو کەسانەن کە پەیجەکەیان بە وێبگەڕی ڕاستەقینە بینیوە؛ ئەوانی تر بۆتن.', 'hint'));
+    const g = el('p', cv.google_on ? '🟢 Google Sign-in چالاکە' : '🔴 Google Sign-in ڕێکنەخراوە (GOOGLE_CLIENT_ID نییە) — تۆمارکردن بە یەک کلیک نییە');
+    g.style.fontWeight = '800'; c.append(g);
+    const pct = v => v == null ? '—' : v + '%';
+    for (const [label, b] of [['٧ ڕۆژی کۆتایی', w], ['ئەمڕۆ', t]]) {
+      c.append(el('h4', label));
+      c.append(grid([tile('سەردانکەر (هەموو)', b.visitors), tile('سەردانکەری ڕاستەقینە', b.real_visitors), tile('بۆتی ئەگەری', b.likely_bots ?? '—'),
+        tile('بانگهێشت بینرا', b.prompt), tile('کلیک لە بانگهێشت', b.click, pct(b.prompt_click_pct)), tile('فۆرمی تۆمارکردن کرایەوە', b.open_signup),
+        tile('تۆمارکردن دەستی پێکرد', b.submit_signup + b.submit_google, pct(b.open_submit_pct)), tile('فۆرمی جێهێڵدراو', b.abandoned_forms),
+        tile('ئەکاونتی نوێ', b.new_accounts, pct(b.conversion_pct)), tile('بە Google', b.google_accounts), tile('چوونەژوورەوە', b.ok_login),
+        tile('هەڵەی تۆمارکردن', b.errors)]));
+    }
+    const steps = [['سەردانکەری ڕاستەقینە', w.real_visitors], ['بانگهێشت بینرا', w.prompt], ['کلیک', w.click], ['فۆرم کرایەوە', w.open_signup],
+      ['دەستی پێکرد', w.submit_signup + w.submit_google], ['ئەکاونتی نوێ', w.new_accounts]];
+    const max = Math.max(1, ...steps.map(x => x[1] || 0)), fb = el('div'); fb.style.cssText = 'display:grid;gap:6px;margin:12px 0';
+    for (const [l, v] of steps) { const r = el('div'); r.style.cssText = 'display:grid;grid-template-columns:130px 1fr 44px;gap:8px;align-items:center;font-size:13px';
+      const bar = el('i'); bar.style.cssText = `display:block;height:12px;border-radius:6px;background:#1f7a4c;width:${Math.max(2, (v || 0) * 100 / max)}%`;
+      const wrap = el('span'); wrap.style.cssText = 'background:var(--sf2);border-radius:6px'; wrap.append(bar); r.append(el('span', l), wrap, el('b', String(v ?? 0))); fb.append(r); }
+    c.append(el('h4', 'Registration Funnel (٧ ڕۆژ)'), fb);
+    const er = Object.entries(w.error_reasons || {});
+    c.append(el('h4', 'هۆکاری هەڵەکان'), el('p', er.length ? er.map(([k, v]) => (REASON[k] || k) + ' ' + v).join(' · ') : 'هیچ هەڵەیەک تۆمار نەکراوە.', 'hint'));
+    const br = (obj, names) => Object.entries(obj || {}).map(([k, v]) => `${names ? (names[k] || k) : k}: ${v['open:signup'] || 0} فۆرم · ${(v['ok:signup'] || 0) + (v['ok:google'] || 0)} ئەکاونت · ${v.prompt || 0} بانگهێشت`);
+    for (const [title, obj, names] of [['بەپێی ئامێر', w.by_device, { mobile: 'مۆبایل', desktop: 'کۆمپیوتەر' }], ['بەپێی زمان', w.by_language], ['بەپێی پەیج', w.by_page, PAGE]]) {
+      const rows = br(obj, names); c.append(el('h4', title));
+      if (!rows.length) c.append(el('p', 'هێشتا داتا نییە (لە ئەمڕۆوە کۆ دەکرێتەوە).', 'hint')); else { const ul = el('ul'); for (const x of rows) ul.append(el('li', x)); c.append(ul); }
+    }
+    return c;
+  }
   async function loadMetrics() {
     p3.replaceChildren(el('p', '…', 'empty'));
     try {
@@ -51,6 +88,7 @@
       const list = [];
       const head = card(); head.append(el('h3', '📊 ژمارە ڕاستەقینەکانی سایت'), el('p', 'تەنها ژمارەی کۆکراوە؛ هیچ IP، ئیمەیڵ یان شوێنپێیەکی کەسی هەڵناگیرێت. بەڕێوەبەرەکانی ناوەندی کۆمپانیا هەمان ئەم ژمارانە وەردەگرن.', 'hint'));
       list.push(head);
+      if (s.conversion) list.push(conversionCard(s.conversion, tile, grid));
       for (const [label, key] of [['ئەمڕۆ', 'today'], ['دوێنێ', 'yesterday'], ['٧ ڕۆژی کۆتایی', 'last_7_days']]) {
         const b = s[key], c = card(); c.append(el('h3', label));
         c.append(grid([tile('سەردانکەر', b.visitors), tile('پەڕە بینراو', b.pageviews), tile('تۆماربوونی نوێ', b.registrations),

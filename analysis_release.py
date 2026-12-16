@@ -240,7 +240,13 @@ GATE_HEAD = ("<style>.y90-in .mk-lock,.y90-in .ac-lock,.y90-in .pc-lock,.y90-in 
              "<script>try{if(localStorage.getItem('kp_tok'))document.documentElement.classList.add('y90-in')}catch(e){}"
              "window.y90fail=function(box,lock,s){var l=box.querySelector('.mk-load,.ac-load,.pc-load,.st-load,.hs-load,.aw-load,.wk-load,.pw-load');if(l)l.remove();"
              "if(s===401){try{localStorage.removeItem('kp_tok')}catch(e){}document.documentElement.classList.remove('y90-in');lock.hidden=false;return}"
-             "if(!box.querySelector('.y90-retry'))box.insertAdjacentHTML('beforeend','<div class=\"y90-retry\"><button type=\"button\" aria-label=\"Retry\" onclick=\"location.reload()\">\u21bb</button></div>')}</script>")
+             "if(!box.querySelector('.y90-retry'))box.insertAdjacentHTML('beforeend','<div class=\"y90-retry\"><button type=\"button\" aria-label=\"Retry\" onclick=\"location.reload()\">\u21bb</button></div>')};"
+             # registration funnel: a signed-out visitor saw a locked section / pressed its button (aggregate counters only)
+             "(function(){var m=location.pathname.match(/^(?:\\/lang\\/([a-z]{2,3}))?\\/([a-z-]*)/)||[],l=m[1]||'en',p={'':'home','power-rankings':'power'}[m[2]]!=null?{'':'home','power-rankings':'power'}[m[2]]:(m[2]||'home');"
+             "var fx=function(s){try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({k:'fx',s:s,l:l,p:p})],{type:'application/json'}))}catch(e){}};"
+             "document.addEventListener('DOMContentLoaded',function(){if(document.documentElement.classList.contains('y90-in'))return;"
+             "if(document.querySelector('.mk-lock,.ac-lock,.pc-lock,.st-lock,.hs-lock,.aw-lock,.wk-lock,.pw-lock'))fx('prompt');"
+             "document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-login]'))fx('click')},true)})})()</script>")
 
 
 def page(language, title, canonical, content, alternates=(), active="analysis", body_attrs="", tail="", show_title=True,

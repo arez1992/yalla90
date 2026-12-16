@@ -954,8 +954,9 @@ async def renew_legal(request: Request, authorization: str = Header(None)):
 
 
 @app.get("/api/account/countries")
-def account_countries():
-    return {"enabled":country_selection_enabled(),
+def account_countries(request: Request):
+    cc = client_country(request) if country_selection_enabled() else None
+    return {"enabled":country_selection_enabled(), "suggested": cc if cc in ACCOUNT_COUNTRIES else None,
             "codes":sorted(ACCOUNT_COUNTRIES) if country_selection_enabled() else [],
             "names":json.loads(Path(HERE,"country-names.json").read_text()) if country_selection_enabled() else {}}
 
@@ -972,8 +973,41 @@ async def update_account_country(request: Request, authorization: str = Header(N
     return {"account_country":country}
 
 
+def _fx(request, step, mode="", reason=""):
+    """Registration funnel counter from the server side (aggregate only; see conversion.py)."""
+    ua = request.headers.get("user-agent", "")
+    if not ua or BOT.search(ua):
+        return
+    try:
+        import conversion
+        with closing(db()) as c, c:
+            conversion.record(c, step, mode, conversion.device(ua), reason=reason)
+    except Exception:
+        pass
+
+
+REG_REASON = {"invalid email": "email_invalid", "password must be at least 8 characters": "pw_short",
+              "email already registered": "email_exists", "email unavailable": "email_exists", "too many attempts": "rate_limited",
+              "consent_required": "consent_missing", "policies_unpublished": "policies_unpublished",
+              "wrong email or password": "wrong_password", "google sign-in failed": "google_failed",
+              "google sign-in is not configured": "google_off"}
+
+
 @app.post("/api/register")
 async def register(request: Request):
+    try:
+        out = await _register(request)
+    except HTTPException as e:
+        _fx(request, "error", "signup", REG_REASON.get(str(e.detail), "server_error"))
+        raise
+    except Exception:
+        _fx(request, "error", "signup", "server_error")
+        raise
+    _fx(request, "ok", "signup")
+    return out
+
+
+async def _register(request: Request):
     if limited("reg:" + request.client.host, 5, 3600):
         raise HTTPException(429, "too many attempts")
     b = await request.json()
@@ -1013,6 +1047,19 @@ async def register(request: Request):
 @app.post("/api/google")
 async def google_signin(request: Request):
     """Sign in or create a free account with a verified Google e-mail. New accounts still need the policy consent."""
+    try:
+        out = await _google_signin(request)
+    except HTTPException as e:
+        _fx(request, "error", "google", REG_REASON.get(str(e.detail), "server_error"))
+        raise
+    except Exception:
+        _fx(request, "error", "google", "server_error")
+        raise
+    _fx(request, "ok", "google" if out.get("created") else "login")
+    return out
+
+
+async def _google_signin(request: Request):
     import google_auth
     if not google_auth.client_id():
         raise HTTPException(404, "google sign-in is not configured")
@@ -1060,6 +1107,19 @@ async def google_signin(request: Request):
 
 @app.post("/api/login")
 async def login(request: Request):
+    try:
+        out = await _login(request)
+    except HTTPException as e:
+        _fx(request, "error", "login", REG_REASON.get(str(e.detail), "server_error"))
+        raise
+    except Exception:
+        _fx(request, "error", "login", "server_error")
+        raise
+    _fx(request, "ok", "login")
+    return out
+
+
+async def _login(request: Request):
     b = await request.json()
     email, pw = str(b.get("email", "")).strip().lower(), str(b.get("password", ""))
     if limited("login:" + request.client.host) or limited("login:" + email):
@@ -1076,10 +1136,21 @@ async def metric_event(request: Request):
     """Aggregate client counters (Premium opened, card shared). No identity is stored."""
     import metrics
     try:
-        kind = str((await request.json()).get("k", ""))
+        body = await request.json()
+        kind = str(body.get("k", ""))
     except Exception:
-        kind = ""
+        body, kind = {}, ""
     ua = request.headers.get("user-agent", "")
+    if kind == "fx" and isinstance(body, dict):              # registration funnel step (see conversion.py)
+        if ua and not BOT.search(ua) and not limited("fx:" + client_ip(request), 120, 3600):
+            try:
+                import conversion
+                with closing(db()) as c, c:
+                    conversion.record(c, str(body.get("s", "")), str(body.get("m", "")), conversion.device(ua),
+                                      str(body.get("l", "")), str(body.get("p", "")), str(body.get("r", "")))
+            except Exception:
+                pass
+        return Response(status_code=204)
     if kind in metrics.CLIENT_KINDS and ua and not BOT.search(ua) and not limited("m:" + client_ip(request) + kind, 20, 3600):
         try:
             with closing(db()) as c, c:
@@ -1498,8 +1569,12 @@ def growth_sync_now(authorization: str = Header(None)):
 def company_metrics(authorization: str = Header(None)):
     import metrics
     admin_from(authorization)
+    import conversion, google_auth
     with closing(db()) as c:
         summary = metrics.summary(c, now_utc())
+        summary["conversion"] = conversion.summary(c, now_utc())
+    summary["conversion"]["google_on"] = bool(google_auth.client_id())
+    summary["signals"] = conversion.signals(summary["conversion"], summary["conversion"]["google_on"]) + summary.get("signals", [])
     data, _ = public_snapshot()
     return JSONResponse(metrics.name_matches(summary, data), headers={"Cache-Control": "no-store"})
 

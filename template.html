@@ -537,6 +537,11 @@ async function api(path,opt={}){
   const r=await fetch(path,{...opt,headers:h});let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok){const e=new Error(j?.detail||r.status);e.status=r.status;throw e}return j;
 }
+// Registration funnel (aggregate counters only, see conversion.py)
+function fx(st,m,r){try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({k:'fx',s:st,m:m||'',r:r||'',l:lang==='ckb'?'ku':lang,p:'home'})],{type:'application/json'}))}catch(_){}}
+// a visitor who never had an account on this device gets the sign-up form, not the log-in form
+function authMode(){try{return localStorage.getItem('y90_had')?'login':'signup'}catch(_){return 'signup'}}
+function markHad(){try{localStorage.setItem('y90_had','1')}catch(_){}}
 async function boot(){
   try{renderAll()}catch(e){}
   try{API=await api('/api/plans')}catch(e){API=null}
@@ -730,7 +735,7 @@ function renderAcc(){
 }
 
 // ---- premium window
-function openModal(m){mode=m||'plans';if(mode==='plans')try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({k:'premium_open'})],{type:'application/json'}))}catch(e){};$('ov').hidden=false;renderModal();setTimeout(()=>($('em')||$('mdX')).focus(),0)}
+function openModal(m){mode=m||'plans';if(mode==='login'||mode==='signup')fx('open',mode);else if(mode==='plans'&&!ME)fx('open','signup');if(mode==='plans')try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({k:'premium_open'})],{type:'application/json'}))}catch(e){};$('ov').hidden=false;renderModal();setTimeout(()=>($('em')||$('mdX')).focus(),0)}
 function closeModal(){$('ov').hidden=true}
 function policyLink(key){
   const [url,title]=policies.links[key];
@@ -778,9 +783,19 @@ function countryOptions(search='',chosen=''){
 function countryControl(account=false){
   if(!accountCountries.length)return '';
   const [label,search,save]=countryLabels[lang==='ckb'?'ku':lang]||countryLabels.en;
+  if(!account&&suggestedCountry&&accountCountries.includes(suggestedCountry)){
+    // sign-up: the visitor's country is already chosen; one tap to change it (shorter form on phones)
+    const names=accountCountryNames[lang==='ckb'?'ku':lang]||accountCountryNames.en;
+    const flag=String.fromCodePoint(...[...suggestedCountry].map(c=>127397+c.charCodeAt(0)));
+    return `<div class="fld" id="ctyBox"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--sf2);border:1px solid var(--line)">
+      <span><small style="color:var(--mut)">${esc(label)}</small><br><b>${flag} ${esc(names[suggestedCountry]||suggestedCountry)}</b></span>
+      <button type="button" id="ctyChange" style="color:var(--acc);font-weight:800;min-height:40px">✎ ${esc(search)}</button></div>
+      <div id="ctyMore" hidden><input id="accountCountrySearch" type="search" autocomplete="off" aria-label="${esc(search)}">
+      <select id="accountCountry" required aria-label="${esc(label)}" style="min-height:44px;font:inherit;color:var(--ink);background:var(--sf2);border:1px solid var(--line);border-radius:10px;padding-inline:10px">${countryOptions('',suggestedCountry)}</select></div></div>`;
+  }
   return `<div class="fld"><label for="accountCountrySearch">${esc(search)} · ${esc(label)}</label>
     <input id="accountCountrySearch" type="search" autocomplete="off">
-    <label for="accountCountry">${esc(label)}</label><select id="accountCountry" required style="min-height:44px;font:inherit;color:var(--ink);background:var(--sf2);border:1px solid var(--line);border-radius:10px;padding-inline:10px">${countryOptions('',account?ME.account_country:'')}</select>
+    <label for="accountCountry">${esc(label)}</label><select id="accountCountry" required style="min-height:44px;font:inherit;color:var(--ink);background:var(--sf2);border:1px solid var(--line);border-radius:10px;padding-inline:10px">${countryOptions('',account?ME.account_country:(suggestedCountry||''))}</select>
     ${account?`<button class="go" id="saveCountry" type="button">${esc(save)}</button>`:''}</div>`;
 }
 $('mdB').addEventListener('input',e=>{
@@ -788,14 +803,15 @@ $('mdB').addEventListener('input',e=>{
     const select=$('accountCountry');select.innerHTML=countryOptions(e.target.value,select.value);
   }
 });
+let suggestedCountry='';
 async function loadAccountCountries(){
   try{
     const data=await api('/api/account/countries');
-    if(data.enabled){accountCountries=data.codes;accountCountryNames=data.names;if($('em')||mode==='account')renderModal()}
+    if(data.enabled){accountCountries=data.codes;accountCountryNames=data.names;suggestedCountry=data.suggested||'';if($('em')||mode==='account')renderModal()}
   }catch(_){}
 }
 loadAccountCountries();
-function afterAuth(){try{const r=localStorage.getItem('y90_return');if(r){localStorage.removeItem('y90_return');if(/^\/(?!\/)[^\s]*$/.test(r)&&r.includes('/compare')){location.href=r;return true}}}catch(e){}return false}
+function afterAuth(){try{const r=localStorage.getItem('y90_return');if(r){localStorage.removeItem('y90_return');if(/^\/(?!\/)[^\s]*$/.test(r)){location.href=r;return true}}}catch(e){}return false}
 function renderModal(msg,okMsg){
   const P=(API&&API.plans)||D.plans||{};
   const auth=mode==='login'||mode==='signup',acct=mode==='account'&&ME;
@@ -847,6 +863,7 @@ $('mdB').addEventListener('change',e=>{
   if(e.target.id==='policyAccept')$('policyError').textContent='';
 });
 $('mdB').addEventListener('click',async e=>{
+  if(e.target.id==='ctyChange'){$('ctyMore').hidden=false;e.target.closest('div').hidden=true;$('accountCountrySearch').focus();return}
   if(e.target.id==='swap'){mode=mode==='login'?'signup':mode==='signup'?'login':(mode==='plans-login'?'plans':'plans-login');renderModal();return}
   if(e.target.id==='toPlans'){mode='plans';renderModal();return}
   if(e.target.id==='out'){tok=null;ME=null;try{localStorage.removeItem('kp_tok')}catch(_){}location.reload();return}
@@ -879,16 +896,17 @@ $('mdB').addEventListener('submit',async e=>{
   e.preventDefault();const em=$('em').value.trim(),pw=$('pw').value;
   const signup=mode!=='login'&&mode!=='plans-login';
   const consent=signup?acceptedPolicy('register'):null;
-  if(signup&&policies&&!consent)return;
-  const country=$('accountCountry');if(signup&&country&&!country.reportValidity())return;
-  if(pw.length<8&&signup){renderModal(L.errPw);return}
+  if(signup&&policies&&!consent){fx('error','signup','consent_missing');return}
+  const country=$('accountCountry');if(signup&&country&&!country.reportValidity()){fx('error','signup','country_missing');return}
+  if(pw.length<8&&signup){fx('error','signup','pw_short');renderModal(L.errPw);return}
+  fx('submit',signup?'signup':'login');
   try{const r=await api(signup?'/api/register':'/api/login',{method:'POST',body:JSON.stringify(signup?{email:em,password:pw,consent,country:country?.value,ref:(()=>{try{return localStorage.getItem('kp_ref')||undefined}catch(e){}})()}:{email:em,password:pw})});
-    tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}
+    tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}markHad();
     if(afterAuth())return;
     if(ME.premium)await loadPremium();
     if(ME.premium||mode==='login'||mode==='signup'){renderAll();if(document.body.dataset.fanEnabled){location.href=profileHref();return}mode='account';renderModal();return}
     else{mode='plans';renderStatic();renderModal()}
-  }catch(err){renderModal(policyError(err)||(err.status===401?L.errLogin:err.status===409?L.errExists:L.err))}
+  }catch(err){if(!err.status)fx('error',signup?'signup':'login','network');renderModal(policyError(err)||(err.status===401?L.errLogin:err.status===409?L.errExists:L.err))}
 });
 $('mdX').addEventListener('click',closeModal);
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
@@ -934,11 +952,12 @@ async function gCred(resp){
   const box=$('policyAccept');
   const consent=box&&box.checked&&policies?.version?{accepted:true,version:policies.version,language:lang==='ckb'?'ku':lang}:undefined;
   const country=$('accountCountry');
+  fx('submit','google');
   const body={credential:resp&&resp.credential,consent,country:country&&country.value||undefined,ref:(()=>{try{return localStorage.getItem('kp_ref')||undefined}catch(e){}})()};
   const before=mode;
   try{
     const r=await api('/api/google',{method:'POST',body:JSON.stringify(body)});
-    tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}
+    tok=r.token;ME=r.me;try{localStorage.setItem('kp_tok',tok)}catch(_){}markHad();
     if(afterAuth())return;
     if(ME.premium)await loadPremium();
     if(before==='plans'||before==='plans-login'){if(ME.premium){renderAll();closeModal();return}mode='plans';renderStatic();renderModal();return}
@@ -972,9 +991,9 @@ async function gCred(resp){
         <button type="button" data-x style="display:block;width:100%;height:auto;margin-top:8px;min-height:36px;color:var(--mut);font-size:14px">${esc(t[5])}</button>`;
       document.body.appendChild(d);
       const beacon=k=>{try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({k})],{type:'application/json'}))}catch(_){}};
-      beacon('signup_nudge');
+      beacon('signup_nudge');fx('prompt');
       d.addEventListener('click',e=>{
-        if(e.target.closest('[data-go]')){beacon('signup_nudge_click');d.remove();openModal('signup');return}
+        if(e.target.closest('[data-go]')){beacon('signup_nudge_click');fx('click');d.remove();openModal('signup');return}
         if(e.target.closest('[data-x]')){st.until=Date.now()+3*86400000;localStorage.setItem(K,JSON.stringify(st));d.remove()}
       });
     },8000);
@@ -983,8 +1002,8 @@ async function gCred(resp){
 $('premBtn').addEventListener('click',()=>openModal('plans'));
 if(location.hash==='#premium')setTimeout(()=>openModal('plans'),600);
 function profileHref(){const a=document.querySelector('.site-nav a');const h=a?a.getAttribute('href'):'/';return (h==='/'?'':h)+'/profile'}
-$('accBtn').addEventListener('click',()=>{if(ME&&document.body.dataset.fanEnabled){location.href=profileHref();return}openModal(ME?'account':'login')});
-if(location.hash==='#login')setTimeout(()=>{if(!ME)openModal('login');else if(document.body.dataset.fanEnabled)location.href=profileHref()},700);
+$('accBtn').addEventListener('click',()=>{if(ME&&document.body.dataset.fanEnabled){location.href=profileHref();return}openModal(ME?'account':authMode())});
+if(location.hash==='#login'||location.hash==='#signup')setTimeout(()=>{if(!ME)openModal(location.hash==='#signup'?'signup':authMode());else if(document.body.dataset.fanEnabled)location.href=profileHref()},700);
 // premium turns on by itself: re-check the account when the visitor comes back to the tab, and every minute
 async function refreshMe(){if(!API||!tok)return;try{const was=!!ME?.premium;ME=await api('/api/me');if(ME.premium&&!was){await loadPremium();renderAll()}else renderStatic()}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMe()});
@@ -1006,7 +1025,7 @@ function navigateLanguage(k){
   if(k==='ku')k='ckb';
   if(!I[k])return;
   try{localStorage.setItem('kp_lang',k)}catch(e){}
-  location.assign(pagePath(k,route?.[2])+(location.hash==='#paid'?'#paid':''));
+  location.assign(pagePath(k,route?.[2])+(location.hash&&['#paid','#login','#signup','#premium'].includes(location.hash)?location.hash:''));
 }
 $('lang').addEventListener('change',e=>navigateLanguage(e.target.value));
 $('days')?.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;day=b.dataset.d;open=null;renderDays();renderLgs();renderList()});
