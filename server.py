@@ -2408,6 +2408,17 @@ def tg_explore(lang: str = "en"):
     return JSONResponse(out, headers={"Cache-Control": "public, max-age=300"})
 
 
+@app.get("/api/tg/quiz")
+def tg_quiz(lang: str = "en"):
+    """The site's own quiz page (same design and engine), shown inside the Mini App."""
+    import quiz
+    lang = "ku" if lang == "ckb" else lang
+    lang = lang if lang in seo.LANGUAGES else "en"
+    with closing(db()) as c, c:
+        board = quiz.leaderboard(c, "week", now_utc(), 10)
+    return JSONResponse({"html": quiz.page(lang, board)}, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/tg/me")
 def tg_me(authorization: str = Header(None)):
     """What the app's header and missions need: Premium, quiz XP/streak, today's predictions, quiz done today."""
