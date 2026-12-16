@@ -9,6 +9,7 @@ Official rankings need 450 season minutes; younger players with less evidence go
 from datetime import datetime, timezone
 from html import escape
 import json
+import wk_follow
 from pathlib import Path
 import statistics
 import threading
@@ -267,7 +268,7 @@ CSS = """
 .wk-lists a{flex:none;padding:8px 13px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:13px;font-weight:800;background:var(--sf)}
 .wk-lists a[aria-current]{background:#0c100d;color:#c6ff3d;border-color:#0c100d}
 .wk-tbl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.wk-tbl li{display:grid;grid-template-columns:26px 44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--sf2)}
+.wk-tbl li{display:grid;grid-template-columns:26px 44px minmax(0,1fr) auto 36px;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--sf2)}
 .wk-tbl li>i{font-style:normal;font-weight:900;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
 .wk-tbl li:nth-child(1)>i{color:#c99a1e}.wk-tbl li:nth-child(2)>i{color:#8a94a6}.wk-tbl li:nth-child(3)>i{color:#b7791f}
 .wk-tbl a{color:inherit;text-decoration:none;font-weight:800;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -354,7 +355,7 @@ def _row(lang, r, i=None):
         delta = f'<u class="{"up" if r["delta"] > 0 else "dn"}" dir="ltr">{"▲" if r["delta"] > 0 else "▼"} {abs(r["delta"]):.1f}</u>'
     sub = " · ".join(x for x in (tr(lang, "age_n", n=r["age"]), tr(lang, "pos_" + r["pos"]), r["team_name"], r["nat"]) if x)
     return (f'<li><i>{i if i is not None else r.get("rank", "–")}</i>{_photo(r)}<span>{name}<small><bdi>{escape(sub)}</bdi></small></span>'
-            f'<span class="wk-ix {r["cls"]}"><b>{r["idx"]:.1f}</b><em>{escape(tr(lang, r["cls"]))}</em>{delta}</span></li>')
+            f'<span class="wk-ix {r["cls"]}"><b>{r["idx"]:.1f}</b><em>{escape(tr(lang, r["cls"]))}</em>{delta}</span>{wk_follow.button(lang, r["id"])}</li>')
 
 
 def table(lang, rows, start=1):
@@ -403,7 +404,7 @@ const F=document.getElementById('wkFull');if(!F)return;let t=null;try{t=localSto
 F.querySelector('[data-login]').addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});
 if(!t)return;lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=wk-load>…</div>');
 fetch('/api/wonderkids/full?'+new URLSearchParams({l:F.dataset.list,lang:F.dataset.l}),{headers:{Authorization:'Bearer '+t}}).then(x=>x.ok?x.json():Promise.reject(x.status))
-.then(j=>{F.innerHTML=j.html}).catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.wk-load');if(l)l.remove();lock.hidden=false})})()</script>"""
+.then(j=>{F.innerHTML=j.html;if(window.wkfPaint)wkfPaint()}).catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.wk-load');if(l)l.remove();lock.hidden=false})})()</script>"""
 
 
 def _script(lang, rows):
@@ -427,7 +428,7 @@ def featured(lang, r, label):
     tag, attr = ("a", f' href="{escape(href, quote=True)}" data-ln="hub"') if href else ("div", "")
     return (f'<{tag} class="wk-feat"{attr}><small>{escape(label)}</small><div class="r"><span class="who">{_photo(r)}<span><strong><bdi>{escape(r["name"])}</bdi></strong><br>'
             f'<span><bdi>{escape(" · ".join(x for x in (tr(lang, "age_n", n=r["age"]), tr(lang, "pos_" + r["pos"]), r["team_name"]) if x))}</bdi></span></span></span>'
-            f'<span class="ix">{r["idx"]:.1f}</span></div><span>{escape(tr(lang, r["cls"]))} · {escape(tr(lang, "conf", n=r["conf"]))}</span></{tag}>')
+            f'<span class="ix">{r["idx"]:.1f}</span></div><span class="r"><span>{escape(tr(lang, r["cls"]))} · {escape(tr(lang, "conf", n=r["conf"]))}</span>{wk_follow.button(lang, r["id"], big=True)}</span></{tag}>')
 
 
 def rising_strip(lang, off, n=8):
@@ -456,12 +457,12 @@ def hub(lang, rows, young_of_week=None):
     if young_of_week:
         yw = featured(lang, young_of_week, tr(lang, "young_week"))
     body = (f"<style>{CSS}</style><div class='wk'>{hero(lang, st)}{nav(lang)}"
-            + (featured(lang, off[0], tr(lang, "top_talent")) if off else "") + yw +
+            + (featured(lang, off[0], tr(lang, "top_talent")) if off else "") + '<div id="wkMine"></div>' + yw +
             f'<section class="wk-card"><h2>{LIST}{escape(tr(lang, "l_top_100"))}<a href="{escape(path(lang, "top-100"), quote=True)}">{escape(tr(lang, "see_all"))} →</a></h2>'
             f'{table(lang, off[:10])}</section>' + rising_strip(lang, off) + (sharecards.widget(lang, f"/share/pillar/wonderkids.png?lang={lang}", "yalla90-wonderkids") if off else "") +
             f'<section class="wk-card"><h2>{STAR}{escape(tr(lang, "categories"))}</h2><div class="wk-cats">{cats}</div></section>'
             + gate(lang, "hub") + method(lang) + "</div>")
-    return body + _script(lang, rows) + internal_links.BEACON
+    return body + _script(lang, rows) + wk_follow.assets(lang) + internal_links.BEACON
 
 
 def list_page(lang, rows, key, title):
@@ -475,7 +476,7 @@ def list_page(lang, rows, key, title):
         note = f'<p class="wk-note">{escape(tr(lang, "rising_note"))}</p>'
     return (f"<style>{CSS}</style><div class='wk'>{hero(lang, st, title, search=False)}{nav(lang, key)}"
             f'<section class="wk-card"><h2>{LIST}{escape(title)}</h2>{preview}{note}</section>{gate(lang, key)}{method(lang)}</div>'
-            + _script(lang, []))
+            + _script(lang, []) + wk_follow.assets(lang))
 
 
 def full(lang, rows, key):
@@ -531,8 +532,9 @@ def profile_card(lang, r, hist=()):
     status = tr(lang, "ranked_n", n=r["rank"]) if r.get("rank") else tr(lang, "watch_short", m=MIN_MINUTES)
     return (f'<section class="cp-card wk-pro"><style>{CSS}</style><h2>{escape(tr(lang, "talent_index"))}</h2>'
             f'<div class="top {r["cls"]}"><b>{r["idx"]:.1f}</b><span><em>{escape(tr(lang, r["cls"]))}</em><br><small>{escape(status)} · {escape(tr(lang, "conf", n=r["conf"]))}</small></span></div>'
+            f'{wk_follow.button(lang, r["id"], big=True)}<p class="wk-note">{escape(tr(lang, "follow_hint"))}</p>'
             f'{spark}<div class="wk-bars">{bars}</div>{report}<p class="wk-note">{escape(tr(lang, "classes_note"))}</p>'
-            f'<a class="cp-more" href="{escape(path(lang), quote=True)}" data-ln="hub">YALLA90 Wonderkids →</a></section>')
+            f'<a class="cp-more" href="{escape(path(lang), quote=True)}" data-ln="hub">YALLA90 Wonderkids →</a></section>' + wk_follow.assets(lang))
 
 
 def by_id(rows, pid):

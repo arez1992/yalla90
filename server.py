@@ -3170,12 +3170,59 @@ __import__("club_pages").TALENT_CARD = _talent_card
 
 
 def _wonderkids_tick():
-    """Daily refresh of the Talent Index and this week's development snapshot (frozen when the week ends)."""
-    import wonderkids
+    """Daily refresh of the Talent Index and this week's development snapshot (frozen when the week ends);
+    fans following a player who rose get a notification."""
+    import wonderkids, wk_follow
     with closing(db()) as c, c:
         rows = wonderkids.data(c, force=True)
         if rows:
             wonderkids.snapshot(c, rows, now_utc())
+            try:
+                wk_follow.notify(c, rows, PUBLIC_URL, PUBLIC_URL)
+            except Exception as e:
+                print(f"wonderkids follow notify failed: {e}", flush=True)
+
+
+@app.get("/api/wonderkids/follows")
+def wonderkids_follows(lang: str = "en", authorization: str = Header(None)):
+    """The signed-in fan's followed young players (ids + "My followed talents")."""
+    import wonderkids, wk_follow
+    u = user_from(authorization)
+    if lang not in seo.LANGUAGES:
+        lang = "en"
+    with closing(db()) as c, c:
+        ids = wk_follow.ids(c, u["id"])
+        html = wk_follow.mine_html(lang, c, u["id"], wonderkids.data(c)) if ids else ""
+    return JSONResponse({"ids": ids, "html": html}, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/wonderkids/follow")
+async def wonderkids_follow(request: Request, authorization: str = Header(None)):
+    """Follow / unfollow a young player; optionally remember the browser's push subscription for rise alerts."""
+    import wonderkids, wk_follow
+    u = user_from(authorization)
+    raw = await request.body()
+    if len(raw) > 4096:
+        raise HTTPException(413)
+    if limited("wkf:" + str(u["id"]), 60, 3600):
+        raise HTTPException(429, "too many requests")
+    try:
+        body = json.loads(raw)
+        pid = int(body.get("player"))
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(400, "invalid request")
+    lang = body.get("lang") if body.get("lang") in seo.LANGUAGES else "en"
+    with closing(db()) as c, c:
+        r = wonderkids.by_id(wonderkids.data(c), pid)
+        if body.get("on") and not r:
+            raise HTTPException(404)
+        try:
+            ids = wk_follow.set_follow(c, u["id"], pid, bool(body.get("on")), r["idx"] if r else None, iso(now_utc()))
+        except ValueError:
+            raise HTTPException(400, "follow limit reached")
+        if body.get("sub"):
+            wk_follow.set_push(c, u["id"], body["sub"], lang)
+    return JSONResponse({"ok": True, "ids": ids}, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/wonderkids")

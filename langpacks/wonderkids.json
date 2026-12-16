@@ -67,7 +67,14 @@
   "strengths": "Strengths",
   "improve": "To improve",
   "ranked_n": "#{n} in the global ranking",
-  "watch_short": "Watchlist: under {m} minutes"
+  "watch_short": "Watchlist: under {m} minutes",
+  "follow": "Follow",
+  "following": "Following",
+  "my_follows": "My followed talents",
+  "since_follow": "since you followed",
+  "push_title": "{name} is rising",
+  "push_body": "Talent Index {a} → {b}. See the latest numbers.",
+  "follow_hint": "Follow young players and get a notification when their Talent Index rises."
  },
  "ku": {
   "title": "ناوەندی بەهرە گەنجەکان",
@@ -137,7 +144,14 @@
   "strengths": "خاڵە بەهێزەکان",
   "improve": "بۆ باشترکردن",
   "ranked_n": "#{n} لە ڕیزبەندیی جیهانی",
-  "watch_short": "لیستی چاودێری: کەمتر لە {m} خولەک"
+  "watch_short": "لیستی چاودێری: کەمتر لە {m} خولەک",
+  "follow": "فۆڵۆو",
+  "following": "فۆڵۆو دەکرێت",
+  "my_follows": "بەهرە فۆڵۆوکراوەکانم",
+  "since_follow": "لەو کاتەوەی فۆڵۆوت کرد",
+  "push_title": "{name} بەرز دەبێتەوە",
+  "push_body": "Talent Index {a} ← {b}. نوێترین ژمارەکان ببینە.",
+  "follow_hint": "یاریزانە گەنجەکان فۆڵۆو بکە و کاتێک Talent Indexـیان بەرز بووەوە ئاگادار دەکرێیتەوە."
  },
  "ar": {
   "title": "مركز المواهب الشابة",
@@ -207,7 +221,14 @@
   "strengths": "نقاط القوة",
   "improve": "للتحسين",
   "ranked_n": "المركز {n} عالمياً",
-  "watch_short": "قائمة المتابعة: أقل من {m} دقيقة"
+  "watch_short": "قائمة المتابعة: أقل من {m} دقيقة",
+  "follow": "متابعة",
+  "following": "تتابعه",
+  "my_follows": "مواهبي المتابَعة",
+  "since_follow": "منذ أن تابعته",
+  "push_title": "{name} في صعود",
+  "push_body": "مؤشر الموهبة {a} ← {b}. شاهد أحدث الأرقام.",
+  "follow_hint": "تابع اللاعبين الشباب واحصل على إشعار عند ارتفاع مؤشر موهبتهم."
  },
  "es": {
   "title": "Centro Wonderkids",
@@ -277,7 +298,14 @@
   "strengths": "Fortalezas",
   "improve": "A mejorar",
   "ranked_n": "N.º {n} del ranking mundial",
-  "watch_short": "En seguimiento: menos de {m} minutos"
+  "watch_short": "En seguimiento: menos de {m} minutos",
+  "follow": "Seguir",
+  "following": "Siguiendo",
+  "my_follows": "Mis talentos seguidos",
+  "since_follow": "desde que lo sigues",
+  "push_title": "{name} está en alza",
+  "push_body": "Talent Index {a} → {b}. Mira los últimos datos.",
+  "follow_hint": "Sigue a jóvenes jugadores y recibe un aviso cuando suba su Talent Index."
  },
  "pt": {
   "title": "Centro Wonderkids",
@@ -347,7 +375,14 @@
   "strengths": "Pontos fortes",
   "improve": "A melhorar",
   "ranked_n": "N.º {n} do ranking mundial",
-  "watch_short": "Em observação: menos de {m} minutos"
+  "watch_short": "Em observação: menos de {m} minutos",
+  "follow": "Seguir",
+  "following": "A seguir",
+  "my_follows": "Os meus talentos seguidos",
+  "since_follow": "desde que segue",
+  "push_title": "{name} está em alta",
+  "push_body": "Talent Index {a} → {b}. Veja os números mais recentes.",
+  "follow_hint": "Siga jovens jogadores e receba um aviso quando o Talent Index subir."
  },
  "fr": {
   "title": "Centre Wonderkids",
@@ -417,7 +452,14 @@
   "strengths": "Points forts",
   "improve": "À améliorer",
   "ranked_n": "N° {n} du classement mondial",
-  "watch_short": "Sous surveillance : moins de {m} minutes"
+  "watch_short": "Sous surveillance : moins de {m} minutes",
+  "follow": "Suivre",
+  "following": "Suivi",
+  "my_follows": "Mes talents suivis",
+  "since_follow": "depuis votre suivi",
+  "push_title": "{name} progresse",
+  "push_body": "Talent Index {a} → {b}. Voir les derniers chiffres.",
+  "follow_hint": "Suivez de jeunes joueurs et recevez une notification quand leur Talent Index monte."
  },
  "tr": {
   "title": "Wonderkids Merkezi",
@@ -487,7 +529,14 @@
   "strengths": "Güçlü yanlar",
   "improve": "Gelişmesi gerekenler",
   "ranked_n": "Dünya sıralamasında {n}.",
-  "watch_short": "Takipte: {m} dakikanın altında"
+  "watch_short": "Takipte: {m} dakikanın altında",
+  "follow": "Takip et",
+  "following": "Takipte",
+  "my_follows": "Takip ettiğim yetenekler",
+  "since_follow": "takipten bu yana",
+  "push_title": "{name} yükselişte",
+  "push_body": "Talent Index {a} → {b}. Son rakamlara bak.",
+  "follow_hint": "Genç oyuncuları takip et, Talent Index yükselince bildirim al."
  },
  "fa": {
   "title": "مرکز ستاره‌های جوان",
@@ -557,7 +606,14 @@
   "strengths": "نقاط قوت",
   "improve": "برای بهبود",
   "ranked_n": "رتبه {n} جهان",
-  "watch_short": "زیر نظر: کمتر از {m} دقیقه"
+  "watch_short": "زیر نظر: کمتر از {m} دقیقه",
+  "follow": "دنبال کردن",
+  "following": "دنبال می‌کنید",
+  "my_follows": "استعدادهای دنبال‌شده من",
+  "since_follow": "از زمان دنبال کردن",
+  "push_title": "{name} در حال رشد است",
+  "push_body": "شاخص استعداد {a} ← {b}. آخرین آمار را ببینید.",
+  "follow_hint": "بازیکنان جوان را دنبال کنید و هنگام رشد شاخص استعدادشان مطلع شوید."
  },
  "id": {
   "title": "Pusat Wonderkids",
@@ -627,7 +683,14 @@
   "strengths": "Kekuatan",
   "improve": "Perlu ditingkatkan",
   "ranked_n": "Peringkat {n} dunia",
-  "watch_short": "Dipantau: kurang dari {m} menit"
+  "watch_short": "Dipantau: kurang dari {m} menit",
+  "follow": "Ikuti",
+  "following": "Diikuti",
+  "my_follows": "Talenta yang saya ikuti",
+  "since_follow": "sejak Anda ikuti",
+  "push_title": "{name} sedang naik",
+  "push_body": "Talent Index {a} → {b}. Lihat angka terbaru.",
+  "follow_hint": "Ikuti pemain muda dan dapatkan notifikasi saat Talent Index mereka naik."
  },
  "hi": {
   "title": "वंडरकिड्स सेंटर",
@@ -697,7 +760,14 @@
   "strengths": "ताक़त",
   "improve": "सुधार की ज़रूरत",
   "ranked_n": "विश्व रैंकिंग में #{n}",
-  "watch_short": "वॉचलिस्ट: {m} मिनट से कम"
+  "watch_short": "वॉचलिस्ट: {m} मिनट से कम",
+  "follow": "फ़ॉलो करें",
+  "following": "फ़ॉलो कर रहे हैं",
+  "my_follows": "मेरे फ़ॉलो किए टैलेंट",
+  "since_follow": "फ़ॉलो करने के बाद से",
+  "push_title": "{name} ऊपर जा रहे हैं",
+  "push_body": "Talent Index {a} → {b}. ताज़ा आँकड़े देखें।",
+  "follow_hint": "युवा खिलाड़ियों को फ़ॉलो करें और Talent Index बढ़ने पर सूचना पाएँ।"
  },
  "de": {
   "title": "Wonderkids-Center",
@@ -767,7 +837,14 @@
   "strengths": "Stärken",
   "improve": "Verbesserungspotenzial",
   "ranked_n": "Platz {n} im Weltranking",
-  "watch_short": "Beobachtung: unter {m} Minuten"
+  "watch_short": "Beobachtung: unter {m} Minuten",
+  "follow": "Folgen",
+  "following": "Gefolgt",
+  "my_follows": "Meine gefolgten Talente",
+  "since_follow": "seit du folgst",
+  "push_title": "{name} ist im Aufwind",
+  "push_body": "Talent Index {a} → {b}. Die neuesten Zahlen ansehen.",
+  "follow_hint": "Folge jungen Spielern und erhalte eine Benachrichtigung, wenn ihr Talent Index steigt."
  },
  "it": {
   "title": "Centro Wonderkids",
@@ -837,7 +914,14 @@
   "strengths": "Punti di forza",
   "improve": "Da migliorare",
   "ranked_n": "N. {n} della classifica mondiale",
-  "watch_short": "In osservazione: meno di {m} minuti"
+  "watch_short": "In osservazione: meno di {m} minuti",
+  "follow": "Segui",
+  "following": "Segui già",
+  "my_follows": "I miei talenti seguiti",
+  "since_follow": "da quando lo segui",
+  "push_title": "{name} è in crescita",
+  "push_body": "Talent Index {a} → {b}. Guarda i dati più recenti.",
+  "follow_hint": "Segui i giovani e ricevi una notifica quando il loro Talent Index sale."
  },
  "nl": {
   "title": "Wonderkids Center",
@@ -907,7 +991,14 @@
   "strengths": "Sterke punten",
   "improve": "Verbeterpunten",
   "ranked_n": "Nr. {n} wereldwijd",
-  "watch_short": "Volglijst: minder dan {m} minuten"
+  "watch_short": "Volglijst: minder dan {m} minuten",
+  "follow": "Volgen",
+  "following": "Gevolgd",
+  "my_follows": "Mijn gevolgde talenten",
+  "since_follow": "sinds je volgt",
+  "push_title": "{name} is in opkomst",
+  "push_body": "Talent Index {a} → {b}. Bekijk de nieuwste cijfers.",
+  "follow_hint": "Volg jonge spelers en krijg een melding als hun Talent Index stijgt."
  },
  "ja": {
   "title": "ワンダーキッズ・センター",
@@ -977,7 +1068,14 @@
   "strengths": "強み",
   "improve": "改善点",
   "ranked_n": "世界ランキング{n}位",
-  "watch_short": "ウォッチリスト:{m}分未満"
+  "watch_short": "ウォッチリスト:{m}分未満",
+  "follow": "フォロー",
+  "following": "フォロー中",
+  "my_follows": "フォロー中の若手",
+  "since_follow": "フォロー以降",
+  "push_title": "{name}が上昇中",
+  "push_body": "タレント指数 {a} → {b}。最新データを見る。",
+  "follow_hint": "若手選手をフォローすると、タレント指数が上がったときに通知が届きます。"
  },
  "ko": {
   "title": "원더키즈 센터",
@@ -1047,7 +1145,14 @@
   "strengths": "강점",
   "improve": "개선점",
   "ranked_n": "세계 랭킹 {n}위",
-  "watch_short": "관찰 명단: {m}분 미만"
+  "watch_short": "관찰 명단: {m}분 미만",
+  "follow": "팔로우",
+  "following": "팔로잉",
+  "my_follows": "내가 팔로우한 유망주",
+  "since_follow": "팔로우 이후",
+  "push_title": "{name} 상승 중",
+  "push_body": "탤런트 지수 {a} → {b}. 최신 수치를 확인하세요.",
+  "follow_hint": "유망주를 팔로우하고 탤런트 지수가 오르면 알림을 받으세요."
  },
  "pl": {
   "title": "Centrum Wonderkids",
@@ -1117,7 +1222,14 @@
   "strengths": "Mocne strony",
   "improve": "Do poprawy",
   "ranked_n": "Nr {n} w rankingu światowym",
-  "watch_short": "Obserwowany: poniżej {m} minut"
+  "watch_short": "Obserwowany: poniżej {m} minut",
+  "follow": "Obserwuj",
+  "following": "Obserwujesz",
+  "my_follows": "Moje obserwowane talenty",
+  "since_follow": "od kiedy obserwujesz",
+  "push_title": "{name} idzie w górę",
+  "push_body": "Talent Index {a} → {b}. Zobacz najnowsze dane.",
+  "follow_hint": "Obserwuj młodych piłkarzy i otrzymuj powiadomienie, gdy rośnie ich Talent Index."
  },
  "sv": {
   "title": "Wonderkids Center",
@@ -1187,7 +1299,14 @@
   "strengths": "Styrkor",
   "improve": "Att förbättra",
   "ranked_n": "Nr {n} i världsrankingen",
-  "watch_short": "Bevakas: under {m} minuter"
+  "watch_short": "Bevakas: under {m} minuter",
+  "follow": "Följ",
+  "following": "Följer",
+  "my_follows": "Mina följda talanger",
+  "since_follow": "sedan du följde",
+  "push_title": "{name} stiger",
+  "push_body": "Talent Index {a} → {b}. Se de senaste siffrorna.",
+  "follow_hint": "Följ unga spelare och få en avisering när deras Talent Index stiger."
  },
  "vi": {
   "title": "Trung tâm Wonderkids",
@@ -1257,7 +1376,14 @@
   "strengths": "Điểm mạnh",
   "improve": "Cần cải thiện",
   "ranked_n": "Hạng {n} thế giới",
-  "watch_short": "Theo dõi: dưới {m} phút"
+  "watch_short": "Theo dõi: dưới {m} phút",
+  "follow": "Theo dõi",
+  "following": "Đang theo dõi",
+  "my_follows": "Tài năng tôi theo dõi",
+  "since_follow": "kể từ khi theo dõi",
+  "push_title": "{name} đang thăng tiến",
+  "push_body": "Talent Index {a} → {b}. Xem số liệu mới nhất.",
+  "follow_hint": "Theo dõi cầu thủ trẻ và nhận thông báo khi Talent Index của họ tăng."
  },
  "th": {
   "title": "ศูนย์วันเดอร์คิดส์",
@@ -1327,7 +1453,14 @@
   "strengths": "จุดแข็ง",
   "improve": "จุดที่ต้องพัฒนา",
   "ranked_n": "อันดับ {n} ของโลก",
-  "watch_short": "เฝ้าดู: ต่ำกว่า {m} นาที"
+  "watch_short": "เฝ้าดู: ต่ำกว่า {m} นาที",
+  "follow": "ติดตาม",
+  "following": "กำลังติดตาม",
+  "my_follows": "ดาวรุ่งที่ฉันติดตาม",
+  "since_follow": "ตั้งแต่ติดตาม",
+  "push_title": "{name} กำลังพุ่ง",
+  "push_body": "Talent Index {a} → {b} ดูตัวเลขล่าสุด",
+  "follow_hint": "ติดตามนักเตะดาวรุ่งและรับการแจ้งเตือนเมื่อ Talent Index เพิ่มขึ้น"
  },
  "no": {
   "title": "Wonderkids-senter",
@@ -1397,6 +1530,13 @@
   "strengths": "Styrker",
   "improve": "Forbedringsområder",
   "ranked_n": "Nr. {n} i verdensrangeringen",
-  "watch_short": "Observeres: under {m} minutter"
+  "watch_short": "Observeres: under {m} minutter",
+  "follow": "Følg",
+  "following": "Følger",
+  "my_follows": "Mine fulgte talenter",
+  "since_follow": "siden du fulgte",
+  "push_title": "{name} er på vei opp",
+  "push_body": "Talent Index {a} → {b}. Se de nyeste tallene.",
+  "follow_hint": "Følg unge spillere og få varsel når Talent Index stiger."
  }
 }
