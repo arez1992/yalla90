@@ -268,7 +268,8 @@ def page(language, title, canonical, content, alternates=(), active="analysis", 
     robots='<meta name="robots" content="noindex,nofollow">' if os.environ.get("SEO_NOINDEX")=="1" else '<meta name="robots" content="max-image-preview:large">'
     design=seo.TEMPLATE[seo.TEMPLATE.index('<link rel="preconnect"'):seo.TEMPLATE.index("</head>")]
     try:
-        if ADS_ON and ADS_ON():
+        import ads
+        if ADS_ON and ADS_ON() and ads.allowed(language):
             design=design.replace("window.ADS_LIVE=0","window.ADS_LIVE=1",1)
     except Exception:
         pass

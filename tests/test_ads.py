@@ -17,8 +17,9 @@ class Units(unittest.TestCase):
 
     def test_labelled_lazy_unit(self):
         ads.CONFIG.update(slots={"article": "1234567890"}, off=set())
-        html = ads.unit("news_article", "ku")
-        self.assertIn("ڕیکلام", html)
+        html = ads.unit("news_article", "ar")
+        self.assertIn(ads.LABEL["ar"], html)
+        self.assertEqual(ads.unit("news_article", "ku"), "")      # AdSense does not support Kurdish (Sorani)
         self.assertIn('data-ad-slot="1234567890"', html)
         self.assertIn('data-ad-layout="in-article"', html)
         self.assertIn("min-height", html)                         # reserved space, no layout jump

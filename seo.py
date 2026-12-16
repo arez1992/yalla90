@@ -321,7 +321,8 @@ def render(origin, language, data, match_id=None, verification="", published=Non
             "leagues": {match["league"]: data.get("leagues", {}).get(match["league"], {})},
         })
     page = SLOTS.sub(lambda hit: values[hit[0]], template)
-    if ads_disclosed(published):
+    import ads
+    if ads_disclosed(published) and ads.allowed(language):
         page = page.replace("window.ADS_LIVE=0", "window.ADS_LIVE=1", 1)
     return page
 

@@ -54,8 +54,20 @@ def save(c, body):
     return load(c)
 
 
+# Google Publisher Policies do not allow ad code on pages whose main language AdSense does not support
+# (support.google.com/adsense/answer/9727). Kurdish (Sorani) and Persian are not supported: no ad code there.
+NO_ADS_LANGS = {"ku", "ckb", "fa"}
+
+
+def allowed(lang):
+    return lang not in NO_ADS_LANGS
+
+
 def unit(placement, lang):
-    """One labelled, lazy, height-reserved unit — or nothing when not configured or switched off."""
+    """One labelled, lazy, height-reserved unit — or nothing when not configured, switched off, or the language
+    is not supported by AdSense."""
+    if not allowed(lang):
+        return ""
     kind = PLACEMENTS.get(placement)
     slot = CONFIG["slots"].get(kind) if kind else None
     if not slot or placement in CONFIG["off"]:
