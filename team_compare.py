@@ -593,10 +593,19 @@ def landing(lang, site, views=()):
 def page(lang, a, b, site, views=()):
     pairs, nat = popular(site, views)
     others = [p for p in pairs + nat if {p[0]["id"], p[1]["id"]} != {a["id"], b["id"]}][:8]
-    return (f"<style>{compare.CSS}{CSS}</style><div class='pc'>{preview(lang, a, b)}"
+    power_html = ""
+    if POWER_COMPARE:
+        try:
+            power_html = POWER_COMPARE(lang, a["id"], b["id"]) or ""
+        except Exception:
+            power_html = ""
+    return (f"<style>{compare.CSS}{CSS}</style><div class='pc'>{preview(lang, a, b)}{power_html}"
             f"{compare.gate(lang, 'team', a['id'], b['id'], a.get('season') or '')}"
             f'<button class="pc-share" id="pcShare" type="button" data-done="{escape(tr(lang, "copied"), quote=True)}">↗ {escape(tr(lang, "share"))}</button>'
             f"{picker(lang, a, b)}{grid(lang, tr(lang, 'popular'), others)}</div>{compare.script(lang)}")
+
+
+POWER_COMPARE = None   # set by the server: Power Index comparison from the Power Rankings (same data and model)
 
 
 def indexable(a, b, site, views=()):

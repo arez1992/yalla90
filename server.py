@@ -681,6 +681,10 @@ def _v2_tick(data):
         pass
     try:
         if _WK_DAY[0] != now_utc().strftime("%Y-%m-%d"):
+            try:
+                _power_tick()
+            except Exception:
+                pass
             _wonderkids_tick()
             _WK_DAY[0] = now_utc().strftime("%Y-%m-%d")
     except Exception:
@@ -702,7 +706,7 @@ def _v2_tick(data):
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
         paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
-                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/market", "/analysis/center", "/awards", "/wonderkids", "/sitemap-compare.xml"]
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/market", "/analysis/center", "/awards", "/power-rankings", "/wonderkids", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
             import club_pages, round_reports
@@ -2994,6 +2998,90 @@ def analysis_center_full(k: str = "", i: str = "", lang: str = "en", authorizati
     return JSONResponse({"html": html}, headers={"Cache-Control": "private, no-store"})
 
 
+def _power_data():
+    import power
+    with closing(db()) as c, c:
+        return power.load(c)
+
+
+def _power_card(lang, tid):
+    import power
+    d = _power_data()
+    r = power.by_team(d, tid)
+    if not r:
+        return ""
+    with closing(db()) as c, c:
+        return power.club_card(lang, r, power.history(c, tid))
+
+
+def _power_compare(lang, a, b):
+    import power
+    d = _power_data()
+    return power.compare_card(lang, power.by_team(d, a), power.by_team(d, b))
+
+
+__import__("club_pages").POWER_CARD = _power_card
+__import__("team_compare").POWER_COMPARE = _power_compare
+
+
+def _power_tick():
+    """Power Rankings: recompute from the cached results (no API calls) and keep this week's snapshot."""
+    import power
+    data, _ = public_snapshot()
+    with closing(db()) as c, c:
+        power.refresh(c, data or {}, now_utc())
+
+
+@app.get("/power-rankings")
+@app.get("/lang/{language}/power-rankings")
+@app.get("/power-rankings/{key}")
+@app.get("/lang/{language}/power-rankings/{key}")
+def power_page(request: Request, language: str = "en", key: str = ""):
+    import power
+    if language not in seo.LANGUAGES or (key and key not in power.LISTS):
+        raise HTTPException(404)
+    d = _power_data()
+    if d is None:
+        threading.Thread(target=_power_tick, daemon=True).start()
+    if key:
+        title = power.list_title(language, key, d)
+        if not title:
+            raise HTTPException(404)
+        content = power.list_page(language, d, key, title)
+    else:
+        title = power.tr(language, "title")
+        content = power.hub(language, d)
+    ua = request.headers.get("user-agent", "")
+    if ua and not BOT.search(ua) and not limited("pwv:" + client_ip(request), 3, 3600):
+        try:
+            import metrics
+            with closing(db()) as c, c:
+                metrics.bump(c, "power_view", key or "hub")
+        except Exception:
+            pass
+    canonical = PUBLIC_URL + power.path(language, key or None)
+    alts = [(l, PUBLIC_URL + power.path(l, key or None)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + power.path("en", key or None))]
+    return analysis_release.page(language, "YALLA90 " + title, canonical, content, alts, active="home", show_title=False,
+                                 description=power.tr(language, "card_sub"))
+
+
+@app.get("/api/power/full")
+def power_full(l: str = "hub", lang: str = "en", authorization: str = Header(None)):
+    """Top 100, league rankings, risers/fallers and full lists: free, but needs an account."""
+    import power
+    user_from(authorization)
+    if lang not in seo.LANGUAGES or (l != "hub" and l not in power.LISTS):
+        raise HTTPException(400, "invalid request")
+    d = _power_data()
+    if not d:
+        raise HTTPException(404)
+    hist = None
+    if l == "history":
+        with closing(db()) as c, c:
+            hist = power.history(c)
+    return JSONResponse({"html": power.full(lang, d, l, hist)}, headers={"Cache-Control": "private, no-store"})
+
+
 def _talent_card(lang, pid):
     import wonderkids
     with closing(db()) as c, c:
@@ -3174,6 +3262,14 @@ def stats_full(league: str = "", lang: str = "en", authorization: str = Header(N
     return JSONResponse({"html": stats_centre.body(lang, data or {}, league or None, premium)}, headers={"Cache-Control": "private, no-store"})
 
 
+def _power_sitemap():
+    import power
+    try:
+        return power.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), _power_data())
+    except Exception:
+        return []
+
+
 def _wonderkids_sitemap():
     import wonderkids
     try:
@@ -3205,6 +3301,7 @@ def compare_sitemap():
                       + "".join(__import__("market").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
                       + "".join(_awards_sitemap())
                       + "".join(_wonderkids_sitemap())
+                      + "".join(_power_sitemap())
                       + "".join(__import__("analysis_center").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {})) + "</urlset>")
     return Response(xml,
                     media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})

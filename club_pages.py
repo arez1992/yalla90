@@ -549,6 +549,13 @@ def team_page(data, lang, tid, conn, follow_html="", live=None):
         hub = analysis_center.cluster_club(lang, data, tid, name)
     except Exception:
         hub = ""
+    if POWER_CARD:
+        try:
+            pc = POWER_CARD(lang, tid) or ""
+            if pc:
+                right.insert(0, pc)
+        except Exception:
+            pass
     out.append(hub + f'<div class="cp-grid"><div class="cp">{"".join(left)}</div><div class="cp">{"".join(right)}</div></div></div>')
     return "".join(out)
 
@@ -612,7 +619,8 @@ def player_page(data, lang, pid):
     return "".join(out), p
 
 
-TALENT_CARD = None   # set by the server: Wonderkids Talent Index card for young players (no duplicate profile pages)
+TALENT_CARD = None
+POWER_CARD = None    # set by the server: Power Rankings card on the club page   # set by the server: Wonderkids Talent Index card for young players (no duplicate profile pages)
 
 
 def player_schema(data, lang, p, origin):

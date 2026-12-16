@@ -234,11 +234,11 @@ ADS_ON = None   # () -> bool, set by the server: ads run once the privacy policy
 
 # Logged-in visitors never see a login card: the card is hidden from the first paint when a token is stored, and it only
 # comes back when the server says the token is no longer valid (401). Any other failure offers a retry, never a login.
-GATE_HEAD = ("<style>.y90-in .mk-lock,.y90-in .ac-lock,.y90-in .pc-lock,.y90-in .st-lock,.y90-in .hs-lock,.y90-in .aw-lock,.y90-in .wk-lock{display:none!important}"
+GATE_HEAD = ("<style>.y90-in .mk-lock,.y90-in .ac-lock,.y90-in .pc-lock,.y90-in .st-lock,.y90-in .hs-lock,.y90-in .aw-lock,.y90-in .wk-lock,.y90-in .pw-lock{display:none!important}"
              ".y90-retry{text-align:center;padding:22px}.y90-retry button{min-width:56px;min-height:48px;border-radius:14px;border:1px solid var(--line);"
              "background:var(--sf2);color:var(--ink);font-size:22px;font-weight:800;cursor:pointer}</style>"
              "<script>try{if(localStorage.getItem('kp_tok'))document.documentElement.classList.add('y90-in')}catch(e){}"
-             "window.y90fail=function(box,lock,s){var l=box.querySelector('.mk-load,.ac-load,.pc-load,.st-load,.hs-load,.aw-load,.wk-load');if(l)l.remove();"
+             "window.y90fail=function(box,lock,s){var l=box.querySelector('.mk-load,.ac-load,.pc-load,.st-load,.hs-load,.aw-load,.wk-load,.pw-load');if(l)l.remove();"
              "if(s===401){try{localStorage.removeItem('kp_tok')}catch(e){}document.documentElement.classList.remove('y90-in');lock.hidden=false;return}"
              "if(!box.querySelector('.y90-retry'))box.insertAdjacentHTML('beforeend','<div class=\"y90-retry\"><button type=\"button\" aria-label=\"Retry\" onclick=\"location.reload()\">\u21bb</button></div>')}</script>")
 

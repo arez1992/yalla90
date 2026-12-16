@@ -506,6 +506,19 @@ def _language_and_signup(c, data, now):
                          f"«{none[0][0]}» {none[0][1]} جار گەڕا و هیچ ئەنجامێکی نەبوو. ئەگەر لە داتاکەدا هەیە، پەڕەی بۆ دروست بکە."))
     except Exception:
         pass
+    # Global Power Rankings — Power Intelligence (real computed values only)
+    try:
+        import power
+        pd = power.load(c)
+        if pd:
+            st = power.stats(pd)
+            K.append(kpi("CDO", "power_ranked", "Power Rankings: یانەی ڕیزکراو (کۆمەڵەی سەرەکی) / هەموو", st["ranked"], None))
+            K.append(kpi("EDITOR", "power_moves", "Power Rankings: بەرزبوو / دابەزیو بەراورد بە هەفتەی پێشوو", st["risers"], None))
+            age_h = (now - datetime.fromisoformat(pd["at"])).total_seconds() / 3600
+            if age_h > 50:
+                S.append(sig("CTO", "power_stale", "info", "Power Rankings نوێ نەکراوەتەوە", f"دوایین هەژمارکردن {int(age_h)} کاتژمێر لەمەوبەر بوو."))
+    except Exception:
+        pass
     # Wonderkids Center — Talent Intelligence (real computed values only)
     try:
         import wonderkids
@@ -801,7 +814,14 @@ BRIEF16_BODY = {
     "EDITOR": "Young Player of the Week لە Awards ـەوە دێت (هەمان بزوێنەر)؛ وێنەی هەفتانە بۆ گەشەکردن پاشەکەوت دەکرێت.",
     "CMO": "پەڕەکان: top-100، u17–u23، hidden-gems، پۆستەکان، و خول/وڵات کە ≥١٠ یاریزانیان هەیە؛ هەموویان لە sitemap دان.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY))
+BRIEF17 = "Global Power Rankings — ١٦ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF17_BODY = {
+    "CEO": "بەشی نوێ /power-rankings دوای Awards لە Explore: بەهێزترین یانەکان بەپێی YALLA90 Power Index (model v1).",
+    "CDO": "داتا: ئەنجامی پاشەکەوتکراوی ٣ وەرز (هیچ داواکاری API ی نوێ نییە). Elo + ٧ بەش لە ٣٦٥ ڕۆژ؛ خولەکانی ئەوروپا بە UEFA و جامە ناوخۆییەکان بەیەکەوە بەستراون.",
+    "QA": "خولێک کە یاریی لەگەڵ خولەکانی تر نییە (ئاسیا، ئەمریکا، ئەفریقا لە داتاکەماندا) تەنها لە ناو خۆیدا ڕیز دەکرێت. ڕیزبەندیی هەڵبژاردە نیشتمانییەکان و Top 500 داتایان بەس نییە.",
+    "EDITOR": "هەموو ڕۆژێک نوێ دەبێتەوە؛ وێنەی هەفتانە بۆ جووڵە (▲▼) و ئەرشیف پاشەکەوت دەکرێت. کارتی Power لە پەڕەی یانە و Team Comparison ـیشدایە.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY))
 
 
 def brief(store):
