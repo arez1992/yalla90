@@ -110,3 +110,31 @@ class Rounds(unittest.TestCase):
         from pathlib import Path
         packs = json.loads((Path(awards.__file__).parent / "langpacks" / "awards.json").read_text(encoding="utf-8"))
         self.assertTrue(all("{n}" in v["round"] for v in packs.values()))
+
+
+class MatchCards(unittest.TestCase):
+    def test_goals_match(self):
+        import match_data
+        fx = {"goals": {"home": 0, "away": 3}, "events": [{"type": "Goal", "detail": "Normal Goal"}] * 2}
+        self.assertFalse(match_data._goals_match(fx))
+        fx["events"] = fx["events"] + [{"type": "Goal", "detail": "Penalty"}, {"type": "Goal", "detail": "Missed Penalty"}]
+        self.assertTrue(match_data._goals_match(fx))
+
+    def test_every_scorer_fits(self):
+        import analysis_card
+        from unittest.mock import patch
+        data = {"teams": {"1": ["A", "A", "#000", "#fff", None], "2": ["B", "B", "#000", "#fff", None]}, "leagues": {}}
+        m = {"id": "9", "hk": "1", "ak": "2", "hg": 0, "ag": 7, "league": 1, "kickoff": "2026-12-15T20:00:00Z"}
+        ev = [{"code": "goal", "side": "away", "player": f"Player {i}", "min": 10 + i} for i in range(7)]
+        f = {"score": [0, 7], "stats": {k: {"home": 1, "away": 2} for k in ("xg", "shots", "sot", "poss")}, "events": ev}
+        drawn = []
+        from PIL import ImageDraw
+        orig = ImageDraw.ImageDraw.text
+        def spy(self, xy, text, *a, **k):
+            drawn.append((text, xy))
+            return orig(self, xy, text, *a, **k)
+        with tempfile.TemporaryDirectory() as d, patch.object(ImageDraw.ImageDraw, "text", spy):
+            analysis_card.render(data, m, "en", d, facts=f)
+        scorer_lines = [xy for t, xy in drawn if str(t).startswith("Player ")]
+        self.assertEqual(len(scorer_lines), 7)
+        self.assertTrue(all(xy[1] < 1190 for xy in scorer_lines))

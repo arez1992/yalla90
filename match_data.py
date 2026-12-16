@@ -194,6 +194,16 @@ BATCH = 20          # API-Football fixtures?ids= returns up to 20 complete fixtu
 BATCHES_PER_PASS = 2
 
 
+def _goals_match(fixture):
+    """The goal events add up to the score (the provider sometimes publishes the last goal's event late)."""
+    goals = fixture.get("goals") or {}
+    if goals.get("home") is None or goals.get("away") is None:
+        return True
+    n = sum(1 for e in fixture.get("events") or [] if e.get("type") == "Goal" and e.get("detail") != "Missed Penalty"
+            and "Shootout" not in (e.get("comments") or ""))
+    return n >= goals["home"] + goals["away"]
+
+
 def _complete(fixture, received, kickoff):
     """True when a stored fixture record no longer needs a refresh."""
     status = ((fixture.get("fixture") or {}).get("status") or {}).get("short")
@@ -201,7 +211,7 @@ def _complete(fixture, received, kickoff):
         return False
     if status in ("PST", "CANC", "ABD", "AWD", "WO"):
         return True
-    has_detail = bool(fixture.get("events")) and bool(fixture.get("lineups"))
+    has_detail = bool(fixture.get("events")) and bool(fixture.get("lineups")) and _goals_match(fixture)
     # Fetched after the final whistle with full details, or the provider has had 6 hours to publish them.
     return has_detail or received >= kickoff + 8 * 3600
 

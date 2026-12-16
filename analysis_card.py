@@ -149,7 +149,8 @@ def render(data, match, lang, cache, facts=None):
     import card_backgrounds
     done = facts is not None or match.get("hg") is not None
     tag, bg = card_backgrounds.chosen(cache.parent, "report" if done else "analysis")
-    key = f'a5|{match["id"]}|{lang}|{match.get("hg")}|{match.get("ag")}|{bool(facts)}|{tag}'
+    ng = sum(1 for e in (facts or {}).get("events") or [] if e.get("code") in ("goal", "pen", "own"))
+    key = f'a6|{match["id"]}|{lang}|{match.get("hg")}|{match.get("ag")}|{bool(facts)}|{ng}|{tag}'
     out = cache / ("analysis-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".jpg")
     if out.exists() and time.time() - out.stat().st_mtime < TTL:
         return out
@@ -199,9 +200,12 @@ def render(data, match, lang, cache, facts=None):
             a, b = _num(v.get("home")), _num(v.get("away"))
             if a is not None and b is not None:
                 rows.append((label, a, b, (lambda x: f"{x:g}%") if k == "poss" else (lambda x: f"{x:g}")))
+        scorers = {}                                   # one line per scorer: "Lewandowski  12' 45' (P)"
         for e in (facts.get("events") or []):
             if e["code"] in ("goal", "pen", "own"):
-                watch.append((e["side"], f'{e["player"]}  {e["min"]}\''))
+                mark = f'{e["min"]}\'' + (" (P)" if e["code"] == "pen" else " (OG)" if e["code"] == "own" else "")
+                scorers.setdefault((e["side"], e["player"]), []).append(mark)
+        watch = [(side, f'{name}  {" ".join(mins)}') for (side, name), mins in scorers.items()]
         caption = c[10]
     else:
         try:
@@ -244,10 +248,15 @@ def render(data, match, lang, cache, facts=None):
 
     if watch and not facts:
         rows = rows[:3]
-    panel_h = 70 + max(1, len(rows)) * 104
     lines = max(sum(1 for s_, _ in watch if s_ == "home"), sum(1 for s_, _ in watch if s_ == "away"))
-    block = panel_h + (28 + (0 if facts else 44) + 46 * lines if watch else 0)
     start = 650 if done else 690
+    if facts and lines:                                # every scorer must fit: drop statistic rows before any goal
+        while len(rows) > 2 and start + 70 + len(rows) * 104 + 28 + lines * 34 > 1180:
+            rows = rows[:-1]
+    panel_h = 70 + max(1, len(rows)) * 104
+    avail = 1180 - (start + panel_h + 28 + (0 if facts else 44))
+    lh = max(30, min(46, avail // max(lines, 1))) if lines else 46
+    block = panel_h + (28 + (0 if facts else 44) + lh * lines if watch else 0)
     top = start + max(0, (1170 - start - block) // 2)                # centre the content between the teams and the footer
     _glass(img, [70, top, W - 70, top + panel_h])
     d = ImageDraw.Draw(img, "RGBA")
@@ -258,21 +267,21 @@ def render(data, match, lang, cache, facts=None):
     else:
         d.text((W / 2, top + 100), "yalla90.app", font=font(40), fill=WHITE, anchor="mm")
     y = top + panel_h + 28
-    if watch and y < 1130:
+    if watch:
         if not facts:
             d.text((W / 2, y + 6), c[7], font=font(28), fill=MUTE, anchor="mm")
             y += 44
         ys = {"home": y, "away": y}
-        for side, text in watch[:8]:
+        fs = 30 if lh >= 40 else 26 if lh >= 34 else 23
+        for side, text in watch:
             yy = ys.get(side, y)
-            if yy > 1150:
-                continue
             home_side = side == "home"
             left = home_side != rtl
             x, anchor = (130, "lm") if left else (W - 130, "rm")
-            d.ellipse([x - 26 if left else x + 12, yy + 13, x - 12 if left else x + 26, yy + 27], fill=HOME if home_side else AWAY)
-            d.text((x, yy + 20), text, font=fit(d, text, 30, 400, False), fill=WHITE, anchor=anchor)
-            ys[side] = yy + 46
+            c_ = lh // 2 - 3
+            d.ellipse([x - 26 if left else x + 12, yy + c_ - 7, x - 12 if left else x + 26, yy + c_ + 7], fill=HOME if home_side else AWAY)
+            d.text((x, yy + c_), text, font=fit(d, text, fs, 400, False), fill=WHITE, anchor=anchor)
+            ys[side] = yy + lh
 
     d.rounded_rectangle([300, 1196, W - 300, 1262], radius=33, fill=LIME)
     d.text((W / 2, 1229), "yalla90.app", font=font(40), fill=INK, anchor="mm")

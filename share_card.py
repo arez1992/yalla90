@@ -87,7 +87,7 @@ def render(data, match, lang, cache):
     done = match.get("hg") is not None
     import card_backgrounds
     tag, bg = card_backgrounds.chosen(cache.parent, "match")
-    key = f'{match["id"]}|{lang}|{pub}|{match.get("hg")}|{match.get("ag")}|{match.get("pH")}|v3|{tag}'
+    key = f'{match["id"]}|{lang}|{pub}|{match.get("hg")}|{match.get("ag")}|{match.get("pH")}|v4|{tag}'
     out = cache / ("card-" + hashlib.sha256(key.encode()).hexdigest()[:24] + ".jpg")
     if out.exists() and time.time() - out.stat().st_mtime < TTL:
         return out
@@ -108,7 +108,8 @@ def render(data, match, lang, cache):
 
     league = (data.get("leagues") or {}).get(match["league"], {})
     d.text((W / 2, 250), league.get("name", ""), font=fit(d, league.get("name", ""), 40, W - 200), fill=MUTE, anchor="mm")
-    d.text((W / 2, 305), c[0].upper() if lang == "en" else c[0], font=font(34), fill=LIME, anchor="mm")
+    title = c[7] if done else c[0]                    # a finished match is a result card, not a preview
+    d.text((W / 2, 305), title.upper() if lang == "en" else title, font=font(34), fill=LIME, anchor="mm")
 
     teams = data.get("teams") or {}
     for side, team, cx in (("h", match["hk"], 270), ("a", match["ak"], W - 270)):
@@ -124,7 +125,7 @@ def render(data, match, lang, cache):
     when = datetime.fromisoformat(match["kickoff"].replace("Z", "+00:00"))
     if done:
         d.text((W / 2, 480), f'{match["hg"]} – {match["ag"]}', font=font(110), fill=WHITE, anchor="mm")
-        d.text((W / 2, 570), c[7], font=font(32, False), fill=MUTE, anchor="mm")
+        d.text((W / 2, 570), when.strftime("%d %b %Y"), font=font(30, False), fill=MUTE, anchor="mm")
     else:
         d.text((W / 2, 470), "VS", font=font(72), fill=WHITE, anchor="mm")
         d.text((W / 2, 545), when.strftime("%d %b %Y"), font=font(30, False), fill=MUTE, anchor="mm")
