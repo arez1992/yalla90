@@ -659,6 +659,7 @@ _V2_LAST = [0.0]
 
 
 _WK_DAY = [""]
+_PW_STATE = {"gen": None, "at": 0.0}
 
 
 def _awards_tick():
@@ -680,11 +681,15 @@ def _v2_tick(data):
     except Exception:
         pass
     try:
+        # Power Rankings: recompute when the site's data has new results (a new build), at most every 2 hours
+        gen = (data or {}).get("generated") or ""
+        if gen != _PW_STATE["gen"] and time.time() - _PW_STATE["at"] >= 7200:
+            _PW_STATE.update(gen=gen, at=time.time())
+            _power_tick()
+    except Exception:
+        pass
+    try:
         if _WK_DAY[0] != now_utc().strftime("%Y-%m-%d"):
-            try:
-                _power_tick()
-            except Exception:
-                pass
             _wonderkids_tick()
             _WK_DAY[0] = now_utc().strftime("%Y-%m-%d")
     except Exception:
