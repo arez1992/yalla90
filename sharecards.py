@@ -1,7 +1,7 @@
 """Share cards for the three intelligence pillars: Football Awards, Global Power Rankings, Wonderkids Center.
 
 Each card is a PNG in the YALLA90 identity (black, neon lime, white), in two sizes: post 1080x1350 (Instagram/Facebook)
-and story 1080x1920 (Stories/TikTok). Only data that is already public on the page is drawn; no player photos (club crests
+and story 1080x1920 (Stories/TikTok). Only data that is already public on the page is drawn; player photos and club crests
 from API-Football only). Cards are cached on disk for 15 minutes. Languages the server has no font for (CJK, Thai,
 Devanagari) get English labels; names are drawn as they are.
 """
@@ -18,13 +18,14 @@ from share_card import LOGO, crest, fit, font
 W = 1080
 SIZES = {"post": 1350, "story": 1920}
 TTL = 900
-CARD_VERSION = "4"          # bump when a card design changes, so browsers fetch the new image
+CARD_VERSION = "5"          # bump when a card design changes, so browsers fetch the new image
 INK, LIME, GOLD, WHITE, MUTE, PANEL = (8, 11, 9), (198, 255, 61), (245, 179, 1), (246, 250, 246), (150, 164, 154), (24, 30, 26)
 GREEN, RED = (47, 175, 98), (225, 72, 60)
 RTL = ("ar", "ku", "fa")
 NO_FONT = ("ja", "ko", "th", "hi")
 TEAM_LOGO = "https://media.api-sports.io/football/teams/%s.png"
 LEAGUE_LOGO = "https://media.api-sports.io/football/leagues/%s.png"
+PLAYER_PHOTO = "https://media.api-sports.io/football/players/%s.png"
 
 
 def card_lang(lang):
@@ -78,6 +79,57 @@ def _crest(img, url, cx, cy, size, cache, ring=None):
         img.paste(c, (int(cx - c.width / 2), int(cy - c.height / 2)), c if c.mode == "RGBA" else None)
 
 
+def _cached(url, cache):
+    """The cached API-Football image file for url (downloaded once by share_card.crest), or None."""
+    if not url:
+        return None
+    path = Path(cache) / ("crest-" + hashlib.sha256(url.encode()).hexdigest()[:24] + ".png")
+    if not path.exists():
+        crest(url, Path(cache), 8)
+    return path if path.exists() else None
+
+
+def prefetch(urls, cache):
+    """Download the card's API-Football photos and crests in parallel (first render only)."""
+    from concurrent.futures import ThreadPoolExecutor
+    todo = [u for u in dict.fromkeys(urls) if u]
+    if todo:
+        with ThreadPoolExecutor(8) as ex:
+            list(ex.map(lambda u: _cached(u, cache), todo))
+
+
+def _photo(img, url, cx, cy, size, cache, ring=LIME, badge=None):
+    """A player's API-Football photo in a ring, with his club crest as a small badge; the crest alone if no photo."""
+    path = _cached(url, cache)
+    d = ImageDraw.Draw(img, "RGBA")
+    r = size // 2
+    rw = max(3, size // 18)
+    if path is None:
+        _crest(img, badge, cx, cy, size, cache, ring)
+        return
+    try:
+        ph = Image.open(path).convert("RGBA")
+    except Exception:
+        _crest(img, badge, cx, cy, size, cache, ring)
+        return
+    side = min(ph.width, ph.height)
+    ph = ph.crop(((ph.width - side) // 2, 0, (ph.width + side) // 2, side)).resize((size * 2, size * 2), Image.LANCZOS)
+    bgc = Image.new("RGBA", ph.size, (232, 238, 233, 255))
+    bgc.alpha_composite(ph)
+    mask = Image.new("L", (size * 2, size * 2), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, size * 2 - 1, size * 2 - 1], fill=255)
+    bgc = bgc.resize((size, size), Image.LANCZOS)
+    mask = mask.resize((size, size), Image.LANCZOS)
+    d.ellipse([cx - r - rw, cy - r - rw, cx + r + rw, cy + r + rw], fill=ring)
+    img.paste(bgc, (int(cx - r), int(cy - r)), mask)
+    if badge:
+        b = max(26, int(size * .4))
+        bx, by = cx - r * .72, cy + r * .72
+        d = ImageDraw.Draw(img, "RGBA")
+        d.ellipse([bx - b / 2 - 2, by - b / 2 - 2, bx + b / 2 + 2, by + b / 2 + 2], fill=INK)
+        _crest(img, badge, bx, by, b, cache)
+
+
 def _out(cache, key):
     cache = Path(cache)
     cache.mkdir(parents=True, exist_ok=True)
@@ -96,11 +148,14 @@ def awards_card(week, lang, fmt, cache, scope="global"):
     import awards
     h = SIZES[fmt]
     lg = card_lang(lang)
-    key = f"aw3|{week['week']}|{week.get('model')}|{scope}|{awards.round_label(lg, week, scope)}|{lg}|{fmt}"
+    key = f"aw4|{week['week']}|{week.get('model')}|{scope}|{awards.round_label(lg, week, scope)}|{lg}|{fmt}"
     out, fresh = _out(cache, key)
     if fresh:
         return out
     g = week["scopes"][scope]
+    prefetch([PLAYER_PHOTO % p["id"] for p in g["xi"]["players"] if p.get("id")] + [p.get("logo") for p in g["xi"]["players"]]
+             + [(g.get("player") or {}).get("logo"), (g.get("coach") or {}).get("logo")]
+             + ([PLAYER_PHOTO % g["player"]["id"]] if (g.get("player") or {}).get("id") else []), cache)
     img = _bg(h)
     d = ImageDraw.Draw(img, "RGBA")
     y = _brand(img, d, 50 if fmt == "post" else 110) + 26
@@ -166,8 +221,8 @@ def awards_card(week, lang, fmt, cache, scope="global"):
         for i, p in enumerate(ps):
             cx = 60 + (W - 120) * (i + 1) / (len(ps) + 1)
             ring = GOLD if p["score"] >= 8.5 else LIME
-            cs = 76 if fmt == "post" else 104
-            _crest(img, p.get("logo"), cx, cy, cs, cache, ring)
+            cs = 80 if fmt == "post" else 116
+            _photo(img, PLAYER_PHOTO % p["id"] if p.get("id") else None, cx, cy, cs, cache, ring, p.get("logo"))
             d = ImageDraw.Draw(img, "RGBA")
             rb = font(28)
             txt = f'{p["score"]:.1f}'
@@ -208,7 +263,10 @@ def awards_card(week, lang, fmt, cache, scope="global"):
                 d.text((x0 + cw / 2, yy + 128), fl, font=fit(d, fl, 22, cw - 40, False), fill=WHITE, anchor="mm")
                 continue
             cx = x0 + cw - 62 if rtl else x0 + 62
-            _crest(img, who.get("logo"), cx, yy + ch / 2, 84, cache, GOLD if kind == "player" else None)
+            if kind == "player" and who.get("id"):
+                _photo(img, PLAYER_PHOTO % who["id"], cx, yy + ch / 2, 92, cache, GOLD, who.get("logo"))
+            else:
+                _crest(img, who.get("logo"), cx, yy + ch / 2, 84, cache, GOLD if kind == "player" else None)
             d = ImageDraw.Draw(img, "RGBA")
             tx = x0 + cw - 124 if rtl else x0 + 124
             an = "rm" if rtl else "lm"
@@ -225,7 +283,7 @@ def awards_card(week, lang, fmt, cache, scope="global"):
 
 
 # ---------------------------------------------------------------- ranked lists (Power Rankings, Wonderkids)
-def _list_card(lang, fmt, cache, key, title, subtitle, rows, tagline, accent=LIME):
+def _list_card(lang, fmt, cache, key, title, subtitle, rows, tagline, accent=LIME, hero=False, hero_label="INDEX"):
     """rows: [(rank, logo_url, name, sub, value_text, value_0_100, chip_text, chip_rgb)]"""
     h = SIZES[fmt]
     out, fresh = _out(cache, key)
@@ -239,17 +297,47 @@ def _list_card(lang, fmt, cache, key, title, subtitle, rows, tagline, accent=LIM
     d.text((W / 2, y + 40), title, font=tf, fill=WHITE, anchor="mm")
     _pill(d, W / 2, y + 120, subtitle, fit(d, subtitle, 28, W - 220), fg=INK, bg=accent, h=52)
     top = y + 180
+    rtl = lang in RTL
+    if hero and rows:                     # the No. 1 as a featured card with a large photo
+        rank, logo, name, sub, val, frac, chip, chip_c = rows[0]
+        hh = 230 if fmt == "post" else 280
+        d.rounded_rectangle([60, top + 4, W - 60, top + hh - 10], radius=34, fill=(255, 255, 255, 26), outline=accent + (200,), width=3)
+        ps = hh - 70
+        px = W - 60 - 40 - ps / 2 if rtl else 60 + 40 + ps / 2
+        _photo(img, logo[0], px, top + hh / 2 - 3, int(ps), cache, accent, logo[1])
+        d = ImageDraw.Draw(img, "RGBA")
+        tx = px - ps / 2 - 34 if rtl else px + ps / 2 + 34
+        an = "rm" if rtl else "lm"
+        room = W - 60 - 40 - ps - 34 - 230
+        d.text((tx, top + 52), f"#{rank}", font=font(34), fill=accent, anchor=an)
+        d.text((tx, top + 100), name, font=fit(d, name, 50, room), fill=WHITE, anchor=an)
+        d.text((tx, top + 146), sub, font=fit(d, sub, 25, room, False), fill=MUTE, anchor=an)
+        if chip:
+            cf = fit(d, chip, 22, room)
+            cw = d.textlength(chip, font=cf) + 26
+            x0 = tx - cw if rtl else tx
+            d.rounded_rectangle([x0, top + 172, x0 + cw, top + 206], radius=17, fill=chip_c)
+            d.text((x0 + cw / 2, top + 189), chip, font=cf, fill=INK, anchor="mm")
+        vx = 110 if rtl else W - 110
+        d.text((vx, top + hh / 2 - 18), val, font=font(84), fill=accent, anchor="lm" if rtl else "rm")
+        d.text((vx, top + hh / 2 + 40), hero_label, font=fit(d, hero_label, 22, 220, False), fill=MUTE, anchor="lm" if rtl else "rm")
+        rows = rows[1:]
+        top += hh + 6
     n = len(rows)
     rh = min(100, (h - top - 190) / max(n, 1))
     for i, (rank, logo, name, sub, val, frac, chip, chip_c) in enumerate(rows):
-        ry = top + i * rh
+        i += 1 if hero else 0
+        ry = top + (i - (1 if hero else 0)) * rh
         hi = i < 3
         d.rounded_rectangle([60, ry + 6, W - 60, ry + rh - 6], radius=24, fill=(255, 255, 255, 30 if hi else 16),
                             outline=(accent + (150,)) if i == 0 else None, width=3 if i == 0 else 0)
         cy = ry + rh / 2
         rx, lx, nx, vx = (W - 100, W - 190, W - 250, 110) if rtl else (100, 190, 250, W - 100)
         d.text((rx, cy), str(rank), font=font(40 if hi else 34), fill=accent if hi else MUTE, anchor="mm")
-        if logo:
+        if isinstance(logo, tuple):
+            _photo(img, logo[0], lx, cy, int(rh * .74), cache, accent if hi else (255, 255, 255, 70), logo[1])
+            d = ImageDraw.Draw(img, "RGBA")
+        elif logo:
             _crest(img, logo, lx, cy, int(rh * .62), cache)
             d = ImageDraw.Draw(img, "RGBA")
         an = "rm" if rtl else "lm"
@@ -265,11 +353,11 @@ def _list_card(lang, fmt, cache, key, title, subtitle, rows, tagline, accent=LIM
             d.rounded_rectangle([x0, cy - 16, x0 + cw, cy + 14], radius=15, fill=chip_c)
             d.text((x0 + cw / 2, cy - 1), chip, font=cf, fill=INK, anchor="mm")
             room -= cw + 16
-        d.text((nx, cy - 15), name, font=fit(d, name, 34, room), fill=WHITE, anchor=an)
-        d.text((nx, cy + 19), sub, font=fit(d, sub, 23, room, False), fill=MUTE, anchor=an)
+        d.text((nx, cy - 16), name, font=fit(d, name, 34, room), fill=WHITE, anchor=an)
+        d.text((nx, cy + 15), sub, font=fit(d, sub, 22, room, False), fill=MUTE, anchor=an)
         if frac is not None:
             x0, x1 = min(nx, vx), max(nx, vx)
-            yb = ry + rh - 13
+            yb = ry + rh - 10
             d.rounded_rectangle([x0, yb, x1, yb + 4], radius=2, fill=(255, 255, 255, 26))
             span = (x1 - x0) * max(0, min(1, frac / 100))
             d.rounded_rectangle([x1 - span, yb, x1, yb + 4] if rtl else [x0, yb, x0 + span, yb + 4], radius=2, fill=accent + (220,))
@@ -300,15 +388,17 @@ CLASS_RGB = {"c_gen": LIME, "c_elite": (134, 239, 172), "c_high": (147, 197, 253
 def wonderkids_card(rows, lang, fmt, cache):
     import wonderkids
     lg = card_lang(lang)
-    off = [r for r in rows if r["official"]][:10 if fmt == "post" else 12]
-    items = [(r["rank"], TEAM_LOGO % r["team"] if r.get("team") else None, r["name"],
+    off = [r for r in rows if r["official"]][:8 if fmt == "post" else 12]
+    items = [(r["rank"], (PLAYER_PHOTO % r["id"], TEAM_LOGO % r["team"] if r.get("team") else None), r["name"],
               " · ".join(x for x in (wonderkids.tr(lg, "age_n", n=r["age"]), r["team_name"], r["nat"]) if x),
               f'{r["idx"]:.1f}', r["idx"], wonderkids.tr(lg, r["cls"]), CLASS_RGB.get(r["cls"], LIME)) for r in off]
+    prefetch([x for it in items for x in it[1]], cache)
     stamp = time.strftime("%Y-%m-%d")
-    key = f"wk1|{stamp}|{off[0]['idx'] if off else 0}|{lg}|{fmt}"
+    key = f"wk2|{stamp}|{off[0]['idx'] if off else 0}|{lg}|{fmt}"
     title = wonderkids.tr(lg, "title").upper() if lg != "ku" and lg not in RTL else wonderkids.tr(lg, "title")
     sub = f'TOP {len(off)} · {time.strftime("%d.%m.%Y")}'
-    return _list_card(lang, fmt, cache, key, title, sub, items, wonderkids.tr(lg, "tagline"))
+    return _list_card(lang, fmt, cache, key, title, sub, items, wonderkids.tr(lg, "tagline"), hero=True,
+                      hero_label=wonderkids.tr(lg, "talent_index"))
 
 
 # ---------------------------------------------------------------- page widget (button + sheet with preview, save, share)
