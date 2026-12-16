@@ -602,8 +602,17 @@ def player_page(data, lang, pid):
         hub = analysis_center.cluster_player(lang, data, p["id"], p["name"], tid, p.get("team_name") or "")
     except Exception:
         hub = ""
-    out.append(hub + "".join(left) + "</div>")
+    talent = ""
+    if TALENT_CARD:
+        try:
+            talent = TALENT_CARD(lang, p["id"]) or ""
+        except Exception:
+            talent = ""
+    out.append(talent + hub + "".join(left) + "</div>")
     return "".join(out), p
+
+
+TALENT_CARD = None   # set by the server: Wonderkids Talent Index card for young players (no duplicate profile pages)
 
 
 def player_schema(data, lang, p, origin):

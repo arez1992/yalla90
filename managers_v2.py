@@ -506,6 +506,17 @@ def _language_and_signup(c, data, now):
                          f"«{none[0][0]}» {none[0][1]} جار گەڕا و هیچ ئەنجامێکی نەبوو. ئەگەر لە داتاکەدا هەیە، پەڕەی بۆ دروست بکە."))
     except Exception:
         pass
+    # Wonderkids Center — Talent Intelligence (real computed values only)
+    try:
+        import wonderkids
+        st = wonderkids.stats(wonderkids.data(c))
+        K.append(kpi("CDO", "talent_tracked", "Wonderkids: یاریزانی گەنجی بەدواداچوو / ڕیزکراو", st["tracked"], None))
+        K.append(kpi("CDO", "talent_ranked", "Wonderkids: ڕیزکراو (≥٤٥٠ خولەک)", st["ranked"], None))
+        K.append(kpi("EDITOR", "talent_elite", "Wonderkids: Elite (٩٠+) / Hidden gems", st["elite"], None))
+        if st["conf"] is not None:
+            K.append(kpi("QA", "talent_conf", "Wonderkids: تێکڕای متمانەی داتا (%)", st["conf"], 70))
+    except Exception:
+        pass
     # Football Awards — weekly publication from real match data
     try:
         import awards
@@ -782,7 +793,15 @@ BRIEF15_BODY = {
     "CDO": "داتا: fixtures?id (ڕیتینگ، ئامار، لاین-ئەپ و ڕاهێنەر) + پێشبینییەکانی خۆمان بۆ «چاوەڕوانی». هیچ خەمڵاندنێک نییە؛ وێنەی یاریزان بەکار نایەت.",
     "CMO": "هەر هەفتەیەک پەڕەی تایبەتی هەیە (/awards/2026-W51) و لە sitemap-compare.xml دایە؛ ناوی یاریزان و یانەکان لینکی ناوخۆیین.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY))
+BRIEF16 = "ناوەندی Wonderkids — ١٦ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF16_BODY = {
+    "CEO": "بەشی نوێ /wonderkids لە Explore لە نێوان Advanced Statistics و Football History: یاریزانانی ١٦–٢٣ ساڵ بەپێی YALLA90 Talent Index.",
+    "CDO": "داتا: players (تەمەن، نەتەوە، ئاماری وەرز) + هەڵسەنگاندنی یارییەکان. بەشی بێ داتا لادەبرێت و کێشەکان ڕێک دەخرێنەوە؛ «متمانەی داتا» پیشان دەدرێت. نرخی بازاڕ بەکار نایەت.",
+    "QA": "ڕیزبەندیی فەرمی ≥٤٥٠ خولەک؛ کەمتر = لیستی چاودێری. هیچ ژمارەیەکی خەمڵێنراو نییە؛ ڕۆژی لەدایکبوونی خوار ١٨ پیشان نادرێت.",
+    "EDITOR": "Young Player of the Week لە Awards ـەوە دێت (هەمان بزوێنەر)؛ وێنەی هەفتانە بۆ گەشەکردن پاشەکەوت دەکرێت.",
+    "CMO": "پەڕەکان: top-100، u17–u23، hidden-gems، پۆستەکان، و خول/وڵات کە ≥١٠ یاریزانیان هەیە؛ هەموویان لە sitemap دان.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY))
 
 
 def brief(store):

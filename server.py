@@ -658,6 +658,9 @@ def _intel_tick(data):
 _V2_LAST = [0.0]
 
 
+_WK_DAY = [""]
+
+
 def _awards_tick():
     """YALLA90 Football Awards: score newly finished matches (kept beyond the 7-day cache) and publish complete weeks."""
     import awards, match_data, predict
@@ -677,6 +680,12 @@ def _v2_tick(data):
     except Exception:
         pass
     try:
+        if _WK_DAY[0] != now_utc().strftime("%Y-%m-%d"):
+            _wonderkids_tick()
+            _WK_DAY[0] = now_utc().strftime("%Y-%m-%d")
+    except Exception:
+        pass
+    try:
         import internal_links
         with closing(db()) as c:
             last = (internal_links.load(c) or {}).get("at") or ""
@@ -693,7 +702,7 @@ def _v2_tick(data):
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
         paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
-                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/market", "/analysis/center", "/awards", "/sitemap-compare.xml"]
+                 "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/market", "/analysis/center", "/awards", "/wonderkids", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
             import club_pages, round_reports
@@ -2985,6 +2994,74 @@ def analysis_center_full(k: str = "", i: str = "", lang: str = "en", authorizati
     return JSONResponse({"html": html}, headers={"Cache-Control": "private, no-store"})
 
 
+def _talent_card(lang, pid):
+    import wonderkids
+    with closing(db()) as c, c:
+        rows = wonderkids.data(c)
+        r = wonderkids.by_id(rows, pid)
+        return wonderkids.profile_card(lang, r, wonderkids.history(c, pid)) if r else ""
+
+
+__import__("club_pages").TALENT_CARD = _talent_card
+
+
+def _wonderkids_tick():
+    """Daily refresh of the Talent Index and this week's development snapshot (frozen when the week ends)."""
+    import wonderkids
+    with closing(db()) as c, c:
+        rows = wonderkids.data(c, force=True)
+        if rows:
+            wonderkids.snapshot(c, rows, now_utc())
+
+
+@app.get("/wonderkids")
+@app.get("/lang/{language}/wonderkids")
+@app.get("/wonderkids/{key}")
+@app.get("/lang/{language}/wonderkids/{key}")
+def wonderkids_page(request: Request, language: str = "en", key: str = ""):
+    import awards, wonderkids
+    if language not in seo.LANGUAGES or (key and not re.fullmatch(r"[a-z0-9-]{2,60}", key)):
+        raise HTTPException(404)
+    with closing(db()) as c, c:
+        rows = wonderkids.data(c)
+        week = awards.load(c)
+    if key:
+        title = wonderkids.list_title(language, key, rows)
+        if not title or (key == "rising" and not any(r["delta"] for r in rows)):
+            raise HTTPException(404)
+        content = wonderkids.list_page(language, rows, key, title)
+    else:
+        title = wonderkids.tr(language, "title")
+        young = ((week or {}).get("scopes") or {}).get("global", {}).get("young")
+        content = wonderkids.hub(language, rows, wonderkids.by_id(rows, young["id"]) if young else None)
+    ua = request.headers.get("user-agent", "")
+    if ua and not BOT.search(ua) and not limited("wkv:" + client_ip(request), 3, 3600):
+        try:
+            import metrics
+            with closing(db()) as c, c:
+                metrics.bump(c, "wonderkids_view", key or "hub")
+        except Exception:
+            pass
+    canonical = PUBLIC_URL + wonderkids.path(language, key or None)
+    alts = [(l, PUBLIC_URL + wonderkids.path(l, key or None)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + wonderkids.path("en", key or None))]
+    return analysis_release.page(language, "YALLA90 Wonderkids · " + title, canonical, content, alts, active="home",
+                                 show_title=False, description=wonderkids.tr(language, "sub"))
+
+
+@app.get("/api/wonderkids/full")
+def wonderkids_full(l: str = "hub", lang: str = "en", authorization: str = Header(None)):
+    """Full rankings, hidden gems, watchlist and league/country lists: free, but needs an account."""
+    import wonderkids
+    user_from(authorization)
+    if lang not in seo.LANGUAGES or not re.fullmatch(r"[a-z0-9-]{2,60}", l or ""):
+        raise HTTPException(400, "invalid request")
+    with closing(db()) as c, c:
+        rows = wonderkids.data(c)
+    if l != "hub" and not wonderkids.list_title(lang, l, rows):
+        raise HTTPException(404)
+    return JSONResponse({"html": wonderkids.full(lang, rows, l)}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/awards")
 @app.get("/lang/{language}/awards")
 @app.get("/awards/{week}")
@@ -3097,6 +3174,15 @@ def stats_full(league: str = "", lang: str = "en", authorization: str = Header(N
     return JSONResponse({"html": stats_centre.body(lang, data or {}, league or None, premium)}, headers={"Cache-Control": "private, no-store"})
 
 
+def _wonderkids_sitemap():
+    import wonderkids
+    try:
+        with closing(db()) as c, c:
+            return wonderkids.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), wonderkids.data(c))
+    except Exception:
+        return []
+
+
 def _awards_sitemap():
     import awards
     try:
@@ -3118,6 +3204,7 @@ def compare_sitemap():
                       + "".join(__import__("quiz").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
                       + "".join(__import__("market").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES)))
                       + "".join(_awards_sitemap())
+                      + "".join(_wonderkids_sitemap())
                       + "".join(__import__("analysis_center").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {})) + "</urlset>")
     return Response(xml,
                     media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
