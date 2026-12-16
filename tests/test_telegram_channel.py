@@ -172,6 +172,77 @@ class EveryPostIsACard(unittest.TestCase):
         kinds = {p["kind"] for p in posts}
         self.assertTrue({"digest", "lineups", "result", "results", "awards"} <= kinds, kinds)
         for p in posts:
-            self.assertTrue(p.get("photo") or p.get("card"), p["kind"])
+            self.assertTrue(p.get("photo") or p.get("card") or p.get("poll"), p["kind"])
             self.assertTrue("Fan Predictions" in p["text"] or "Live Discussion" in p["text"], p["kind"])
             self.assertIn("win free YALLA90 Premium", p["text"], p["kind"])
+
+
+class Phase1(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 16, 17, 30, tzinfo=timezone.utc)   # Wednesday 20:30 Baghdad
+        self.big = patch.object(tc, "_big", return_value=True)
+        self.big.start()
+
+    def tearDown(self):
+        self.big.stop()
+
+    def test_goal_and_halftime(self):
+        data = _data(self.now)
+        data["matches"][0]["kickoff"] = (self.now - timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rec = {"events": [{"type": "Goal", "detail": "Normal Goal", "player": {"name": "Yamal"}}]}
+        with patch("auto_analysis.picked_ids", return_value=set()):
+            g = tc.live_alerts(data, self.now, "https://x", record=lambda f: rec, live={"900": {"st": "1H", "el": 27, "hg": 1, "ag": 0}})
+            self.assertEqual(g[0]["key"], "goal:900:1-0")
+            self.assertIn("Yamal", g[0]["text"])
+            self.assertIn("27'", g[0]["text"])
+            ht = tc.live_alerts(data, self.now, "https://x", live={"900": {"st": "HT", "hg": 1, "ag": 0}})
+            self.assertEqual(ht[0]["key"], "ht:900")
+            self.assertEqual(tc.live_alerts(data, self.now, "https://x", live={"900": {"st": "1H", "hg": 0, "ag": 0}}), [])
+
+    def test_transfer_only_official_recent(self):
+        st = [{"id": "t1", "status": "official", "created": "2026-12-16T10:00:00Z", "player": "A. Player", "player_id": "5",
+               "from_name": "X", "to_name": "Y", "fee": "€20m", "text": {"en": {"headline": "Y sign A. Player"}}},
+              {"id": "t2", "status": "rumour", "created": "2026-12-16T10:00:00Z", "player": "B", "text": {}}]
+        out = tc.transfer_posts(self.now, "https://x", lambda: st)
+        self.assertEqual([p["key"] for p in out], ["tr:t1"])
+        self.assertIn("€20m", out[0]["text"])
+
+    def test_quiz_history_compare_stats(self):
+        q = tc.daily_quiz(self.now, "https://x")
+        self.assertEqual(q["poll"]["options"][q["poll"]["correct"]] in q["poll"]["options"], True)
+        self.assertGreaterEqual(len(q["poll"]["options"]), 2)
+        self.assertIn("card", tc.history_post(self.now, "https://x"))
+        players = [({"id": i, "name": f"P{i}", "photo": None}, {"league_id": 39, "g": 20 - i, "a": i, "min": 1000, "rating": 7.1,
+                                                                  "team": 1, "team_name": "T"}) for i in range(6)]
+        with patch.object(tc, "_season_players", return_value=players):
+            c = tc.comparison_post({"leagues": {}}, self.now, "https://x")
+            self.assertIn("P0 vs P1", c["text"])
+            s = tc.stats_post({"leagues": {}}, self.now, "https://x")
+            self.assertIn("1. P0", s["text"])
+
+    def test_poll_is_sent_as_quiz(self):
+        with patch.object(tc, "_call", return_value={"message_id": 3}) as call, \
+                patch.dict(os.environ, {"TELEGRAM_CHANNEL_ID": "@y"}):
+            tc.send({"poll": {"question": "Q?", "options": ["a", "b", "c", "d"], "correct": 2}, "text": "t", "button": ("b", "https://x")})
+        method, payload = call.call_args.args
+        self.assertEqual(method, "sendPoll")
+        self.assertEqual(payload["type"], "quiz")
+        self.assertEqual(payload["correct_option_id"], 2)
+
+    def test_intelligence_counts(self):
+        import metrics
+        c = sqlite3.connect(":memory:")
+        c.execute(tc.SCHEMA)
+        c.execute(tc.STATS)
+        c.execute("INSERT INTO tg_stats VALUES('2026-12-10',40,'x'),('2026-12-16',55,'x')")
+        c.execute("INSERT INTO tg_posts VALUES('a','2026-12-16T10:00:00Z','free',1),('b','2026-12-16T11:00:00Z','free',2)")
+        metrics.ensure(c)
+        metrics.bump(c, "source", "telegram", "2026-12-16", 6)
+        metrics.bump(c, "tg_click", "free", "2026-12-16", 6)
+        metrics.bump(c, "signup_source", "telegram", "2026-12-16", 2)
+        out = tc.intelligence(c, self.now)
+        self.assertEqual(out["members_now"], 55)
+        self.assertEqual(out["growth"], 15)
+        self.assertEqual(out["site_visits"], 6)
+        self.assertEqual(out["signups"], 2)
+        self.assertEqual(out["best_kinds"][0], {"kind": "free", "clicks_per_post": 3.0})

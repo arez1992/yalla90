@@ -20,7 +20,8 @@ from html import escape
 from zoneinfo import ZoneInfo
 
 BAGHDAD = ZoneInfo("Asia/Baghdad")
-MAX_PER_DAY = 60
+MAX_PER_DAY = 70
+KIND_CAP = {"goal": 25, "halftime": 8, "kickoff": 8, "lineups": 8, "transfer": 6, "news": 6}   # per day, so live posts never crowd out the rest
 UTM = "utm_source=telegram&utm_medium=channel"
 SCHEMA = "CREATE TABLE IF NOT EXISTS tg_posts(key TEXT PRIMARY KEY, sent TEXT NOT NULL, kind TEXT, message_id INTEGER)"
 TIPS = {"H": "{h} to win", "D": "Draw", "A": "{a} to win", "1X": "{h} or draw", "X2": "{a} or draw", "BTTS": "Both teams to score"}
@@ -58,8 +59,8 @@ def pct(x):
     return f"{round((x or 0) * 100)}%"
 
 
-def url(origin, path):
-    return origin + path + ("&" if "?" in path else "?") + UTM
+def url(origin, path, kind=None):
+    return origin + path + ("&" if "?" in path else "?") + UTM + (f"&utm_content={kind}" if kind else "")
 
 
 # ---------------------------------------------------------------- Telegram API
@@ -101,6 +102,11 @@ def send(post):
     base = {"chat_id": chat, "parse_mode": "HTML"}
     if markup:
         base["reply_markup"] = markup
+    if post.get("poll"):
+        q = post["poll"]
+        return _call("sendPoll", dict({k: v for k, v in base.items() if k != "parse_mode"}, question=q["question"][:300],
+                                       options=[o[:100] for o in q["options"]], type="quiz", correct_option_id=q["correct"],
+                                       is_anonymous=True))
     if post.get("photo_file"):
         try:
             return _upload(dict(base, caption=post["text"][:1024]), post["photo_file"])
@@ -458,7 +464,10 @@ CTA = {"free": "🎯 Fan Predictions: predict the exact score before kick-off\n�
        "news": "💬 Live Discussion and 🎯 Fan Predictions on every match at YALLA90",
        "results": "🎯 Think you can beat us? Make your Fan Predictions and climb the leaderboard",
        "record": "🎯 Think you can beat us? Make your Fan Predictions and climb the leaderboard",
-       "fans": "🎯 The Fan Predictions table resets every Monday · 💬 Live Discussion on every match"}
+       "fans": "🎯 The Fan Predictions table resets every Monday · 💬 Live Discussion on every match",
+       "goal": "💬 React in the Live Discussion now",
+       "halftime": "💬 Second half coming — join the Live Discussion",
+       "quiz": "🧠 Play the full quiz on YALLA90 · 🎯 Fan Predictions on every match"}
 CTA_DEFAULT = "🎯 Fan Predictions · 💬 Live Discussion on every match"
 
 
@@ -467,6 +476,8 @@ def with_link(post):
     if not post.get("button"):
         return post
     post["text"] = post["text"] + "\n\n" + CTA.get(post.get("kind"), CTA_DEFAULT) + "\n" + PRIZE
+    if "utm_content=" not in post["button"][1] and post.get("kind"):
+        post["button"] = (post["button"][0], post["button"][1] + "&utm_content=" + post["kind"])
     full = post["button"][1]
     shown = full.split("?")[0].replace("https://", "").replace("http://", "").rstrip("/")
     tags = "#YALLA90 #Football #Predictions"
@@ -474,7 +485,212 @@ def with_link(post):
     return post
 
 
-def due(data, now, origin, report=None, record=None, reports=None, top=None):
+# ---------------------------------------------------------------- live alerts, transfers, quiz, history, comparison, statistics
+LIVE_ST = {"1H", "2H", "HT", "ET", "BT", "P", "LIVE"}
+
+
+def _live():
+    try:
+        import archive_policy, sources
+        return archive_policy.live_evidence(sources.LIVE_FILE)
+    except Exception:
+        return {}
+
+
+def _last_scorer(record, hg, ag):
+    """The scorer of the latest goal, when the match record's events already match the live score."""
+    goals = [e for e in (record or {}).get("events") or [] if (e.get("type") or "").lower() == "goal"
+             and (e.get("detail") or "").lower() != "missed penalty"]
+    if not goals or len(goals) != (hg or 0) + (ag or 0):
+        return None
+    e = goals[-1]
+    name = (e.get("player") or {}).get("name")
+    detail = (e.get("detail") or "").lower()
+    return name and (name + (" (pen)" if "penalty" in detail else " (og)" if "own" in detail else ""))
+
+
+def live_alerts(data, now, origin, record=None, live=None):
+    """Big matches only: a GOAL! card at every new score and a HALF-TIME card."""
+    import auto_analysis
+    live = live if live is not None else _live()
+    picked = auto_analysis.picked_ids(data)
+    recent = _iso(now - timedelta(hours=3))
+    out = []
+    for m in data.get("matches", []) + data.get("past", []):
+        ident = str(m.get("id", ""))
+        ev = live.get(ident) or {}
+        if m.get("kickoff", "") < recent or m.get("kickoff", "") > _iso(now) or ev.get("st") not in LIVE_ST or not _big(data, m):
+            continue
+        hg, ag, el = ev.get("hg"), ev.get("ag"), ev.get("el")
+        if hg is None or ag is None:
+            continue
+        h, a = _names(data, m)
+        league = _league(data, m)
+        path = f"/analysis/match/{ident}" if ident in picked else f"/match/{ident}"
+        if ev["st"] == "HT":
+            out.append({"key": f"ht:{ident}", "kind": "halftime",
+                        "text": f"⏸ <b>HALF-TIME</b> · {escape(league)}\n<b>{escape(h)} {hg}–{ag} {escape(a)}</b>\n\nStatistics and the live discussion 👇",
+                        "card": lambda cache, m=m, hg=hg, ag=ag: __import__("sharecards").live_card(data, m, "HALF-TIME", hg, ag, None, None, league, cache),
+                        "button": ("🔴 Follow live", url(origin, path))})
+            continue
+        if hg + ag == 0:
+            continue
+        scorer = _last_scorer(record(ident) if record else None, hg, ag)
+        lines = [f"⚽ <b>GOAL!</b> · {escape(league)}", f"<b>{escape(h)} {hg}–{ag} {escape(a)}</b>" + (f" · {el}'" if el else "")]
+        if scorer:
+            lines.append(f"🎯 {escape(scorer)}")
+        out.append({"key": f"goal:{ident}:{hg}-{ag}", "kind": "goal", "text": "\n".join(lines),
+                     "card": lambda cache, m=m, hg=hg, ag=ag, el=el, sc=scorer: __import__("sharecards").live_card(data, m, "GOAL!", hg, ag, el, sc, league, cache),
+                     "button": ("🔴 Follow live", url(origin, path))})
+    return out
+
+
+def transfer_posts(now, origin, stories=None):
+    """Official transfers confirmed in the last day (the clubs' own announcements, as on the Transfers page)."""
+    import transfers
+    out = []
+    since = _iso(now - timedelta(hours=24))
+    for st in (stories() if stories else []):
+        if st.get("status") != "official" or (st.get("created") or "") < since:
+            continue
+        head = transfers.text(st, "en")
+        lines = [f"✅ <b>OFFICIAL TRANSFER</b>", f"<b>{escape(st.get('player') or head.get('headline') or '')}</b>"]
+        if st.get("from_name") or st.get("to_name"):
+            lines.append(f"{escape(st.get('from_name') or '—')} ➡️ {escape(st.get('to_name') or '—')}")
+        if st.get("fee"):
+            lines.append(f"💰 {escape(st['fee'])}")
+        if head.get("headline"):
+            lines += ["", escape(head["headline"])]
+        pid = st.get("player_id")
+        photo = f"https://media.api-sports.io/football/players/{pid}.png" if pid and str(pid).isdecimal() else None
+        out.append({"key": f"tr:{st['id']}", "kind": "transfer", "text": "\n".join(lines),
+                    "card": lambda cache, st=st, photo=photo: __import__("sharecards").transfer_card(
+                        st.get("player") or "", st.get("from_name"), st.get("from_logo"), st.get("to_name"), st.get("to_logo"),
+                        st.get("fee"), cache, photo),
+                    "button": ("🔄 Transfer centre", url(origin, transfers.path("en", st)))})
+    return out[:6]
+
+
+def daily_quiz(now, origin):
+    """16:00 Baghdad: one question from the YALLA90 quiz bank as a Telegram quiz poll."""
+    local = now.astimezone(BAGHDAD)
+    if local.hour < 16:
+        return None
+    import random
+    import quiz
+    rng = random.Random("tgquiz" + local.strftime("%Y-%m-%d"))
+    pool = sorted(q for q, d in quiz.BANK.items() if d["diff"] in ("easy", "medium"))
+    qd = quiz.BANK[rng.choice(pool)]
+    opts = [quiz.show("en", qd, v) for v in quiz.options(qd, rng)]
+    question = quiz.text("en", qd)
+    if len(question) > 280 or any(len(o) > 100 for o in opts):
+        return None
+    return {"key": f"quiz:{local.strftime('%Y-%m-%d')}", "kind": "quiz", "text": "🧠 Daily Football Quiz",
+            "poll": {"question": "🧠 " + question, "options": opts, "correct": opts.index(quiz.show("en", qd, qd["ans"]))},
+            "button": ("🧠 Play the full quiz", url(origin, "/quiz"))}
+
+
+COMP = {"world-cup": "World Cup", "euro": "EURO", "champions-league": "Champions League", "premier-league": "Premier League"}
+
+
+def history_post(now, origin):
+    """13:00 Baghdad: a World Cup/EURO final on its anniversary, otherwise a final picked for the day."""
+    local = now.astimezone(BAGHDAD)
+    if local.hour < 13:
+        return None
+    import random
+    import history
+    today, items = history.on_this_day(now)
+    if today and items:
+        slug, f = items[0]
+    else:
+        rng = random.Random("tghist" + local.strftime("%Y-%m-%d"))
+        slug = rng.choice(("world-cup", "euro", "champions-league"))
+        finals = [f for f in history.finals(slug) if f.get("score")]
+        if not finals:
+            return None
+        f = rng.choice(finals)
+    comp = COMP.get(slug, slug)
+    year = f.get("year")
+    lines = [("📅 <b>ON THIS DAY</b>" if today else "📜 <b>FOOTBALL HISTORY</b>"), f"<b>{comp} final {year}</b>",
+             f"🏆 {escape(f['winner'])} {escape(f.get('score') or '')} {escape(f.get('runner') or '')}"]
+    if f.get("host"):
+        lines.append(f"📍 {escape(f['host'])}")
+    lines += ["", "Every final and every champion in the YALLA90 history centre 👇"]
+    return {"key": f"hist:{local.strftime('%Y-%m-%d')}", "kind": "history", "text": "\n".join(lines),
+            "card": lambda cache: __import__("sharecards").history_card(comp, year, f["winner"], f.get("score"), f.get("runner") or "",
+                                                                        f.get("host"), f.get("note"), cache, today),
+            "button": ("📜 History centre", url(origin, history.path("en", slug)))}
+
+
+ROTATION = ("39", "140", "135", "78", "61")
+
+
+def _season_players(lid):
+    import compare
+    profiles, _ = compare.data()
+    out = []
+    for p in profiles.values():
+        st = p.get("season") or {}
+        if str(st.get("league_id")) == lid and st.get("min"):
+            out.append((p, st))
+    return out
+
+
+def comparison_post(data, now, origin):
+    """18:00 Baghdad: the two top scorers of a big league, side by side (season totals from API-Football)."""
+    local = now.astimezone(BAGHDAD)
+    if local.hour < 18:
+        return None
+    import compare
+    lid = ROTATION[local.toordinal() % len(ROTATION)]
+    rows = sorted(_season_players(lid), key=lambda x: (-(x[1].get("g") or 0), -(x[1].get("a") or 0)))[:2]
+    if len(rows) < 2:
+        return None
+    league = ((data.get("leagues") or {}).get(lid) or {}).get("name") or rows[0][1].get("league") or ""
+    def side(p, st):
+        return {"name": p["name"], "photo": p.get("photo") or PHOTO % p["id"], "team_logo": f"https://media.api-sports.io/football/teams/{st.get('team')}.png" if st.get("team") else None,
+                "rows": []}
+    (pa, sa), (pb, sb) = rows
+    a, b = side(pa, sa), side(pb, sb)
+    stat = lambda st, k: st.get(k)
+    a["rows"] = [("Goals", sa.get("g"), sb.get("g")), ("Assists", sa.get("a"), sb.get("a")),
+                 ("Rating", round(sa["rating"], 2) if sa.get("rating") else None, round(sb["rating"], 2) if sb.get("rating") else None),
+                 ("Minutes", int(sa.get("min") or 0), int(sb.get("min") or 0))]
+    text = (f"⚖️ <b>PLAYER COMPARISON</b> · {escape(league)}\n<b>{escape(pa['name'])} vs {escape(pb['name'])}</b>\n"
+            f"⚽ {sa.get('g')} – {sb.get('g')} goals · 🅰️ {sa.get('a')} – {sb.get('a')} assists\n\nWho is better this season? Full comparison 👇")
+    return {"key": f"cmp:{local.strftime('%Y-%m-%d')}", "kind": "compare", "text": text,
+            "card": lambda cache: __import__("sharecards").compare_card(a, b, f"{league} · season", cache),
+            "button": ("⚖️ Full comparison", url(origin, compare.pair_path("en", pa, pb)))}
+
+
+PHOTO = "https://media.api-sports.io/football/players/%s.png"
+
+
+def stats_post(data, now, origin):
+    """Wednesday and Saturday 20:00 Baghdad: the top 5 scorers of a big league."""
+    local = now.astimezone(BAGHDAD)
+    if local.weekday() not in (2, 5) or local.hour < 20:
+        return None
+    import stats_centre
+    lid = ROTATION[(local.toordinal() // 3) % len(ROTATION)]
+    rows = sorted(_season_players(lid), key=lambda x: (-(x[1].get("g") or 0), x[1].get("min") or 0))[:5]
+    rows = [(p, st) for p, st in rows if st.get("g")]
+    if len(rows) < 5:
+        return None
+    league = ((data.get("leagues") or {}).get(lid) or {}).get("name") or rows[0][1].get("league") or ""
+    card_rows = [{"name": p["name"], "photo": p.get("photo") or PHOTO % p["id"], "team": st.get("team_name"),
+                  "team_logo": f"https://media.api-sports.io/football/teams/{st.get('team')}.png" if st.get("team") else None,
+                  "value": int(st["g"]), "unit": "goals"} for p, st in rows]
+    lines = [f"📊 <b>TOP SCORERS</b> · {escape(league)}", ""]
+    lines += [f"{i + 1}. {escape(r['name'])} ({escape(r['team'] or '')}) — {r['value']}" for i, r in enumerate(card_rows)]
+    lines += ["", "Goals per 90, assists, key passes and more in the statistics centre 👇"]
+    return {"key": f"stats:{local.strftime('%Y-%m-%d')}", "kind": "stats", "text": "\n".join(lines),
+            "card": lambda cache: __import__("sharecards").leaders_card("TOP SCORERS", f"{league} · season", card_rows, cache),
+            "button": ("📊 Statistics centre", url(origin, stats_centre.path("en", lid)))}
+
+
+def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None):
     local = now.astimezone(BAGHDAD)
     posts = []
     if local.hour >= 10:
@@ -483,6 +699,18 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None):
     posts += premium_teasers(data, now, origin)
     posts += lineups(data, now, origin, record)
     posts += kickoffs(data, now, origin, record)
+    posts += live_alerts(data, now, origin, record)
+    posts += transfer_posts(now, origin, stories)
+    for extra in (daily_quiz, history_post):
+        try:
+            posts.append(extra(now, origin))
+        except Exception as e:
+            print(f"telegram channel: {extra.__name__}: {e}", file=sys.stderr)
+    for extra in (comparison_post, stats_post):
+        try:
+            posts.append(extra(data, now, origin))
+        except Exception as e:
+            print(f"telegram channel: {extra.__name__}: {e}", file=sys.stderr)
     posts += final_results(data, now, origin, report)
     posts += news_reports(data, now, origin, reports)
     if local.hour == 23 and local.minute >= 30:
@@ -529,10 +757,20 @@ def tick(c, data, now, origin, cache=None):
         except Exception:
             return []
 
-    for post in due(data, now, origin, report, record, reports, top):
+    def stories():
+        try:
+            import transfers
+            return transfers.stories(c, limit=30, status="official")
+        except Exception:
+            return []
+
+    for post in due(data, now, origin, report, record, reports, top, stories):
         if sent_today + n >= MAX_PER_DAY:
             break
         if c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["key"],)).fetchone():
+            continue
+        cap = KIND_CAP.get(post.get("kind"))
+        if cap and c.execute("SELECT COUNT(*) FROM tg_posts WHERE kind=? AND substr(sent,1,10)=?", (post["kind"], day)).fetchone()[0] >= cap:
             continue
         if post.get("skip_if") and c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["skip_if"],)).fetchone():
             continue
@@ -551,3 +789,69 @@ def tick(c, data, now, origin, cache=None):
         c.commit()
         n += 1
     return n
+
+
+# ---------------------------------------------------------------- Telegram Intelligence (Corporate Centre)
+STATS = "CREATE TABLE IF NOT EXISTS tg_stats(day TEXT PRIMARY KEY, members INTEGER NOT NULL, checked TEXT NOT NULL)"
+
+
+def record_members(c, now):
+    """Channel member count, read from Telegram at most once an hour and kept per day (the last reading of the day)."""
+    if not enabled():
+        return None
+    c.execute(STATS)
+    day = now.strftime("%Y-%m-%d")
+    row = c.execute("SELECT checked FROM tg_stats WHERE day=?", (day,)).fetchone()
+    if row and row[0] > _iso(now - timedelta(hours=1)):
+        return None
+    n = _call("getChatMemberCount", {"chat_id": os.environ.get("TELEGRAM_CHANNEL_ID", "")})
+    c.execute("INSERT INTO tg_stats(day,members,checked) VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET members=excluded.members,"
+              "checked=excluded.checked", (day, int(n), _iso(now)))
+    c.commit()
+    return n
+
+
+def intelligence(c, now, days=7):
+    """Real numbers only: members per day, posts per kind, site visits and new accounts that came from Telegram."""
+    import metrics
+    metrics.ensure(c)
+    c.execute(STATS)
+    c.execute(SCHEMA)
+    since = (now - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    members = [{"day": d, "members": n} for d, n in c.execute("SELECT day,members FROM tg_stats WHERE day>=? ORDER BY day", (since,))]
+    posts = dict(c.execute("SELECT kind,COUNT(*) FROM tg_posts WHERE substr(sent,1,10)>=? GROUP BY kind ORDER BY 2 DESC", (since,)).fetchall())
+    count = lambda kind: dict(c.execute("SELECT key,SUM(n) FROM metric_counts WHERE kind=? AND day>=? GROUP BY key ORDER BY 2 DESC",
+                                        (kind, since)).fetchall())
+    visits = (count("source").get("telegram") or 0)
+    clicks = count("tg_click")
+    signups = count("signup_source").get("telegram") or 0
+    out = {"enabled": enabled(), "channel": os.environ.get("TELEGRAM_CHANNEL_ID", ""), "members": members,
+           "members_now": members[-1]["members"] if members else None,
+           "growth": (members[-1]["members"] - members[0]["members"]) if len(members) > 1 else None,
+           "posts_by_kind": posts, "posts": sum(posts.values()), "site_visits": visits, "clicks_by_kind": clicks,
+           "signups": signups, "visits_per_post": round(visits / sum(posts.values()), 2) if posts and visits else None}
+    best = [(k, round(clicks.get(k, 0) / n, 2)) for k, n in posts.items() if n]
+    best.sort(key=lambda x: -x[1])
+    out["best_kinds"] = [{"kind": k, "clicks_per_post": v} for k, v in best[:5] if v]
+    return out
+
+
+def signals(tg):
+    """Findings for the managers from the channel's real numbers."""
+    out = []
+    if not tg or not tg.get("enabled"):
+        return out
+    if tg.get("best_kinds"):
+        b = tg["best_kinds"][0]
+        out.append({"roles": ["CMO", "CDO"], "level": "normal",
+                    "text": f"Telegram: '{b['kind']}' posts bring the most website visits per post ({b['clicks_per_post']}). Post more of them.",
+                    "ku": f"تەلەگرام: پۆستی جۆری «{b['kind']}» زۆرترین سەردانی سایت بۆ هەر پۆستێک دەهێنێت ({b['clicks_per_post']}). زیاتر لەم جۆرە بڵاو بکەنەوە."})
+    if tg.get("posts") and tg.get("site_visits") == 0:
+        out.append({"roles": ["CMO", "CEO"], "level": "high",
+                    "text": "Telegram: posts went out this week but no visitor reached the site from the channel yet.",
+                    "ku": "تەلەگرام: ئەم هەفتەیە پۆست بڵاوکرایەوە بەڵام هێشتا هیچ سەردانکەرێک لە چەناڵەکەوە نەگەیشتووەتە سایتەکە."})
+    if tg.get("growth") is not None and tg["growth"] < 0:
+        out.append({"roles": ["CMO", "CEO"], "level": "high",
+                    "text": f"Telegram: the channel lost {-tg['growth']} members in 7 days — check posting volume.",
+                    "ku": f"تەلەگرام: چەناڵەکە لە ٧ ڕۆژدا {-tg['growth']} ئەندامی لەدەستدا — ژمارەی پۆستەکان بپشکنن."})
+    return out

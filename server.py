@@ -479,7 +479,7 @@ def _save_live_status(st):
 
 
 def telegram_channel_loop():
-    """YALLA90 Telegram channel: due posts every 5 minutes (off unless TELEGRAM_CHANNEL_POSTS=1, see telegram_channel.py)."""
+    """YALLA90 Telegram channel: due posts every 2 minutes (live goals need it) (off unless TELEGRAM_CHANNEL_POSTS=1, see telegram_channel.py)."""
     import telegram_channel
     time.sleep(90)
     while True:
@@ -488,9 +488,13 @@ def telegram_channel_loop():
                 data, _ = public_snapshot()
                 with closing(db()) as c:
                     telegram_channel.tick(c, data, now_utc(), PUBLIC_URL, Path(DB_PATH).parent / "share-cards")
+                    try:
+                        telegram_channel.record_members(c, now_utc())
+                    except Exception as e:
+                        print(f"telegram channel members: {e}", file=sys.stderr)
             except Exception as e:
                 print(f"telegram channel: {e}", file=sys.stderr)
-        time.sleep(300)
+        time.sleep(120)
 
 
 def live_loop():
@@ -1592,8 +1596,18 @@ def company_metrics(authorization: str = Header(None)):
     with closing(db()) as c:
         summary = metrics.summary(c, now_utc())
         summary["conversion"] = conversion.summary(c, now_utc())
+        try:
+            import telegram_channel
+            summary["telegram"] = telegram_channel.intelligence(c, now_utc())
+        except Exception:
+            summary["telegram"] = None
     summary["conversion"]["google_on"] = bool(google_auth.client_id())
     summary["signals"] = conversion.signals(summary["conversion"], summary["conversion"]["google_on"]) + summary.get("signals", [])
+    try:
+        import telegram_channel
+        summary["signals"] = telegram_channel.signals(summary.get("telegram")) + summary["signals"]
+    except Exception:
+        pass
     data, _ = public_snapshot()
     return JSONResponse(metrics.name_matches(summary, data), headers={"Cache-Control": "no-store"})
 

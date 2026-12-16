@@ -47,6 +47,23 @@
     server_error: 'هەڵەی سێرڤەر', network: 'ئینتەرنێت پچڕا' };
   const PAGE = { home: 'سەرەکی', awards: 'Awards', power: 'Power Rankings', wonderkids: 'Wonderkids', compare: 'بەراورد', stats: 'ئامار',
     history: 'مێژوو', quiz: 'کویز', market: 'بازاڕ', analysis: 'شیکاری', match: 'یاری', news: 'هەواڵ', team: 'یانە', player: 'یاریزان', league: 'خول', other: 'تر' };
+  const TGK = { digest: 'پێشبینی ڕۆژ', free: 'شیکردنەوەی فری', premium: 'Premium', lineups: 'پێکهاتە', kickoff: 'دەستپێک', goal: 'گۆڵ',
+    halftime: 'نیوەی یەکەم', result: 'ئەنجام', results: 'ئەنجامی ڕۆژ', news: 'ڕاپۆرت', transfer: 'گواستنەوە', quiz: 'کویز', history: 'مێژوو',
+    compare: 'بەراوردکردن', stats: 'ئامار', awards: 'Awards', power: 'Power', wonderkids: 'Wonderkids', record: 'ڕیکۆرد', fans: 'هاندەران' };
+  function telegramCard(tg, tile, grid) {
+    const c = card();
+    c.append(el('h3', '📣 Telegram Intelligence · چەناڵی ' + (tg.channel || 'تەلەگرام')),
+      el('p', 'تەنها ژمارەی ڕاستەقینە (٧ ڕۆژی کۆتایی). ئەندامان لە Telegram خۆیەوە دەخوێنرێنەوە؛ سەردان و ئەکاونت لە سایتەکەوە دەژمێردرێن.', 'hint'));
+    c.append(grid([tile('ئەندامانی ئێستا', tg.members_now ?? '—'), tile('گەشە لە ٧ ڕۆژدا', tg.growth == null ? '—' : (tg.growth > 0 ? '+' : '') + tg.growth),
+      tile('پۆستی نێردراو', tg.posts), tile('سەردانی سایت لە تەلەگرامەوە', tg.site_visits), tile('سەردان بۆ هەر پۆستێک', tg.visits_per_post ?? '—'),
+      tile('ئەکاونتی نوێ لە تەلەگرامەوە', tg.signups)]));
+    const row = (title, obj) => { const e = Object.entries(obj || {}); if (e.length) c.append(el('p', title + ': ' + e.map(([k, v]) => (TGK[k] || k) + ' ' + v).join(' · '), 'hint')); };
+    row('پۆست بەپێی جۆر', tg.posts_by_kind);
+    row('کلیک بەپێی جۆری پۆست', tg.clicks_by_kind);
+    if ((tg.best_kinds || []).length) c.append(el('p', '🏆 باشترین جۆری پۆست (کلیک بۆ هەر پۆستێک): ' + tg.best_kinds.map(b => (TGK[b.kind] || b.kind) + ' ' + b.clicks_per_post).join(' · ')));
+    if ((tg.members || []).length > 1) c.append(el('p', 'ئەندامان ڕۆژ بە ڕۆژ: ' + tg.members.map(m => m.day.slice(5) + ' ' + m.members).join(' · '), 'hint'));
+    return c;
+  }
   function conversionCard(cv, tile, grid) {
     const c = card(), w = cv.last_7_days, t = cv.today;
     c.append(el('h3', '🧭 User Conversion Intelligence · بۆچی سەردانکەر ئەکاونت دروست ناکات'),
@@ -89,6 +106,7 @@
       const head = card(); head.append(el('h3', '📊 ژمارە ڕاستەقینەکانی سایت'), el('p', 'تەنها ژمارەی کۆکراوە؛ هیچ IP، ئیمەیڵ یان شوێنپێیەکی کەسی هەڵناگیرێت. بەڕێوەبەرەکانی ناوەندی کۆمپانیا هەمان ئەم ژمارانە وەردەگرن.', 'hint'));
       list.push(head);
       if (s.conversion) list.push(conversionCard(s.conversion, tile, grid));
+      if (s.telegram) list.push(telegramCard(s.telegram, tile, grid));
       for (const [label, key] of [['ئەمڕۆ', 'today'], ['دوێنێ', 'yesterday'], ['٧ ڕۆژی کۆتایی', 'last_7_days']]) {
         const b = s[key], c = card(); c.append(el('h3', label));
         c.append(grid([tile('سەردانکەر', b.visitors), tile('پەڕە بینراو', b.pageviews), tile('تۆماربوونی نوێ', b.registrations),

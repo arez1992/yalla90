@@ -722,3 +722,136 @@ def fans_card(rows, sub, cache):
                        (cx + 26, top - 190), (cx + 56, top - 214), (cx + 50, top - 168)], fill=GOLD)
     _footer(d, h, "Fan predictions on every match at YALLA90")
     return _save(img, out)
+
+
+def live_card(data, m, title, hg, ag, minute, scorer, league, cache, accent=LIME):
+    """GOAL! / HALF-TIME card: crests, the live score, the minute and the scorer."""
+    out, fresh = _out(cache, "tgg1|" + repr((m["id"], title, hg, ag, minute, scorer)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h, accent)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, title, league, accent=accent)
+    cy = y + 250
+    for key, cx in ((m["hk"], 175), (m["ak"], W - 175)):
+        name, logo = _team(data, key)
+        _crest(img, logo, cx, cy, 190, cache)
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((cx, cy + 145), name, font=fit(d, name, 38, 330), fill=WHITE, anchor="mm")
+    d.text((W / 2, cy - 10), f"{hg} – {ag}", font=font(112), fill=WHITE, anchor="mm")
+    if minute:
+        _pill(d, W / 2, cy + 95, f"{minute}'", font(30), fg=WHITE, bg=RED if title != "HALF-TIME" else PANEL, h=52)
+    if scorer:
+        sy = cy + 300
+        d.rounded_rectangle([140, sy, W - 140, sy + 110], radius=55, fill=PANEL, outline=accent, width=3)
+        d.text((W / 2, sy + 55), scorer, font=fit(d, scorer, 44, W - 420), fill=WHITE, anchor="mm")
+    by = h - 330
+    d.text((W / 2, by), "Live score · Live discussion · Fan predictions", font=fit(d, "Live score · Live discussion · Fan predictions", 30, W - 200, False), fill=MUTE, anchor="mm")
+    _footer(d, h, "Follow the match live on YALLA90")
+    return _save(img, out)
+
+
+def transfer_card(player, frm, frm_logo, to, to_logo, fee, cache, photo=None):
+    out, fresh = _out(cache, "tgt1|" + repr((player, frm, to, fee, photo)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h, GOLD)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, "OFFICIAL TRANSFER", "Confirmed by the club", accent=GOLD)
+    if photo:
+        _photo(img, photo, W // 2, y + 170, 250, cache, ring=GOLD)
+        y += 320
+    else:
+        y += 140
+    d = ImageDraw.Draw(img, "RGBA")
+    d.text((W / 2, y + 40), player, font=fit(d, player, 64, W - 140), fill=WHITE, anchor="mm")
+    cy = y + 300
+    for name, logo, cx in ((frm, frm_logo, 250), (to, to_logo, W - 250)):
+        _crest(img, logo, cx, cy, 200, cache)
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((cx, cy + 150), name or "—", font=fit(d, name or "—", 34, 400), fill=WHITE, anchor="mm")
+    d.polygon([(W / 2 - 50, cy - 30), (W / 2 + 20, cy - 30), (W / 2 + 20, cy - 60), (W / 2 + 80, cy), (W / 2 + 20, cy + 60),
+               (W / 2 + 20, cy + 30), (W / 2 - 50, cy + 30)], fill=GOLD)
+    if fee:
+        _pill(d, W / 2, cy + 270, fee, font(34), bg=GOLD)
+    _footer(d, h, "Every confirmed transfer on YALLA90")
+    return _save(img, out)
+
+
+def history_card(comp, year, winner, score, runner, host, note, cache, today=False):
+    out, fresh = _out(cache, "tgh1|" + repr((comp, year, winner, score, runner, host, today)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h, GOLD)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, "ON THIS DAY" if today else "FOOTBALL HISTORY", f"{comp} final · {year}", accent=GOLD)
+    d.text((W / 2, y + 170), str(year), font=font(200), fill=(255, 255, 255, 40), anchor="mm")
+    cy = y + 420
+    d.text((W / 2, cy - 125), winner, font=fit(d, winner, 70, W - 140), fill=GOLD, anchor="mm")
+    d.text((W / 2, cy + 10), score or "", font=font(110), fill=WHITE, anchor="mm")
+    d.text((W / 2, cy + 140), runner, font=fit(d, runner, 50, W - 140), fill=WHITE, anchor="mm")
+    if host:
+        line = f"Final played in {host}" + (f" · {note}" if note else "")
+        d.text((W / 2, cy + 225), line, font=fit(d, line, 28, W - 160, False), fill=MUTE, anchor="mm")
+    _pill(d, W / 2, h - 300, f"{winner.upper()} WIN THE {comp.upper()}", fit(d, f"{winner.upper()} WIN THE {comp.upper()}", 30, W - 260), bg=GOLD)
+    _footer(d, h, "Every final, every champion on YALLA90")
+    return _save(img, out)
+
+
+def compare_card(a, b, league, cache):
+    """a, b: {"name", "photo", "team_logo", "rows": [(label, va, vb)]} — values as shown on the site."""
+    out, fresh = _out(cache, "tgc1|" + repr((a, b, league)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, "PLAYER COMPARISON", league)
+    prefetch([a.get("photo"), b.get("photo"), a.get("team_logo"), b.get("team_logo")], cache)
+    for p, cx in ((a, 260), (b, W - 260)):
+        _photo(img, p.get("photo"), cx, y + 140, 220, cache, badge=p.get("team_logo"))
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((cx, y + 290), p["name"], font=fit(d, p["name"], 38, 420), fill=WHITE, anchor="mm")
+    d.text((W / 2, y + 140), "VS", font=font(64), fill=LIME, anchor="mm")
+    ty = y + 360
+    rows = a["rows"]
+    d.rounded_rectangle([70, ty, W - 70, ty + 40 + len(rows) * 96], radius=26, fill=PANEL)
+    for i, (label, va, vb) in enumerate(rows):
+        ry = ty + 68 + i * 96
+        nums = [v for v in (va, vb) if isinstance(v, (int, float))]
+        best = max(nums) if len(nums) == 2 and va != vb else None
+        for v, x, anchor in ((va, 120, "lm"), (vb, W - 120, "rm")):
+            txt = "—" if v is None else (f"{v:g}" if isinstance(v, float) else str(v))
+            d.text((x, ry), txt, font=font(46), fill=LIME if best is not None and v == best else WHITE, anchor=anchor)
+        d.text((W / 2, ry), label, font=font(28, False), fill=MUTE, anchor="mm")
+    _footer(d, h, "Compare any two players on YALLA90")
+    return _save(img, out)
+
+
+def leaders_card(title, league, rows, cache):
+    """rows: [{"name", "photo", "team_logo", "team", "value", "unit"}] top 5."""
+    out, fresh = _out(cache, "tgs1|" + repr((title, league, rows)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, title, league)
+    prefetch([r.get("photo") for r in rows] + [r.get("team_logo") for r in rows], cache)
+    rh = 168
+    y += max(0, (h - 200 - y - rh * len(rows)) // 2)
+    for i, r in enumerate(rows[:5]):
+        ry = y + i * rh + rh // 2
+        d.rounded_rectangle([60, ry - 72, W - 60, ry + 72], radius=26, fill=PANEL, outline=GOLD if i == 0 else None, width=3 if i == 0 else 0)
+        d.text((115, ry), str(i + 1), font=font(50), fill=GOLD if i == 0 else LIME, anchor="mm")
+        _photo(img, r.get("photo"), 235, ry, 116, cache, badge=r.get("team_logo"))
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((320, ry - 18), r["name"], font=fit(d, r["name"], 36, 470), fill=WHITE, anchor="lm")
+        d.text((320, ry + 26), r.get("team") or "", font=fit(d, r.get("team") or "", 24, 470, False), fill=MUTE, anchor="lm")
+        d.text((W - 105, ry - 8), str(r["value"]), font=font(60), fill=WHITE, anchor="rm")
+        d.text((W - 105, ry + 40), r.get("unit") or "", font=font(20, False), fill=MUTE, anchor="rm")
+    _footer(d, h, "Advanced statistics for every league on YALLA90")
+    return _save(img, out)

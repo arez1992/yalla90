@@ -53,6 +53,10 @@ def page(c, path, referer, query, own_host, day):
     src = source(referer, query, own_host)
     if src:
         bump(c, "source", src, day)
+    if src == "telegram":                             # which kind of channel post brought the visit
+        content = (parse_qs(query or "").get("utm_content") or [""])[0][:20]
+        if content and re.fullmatch(r"[a-z]{2,20}", content):
+            bump(c, "tg_click", content, day)
     m = MATCH.match(path)
     if m:
         bump(c, "match_view", m.group(1), day)
