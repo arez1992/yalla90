@@ -116,7 +116,7 @@ def morning_digest(data, now, origin):
     ms = sorted((rows[i] for i in ids if i in rows), key=lambda m: m["kickoff"])
     if not ms:
         return None
-    lines = ["⚽ <b>TODAY ON YALLA90</b>", f"{now.strftime('%A %d %B')} · {len(ms)} match analyses", ""]
+    lines = ["⚽ <b>TODAY ON YALLA90</b>", f"{now.strftime('%A %d %B')} · {len(ms)} match {'analysis' if len(ms) == 1 else 'analyses'}", ""]
     for m in ms:
         h, a = _names(data, m)
         tag = "🆓" if str(m["id"]) in free else "⭐"
@@ -232,6 +232,17 @@ def weekly(now, origin):
             "photo": f"{origin}/share/pillar/{kind}.png?lang=en&f=post", "button": (label, url(origin, path))}
 
 
+def with_link(post):
+    """Every post also carries the website link as visible text (the button alone is easy to miss)."""
+    if not post.get("button"):
+        return post
+    full = post["button"][1]
+    shown = full.split("?")[0].replace("https://", "").replace("http://", "").rstrip("/")
+    tags = "#YALLA90 #Football #Predictions"
+    post["text"] = f'{post["text"]}\n\n🔗 <a href="{escape(full, quote=True)}">{escape(shown)}</a>\n{tags}'
+    return post
+
+
 def due(data, now, origin):
     local = now.astimezone(BAGHDAD)
     posts = []
@@ -242,7 +253,7 @@ def due(data, now, origin):
     if local.hour == 23 and local.minute >= 30:
         posts.append(results_digest(data, now, origin))
     posts.append(weekly(now, origin))
-    return [p for p in posts if p]
+    return [with_link(p) for p in posts if p]
 
 
 def tick(c, data, now, origin):

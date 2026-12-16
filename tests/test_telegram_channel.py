@@ -51,6 +51,8 @@ class Channel(unittest.TestCase):
                 self.assertIn("utm_source=telegram", call.args[0]["button"][1])
             free = next(call.args[0] for call in send.call_args_list if call.args[0]["kind"] == "free")
             self.assertIn("50%", free["text"])
+            self.assertIn('🔗 <a href="https://yalla90.app/analysis/match/900?utm_source=telegram', free["text"])
+            self.assertIn(">yalla90.app/analysis/match/900</a>", free["text"])
             self.assertIn("Barcelona to win", free["text"])
             res = next(call.args[0] for call in send.call_args_list if call.args[0]["kind"] == "result")
             self.assertIn("2–0", res["text"])
