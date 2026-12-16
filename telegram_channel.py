@@ -1,0 +1,270 @@
+"""YALLA90 Telegram channel: automatic, one-way posts that bring fans to the website (English).
+
+What is posted (all from the site's own published data; nothing invented, premium analysis stays on the site):
+  morning digest   10:00 Baghdad  today's analysed matches, free ones marked, link to /analysis
+  free analysis    ~3h before kick-off, each FREE analysis: card image, win probabilities, our pick, "read the full analysis"
+  final result     each analysed match when it ends: card image with score and scorers, our pick ✅/❌, link to the review
+  results digest   23:30 Baghdad  every prediction of the day that finished, ✅/❌ and the real hit rate, link to /latest
+  weekly           Mon Awards · Tue Power Rankings · Fri Wonderkids share card at 15:00 Baghdad
+Every post has a button to the matching page. At most MAX_PER_DAY posts a day; each post is sent once (tg_posts).
+
+Turned on only when TELEGRAM_CHANNEL_POSTS=1, TELEGRAM_CHANNEL_BOT_TOKEN and TELEGRAM_CHANNEL_ID are set
+(the token is set by the owner in Railway; it is never written in code or chat).
+"""
+import json
+import os
+import sys
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from html import escape
+from zoneinfo import ZoneInfo
+
+BAGHDAD = ZoneInfo("Asia/Baghdad")
+MAX_PER_DAY = 30
+UTM = "utm_source=telegram&utm_medium=channel"
+SCHEMA = "CREATE TABLE IF NOT EXISTS tg_posts(key TEXT PRIMARY KEY, sent TEXT NOT NULL, kind TEXT, message_id INTEGER)"
+TIPS = {"H": "{h} to win", "D": "Draw", "A": "{a} to win", "1X": "{h} or draw", "X2": "{a} or draw", "BTTS": "Both teams to score"}
+DONE_ST = {"FT", "AET", "PEN"}
+
+
+def enabled():
+    return (os.environ.get("TELEGRAM_CHANNEL_POSTS") == "1" and bool(os.environ.get("TELEGRAM_CHANNEL_BOT_TOKEN"))
+            and bool(os.environ.get("TELEGRAM_CHANNEL_ID")))
+
+
+def tip_text(k, h, a):
+    if not k:
+        return None
+    if k in TIPS:
+        return TIPS[k].format(h=h, a=a)
+    if len(k) == 3 and k[0] in "OU" and k[1:].isdigit():
+        return f'{"Over" if k[0] == "O" else "Under"} {k[1]}.{k[2]} goals'
+    return None
+
+
+def tip_hit(k, h, a):
+    if h is None or a is None:
+        return None
+    rules = {"H": h > a, "D": h == a, "A": h < a, "1X": h >= a, "X2": h <= a, "BTTS": h > 0 and a > 0}
+    if k in rules:
+        return rules[k]
+    if k and len(k) == 3 and k[0] in "OU" and k[1:].isdigit():
+        line = int(k[1]) + int(k[2]) / 10
+        return (h + a > line) if k[0] == "O" else (h + a < line)
+    return None
+
+
+def pct(x):
+    return f"{round((x or 0) * 100)}%"
+
+
+def url(origin, path):
+    return origin + path + ("&" if "?" in path else "?") + UTM
+
+
+# ---------------------------------------------------------------- Telegram API
+def _call(method, payload):
+    token = os.environ.get("TELEGRAM_CHANNEL_BOT_TOKEN", "")
+    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/{method}", data=json.dumps(payload).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=20) as r:
+        out = json.loads(r.read().decode())
+    if not out.get("ok"):
+        raise RuntimeError(out.get("description") or "telegram error")
+    return out["result"]
+
+
+def send(post):
+    """post: {"text", "button": (label, url), "photo": url or None}. Falls back to text when the image fails."""
+    chat = os.environ.get("TELEGRAM_CHANNEL_ID", "")
+    markup = {"inline_keyboard": [[{"text": post["button"][0], "url": post["button"][1]}]]} if post.get("button") else None
+    base = {"chat_id": chat, "parse_mode": "HTML"}
+    if markup:
+        base["reply_markup"] = markup
+    if post.get("photo"):
+        try:
+            return _call("sendPhoto", dict(base, photo=post["photo"], caption=post["text"][:1024]))
+        except Exception as e:
+            print(f"telegram channel: photo failed ({e}); sending text", file=sys.stderr)
+    return _call("sendMessage", dict(base, text=post["text"][:4096], disable_web_page_preview=True))
+
+
+# ---------------------------------------------------------------- posts
+def _names(data, m):
+    import auto_analysis
+    return auto_analysis.team(data, m["hk"])[0], auto_analysis.team(data, m["ak"])[0]
+
+
+def _league(data, m):
+    return ((data.get("leagues") or {}).get(str(m.get("league"))) or {}).get("name") or ""
+
+
+def _time(iso):
+    try:
+        d = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        return d.strftime("%H:%M GMT")
+    except Exception:
+        return ""
+
+
+def morning_digest(data, now, origin):
+    import auto_analysis, tiers
+    today = now.strftime("%Y-%m-%d")
+    ids = auto_analysis.daily_picks(data).get(today) or []
+    rows = {str(m["id"]): m for m in data.get("matches", [])}
+    free = auto_analysis.free_ids(data)
+    ms = sorted((rows[i] for i in ids if i in rows), key=lambda m: m["kickoff"])
+    if not ms:
+        return None
+    lines = ["⚽ <b>TODAY ON YALLA90</b>", f"{now.strftime('%A %d %B')} · {len(ms)} match analyses", ""]
+    for m in ms:
+        h, a = _names(data, m)
+        tag = "🆓" if str(m["id"]) in free else "⭐"
+        fire = "🔥 " if tiers.match(data, m) == 1 else ""
+        lines.append(f"{tag} {_time(m['kickoff'])} · {fire}<b>{escape(h)} – {escape(a)}</b>")
+    lines += ["", "🆓 free analysis · ⭐ Premium", "Win probabilities, form, key players and our pick for every match 👇"]
+    return {"key": f"digest:{today}", "kind": "digest", "text": "\n".join(lines),
+            "button": ("📊 Open today's analyses", url(origin, "/analysis"))}
+
+
+def free_analyses(data, now, origin):
+    """FREE analyses whose kick-off is 1–4 hours away."""
+    import auto_analysis
+    free = auto_analysis.free_ids(data)
+    lo = (now + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    hi = (now + timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out = []
+    for m in data.get("matches", []):
+        ident = str(m["id"])
+        if ident not in free or not (lo <= m["kickoff"] <= hi):
+            continue
+        h, a = _names(data, m)
+        lines = [f"🔥 <b>FREE ANALYSIS</b> · {escape(_league(data, m))}", f"<b>{escape(h)} vs {escape(a)}</b>",
+                 f"🕒 Kick-off {_time(m['kickoff'])}"]
+        if m.get("pH") is not None:
+            lines.append(f"📊 {escape(h)} {pct(m['pH'])} · Draw {pct(m['pD'])} · {escape(a)} {pct(m['pA'])}")
+        tip = tip_text((m.get("tip") or {}).get("k"), h, a)
+        if tip:
+            lines.append(f"🎯 Our pick: <b>{escape(tip)}</b>")
+        lines += ["", "Form, expected goals, key players and line-ups in the full analysis 👇"]
+        out.append({"key": f"free:{ident}", "kind": "free", "text": "\n".join(lines),
+                    "photo": f"{origin}/share/analysis/{ident}.png?lang=en",
+                    "button": ("📈 Read the full analysis", url(origin, f"/analysis/match/{ident}"))})
+    return out
+
+
+def _finished(now):
+    """Predictions finished in the last 36 h (the same archive the site's results list uses)."""
+    import archive_policy, predict, sources
+    evidence = archive_policy.live_evidence(sources.LIVE_FILE)
+    recent = (now - timedelta(hours=36)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out = []
+    for mid, a in predict.load_archive().items():
+        if a["kickoff"] >= recent and a.get("hg") is not None and archive_policy.eligible(a, now, evidence.get(mid)):
+            out.append(dict(a, id=mid))
+    return out
+
+
+def final_results(data, now, origin):
+    """Each analysed match as soon as it has a final score."""
+    import auto_analysis
+    picked = auto_analysis.picked_ids(data)
+    fresh = (now - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")   # live results only, no backlog
+    out = []
+    for m in _finished(now):
+        ident = str(m["id"])
+        if ident not in picked or m["kickoff"] < fresh:
+            continue
+        h, a = _names(data, m)
+        lines = [f"🏁 <b>FULL TIME</b> · {escape(_league(data, m))}", f"<b>{escape(h)} {m['hg']}–{m['ag']} {escape(a)}</b>"]
+        k = (m.get("tip") or {}).get("k")
+        tip, hit = tip_text(k, h, a), tip_hit(k, m["hg"], m["ag"])
+        if tip and hit is not None:
+            lines.append(f"🎯 YALLA90 pick: {escape(tip)} {'✅' if hit else '❌'}")
+        lines += ["", "Scorers, statistics and the match review 👇"]
+        out.append({"key": f"ft:{ident}", "kind": "result", "text": "\n".join(lines),
+                    "photo": f"{origin}/share/analysis/{ident}.png?lang=en",
+                    "button": ("📰 Match review", url(origin, f"/analysis/review/{ident}"))})
+    return out
+
+
+def results_digest(data, now, origin):
+    """Every prediction that finished on this Baghdad day, with the real hit rate."""
+    local = now.astimezone(BAGHDAD)
+    start = datetime(local.year, local.month, local.day, tzinfo=BAGHDAD).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = [m for m in _finished(now) if m["kickoff"] >= start and (m.get("tip") or {}).get("k")]
+    if not rows:
+        return None
+    rows.sort(key=lambda m: m["kickoff"])
+    lines, hits, counted = [f"📋 <b>PREDICTION RESULTS</b> · {local.strftime('%d %B')}", ""], 0, 0
+    for m in rows[:25]:
+        h, a = _names(data, m)
+        hit = tip_hit(m["tip"]["k"], m["hg"], m["ag"])
+        if hit is None:
+            continue
+        counted += 1
+        hits += hit
+        lines.append(f"{'✅' if hit else '❌'} {escape(h)} {m['hg']}–{m['ag']} {escape(a)}")
+    if not counted:
+        return None
+    if len(rows) > 25:
+        lines.append(f"… and {len(rows) - 25} more on the site")
+    lines += ["", f"🎯 <b>{hits}/{counted} correct ({round(hits * 100 / counted)}%)</b>",
+              "Every pick is published before kick-off and checked against the official result."]
+    return {"key": f"results:{local.strftime('%Y-%m-%d')}", "kind": "results", "text": "\n".join(lines),
+            "button": ("✅ All results", url(origin, "/latest"))}
+
+
+WEEKLY = {0: ("awards", "🏆 <b>TEAM OF THE WEEK</b>\nThe best XI, Player and Coach of the Week — chosen from real match ratings.",
+              "🏆 See the Awards", "/awards"),
+          1: ("power", "⚡ <b>GLOBAL POWER RANKINGS</b>\nThe strongest clubs in the world this week, rated by the YALLA90 Power Index.",
+              "⚡ Full Top 100", "/power-rankings"),
+          4: ("wonderkids", "⭐ <b>WONDERKIDS</b>\nThe best young talents (16–23), ranked by the YALLA90 Talent Index.",
+              "⭐ See all young talents", "/wonderkids")}
+
+
+def weekly(now, origin):
+    local = now.astimezone(BAGHDAD)
+    if local.weekday() not in WEEKLY or local.hour < 15:
+        return None
+    kind, text, label, path = WEEKLY[local.weekday()]
+    return {"key": f"{kind}:{local.strftime('%G-W%V')}", "kind": kind, "text": text + "\n\nNew every week 👇",
+            "photo": f"{origin}/share/pillar/{kind}.png?lang=en&f=post", "button": (label, url(origin, path))}
+
+
+def due(data, now, origin):
+    local = now.astimezone(BAGHDAD)
+    posts = []
+    if local.hour >= 10:
+        posts.append(morning_digest(data, now, origin))
+    posts += free_analyses(data, now, origin)
+    posts += final_results(data, now, origin)
+    if local.hour == 23 and local.minute >= 30:
+        posts.append(results_digest(data, now, origin))
+    posts.append(weekly(now, origin))
+    return [p for p in posts if p]
+
+
+def tick(c, data, now, origin):
+    """Send what is due and not sent yet (at most MAX_PER_DAY a day). Returns the number sent."""
+    if not enabled() or not data:
+        return 0
+    c.execute(SCHEMA)
+    day = now.strftime("%Y-%m-%d")
+    sent_today = c.execute("SELECT COUNT(*) FROM tg_posts WHERE substr(sent,1,10)=?", (day,)).fetchone()[0]
+    n = 0
+    for post in due(data, now, origin):
+        if sent_today + n >= MAX_PER_DAY:
+            break
+        if c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["key"],)).fetchone():
+            continue
+        try:
+            res = send(post)
+        except Exception as e:
+            print(f"telegram channel: {post['key']} not sent: {e}", file=sys.stderr)
+            continue
+        c.execute("INSERT OR IGNORE INTO tg_posts(key,sent,kind,message_id) VALUES(?,?,?,?)",
+                  (post["key"], now.strftime("%Y-%m-%dT%H:%M:%SZ"), post["kind"], (res or {}).get("message_id")))
+        c.commit()
+        n += 1
+    return n

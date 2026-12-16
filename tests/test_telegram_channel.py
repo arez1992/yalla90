@@ -1,0 +1,71 @@
+import os
+import sqlite3
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+import telegram_channel as tc
+
+
+def _data(now):
+    ko = lambda h: (now + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"teams": {"1": ["Barcelona", "BAR", "#000", "#fff", None], "2": ["Real Madrid", "RMA", "#000", "#fff", None]},
+            "leagues": {"140": {"name": "La Liga"}},
+            "matches": [{"id": "900", "league": "140", "kickoff": ko(2), "hk": "1", "ak": "2", "free": True,
+                         "pH": 0.5, "pD": 0.25, "pA": 0.25, "tip": {"k": "H", "p": 0.5}}]}
+
+
+class Channel(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)   # Monday 15:00 Baghdad
+        self.env = patch.dict(os.environ, {"TELEGRAM_CHANNEL_POSTS": "1", "TELEGRAM_CHANNEL_BOT_TOKEN": "x",
+                                           "TELEGRAM_CHANNEL_ID": "@yalla90"})
+        self.env.start()
+        self.picks = patch("auto_analysis.daily_picks", return_value={self.now.strftime("%Y-%m-%d"): ["900"]})
+        self.picks.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.picks.stop()
+
+    def test_tip_rules(self):
+        self.assertTrue(tc.tip_hit("H", 2, 1))
+        self.assertFalse(tc.tip_hit("X2", 2, 1))
+        self.assertTrue(tc.tip_hit("O25", 2, 1))
+        self.assertTrue(tc.tip_hit("U25", 1, 1))
+        self.assertEqual(tc.tip_text("1X", "A", "B"), "A or draw")
+        self.assertEqual(tc.tip_text("O25", "A", "B"), "Over 2.5 goals")
+
+    def test_posts_drive_to_site_and_send_once(self):
+        finished = [{"id": "900", "league": "140", "kickoff": (self.now - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                     "hk": "1", "ak": "2", "hg": 2, "ag": 0, "tip": {"k": "H", "p": 0.5}}]
+        c = sqlite3.connect(":memory:")
+        with patch.object(tc, "_finished", return_value=finished), patch.object(tc, "send", return_value={"message_id": 1}) as send:
+            n = tc.tick(c, _data(self.now), self.now, "https://yalla90.app")
+            kinds = [call.args[0]["kind"] for call in send.call_args_list]
+            self.assertIn("digest", kinds)
+            self.assertIn("free", kinds)
+            self.assertIn("result", kinds)
+            self.assertIn("awards", kinds)                   # Monday afternoon
+            for call in send.call_args_list:
+                self.assertIn("utm_source=telegram", call.args[0]["button"][1])
+            free = next(call.args[0] for call in send.call_args_list if call.args[0]["kind"] == "free")
+            self.assertIn("50%", free["text"])
+            self.assertIn("Barcelona to win", free["text"])
+            res = next(call.args[0] for call in send.call_args_list if call.args[0]["kind"] == "result")
+            self.assertIn("2–0", res["text"])
+            self.assertIn("✅", res["text"])
+            self.assertEqual(tc.tick(c, _data(self.now), self.now, "https://yalla90.app"), 0)
+            self.assertEqual(n, send.call_count)
+
+    def test_off_without_switch(self):
+        with patch.dict(os.environ, {"TELEGRAM_CHANNEL_POSTS": "0"}):
+            self.assertEqual(tc.tick(sqlite3.connect(":memory:"), _data(self.now), self.now, "https://yalla90.app"), 0)
+
+    def test_results_digest(self):
+        late = datetime(2026, 12, 14, 20, 40, tzinfo=timezone.utc)   # 23:40 Baghdad
+        rows = [{"id": str(i), "league": "140", "kickoff": "2026-12-14T15:00:00Z", "hk": "1", "ak": "2", "hg": h, "ag": a,
+                 "tip": {"k": "H"}} for i, (h, a) in enumerate([(2, 0), (0, 1), (3, 1)])]
+        with patch.object(tc, "_finished", return_value=rows):
+            post = tc.results_digest(_data(late), late, "https://yalla90.app")
+        self.assertIn("2/3 correct (67%)", post["text"])

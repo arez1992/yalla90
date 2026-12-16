@@ -478,6 +478,21 @@ def _save_live_status(st):
     write_status(s)
 
 
+def telegram_channel_loop():
+    """YALLA90 Telegram channel: due posts every 5 minutes (off unless TELEGRAM_CHANNEL_POSTS=1, see telegram_channel.py)."""
+    import telegram_channel
+    time.sleep(90)
+    while True:
+        if telegram_channel.enabled():
+            try:
+                data, _ = public_snapshot()
+                with closing(db()) as c:
+                    telegram_channel.tick(c, data, now_utc(), PUBLIC_URL)
+            except Exception as e:
+                print(f"telegram channel: {e}", file=sys.stderr)
+        time.sleep(300)
+
+
 def live_loop():
     while True:
         try:
@@ -819,7 +834,6 @@ from fastapi.middleware.gzip import GZipMiddleware
 from contextlib import asynccontextmanager
 
 
-@asynccontextmanager
 def _storage_guard(report=False):
     """Free regenerable cache files and truncate oversized SQLite WAL files on the data volume."""
     try:
@@ -833,6 +847,7 @@ def _storage_guard(report=False):
         print(f"[storage] guard failed: {e}", flush=True)
 
 
+@asynccontextmanager
 async def lifespan(_app):
     if not SECRET_KEY or len(SECRET_KEY) < 32:
         raise SystemExit("Set SECRET_KEY to a random string of at least 32 characters")
@@ -844,6 +859,8 @@ async def lifespan(_app):
         threading.Thread(target=geo.ensure, daemon=True).start()
     if os.environ.get("DISABLE_LIVE") != "1":
         threading.Thread(target=live_loop, daemon=True).start()
+    if os.environ.get("DISABLE_SCHEDULER") != "1":
+        threading.Thread(target=telegram_channel_loop, daemon=True).start()
     if os.environ.get("ENABLE_MATCH_DATA") == "1":
         threading.Thread(target=match_collection_loop, daemon=True).start()
     if os.environ.get("DISABLE_SCHEDULER") != "1":
@@ -2210,6 +2227,24 @@ async def _typed(request):
     except Exception:
         b = {}
     return {k: str(v).strip() for k, v in (b or {}).items() if v and "•" not in str(v)}
+
+
+@app.get("/api/admin/telegram-channel")
+def telegram_channel_status(authorization: str = Header(None)):
+    """Admin: is the channel on, what was sent today, and what would be posted now (preview, nothing is sent)."""
+    import telegram_channel
+    admin_from(authorization)
+    data, _ = public_snapshot()
+    now = now_utc()
+    with closing(db()) as c:
+        c.execute(telegram_channel.SCHEMA)
+        sent = [dict(zip(("key", "sent", "kind"), r)) for r in
+                c.execute("SELECT key,sent,kind FROM tg_posts ORDER BY sent DESC LIMIT 40")]
+        sent_keys = {r["key"] for r in sent}
+    preview = [{"key": p["key"], "text": p["text"], "photo": p.get("photo"), "button": p.get("button")}
+               for p in telegram_channel.due(data or {}, now, PUBLIC_URL) if p["key"] not in sent_keys]
+    return {"enabled": telegram_channel.enabled(), "channel": os.environ.get("TELEGRAM_CHANNEL_ID", ""),
+            "sent": sent, "due_now": preview}
 
 
 @app.api_route("/api/admin/test/telegram", methods=["GET", "POST"])
