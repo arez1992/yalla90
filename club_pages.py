@@ -427,7 +427,7 @@ el.querySelector('.s').textContent=v.hg+' – '+v.ag;const m=['HT','P','BT','INT
 if(['FT','AET','PEN'].includes(v.st)){clearInterval(t);const d=document.querySelector('.cp-lv i');d&&d.remove()}}catch(e){}};const t=setInterval(tick,60000)})()</script>"""
 
 
-def team_page(data, lang, tid, conn, follow_html="", live=None):
+def team_page(data, lang, tid, conn, follow_html="", live=None, league=None):
     """HTML body for /team/{id}; None when the team is unknown."""
     import league_seo
     import seo
@@ -438,6 +438,7 @@ def team_page(data, lang, tid, conn, follow_html="", live=None):
         return None
     name = row[0]
     lid, rows = team_league(data, tid)
+    lid = lid or league            # a team out of the current window keeps its last league (team registry)
     meta = (data.get("leagues") or {}).get(lid or "", {})
     season, history = league_seo.season_history(lid, meta) if lid else (None, [])
     table = standings(history) if history and meta.get("kind") == "league" else []

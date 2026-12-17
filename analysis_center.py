@@ -390,7 +390,7 @@ def team(lang, site, tid):
                    f'<div class="ac-bar"><span>{escape(tr(lang, "away"))}</span><u style="--p:{(appg or 0) * 100 / 3:.0f}%"></u><b>{_n(round(appg, 2)) if appg is not None else "—"}</b></div>'
                    f'<p class="ac-note">{escape(tr(lang, "ppm"))}</p>')
             + card(tr(lang, "form"), form_html(r["seq"]))
-            + card(tr(lang, "more"), links(lang, [(tr(lang, "t_tactics"), path(lang, "tactics", tid)), (tr(lang, "t_competition"), path(lang, "competition", lid)),
+            + card(tr(lang, "more"), links(lang, ([(tr(lang, "t_tactics"), path(lang, "tactics", tid))] if has_tactics(site, tid) else []) + [(tr(lang, "t_competition"), path(lang, "competition", lid)),
                                                   (tr(lang, "club_page"), club_pages.team_path(lang, tid, r["name"]))]))
             + note(lang))
     return {"title": tr(lang, "h_team", t=r["name"]), "public": public, "full": full, "desc": " ".join(lines[:2])}
@@ -678,7 +678,7 @@ def nav(lang, kind, ident, site):
     elif kind in ("team", "tactics"):
         rows.append('<div class="ac-seg">' + "".join(
             f'<a data-ln="nav" href="{escape(path(lang, k, ident), quote=True)}"{" aria-current=page" if k == kind else ""}>{icon(k, 15)}{escape(tr(lang, "t_" + k))}</a>'
-            for k in ("team", "tactics")) + (f'<a data-ln="nav" href="{escape(path(lang, "competition", lid), quote=True)}">{icon("competition", 15)}{escape(tr(lang, "t_competition"))}</a>' if lid else "") + "</div>")
+            for k in (("team", "tactics") if kind == "tactics" or has_tactics(site, ident) else ("team",))) + (f'<a data-ln="nav" href="{escape(path(lang, "competition", lid), quote=True)}">{icon("competition", 15)}{escape(tr(lang, "t_competition"))}</a>' if lid else "") + "</div>")
     return f'<nav class="ac-nav" aria-label="{escape(tr(lang, "hub_title"))}">{"".join(rows)}</nav>' if rows else ""
 
 

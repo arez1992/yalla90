@@ -717,6 +717,36 @@ def _awards_tick():
         awards.publish_due(c, now_utc())
 
 
+TEAM_REGISTRY = "CREATE TABLE IF NOT EXISTS team_registry(tid TEXT PRIMARY KEY, row TEXT NOT NULL, league TEXT, lmeta TEXT, seen TEXT NOT NULL)"
+
+
+def _remember_teams(data):
+    """Keep every team we have shown (name, crest, last league) so its pages don't turn into 404s later."""
+    import club_pages
+    teams, leagues = (data or {}).get("teams") or {}, (data or {}).get("leagues") or {}
+    if not teams:
+        return
+    t = iso(now_utc())
+    with closing(db()) as c, c:
+        c.execute(TEAM_REGISTRY)
+        for tid in club_pages.known_teams(data):
+            lid, _ = club_pages.team_league(data, tid)
+            c.execute("INSERT INTO team_registry(tid,row,league,lmeta,seen) VALUES(?,?,?,?,?) ON CONFLICT(tid) DO UPDATE SET "
+                      "row=excluded.row,league=COALESCE(excluded.league,team_registry.league),lmeta=COALESCE(excluded.lmeta,team_registry.lmeta),seen=excluded.seen",
+                      (tid, json.dumps(teams[tid], ensure_ascii=False), lid, json.dumps(leagues.get(lid)) if lid and leagues.get(lid) else None, t))
+
+
+def _registered_team(tid):
+    """(row, league id, league meta) for a team that is no longer in the current data, or None."""
+    try:
+        with closing(db()) as c:
+            c.execute(TEAM_REGISTRY)
+            r = c.execute("SELECT row,league,lmeta FROM team_registry WHERE tid=?", (str(tid),)).fetchone()
+    except sqlite3.Error:
+        return None
+    return (json.loads(r[0]), r[1], json.loads(r[2]) if r[2] else None) if r else None
+
+
 def _v2_tick(data):
     """Managers V2: every 30 minutes each manager checks its part of YALLA90 from real data."""
     import managers_v2
@@ -724,6 +754,10 @@ def _v2_tick(data):
         return
     _V2_LAST[0] = time.time()
     _storage_guard()
+    try:
+        _remember_teams(data)
+    except Exception as e:
+        print(f"team registry: {e}", file=sys.stderr)
     try:
         _awards_tick()
     except Exception:
@@ -3051,12 +3085,20 @@ def team_page(ident: str, language: str = "en"):
     data, _ = public_snapshot()
     data = data or {}
     row = (data.get("teams") or {}).get(tid)
+    fallback = None
+    if tid.isdecimal() and not row:
+        reg = _registered_team(tid)
+        if reg:
+            row, lid, lmeta = reg
+            data = dict(data, teams={**(data.get("teams") or {}), tid: row},
+                        leagues={**(data.get("leagues") or {}), **({lid: lmeta} if lid and lmeta and lid not in (data.get("leagues") or {}) else {})})
+            fallback = lid
     if not tid.isdecimal() or not row:
         raise HTTPException(404)
     if ident != club_pages.team_path("en", tid, row[0]).rsplit("/", 1)[1]:
         return RedirectResponse(club_pages.team_path(language, tid, row[0]), status_code=308)
     with closing(db()) as c:
-        body = club_pages.team_page(data, language, tid, c, follow_html=_follow_button(language, tid))
+        body = club_pages.team_page(data, language, tid, c, follow_html=_follow_button(language, tid), league=fallback)
     canonical = PUBLIC_URL + club_pages.team_path(language, tid, row[0])
     alts = [(l, PUBLIC_URL + club_pages.team_path(l, tid, row[0])) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + club_pages.team_path("en", tid, row[0]))]
     head = f'<script type="application/ld+json">{seo.script_json(club_pages.team_schema(data, language, tid, PUBLIC_URL))}</script>'
@@ -3219,10 +3261,11 @@ def compare_pair(ident: str, request: Request, language: str = "en"):
     if ident != path.rsplit("/", 1)[1]:
         return RedirectResponse(path, status_code=308)
     pop = compare.popular(_compare_views())
+    indexed = compare.popular(_compare_views(), limit=SITEMAP_PAIRS)   # same list as sitemap-compare.xml
     first, second = sorted((a, b), key=lambda p: p["id"])
     canonical = PUBLIC_URL + compare.pair_path(language, first, second)
     alts = [(l, PUBLIC_URL + compare.pair_path(l, first, second)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + compare.pair_path("en", first, second))]
-    head = "" if compare.indexable(a["id"], b["id"], pop) else '<meta name="robots" content="noindex,follow">'
+    head = "" if compare.indexable(a["id"], b["id"], indexed) else '<meta name="robots" content="noindex,follow">'
     ua = request.headers.get("user-agent", "")
     if ua and not BOT.search(ua) and not limited("cmp:" + client_ip(request) + ident, 3, 3600):
         try:
@@ -3442,8 +3485,26 @@ def _ac_article(kind, ident, language):
     else:
         art = analysis_center.build(kind, language, data or {}, ident)
     if not art:
+        if kind == "tactics":                  # no provider statistics for this team (yet): the team analysis or the club page
+            if analysis_center.build("team", language, data or {}, ident):
+                raise _Moved(analysis_center.path(language, "team", ident))
+        if kind in ("team", "tactics") and ident.isdecimal():
+            import club_pages
+            row = ((data or {}).get("teams") or {}).get(ident) or (_registered_team(ident) or [None])[0]
+            if row:
+                raise _Moved(club_pages.team_path(language, ident, row[0]))
         raise HTTPException(404)
     return art
+
+
+class _Moved(Exception):
+    def __init__(self, path):
+        self.path = path
+
+
+@app.exception_handler(_Moved)
+async def _moved(request: Request, exc: _Moved):
+    return RedirectResponse(exc.path, status_code=301)
 
 
 def _ac_route(kind):
@@ -3814,11 +3875,14 @@ def _awards_sitemap():
         return []
 
 
+SITEMAP_PAIRS = 40   # player comparisons that are indexed (sitemap and page must agree, or Google reports noindex-in-sitemap)
+
+
 @app.get("/sitemap-compare.xml", include_in_schema=False)
 def compare_sitemap():
     import compare
     import team_compare
-    xml = compare.sitemap(PUBLIC_URL, list(seo.LANGUAGES), compare.popular(_compare_views(), limit=40))
+    xml = compare.sitemap(PUBLIC_URL, list(seo.LANGUAGES), compare.popular(_compare_views(), limit=SITEMAP_PAIRS))
     import stats_centre
     xml = xml.replace("</urlset>", team_compare.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}, _team_views())
                       + "".join(stats_centre.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {}))
@@ -4093,7 +4157,7 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
             with closing(db()) as c, c:
                 f = news.report(c, match_id)
             if f:
-                return RedirectResponse(news.path(language, f), status_code=302)
+                return RedirectResponse(news.path(language, f), status_code=301)
         raise HTTPException(404)
     if community.release_enabled():
         page=page.replace('<body', '<body data-fan-enabled="1"',1)
