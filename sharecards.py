@@ -987,3 +987,72 @@ def profile_card(p, extra, lang, fmt, cache, labels):
 def json_key(x):
     import json
     return hashlib.sha256(json.dumps(x, sort_keys=True, default=str).encode()).hexdigest()[:12]
+
+
+def fantasy_promo_card(facts, variant, cache):
+    """The daily YALLA90 Fantasy ad (English channel): one real fact of the day + what the game is."""
+    key = f"fyp2|{variant}|{json_key(facts)}"
+    h = SIZES["post"]
+    out, fresh = _out(cache, key)
+    if fresh:
+        return out
+    img = _bg(h)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _brand(img, d, 50) + 26
+    _pill(d, W / 2, y + 20, "YALLA90 FANTASY", font(30), h=58)
+    heads = {"deadline": ("THE DEADLINE", "IS COMING"), "totw": ("TEAM OF", "THE WEEK"), "join": ("BUILD YOUR", "DREAM TEAM")}
+    a, b = heads.get(variant, heads["join"])
+    d.text((W / 2, y + 112), a, font=font(84), fill=WHITE, anchor="mm")
+    d.text((W / 2, y + 200), b, font=font(84), fill=LIME, anchor="mm")
+    top = y + 270
+    box = [70, top, W - 70, top + 430]
+    d.rounded_rectangle(box, radius=40, fill=(47, 107, 59))
+    for i in range(0, 6, 2):
+        d.rectangle([74, top + 4 + i * 71, W - 74, top + (i + 1) * 71], fill=(42, 98, 54))
+    d.rounded_rectangle([92, top + 20, W - 92, top + 410], radius=12, outline=(255, 255, 255, 80), width=3)
+    d.line([(92, top + 215), (W - 92, top + 215)], fill=(255, 255, 255, 80), width=3)
+    d.ellipse([W / 2 - 70, top + 145, W / 2 + 70, top + 285], outline=(255, 255, 255, 80), width=3)
+    dl, tw = facts.get("deadline"), facts.get("totw")
+    if variant == "deadline" and dl:
+        d.rounded_rectangle([W / 2 - 250, top + 95, W / 2 + 250, top + 335], radius=36, fill=(14, 19, 16, 235))
+        d.text((W / 2, top + 175), f'{dl["hours"]}h', font=font(120), fill=LIME, anchor="mm")
+        line = f'{dl["league"]} · GW {dl["gw_no"]}'
+        d.text((W / 2, top + 280), line, font=fit(d, line, 34, 460), fill=WHITE, anchor="mm")
+    elif variant == "totw" and tw:
+        prefetch([p.get("photo") for p in tw["top"]] + [TEAM_LOGO % p["team"] for p in tw["top"] if p.get("team")], cache)
+        for i, p in enumerate(tw["top"]):
+            cx = W / 2 + (i - 1) * 290
+            _photo(img, p.get("photo"), cx, top + 165, 170, cache, (255, 215, 106) if i == 0 else LIME,
+                   TEAM_LOGO % p["team"] if p.get("team") else None)
+            d = ImageDraw.Draw(img, "RGBA")
+            nm = p["name"]
+            nf = fit(d, nm, 28, 260)
+            nw = d.textlength(nm, font=nf) + 24
+            d.rounded_rectangle([cx - nw / 2, top + 268, cx + nw / 2, top + 310], radius=10, fill=(14, 19, 16, 240))
+            d.text((cx, top + 289), nm, font=nf, fill=WHITE, anchor="mm")
+            pts = f'{p["pts"]} pts'
+            d.rounded_rectangle([cx - 70, top + 316, cx + 70, top + 360], radius=10, fill=(255, 215, 106) if i == 0 else LIME)
+            d.text((cx, top + 338), pts, font=font(28), fill=INK, anchor="mm")
+        cap = f'{tw["league"]} · GW {tw["gw_no"]}'
+        d.text((W / 2, top + 395), cap, font=fit(d, cap, 26, 600, False), fill=WHITE, anchor="mm")
+    else:
+        for i, (big, small) in enumerate((("100M", "BUDGET"), ("15", "PLAYERS"), ("5", "LEAGUES"))):
+            cx = W / 2 + (i - 1) * 290
+            d.rounded_rectangle([cx - 125, top + 120, cx + 125, top + 310], radius=30, fill=(14, 19, 16, 235))
+            d.text((cx, top + 195), big, font=font(72), fill=LIME, anchor="mm")
+            d.text((cx, top + 265), small, font=font(28), fill=MUTE, anchor="mm")
+    ty = top + 470
+    feats = ["LIVE POINTS", "MONTHLY PREMIUM", "PLAY WITH FRIENDS"]
+    f = font(26)
+    ws = [d.textlength(t, font=f) + 44 for t in feats]
+    x = (W - sum(ws) - 16 * (len(ws) - 1)) / 2
+    for t, w in zip(feats, ws):
+        d.rounded_rectangle([x, ty, x + w, ty + 56], radius=28, fill=(255, 255, 255, 22), outline=(255, 255, 255, 50), width=2)
+        d.text((x + w / 2, ty + 28), t, font=f, fill=WHITE, anchor="mm")
+        x += w + 16
+    cy = ty + 150
+    d.rounded_rectangle([170, cy - 50, W - 170, cy + 50], radius=50, fill=LIME)
+    d.text((W / 2, cy), "PLAY FREE NOW  →", font=font(44), fill=INK, anchor="mm")
+    _footer(d, h, "Premier League · La Liga · Serie A · Bundesliga · Ligue 1 · FREE")
+    img.save(out, "JPEG", quality=88)
+    return out

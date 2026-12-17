@@ -1039,3 +1039,23 @@ def for_members(c, members, league):
     names = _manager_names(c, [(r[2], r[3]) for r in rows])
     rows.sort(key=lambda r: (-r[4], r[0]))
     return [{"position": i, "id": r[0], "name": r[1], "total": r[4], "manager": names.get((r[2], r[3]))} for i, r in enumerate(rows, 1)]
+
+
+def promo_facts(c, now):
+    """Real numbers for the daily Telegram ad: the next deadline, the latest Team of the Week's top three, totals."""
+    ensure(c)
+    nxt = c.execute("SELECT league, gw, deadline FROM fantasy_gws WHERE locked=0 AND deadline>? ORDER BY deadline LIMIT 1", (_iso(now),)).fetchone()
+    out = {"teams": c.execute("SELECT COUNT(*) FROM fantasy_teams").fetchone()[0],
+           "players": c.execute("SELECT COUNT(*) FROM fantasy_players").fetchone()[0], "deadline": None, "totw": None}
+    if nxt:
+        out["deadline"] = {"league": LEAGUE_NAMES[nxt[0]], "gw_no": gw_number(nxt[1]), "at": nxt[2],
+                           "hours": max(0, int((_parse(nxt[2]) - now).total_seconds() // 3600))}
+    best = None
+    for lid in LEAGUES:
+        g = c.execute("SELECT gw FROM fantasy_gws WHERE league=? AND final=1 ORDER BY gw DESC LIMIT 1", (lid,)).fetchone()
+        if g:
+            xi = team_of_week(c, lid, g[0])
+            if xi and (best is None or g[0] > best["gw"] or (g[0] == best["gw"] and lid == "39")):
+                best = {"gw": g[0], "gw_no": gw_number(g[0]), "league": LEAGUE_NAMES[lid], "top": sorted(xi, key=lambda r: -r["pts"])[:3]}
+    out["totw"] = best
+    return out

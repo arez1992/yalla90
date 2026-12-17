@@ -136,6 +136,41 @@ def app_intro(origin):
             "photo": f"{origin}/og-image.png?v=2", "button": ("📱 Open YALLA90", link)}
 
 
+FANTASY_ADS_FROM = "2026-12-18"     # the owner saw the preview first; daily from the next day
+
+
+def fantasy_daily(now, origin, facts):
+    """One YALLA90 Fantasy ad a day (from 13:00 Baghdad), built on one real fact: the next deadline, the latest
+    Team of the Week, or what the game is."""
+    local = now.astimezone(BAGHDAD)
+    if local.hour < 13 or facts is None or local.date().isoformat() < FANTASY_ADS_FROM:
+        return None
+    dl, tw = facts.get("deadline"), facts.get("totw")
+    if dl and dl["hours"] <= 36:
+        variant = "deadline"
+        head = f'⏱ <b>FANTASY DEADLINE IN {dl["hours"]}H</b>\n<b>{escape(dl["league"])} · Gameweek {dl["gw_no"]}</b>\n\n' \
+               "Pick your captain, make your transfers and lock in your team before the first match kicks off."
+    elif tw and local.weekday() in (1, 2, 3):
+        variant = "totw"
+        names = " · ".join(f'<b>{escape(p["name"])}</b> {p["pts"]} pts' for p in tw["top"])
+        head = f'⭐ <b>FANTASY TEAM OF THE WEEK</b>\n{escape(tw["league"])} · Gameweek {tw["gw_no"]}\n\n{names}\n\n' \
+               "Did you have them? Build your team for the next gameweek."
+    else:
+        variant = "join"
+        lines = ["🛡 <b>Build your team from real players of Europe's top five leagues.</b>",
+                 "⚽ <b>Real matches, real points</b> — goals, assists, clean sheets, saves and match ratings",
+                 "⚡ <b>Live points</b> every 5 minutes while the matches are played",
+                 "©️ Captain, Wildcard, Triple Captain and Bench Boost",
+                 "👥 Play against your friends in your own league"]
+        head = "🛡 <b>YALLA90 FANTASY</b>\n\n" + "\n".join(lines)
+    text = (head + "\n\n💰 <b>100M budget · 15 players · max 3 per club</b>\n"
+            "🏆 Each league's <b>best manager of the month wins free Premium</b>\n"
+            "🆓 <b>Free to play</b> — one team free, all five leagues with Premium")
+    return {"key": f"fyday:{local.strftime('%Y-%m-%d')}", "kind": "fantasy", "text": text,
+            "card": lambda cache, f=facts, v=variant: __import__("sharecards").fantasy_promo_card(f, v, cache),
+            "button": ("🛡 Play Fantasy", url(origin, "/fantasy"))}
+
+
 def app_intro_v2(origin):
     """The full presentation of YALLA90 (every part of the site and the Mini App), image above the text."""
     link = app_link("app") or bot_link()
@@ -565,9 +600,6 @@ WEEKLY = {0: ("awards", "🏆 <b>TEAM OF THE WEEK</b>\nThe best XI, Player and C
               "🏆 See the Awards", "/awards"),
           1: ("power", "⚡ <b>GLOBAL POWER RANKINGS</b>\nThe strongest clubs in the world this week, rated by the YALLA90 Power Index.",
               "⚡ Full Top 100", "/power-rankings"),
-          3: ("fantasy", "🛡 <b>YALLA90 FANTASY</b>\nBuild your team from real players of the Premier League, La Liga, Serie A, Bundesliga and Ligue 1. "
-                         "Live points every 5 minutes. Free to play — the weekend deadline is coming!",
-              "🛡 Play Fantasy", "/fantasy"),
           4: ("wonderkids", "⭐ <b>WONDERKIDS</b>\nThe best young talents (16–23), ranked by the YALLA90 Talent Index.",
               "⭐ See all young talents", "/wonderkids")}
 
@@ -827,7 +859,7 @@ def stats_post(data, now, origin):
             "button": ("📊 Statistics centre", url(origin, stats_centre.path("en", lid)))}
 
 
-def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None):
+def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None, fantasy=None):
     local = now.astimezone(BAGHDAD)
     posts = []
     try:
@@ -857,6 +889,10 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
     if local.hour == 23 and local.minute >= 30:
         posts.append(results_digest(data, now, origin))
     posts.append(weekly(now, origin))
+    try:
+        posts.append(fantasy_daily(now, origin, fantasy() if fantasy else None))
+    except Exception as e:
+        print(f"telegram channel: fantasy_daily: {e}", file=sys.stderr)
     try:
         posts.append(app_intro(origin))
     except Exception as e:
@@ -909,7 +945,14 @@ def tick(c, data, now, origin, cache=None):
         except Exception:
             return []
 
-    for post in due(data, now, origin, report, record, reports, top, stories):
+    def fantasy():
+        try:
+            import fantasy as fy
+            return fy.promo_facts(c, now)
+        except Exception:
+            return None
+
+    for post in due(data, now, origin, report, record, reports, top, stories, fantasy):
         if sent_today + n >= MAX_PER_DAY:
             break
         if c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["key"],)).fetchone():
