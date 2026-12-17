@@ -2605,6 +2605,26 @@ def leagues_create(body: dict, authorization: str = Header(None)):
     return JSONResponse({"code": code, "links": _league_links(code)}, headers={"Cache-Control": "private, no-store"})
 
 
+@app.get("/api/me/activity")
+def me_activity(lang: str = "en", authorization: str = Header(None)):
+    """The signed-in fan's activity numbers for the profile page (real counts only)."""
+    import friends, higher_lower, profile_page, hl_page
+    u = user_from(authorization)
+    lang = "ku" if lang == "ckb" else lang
+    lang = lang if lang in seo.LANGUAGES else "en"
+    out = {"votes": 0, "leagues": 0, "hl_best": 0}
+    with closing(db()) as c, c:
+        try:
+            out["votes"] = c.execute("SELECT COUNT(*) FROM potw_votes WHERE user_id=? AND account_created=?", (u["id"], u["created"])).fetchone()[0]
+        except sqlite3.Error:
+            pass
+        out["leagues"] = friends.count_for(c, u["id"], u["created"])
+        out["hl_best"] = higher_lower.best(c, u)
+    hg = hl_page.strings(lang)
+    out["labels"] = {**profile_page.strings(lang), "hl": hg["title"] + " · " + hg["best"]}
+    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/api/leagues/results")
 def leagues_results(lang: str = "en"):
     """Recent final scores for the league page (same real data as the site's results)."""

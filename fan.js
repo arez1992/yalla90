@@ -271,6 +271,16 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
 .fan-hero-id span{display:block;font-size:13px;color:var(--mute);margin-top:3px}
 .fan-trophy{font-size:28px;flex:none}
 .fan-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fan-hero.dark{position:relative;overflow:hidden;text-align:center;color:#fff;border:0;border-radius:26px;padding:26px 18px 20px;background:radial-gradient(120% 90% at 50% -20%,#2b4a17 0,#0e1310 62%)}
+.fan-hero.dark:before{content:"";position:absolute;inset:auto -30% -60% -30%;height:90%;background:radial-gradient(closest-side,#c6ff3d22,transparent);pointer-events:none}
+.fan-hero.dark .fan-hero-top{flex-direction:column;border:0;padding:0;margin:0 0 16px;position:relative}
+.fan-hero.dark .fan-ava{width:92px;height:92px;font-size:40px;background:#ffffff10;box-shadow:0 0 0 4px var(--ac),0 0 30px color-mix(in srgb,var(--ac) 45%,transparent);color:var(--ac)}
+.fan-hero.dark .fan-hero-id b{font-size:26px;color:#fff;margin-top:6px}.fan-hero.dark .fan-hero-id span{color:#ffffffb3}
+.fan-hero.dark .fan-trophy{display:none}.fan-hero.dark .fan-tiles{position:relative}
+.fan-hero.dark .fan-tile{background:#ffffff0f;border-color:#ffffff1f;text-align:center}.fan-hero.dark .fan-tile b{color:#c6ff3d}.fan-hero.dark .fan-tile span{color:#ffffffb3}
+.fan-act-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:720px){.fan-act-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fan-act-grid>*{display:block;border-radius:16px;padding:12px;background:var(--sf2);border:1px solid var(--line)}.fan-act-grid i{font-style:normal;font-size:18px}
+.fan-act-grid b{display:block;font-size:22px;font-weight:900;margin-top:4px}.fan-act-grid span{display:block;color:var(--mute);font-size:12px;margin-top:2px}
 @media(min-width:720px){.fan-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .fan-tile{background:var(--sf2);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
 .fan-tile span{display:block;font-size:12px;color:var(--mute);font-weight:700}
@@ -756,22 +766,34 @@ background:radial-gradient(120% 140% at 100% 0,#2b4a12 0,#0c100d 55%)}
 
     const views={
       profile(){
-        const card=h('section',{class:'fan-card'});
+        const hero=h('section',{class:'fan-card fan-hero dark'}), card=h('section',{class:'fan-card'});
         const colors={pitch:'#2fd08a',lime:'#c8f04a',gold:'#f2c14e',blue:'#5fa2ff'};
         const nick=stats.identity?.username||x[12];
         const tile=(label,value)=>h('div',{class:'fan-tile'},h('span',{text:label}),h('b',{text:value}));
         const rk=v=>v?'#'+num(v):'—';
-        card.classList.add('fan-hero');
-        card.append(
+        hero.append(
           h('div',{class:'fan-hero-top'},
             h('div',{class:'fan-ava',style:'--ac:'+(colors[stats.identity?.avatar]||'#c8f04a'),text:(nick[0]||'?').toUpperCase()}),
             h('div',{class:'fan-hero-id'},h('b',{text:nick}),h('span',{text:pc[7]+' · '+(copy.levels[stats.level-1]||'')+(stats.country?' · '+flag(stats.country):'')})),
             h('div',{class:'fan-trophy','aria-hidden':'true',text:'🏆'})),
           h('div',{class:'fan-tiles'},
             tile(pc[0],num(stats.total)),tile(pc[1],num(stats.points??stats.xp)),
-            tile(pc[2],stats.accuracy===null?'—':num(Math.round(stats.accuracy))+'%'),tile(pc[3],num(stats.correct)),
+            tile(pc[2],stats.accuracy===null?'—':num(Math.round(stats.accuracy))+'%'),tile(pc[3],num(stats.correct))));
+        card.append(h('div',{class:'fan-tiles'},
             tile(pc[4],rk(stats.ranks?.global)),tile(pc[5],rk(stats.ranks?.weekly)),
             tile(pc[6],num(stats.exact)),tile(t[21],num(stats.level))));
+        // activity: player votes, leagues, quiz, Higher or Lower (real counts from the server)
+        const act=h('section',{class:'fan-card'});act.hidden=true;
+        fetch('/api/me/activity?lang='+lang,{headers:{Authorization:'Bearer '+token()},cache:'no-store'}).then(r=>r.ok?r.json():null).then(a=>{
+          if(!a||!a.labels) return; const A=a.labels, home=(lang==='en'?'':'/lang/'+lang);
+          const it=(i,v,l,href)=>h(href?'a':'div',href?{href,style:'color:inherit;text-decoration:none'}:{},h('i',{text:i}),h('b',{text:num(v)}),h('span',{text:l}));
+          act.append(h('h3',{text:'⚡ '+A.activity}),h('div',{class:'fan-act-grid'},
+            it('⭐',a.votes,A.votes,home+'/awards'),it('👥',a.leagues,A.leagues,home+'/leagues'),
+            it('🎮',a.hl_best,A.hl,home+'/higher-lower'),it('🏆',(stats.championships?.week||0)+(stats.championships?.month||0),A.titles)));
+          act.hidden=false;
+        }).catch(()=>{});
+        // the friends-leagues card (rendered by the page) goes right under Activity
+        setTimeout(()=>{ window.__lgp=window.__lgp||document.getElementById('lg-profile'); if(window.__lgp&&act.isConnected) act.after(window.__lgp); },0);
         const hist=(champions&&champions.history)||[];
         const wk=hist.filter(r=>r.period==='week').length, mo=hist.filter(r=>r.period==='month').length;
         card.append(h('div',{class:'fan-champs'},
@@ -826,7 +848,7 @@ background:radial-gradient(120% 140% at 100% 0,#2b4a12 0,#0c100d 55%)}
           h('label',{class:'fan-field'},t[1],username,h('small',{text:x[38]})),
           h('div',{class:'fan-field'},t[2],swatches),
           pub.el,shareC.el,notify.el,h('div',{style:'height:12px'}),save,status,link);
-        return [card,pm,qz,form];
+        return [hero,card,act,pm,qz,form];
       },
       favorites(){
         const card=h('section',{class:'fan-card'});
