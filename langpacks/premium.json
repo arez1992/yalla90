@@ -14,7 +14,8 @@
   "i1": "Full match predictions and match power",
   "i2": "Deep stats, full Value Index and team analysis",
   "i3": "No ads on the whole site",
-  "i4": "Support YALLA90"
+  "i4": "Support YALLA90",
+  "i5": "Fantasy in all five big leagues, with expected points"
  },
  "ku": {
   "badge": "Premium",
@@ -31,7 +32,8 @@
   "i1": "پێشبینیی تەواوی یارییەکان و هێزی یاری",
   "i2": "ئاماری قووڵ، Value Index ی تەواو و شیکاری تیمەکان",
   "i3": "بێ ڕیکلام لە هەموو سایتەکەدا",
-  "i4": "پشتگیری YALLA90 بکە"
+  "i4": "پشتگیری YALLA90 بکە",
+  "i5": "Fantasy لە هەر پێنج خولە گەورەکە، لەگەڵ خاڵی چاوەڕوانکراو"
  },
  "ar": {
   "badge": "بريميوم",
@@ -48,7 +50,8 @@
   "i1": "توقعات كاملة للمباريات وقوة المباراة",
   "i2": "إحصاءات عميقة ومؤشر القيمة كاملاً وتحليل الفرق",
   "i3": "بلا إعلانات في الموقع كله",
-  "i4": "ادعم YALLA90"
+  "i4": "ادعم YALLA90",
+  "i5": "Fantasy في الدوريات الخمسة الكبرى مع النقاط المتوقعة"
  },
  "es": {
   "badge": "Premium",
@@ -65,7 +68,8 @@
   "i1": "Pronósticos completos y fuerza del partido",
   "i2": "Estadísticas profundas, Value Index completo y análisis de equipos",
   "i3": "Sin anuncios en todo el sitio",
-  "i4": "Apoya a YALLA90"
+  "i4": "Apoya a YALLA90",
+  "i5": "Fantasy en las cinco grandes ligas, con puntos esperados"
  },
  "pt": {
   "badge": "Premium",
@@ -82,7 +86,8 @@
   "i1": "Palpites completos e força da partida",
   "i2": "Estatísticas profundas, Value Index completo e análise de times",
   "i3": "Sem anúncios no site inteiro",
-  "i4": "Apoie o YALLA90"
+  "i4": "Apoie o YALLA90",
+  "i5": "Fantasy nas cinco grandes ligas, com pontos esperados"
  },
  "fr": {
   "badge": "Premium",
@@ -99,7 +104,8 @@
   "i1": "Pronostics complets et puissance du match",
   "i2": "Stats avancées, Value Index complet et analyse des équipes",
   "i3": "Aucune publicité sur tout le site",
-  "i4": "Soutenez YALLA90"
+  "i4": "Soutenez YALLA90",
+  "i5": "Fantasy dans les cinq grands championnats, avec les points attendus"
  },
  "tr": {
   "badge": "Premium",
@@ -116,7 +122,8 @@
   "i1": "Tam maç tahminleri ve maç gücü",
   "i2": "Derin istatistikler, tam Value Index ve takım analizi",
   "i3": "Tüm sitede reklam yok",
-  "i4": "YALLA90'ı destekle"
+  "i4": "YALLA90'ı destekle",
+  "i5": "Beş büyük ligin hepsinde Fantasy, beklenen puanlarla"
  },
  "fa": {
   "badge": "پریمیوم",
@@ -133,7 +140,8 @@
   "i1": "پیش‌بینی کامل بازی‌ها و قدرت بازی",
   "i2": "آمار عمیق، شاخص ارزش کامل و تحلیل تیم‌ها",
   "i3": "بدون تبلیغ در کل سایت",
-  "i4": "از YALLA90 حمایت کنید"
+  "i4": "از YALLA90 حمایت کنید",
+  "i5": "Fantasy در هر پنج لیگ بزرگ، با امتیاز مورد انتظار"
  },
  "id": {
   "badge": "Premium",
@@ -150,7 +158,8 @@
   "i1": "Prediksi laga lengkap dan kekuatan laga",
   "i2": "Statistik mendalam, Value Index lengkap, dan analisis tim",
   "i3": "Tanpa iklan di seluruh situs",
-  "i4": "Dukung YALLA90"
+  "i4": "Dukung YALLA90",
+  "i5": "Fantasy di kelima liga top, dengan poin harapan"
  },
  "hi": {
   "badge": "प्रीमियम",
@@ -167,7 +176,8 @@
   "i1": "पूरे मैच पूर्वानुमान और मैच पावर",
   "i2": "गहरे आँकड़े, पूरा वैल्यू इंडेक्स और टीम विश्लेषण",
   "i3": "पूरी साइट पर कोई विज्ञापन नहीं",
-  "i4": "YALLA90 का समर्थन करें"
+  "i4": "YALLA90 का समर्थन करें",
+  "i5": "पाँचों बड़ी लीग में Fantasy, अपेक्षित अंकों के साथ"
  },
  "de": {
   "badge": "Premium",
@@ -184,7 +194,8 @@
   "i1": "Vollständige Spielprognosen und Spielstärke",
   "i2": "Tiefe Statistiken, voller Value Index und Teamanalyse",
   "i3": "Keine Werbung auf der ganzen Seite",
-  "i4": "Unterstütze YALLA90"
+  "i4": "Unterstütze YALLA90",
+  "i5": "Fantasy in allen fünf Top-Ligen, mit erwarteten Punkten"
  },
  "it": {
   "badge": "Premium",
@@ -201,7 +212,8 @@
   "i1": "Pronostici completi e forza della partita",
   "i2": "Statistiche avanzate, Value Index completo e analisi delle squadre",
   "i3": "Nessuna pubblicità su tutto il sito",
-  "i4": "Sostieni YALLA90"
+  "i4": "Sostieni YALLA90",
+  "i5": "Fantasy in tutti e cinque i grandi campionati, con i punti attesi"
  },
  "nl": {
   "badge": "Premium",
@@ -218,7 +230,8 @@
   "i1": "Volledige wedstrijdvoorspellingen en wedstrijdkracht",
   "i2": "Diepe statistieken, volledige Value Index en teamanalyse",
   "i3": "Geen advertenties op de hele site",
-  "i4": "Steun YALLA90"
+  "i4": "Steun YALLA90",
+  "i5": "Fantasy in alle vijf topcompetities, met verwachte punten"
  },
  "ja": {
   "badge": "プレミアム",
@@ -235,7 +248,8 @@
   "i1": "試合の完全な予想と試合パワー",
   "i2": "詳細スタッツ、Value Index 全リスト、チーム分析",
   "i3": "サイト全体で広告なし",
-  "i4": "YALLA90 を応援"
+  "i4": "YALLA90 を応援",
+  "i5": "5大リーグすべてでFantasy（期待ポイント付き）"
  },
  "ko": {
   "badge": "프리미엄",
@@ -252,7 +266,8 @@
   "i1": "경기 전체 예측과 경기 파워",
   "i2": "심층 통계, 전체 Value Index, 팀 분석",
   "i3": "사이트 전체 광고 없음",
-  "i4": "YALLA90 응원하기"
+  "i4": "YALLA90 응원하기",
+  "i5": "5대 리그 전체 Fantasy와 예상 점수"
  },
  "pl": {
   "badge": "Premium",
@@ -269,7 +284,8 @@
   "i1": "Pełne prognozy meczów i siła meczu",
   "i2": "Głębokie statystyki, pełny Value Index i analiza drużyn",
   "i3": "Bez reklam na całej stronie",
-  "i4": "Wesprzyj YALLA90"
+  "i4": "Wesprzyj YALLA90",
+  "i5": "Fantasy we wszystkich pięciu topowych ligach, z oczekiwanymi punktami"
  },
  "sv": {
   "badge": "Premium",
@@ -286,7 +302,8 @@
   "i1": "Fullständiga matchprognoser och matchstyrka",
   "i2": "Djup statistik, hela Value Index och lagenalys",
   "i3": "Ingen reklam på hela sajten",
-  "i4": "Stöd YALLA90"
+  "i4": "Stöd YALLA90",
+  "i5": "Fantasy i alla fem toppligor, med förväntade poäng"
  },
  "vi": {
   "badge": "Premium",
@@ -303,7 +320,8 @@
   "i1": "Dự đoán trận đấu đầy đủ và sức mạnh trận đấu",
   "i2": "Thống kê chuyên sâu, Value Index đầy đủ và phân tích đội",
   "i3": "Không quảng cáo trên toàn trang",
-  "i4": "Ủng hộ YALLA90"
+  "i4": "Ủng hộ YALLA90",
+  "i5": "Fantasy ở cả 5 giải hàng đầu, kèm điểm kỳ vọng"
  },
  "th": {
   "badge": "พรีเมียม",
@@ -320,7 +338,8 @@
   "i1": "ทำนายผลเต็มรูปแบบและพลังของแมตช์",
   "i2": "สถิติเชิงลึก Value Index ครบ และวิเคราะห์ทีม",
   "i3": "ไม่มีโฆษณาทั้งเว็บไซต์",
-  "i4": "สนับสนุน YALLA90"
+  "i4": "สนับสนุน YALLA90",
+  "i5": "Fantasy ครบทั้ง 5 ลีกใหญ่ พร้อมแต้มที่คาดหวัง"
  },
  "no": {
   "badge": "Premium",
@@ -337,6 +356,7 @@
   "i1": "Fullstendige kampspådommer og kampstyrke",
   "i2": "Dyp statistikk, hele Value Index og laganalyse",
   "i3": "Ingen reklame på hele siden",
-  "i4": "Støtt YALLA90"
+  "i4": "Støtt YALLA90",
+  "i5": "Fantasy i alle de fem toppligaene, med forventede poeng"
  }
 }

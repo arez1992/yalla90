@@ -14,7 +14,8 @@
   "no_badges": "No badges yet",
   "fan_card": "Fan predictions",
   "activity": "Activity",
-  "titles": "Titles"
+  "titles": "Titles",
+  "level": "Level"
  },
  "ku": {
   "points": "خاڵ",
@@ -31,7 +32,8 @@
   "no_badges": "هێشتا هیچ نیشانێک نییە",
   "fan_card": "پێشبینیی هاندەران",
   "activity": "چالاکی",
-  "titles": "نازناوەکان"
+  "titles": "نازناوەکان",
+  "level": "ئاست"
  },
  "ar": {
   "points": "النقاط",
@@ -48,7 +50,8 @@
   "no_badges": "لا توجد شارات بعد",
   "fan_card": "توقعات المشجعين",
   "activity": "النشاط",
-  "titles": "الألقاب"
+  "titles": "الألقاب",
+  "level": "المستوى"
  },
  "es": {
   "points": "Puntos",
@@ -65,7 +68,8 @@
   "no_badges": "Aún no hay insignias",
   "fan_card": "Pronósticos de aficionados",
   "activity": "Actividad",
-  "titles": "Títulos"
+  "titles": "Títulos",
+  "level": "Nivel"
  },
  "pt": {
   "points": "Pontos",
@@ -82,7 +86,8 @@
   "no_badges": "Ainda sem distintivos",
   "fan_card": "Palpites dos torcedores",
   "activity": "Atividade",
-  "titles": "Títulos"
+  "titles": "Títulos",
+  "level": "Nível"
  },
  "fr": {
   "points": "Points",
@@ -99,7 +104,8 @@
   "no_badges": "Aucun badge pour l’instant",
   "fan_card": "Pronostics des fans",
   "activity": "Activité",
-  "titles": "Titres"
+  "titles": "Titres",
+  "level": "Niveau"
  },
  "tr": {
   "points": "Puan",
@@ -116,7 +122,8 @@
   "no_badges": "Henüz rozet yok",
   "fan_card": "Taraftar tahminleri",
   "activity": "Etkinlik",
-  "titles": "Unvanlar"
+  "titles": "Unvanlar",
+  "level": "Seviye"
  },
  "fa": {
   "points": "امتیاز",
@@ -133,7 +140,8 @@
   "no_badges": "هنوز نشانی ندارد",
   "fan_card": "پیش‌بینی هواداران",
   "activity": "فعالیت",
-  "titles": "عنوان‌ها"
+  "titles": "عنوان‌ها",
+  "level": "سطح"
  },
  "id": {
   "points": "Poin",
@@ -150,7 +158,8 @@
   "no_badges": "Belum ada lencana",
   "fan_card": "Prediksi penggemar",
   "activity": "Aktivitas",
-  "titles": "Gelar"
+  "titles": "Gelar",
+  "level": "Level"
  },
  "hi": {
   "points": "अंक",
@@ -167,7 +176,8 @@
   "no_badges": "अभी कोई बैज नहीं",
   "fan_card": "फ़ैन भविष्यवाणियाँ",
   "activity": "गतिविधि",
-  "titles": "खिताब"
+  "titles": "खिताब",
+  "level": "लेवल"
  },
  "de": {
   "points": "Punkte",
@@ -184,7 +194,8 @@
   "no_badges": "Noch keine Abzeichen",
   "fan_card": "Fan-Tipps",
   "activity": "Aktivität",
-  "titles": "Titel"
+  "titles": "Titel",
+  "level": "Level"
  },
  "it": {
   "points": "Punti",
@@ -201,7 +212,8 @@
   "no_badges": "Ancora nessun badge",
   "fan_card": "Pronostici dei tifosi",
   "activity": "Attività",
-  "titles": "Titoli"
+  "titles": "Titoli",
+  "level": "Livello"
  },
  "nl": {
   "points": "Punten",
@@ -218,7 +230,8 @@
   "no_badges": "Nog geen badges",
   "fan_card": "Fanvoorspellingen",
   "activity": "Activiteit",
-  "titles": "Titels"
+  "titles": "Titels",
+  "level": "Niveau"
  },
  "ja": {
   "points": "ポイント",
@@ -235,7 +248,8 @@
   "no_badges": "まだバッジはありません",
   "fan_card": "ファン予想",
   "activity": "アクティビティ",
-  "titles": "タイトル"
+  "titles": "タイトル",
+  "level": "レベル"
  },
  "ko": {
   "points": "포인트",
@@ -252,7 +266,8 @@
   "no_badges": "아직 배지가 없습니다",
   "fan_card": "팬 예측",
   "activity": "활동",
-  "titles": "타이틀"
+  "titles": "타이틀",
+  "level": "레벨"
  },
  "pl": {
   "points": "Punkty",
@@ -269,7 +284,8 @@
   "no_badges": "Brak odznak",
   "fan_card": "Typy kibiców",
   "activity": "Aktywność",
-  "titles": "Tytuły"
+  "titles": "Tytuły",
+  "level": "Poziom"
  },
  "sv": {
   "points": "Poäng",
@@ -286,7 +302,8 @@
   "no_badges": "Inga märken än",
   "fan_card": "Fantips",
   "activity": "Aktivitet",
-  "titles": "Titlar"
+  "titles": "Titlar",
+  "level": "Nivå"
  },
  "vi": {
   "points": "Điểm",
@@ -303,7 +320,8 @@
   "no_badges": "Chưa có huy hiệu",
   "fan_card": "Dự đoán của fan",
   "activity": "Hoạt động",
-  "titles": "Danh hiệu"
+  "titles": "Danh hiệu",
+  "level": "Cấp"
  },
  "th": {
   "points": "แต้ม",
@@ -320,7 +338,8 @@
   "no_badges": "ยังไม่มีเหรียญตรา",
   "fan_card": "การทายของแฟน",
   "activity": "กิจกรรม",
-  "titles": "ตำแหน่ง"
+  "titles": "ตำแหน่ง",
+  "level": "เลเวล"
  },
  "no": {
   "points": "Poeng",
@@ -337,6 +356,7 @@
   "no_badges": "Ingen merker ennå",
   "fan_card": "Fantips",
   "activity": "Aktivitet",
-  "titles": "Titler"
+  "titles": "Titler",
+  "level": "Nivå"
  }
 }

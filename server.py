@@ -768,6 +768,16 @@ def _old_match_target(language, match_id):
     return None
 
 
+def _fantasy_tick(data):
+    """YALLA90 Fantasy: fixtures and deadlines, frozen squads, real points, team scores, daily prices, monthly rewards."""
+    import fantasy
+    matches = list((data or {}).get("matches") or []) + list((data or {}).get("past") or [])
+    with closing(db()) as c, c:
+        out = fantasy.tick(c, matches, now_utc())
+    if any(out.values()):
+        print(f"[fantasy] {out}", flush=True)
+
+
 def _v2_tick(data):
     """Managers V2: every 30 minutes each manager checks its part of YALLA90 from real data."""
     import managers_v2
@@ -797,6 +807,10 @@ def _v2_tick(data):
             _WK_DAY[0] = now_utc().strftime("%Y-%m-%d")
     except Exception:
         pass
+    try:
+        _fantasy_tick(data)
+    except Exception as e:
+        print(f"fantasy tick: {e}", file=sys.stderr)
     try:
         import internal_links
         with closing(db()) as c:
@@ -2537,6 +2551,155 @@ def potw_get(authorization: str = Header(None)):
     return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
 
 
+# --------------------------------------------------------------- YALLA90 Fantasy
+_FANTASY_POOL = {}
+
+
+def _fantasy_call(fn):
+    import fantasy
+    try:
+        with closing(db()) as c, c:
+            return fn(c)
+    except fantasy.FantasyError as e:
+        raise HTTPException(e.status, e.key)
+
+
+def _optional_user(authorization):
+    if not authorization:
+        return None
+    try:
+        return user_from(authorization)
+    except HTTPException:
+        return None
+
+
+def _fantasy_key(u):
+    return {"id": u["id"], "created": u["created"]} if u else None
+
+
+@app.get("/api/fantasy/leagues")
+def fantasy_leagues():
+    import fantasy
+    def run(c):
+        fantasy.ensure(c)
+        out = []
+        for lid in fantasy.LEAGUES:
+            gw, dl = fantasy.open_gw(c, lid, now_utc())
+            out.append({"id": lid, "name": fantasy.LEAGUE_NAMES[lid], "gw": gw, "gw_no": fantasy.gw_number(gw) if gw else None,
+                        "deadline": dl.isoformat() if dl else None,
+                        "teams": c.execute("SELECT COUNT(*) FROM fantasy_teams WHERE league=?", (lid,)).fetchone()[0],
+                        "players": c.execute("SELECT COUNT(*) FROM fantasy_players WHERE league=?", (lid,)).fetchone()[0]})
+        return out
+    return JSONResponse({"leagues": _fantasy_call(run), "budget": fantasy.BUDGET, "squad": fantasy.SQUAD, "per_club": fantasy.PER_CLUB,
+                         "chips": fantasy.CHIPS}, headers={"Cache-Control": "public, max-age=60"})
+
+
+@app.get("/api/fantasy/players/{league}")
+def fantasy_players(league: str, authorization: str = Header(None)):
+    """The league's players with real prices, season numbers and ownership; Premium members also get expected points."""
+    import fantasy
+    hit = _FANTASY_POOL.get(league)
+    if not hit or time.time() - hit[0] > 300:
+        rows = _fantasy_call(lambda c: fantasy.players(c, league))
+        _FANTASY_POOL[league] = hit = (time.time(), rows)
+    out = {"players": hit[1], "xpts": None}
+    u = _optional_user(authorization)
+    if u and _premium_user(u):
+        def xp(c):
+            gw, _ = fantasy.open_gw(c, league, now_utc())
+            return fantasy.expected(c, league, gw, _ENGINE_PREMIUM() or {}) if gw else {}
+        out["xpts"] = _fantasy_call(xp)
+    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/fantasy/me")
+def fantasy_me(authorization: str = Header(None)):
+    import fantasy
+    u = user_from(authorization)
+    k = _fantasy_key(u)
+    def run(c):
+        fantasy.ensure(c)
+        return {"teams": fantasy.mine(c, k, now_utc()), "can_create": fantasy.can_create(c, k, now_utc()), "premium": _premium_user(u)}
+    return JSONResponse(_fantasy_call(run), headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/fantasy/teams")
+def fantasy_create(body: dict, authorization: str = Header(None)):
+    import fantasy
+    _leagues_on()
+    u = user_from(authorization)
+    tid = _fantasy_call(lambda c: fantasy.create(c, _fantasy_key(u), str((body or {}).get("league") or ""), (body or {}).get("name"), now_utc()))
+    _fantasy_metric("team_new")
+    return JSONResponse({"id": tid}, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/fantasy/team/{team_id}")
+def fantasy_team(team_id: int, authorization: str = Header(None)):
+    import fantasy
+    u = _optional_user(authorization)
+    return JSONResponse(_fantasy_call(lambda c: fantasy.view(c, team_id, _fantasy_key(u), now_utc())),
+                        headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/fantasy/team/{team_id}/summary")
+def fantasy_summary(team_id: int):
+    import fantasy
+    return JSONResponse(_fantasy_call(lambda c: fantasy.summary(c, team_id)), headers={"Cache-Control": "public, max-age=120"})
+
+
+@app.post("/api/fantasy/team/{team_id}/save")
+def fantasy_save(team_id: int, body: dict, dry: int = 0, authorization: str = Header(None)):
+    import fantasy
+    _leagues_on()
+    u = user_from(authorization)
+    out = _fantasy_call(lambda c: fantasy.save(c, _fantasy_key(u), team_id, body or {}, now_utc(), dry=bool(dry)))
+    if not dry:
+        _FANTASY_POOL.clear()
+        if out.get("transfers"):
+            _fantasy_metric("transfer", out["transfers"])
+        if (body or {}).get("chip"):
+            _fantasy_metric("chip_" + str(body["chip"])[:3])
+    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/fantasy/team/{team_id}/chip/cancel")
+def fantasy_chip_cancel(team_id: int, authorization: str = Header(None)):
+    import fantasy
+    u = user_from(authorization)
+    return JSONResponse({"ok": _fantasy_call(lambda c: fantasy.cancel_chip(c, _fantasy_key(u), team_id, now_utc()))})
+
+
+@app.get("/api/fantasy/table/{league}")
+def fantasy_table(league: str, period: str = "season"):
+    import fantasy
+    if league not in fantasy.LEAGUES or period not in ("season", "month", "week"):
+        raise HTTPException(404)
+    rows = _fantasy_call(lambda c: (fantasy.ensure(c), fantasy.table(c, league, period, now_utc()))[1])
+    return JSONResponse({"rows": rows}, headers={"Cache-Control": "public, max-age=120"})
+
+
+@app.get("/api/fantasy/insights/{league}")
+def fantasy_insights(league: str):
+    import fantasy
+    if league not in fantasy.LEAGUES:
+        raise HTTPException(404)
+    def run(c):
+        out = fantasy.insights(c, league)
+        g = c.execute("SELECT gw FROM fantasy_gws WHERE league=? AND final=1 ORDER BY gw DESC LIMIT 1", (league,)).fetchone()
+        out["totw"] = {"gw_no": fantasy.gw_number(g[0]), "xi": fantasy.team_of_week(c, league, g[0])} if g else None
+        return out
+    return JSONResponse(_fantasy_call(run), headers={"Cache-Control": "public, max-age=300"})
+
+
+def _fantasy_metric(kind, n=1):
+    try:
+        import metrics
+        with closing(db()) as c, c:
+            metrics.bump(c, "fantasy", kind, n=max(1, min(int(n), 15)))
+    except Exception:
+        pass
+
+
 @app.post("/api/potw")
 def potw_vote(body: dict, authorization: str = Header(None)):
     import potw
@@ -2603,6 +2766,28 @@ def leagues_create(body: dict, authorization: str = Header(None)):
     code = _league_call(lambda c: friends.create(c, u, (body or {}).get("name"), now_utc(), premium=bool(until and until > now_utc()),
                                                  public=(body or {}).get("public") is True))
     return JSONResponse({"code": code, "links": _league_links(code)}, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/leagues/{code}/fantasy")
+def league_fantasy(code: str, league: str = "39", authorization: str = Header(None)):
+    """A friends league's members who play YALLA90 Fantasy in one big league, best first (members only)."""
+    _leagues_on()
+    import fantasy, friends
+    u = user_from(authorization)
+    if league not in fantasy.LEAGUES:
+        raise HTTPException(404)
+    def run(c):
+        cd = friends.valid_code(code)
+        if not friends.is_member(c, cd, u):
+            raise friends.LeagueError(403, "not_member")
+        members = [tuple(r) for r in c.execute("SELECT user_id, account_created FROM fan_league_members WHERE code=?", (cd,))]
+        fantasy.ensure(c)
+        rows = fantasy.for_members(c, members, league)
+        mine = {r[0] for r in c.execute("SELECT id FROM fantasy_teams WHERE user_id=? AND account_created=?", (u["id"], u["created"]))}
+        for r in rows:
+            r["is_me"] = r["id"] in mine
+        return rows
+    return JSONResponse({"rows": _league_call(run)}, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/api/me/activity")
@@ -4523,7 +4708,7 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
             # Top fans and the league ranking sit under the "Discover YALLA90" slider
             page=page.replace('<section class="card sc" id="showcase" hidden></section>',
                               '<section class="card sc" id="showcase" hidden></section><section class="card" id="fan-top3" aria-live="polite"></section>'
-                              + _top_leagues_card(language),1)
+                              + _top_leagues_card(language) + _fantasy_home(language),1)
         if match_id and match_id.isascii() and match_id.isdecimal() and len(match_id)<=20 and seo.fixtures(data).get(match_id):
             from html import escape as _esc
             home,away,_=seo.match_names(data,seo.fixtures(data)[match_id],language)
@@ -4581,7 +4766,7 @@ _LEAGUES_CSS = """
 :is(#lg-app,#lg-profile,#lg-top) .mid{text-align:center;font-weight:900;font-size:18px;min-width:70px}:is(#lg-app,#lg-profile,#lg-top) .mid small{display:block;font-size:11px;color:#c9930f;font-weight:900}
 """
 
-_LEAGUES_JS = r"""(()=>{const G=__G__,PW=__PW__,LANG=__LANG__,P=__P__,CODE=__CODE__,$=s=>document.querySelector(s),root=$('#lg-app');
+_LEAGUES_JS = r"""(()=>{const G=__G__,FY=__FY__,PW=__PW__,LANG=__LANG__,P=__P__,CODE=__CODE__,$=s=>document.querySelector(s),root=$('#lg-app');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>o[k]??m);
 let tok=null;try{tok=localStorage.getItem('kp_tok')}catch(e){}
@@ -4618,12 +4803,18 @@ async function one(){let d=null;try{d=await api('/api/leagues/'+CODE)}catch(e){i
   $('#bk').onclick=()=>location.href=P+'/leagues';
   if($('#lj'))$('#lj').onclick=async()=>{if(!tok)return login();$('#lj').disabled=true;try{await api('/api/leagues/'+CODE+'/join',{});one()}catch(e){$('#lje').textContent=gerr(e);$('#lj').disabled=false;if(e.message==='premium_join'){$('#lj').textContent=G.go_premium;$('#lj').className='x-btn gold';$('#lj').onclick=()=>location.href=P+'/#premium'}}};return}
  const link=(d.links&&d.links.web)||location.href,tl=(d.links&&d.links.telegram)||link,text=f(G.invite_text,{name:d.name});
- const T5=[['table','🏆',G.t_table],['chat','💬',G.t_chat],['predict','🎯',G.t_predict],['results','⚽',G.t_results],['vote','⭐',G.t_vote]];
+ const T5=[['table','🏆',G.t_table],['chat','💬',G.t_chat],['predict','🎯',G.t_predict],['results','⚽',G.t_results],['vote','⭐',G.t_vote],['fantasy','🛡',FY.league_tab]];
  root.innerHTML='<div class="lg-head"><span class="lgi'+(d.public?' pub':'')+'">'+ini(d.name)+'</span><div><h2>'+esc(d.name)+'</h2><small>👥 '+esc(f(G.members,{n:d.members}))+' · '+esc(d.public?G.public:G.private)+'</small></div></div>'+
   '<div class="lgtabs">'+T5.map(([k,i,t])=>'<button type="button" data-lt="'+k+'"><span>'+i+'</span><span>'+esc(t)+'</span></button>').join('')+'</div><div id="lgpanel"></div>'+btn('bk',G.back,'g');
  $('#bk').onclick=()=>location.href=P+'/leagues';
  const show=k=>{root.querySelectorAll('[data-lt]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lt===k)));
-  try{history.replaceState(null,'',location.pathname+'#'+k)}catch(e){}({table,chat,predict,results,vote})[k]($('#lgpanel'))};
+  try{history.replaceState(null,'',location.pathname+'#'+k)}catch(e){}({table,chat,predict,results,vote,fantasy})[k]($('#lgpanel'))};
+ async function fantasy(box,lg){lg=lg||'39';box.innerHTML='<p class="x-sub" style="text-align:center">…</p>';let r=null;try{r=await api('/api/leagues/'+CODE+'/fantasy?league='+lg)}catch(e){}
+  const rows=(r&&r.rows)||[],LS=[['39','Premier League'],['140','La Liga'],['135','Serie A'],['78','Bundesliga'],['61','Ligue 1']];
+  box.innerHTML='<div class="fy-pills">'+LS.map(x=>'<button class="fy-pill" data-fl="'+x[0]+'" aria-pressed="'+(x[0]===lg)+'">'+esc(x[1])+'</button>').join('')+'</div>'+
+   card(rows.length?rows.map(x=>'<a class="row'+(x.is_me?' me':'')+'" href="'+P+'/fantasy/t/'+x.id+'" style="color:inherit;text-decoration:none"><span class="n">'+x.position+'</span><span><b>'+esc(x.name)+'</b><br><small style="color:var(--mute,#667)">'+esc(x.manager||FY.manager)+'</small></span><span class="p">'+x.total+' '+esc(FY.pts)+'</span></a>').join(''):'<p class="x-sub">'+esc(FY.league_none)+'</p>')+
+   '<a class="x-btn" href="'+P+'/fantasy">🛡 '+esc(FY.home_cta)+'</a>';
+  box.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>fantasy(box,b.dataset.fl))}
  function table(box){box.innerHTML=card(d.table.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span><span><b>'+esc(nm(x))+'</b>'+(x.owner?' <small style="color:var(--mute,#667)">· '+esc(G.owner)+'</small>':'')+'</span><span class="p">'+x.points+' '+esc(G.pts)+'<small>🎯 '+x.exact+' · '+(x.accuracy==null?'—':x.accuracy+'%')+'</small></span></div>').join('')
    +'<p class="x-sub" style="margin:10px 0 0;font-size:12.5px">'+esc(G.since)+'</p>')
   +btn('ltg','📨 '+G.share_tg)+btn('lcp',G.copy,'g')+(navigator.share?btn('lsh','↗ '+G.invite,'g'):'')
@@ -4646,7 +4837,7 @@ async function one(){let d=null;try{d=await api('/api/leagues/'+CODE)}catch(e){i
   const tally=st=>{const t=$('#lgpt');if(!t||!st||!st.mine)return;t.hidden=false;t.innerHTML='<div class="x-h">👥 '+esc(G.league_votes)+'</div>'+st.candidates.map(p=>'<div class="row"><span><bdi>'+esc(p.name)+'</bdi></span><span class="p">'+(p.league_pct||0)+'%</span></div>').join('')+'<p class="x-sub" style="margin:6px 0 0">'+esc(f(PW.votes,{n:st.league_total||0}))+'</p>'};
   Y90POTW($('#lgpw'),PW,{api:async(u,b)=>{if(b)await api('/api/potw',b);const st=await api(url);tally(st);return st},signedIn:()=>!!tok,login,awards:()=>location.href=P+'/awards'})}
  root.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>show(b.dataset.lt));
- show(['table','chat','predict','results','vote'].includes(location.hash.slice(1))?location.hash.slice(1):'table')}
+ show(['table','chat','predict','results','vote','fantasy'].includes(location.hash.slice(1))?location.hash.slice(1):'table')}
 CODE?one():list()})();"""
 
 
@@ -4664,18 +4855,82 @@ def leagues_page(language: str = "en", code: str | None = None):
         raise HTTPException(404)
     packs = json.loads((Path(HERE) / "langpacks" / "leagues.json").read_text(encoding="utf-8"))
     g = packs.get(language) or packs["en"]
-    import potw, league_chat
+    import potw, league_chat, fantasy_page
     js = (_LEAGUES_JS.replace("__G__", json.dumps(g, ensure_ascii=False).replace("<", "\\u003c"))
+          .replace("__FY__", json.dumps(fantasy_page.strings(language), ensure_ascii=False).replace("<", "\\u003c"))
           .replace("__PW__", json.dumps(potw.strings(language), ensure_ascii=False).replace("<", "\\u003c")).replace("__LANG__", json.dumps(language))
           .replace("__P__", json.dumps(site_nav.prefix(language))).replace("__CODE__", json.dumps(code.upper() if code else None)))
     path = site_nav.prefix(language) + "/leagues" + (f"/{code.upper()}" if code else "")
     html = analysis_release.page(language, g["title"], PUBLIC_URL + path, '<div id="lg-app"><p style="opacity:.6">…</p></div>',
                                  active="leaderboard", description=g["sub"],
-                                 tail="<style>" + potw.CSS + _LEAGUES_CSS + league_chat.CSS + "</style><script>" + potw.JS + league_chat.JS + "</script><script>" + js + "</script>")
+                                 tail="<style>" + potw.CSS + _LEAGUES_CSS + league_chat.CSS + fantasy_page.CSS + "</style><script>" + potw.JS + league_chat.JS + "</script><script>" + js + "</script>")
     # Private, sign-in pages: never indexed (invite codes must not end up in search results)
     html.headers["Cache-Control"] = "no-store"
     html.headers["X-Robots-Tag"] = "noindex, nofollow"
     return html
+
+
+@app.get("/fantasy")
+@app.get("/lang/{language}/fantasy")
+def fantasy_page_route(language: str = "en"):
+    """YALLA90 Fantasy on the website: the same widget as in the Telegram Mini App."""
+    import fantasy_page, site_nav
+    lang = "ku" if language == "ckb" else language
+    g = fantasy_page.strings(lang)
+    boot = ("(()=>{const G=" + json.dumps(g, ensure_ascii=False).replace("<", "\\u003c") + ",P=" + json.dumps(site_nav.prefix(lang)) + ";"
+            "const tok=()=>{try{return localStorage.getItem('kp_tok')}catch(e){return null}};"
+            "const api=(u,b)=>fetch(u,{method:b?'POST':'GET',headers:Object.assign({'Content-Type':'application/json'},tok()?{Authorization:'Bearer '+tok()}:{}),body:b?JSON.stringify(b):undefined})"
+            ".then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.detail||r.status),{status:r.status});return j});"
+            "const login=()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'};"
+            "const share=(url,text)=>{if(navigator.share){navigator.share({title:'YALLA90 Fantasy',text,url}).catch(()=>{});return}"
+            "try{navigator.clipboard.writeText(text+' '+url)}catch(e){}window.open('https://wa.me/?text='+encodeURIComponent(text+' '+url),'_blank','noopener')};"
+            "Y90Fantasy(document.getElementById('fy-app'),G,{api,login,signedIn:()=>!!tok(),premium:()=>location.href=P+'/#premium',share,"
+            "sitePath:p=>location.href=P+p,leagues:async()=>{try{const r=await api('/api/leagues');return r.leagues||r.mine||[]}catch(e){return []}},"
+            "origin:location.origin,prefix:P,lang:" + json.dumps(lang) + ","
+            "onEvent:k=>{try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({k:k})],{type:'application/json'}))}catch(e){}}})})();")
+    inner = ('<style>' + fantasy_page.CSS + '</style><div id="fy-app"></div><script>' + fantasy_page.JS + boot + '</script>')
+    return _fan_shell(language, "fantasy", g["page_title"], inner)
+
+
+@app.get("/fantasy/t/{team_id}")
+@app.get("/lang/{language}/fantasy/t/{team_id}")
+def fantasy_team_page(team_id: int, language: str = "en"):
+    """A Fantasy team's public page (the link people share): its card, total, rank and a way in."""
+    from html import escape
+    import fantasy, fantasy_page, site_nav
+    lang = "ku" if language == "ckb" else language
+    if lang not in seo.LANGUAGES:
+        raise HTTPException(404)
+    g = fantasy_page.strings(lang)
+    t = _fantasy_call(lambda c: fantasy.summary(c, team_id))
+    pre = site_nav.prefix(lang)
+    card = f"/share/fantasy/{team_id}.png?lang={lang}"
+    title = f'{t["name"]} · {g["page_title"]}'
+    inner = ('<style>' + fantasy_page.CSS + '</style><div class="fy">'
+             f'<div class="fy-dark"><div class="fy-brand"><div><b>YALLA90 FANTASY</b><small>{escape(t["league_name"])}</small></div></div>'
+             f'<div style="font-size:24px;font-weight:900;margin-top:10px"><bdi>{escape(t["name"])}</bdi></div>'
+             + (f'<p class="fy-sub"><bdi>{escape(t["manager"])}</bdi></p>' if t.get("manager") else "") +
+             f'<div class="fy-tiles t3"><div class="fy-tile"><span>{escape(g["total"])}</span><b>{t["total"]}</b></div>'
+             f'<div class="fy-tile"><span>{escape(g["rank"])}</span><b>{"#" + str(t["rank"]) if t.get("rank") else "—"}</b></div>'
+             f'<div class="fy-tile"><span>{escape(g["gw"] + " " + str(t["gw_no"]) if t.get("gw_no") else g["gw_pts"])}</span><b>{t["gw_pts"] if t.get("gw_pts") is not None else "—"}</b></div></div></div>'
+             f'<img src="{card}" alt="" style="width:100%;border-radius:22px;margin-top:12px" loading="lazy">'
+             f'<a class="fy-btn" href="{escape(pre)}/fantasy">{escape(g["home_cta"])}</a></div>')
+    r = analysis_release.page(lang, title, PUBLIC_URL + pre + f"/fantasy/t/{team_id}", inner, active="fantasy", show_title=False,
+                              description=g["page_desc"], image=PUBLIC_URL + card, head='<meta name="robots" content="noindex">')
+    return r
+
+
+@app.get("/share/fantasy/{team_id}.png")
+def fantasy_share_card(request: Request, team_id: int, lang: str = "en", f: str = "post"):
+    card_request_ok(request)
+    import fantasy, fantasy_page, sharecards
+    if lang not in seo.LANGUAGES or f not in sharecards.SIZES:
+        raise HTTPException(404)
+    v = _fantasy_call(lambda c: fantasy.view(c, team_id, None, now_utc()))
+    g = fantasy_page.strings(sharecards.card_lang(lang))
+    path = sharecards.fantasy_card(v, lang, f, Path(DB_PATH).parent / "share-cards", g)
+    _fantasy_metric("card_" + f)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=300"})
 
 
 @app.get("/higher-lower")
@@ -4737,6 +4992,17 @@ fetch('/api/leagues/ranking').then(r=>r.ok?r.json():Promise.reject()).then(r=>{c
   '<a href="'+P+'/leagues" style="display:block;text-align:center;margin-top:12px;padding:12px;border-radius:12px;background:#2faf621f;color:var(--acc,#1f7a4c);font-weight:800;text-decoration:none">👥 '+esc(G.title)+' ›</a>';box.hidden=false}).catch(()=>{})})();"""
 
 
+def _fantasy_home(language):
+    import fantasy_page, site_nav
+    lang = "ku" if language == "ckb" else language
+    return fantasy_page.home_card(lang, site_nav.prefix(lang))
+
+
+def _fantasy_profile(lang):
+    import fantasy_page, site_nav
+    return fantasy_page.profile_block(lang, site_nav.prefix(lang))
+
+
 def _top_leagues_card(language):
     """Home: the public league ranking right under "Top fans this week"."""
     import site_nav
@@ -4761,6 +5027,8 @@ def _leagues_teaser(lang):
         return ""
     g = g.get(lang) or g["en"]
     h = hl_page.strings(lang)
+    import fantasy_page
+    fy = fantasy_page.strings(lang)
     pre = site_nav.prefix(lang)
     card = lambda href, icon, title, sub, btn, cls: (
         f'<a class="lgc" href="{href}" style="padding:16px"><span class="lgi {cls}" style="font-size:24px">{icon}</span>'
@@ -4768,6 +5036,7 @@ def _leagues_teaser(lang):
     return ('<style>' + _LEAGUES_CSS + '</style><div id="lg-top" style="max-width:1000px;margin:18px auto"><div class="lgl">'
             + card(pre + "/leagues", "👥", g["title"], g["sub"], g["open_league"].replace("›", "").strip(), "")
             + card(pre + "/higher-lower", "🎮", h["title"], h["sub"], h["play"], "pub")
+            + card(pre + "/fantasy", "🛡", fy["page_title"], fy["sub"], fy["home_cta"], "")
             + '</div></div>')
 
 
@@ -4776,7 +5045,7 @@ def _leagues_teaser(lang):
 def profile_page(language: str = "en"):
     import site_nav
     lang = "ku" if language == "ckb" else language
-    response = _fan_shell(language, "profile", site_nav.PROFILE.get(lang, "Profile"), '<div id="fan-profile-page"></div>' + _leagues_profile(lang))
+    response = _fan_shell(language, "profile", site_nav.PROFILE.get(lang, "Profile"), '<div id="fan-profile-page"></div>' + _leagues_profile(lang) + _fantasy_profile(lang))
     response.headers["X-Robots-Tag"] = "noindex"
     return response
 

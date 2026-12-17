@@ -855,3 +855,125 @@ def leaders_card(title, league, rows, cache):
         d.text((W - 105, ry + 40), r.get("unit") or "", font=font(20, False), fill=MUTE, anchor="rm")
     _footer(d, h, "Advanced statistics for every league on YALLA90")
     return _save(img, out)
+
+
+# ---------------------------------------------------------------- YALLA90 Fantasy: a manager's team, and a fan's profile
+def _shirt(d, cx, cy, s, fill):
+    """A plain football shirt (no club design) drawn as a polygon, s = width."""
+    k = s / 46.0
+    pts = [(15, 3), (4, 9), (8, 19), (13, 17), (13, 41), (33, 41), (33, 17), (38, 19), (42, 9), (31, 3), (27, 7), (19, 7)]
+    d.polygon([(cx - s / 2 + x * k, cy - s / 2 + y * k) for x, y in pts], fill=fill, outline=INK)
+
+
+def fantasy_card(team, lang, fmt, cache, G):
+    """team: fantasy.view() of a team (public part). Shows the latest frozen week on a pitch with real points."""
+    lg = card_lang(lang)
+    live = team.get("live") or {}
+    key = f"fy2|{team['id']}|{team['total']}|{live.get('gw')}|{live.get('pts')}|{lg}|{fmt}"
+    h = SIZES[fmt]
+    out, fresh = _out(cache, key)
+    if fresh:
+        return out
+    img = _bg(h)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _brand(img, d, 50 if fmt == "post" else 100) + 22
+    d.text((W / 2, y + 30), "YALLA90 FANTASY", font=font(40), fill=LIME, anchor="mm")
+    d.text((W / 2, y + 92), team["name"], font=fit(d, team["name"], 64, W - 140), fill=WHITE, anchor="mm")
+    sub = team["league_name"] + (f" · {team['manager']}" if team.get("manager") else "")
+    _pill(d, W / 2, y + 160, sub, fit(d, sub, 28, W - 240), h=52)
+    ty = y + 214
+    tiles = [(str(team["total"]), G["card_points"].upper() if lg not in RTL else G["card_points"]),
+             ("#" + str(team["rank"]) if team.get("rank") else "—", G["card_rank"].upper() if lg not in RTL else G["card_rank"])]
+    if live:
+        tiles.append((str(live["pts"] - live.get("hits", 0)), f'{G["gw"]} {live["gw_no"]}'))
+    tw = (W - 120 - 20 * (len(tiles) - 1)) / len(tiles)
+    for i, (v, lbl) in enumerate(tiles):
+        x0 = 60 + i * (tw + 20)
+        d.rounded_rectangle([x0, ty, x0 + tw, ty + 130], radius=26, fill=(255, 255, 255, 20), outline=(255, 255, 255, 40), width=2)
+        d.text((x0 + tw / 2, ty + 54), v, font=font(56), fill=LIME, anchor="mm")
+        d.text((x0 + tw / 2, ty + 104), lbl, font=fit(d, lbl, 24, tw - 20, False), fill=MUTE, anchor="mm")
+    py0 = ty + 160
+    py1 = h - 190
+    picks = [p for p in (live.get("picks") or []) if p.get("slot", 99) <= 11]
+    d.rounded_rectangle([50, py0, W - 50, py1], radius=34, fill=(47, 107, 59))
+    stripe = (py1 - py0) / 8
+    for i in range(0, 8, 2):
+        d.rectangle([54, py0 + i * stripe + 4, W - 54, py0 + (i + 1) * stripe], fill=(42, 98, 54))
+    d.rounded_rectangle([70, py0 + 18, W - 70, py1 - 18], radius=10, outline=(255, 255, 255, 90), width=3)
+    d.rectangle([W / 2 - 150, py0 + 18, W / 2 + 150, py0 + 120], outline=(255, 255, 255, 90), width=3)
+    if picks:
+        rows = [[p for p in picks if p["pos"] == k] for k in "GDMF"]
+        rh = (py1 - py0 - 30) / 4
+        sz = int(min(84 if fmt == "post" else 112, rh * .5))
+        for ri, row in enumerate(rows):
+            top = py0 + 22 + rh * ri
+            cy = top + sz / 2 + 4
+            n = len(row)
+            for ci, p in enumerate(row):
+                cx = 70 + (W - 140) * (ci + 1) / (n + 1)
+                _shirt(d, cx, cy, sz, (255, 215, 106) if p["pos"] == "G" else LIME)
+                _crest(img, TEAM_LOGO % p["team"] if p.get("team") else None, cx, cy + sz * .06, int(sz * .36), cache)
+                d = ImageDraw.Draw(img, "RGBA")
+                nm = p["name"].split(" ")[-1] if len(p["name"]) > 11 else p["name"]
+                nf = fit(d, nm, 23, 150)
+                nw = max(110, d.textlength(nm, font=nf) + 18)
+                ny = cy + sz / 2 + 4
+                d.rounded_rectangle([cx - nw / 2, ny, cx + nw / 2, ny + 30], radius=8, fill=(14, 19, 16, 235))
+                d.text((cx, ny + 15), nm, font=nf, fill=WHITE, anchor="mm")
+                val = str(p["counted"] if p.get("counted") is not None else p.get("pts", 0)) + (" ©" if p.get("captain") else "")
+                d.rounded_rectangle([cx - 42, ny + 30, cx + 42, ny + 56], radius=8, fill=LIME)
+                d.text((cx, ny + 43), val, font=font(21), fill=INK, anchor="mm")
+    else:
+        d.text((W / 2, (py0 + py1) / 2), G["points_soon"], font=fit(d, G["points_soon"], 32, W - 200, False), fill=WHITE, anchor="mm")
+    _footer(d, h, G["card_cta"])
+    img.save(out, "JPEG", quality=88)
+    return out
+
+
+def profile_card(p, extra, lang, fmt, cache, labels):
+    """A fan's public profile as a card: level, points, predictions, accuracy and activity (real counts only)."""
+    lg = card_lang(lang)
+    key = f"pf1|{p['username']}|{p.get('xp')}|{p.get('predictions')}|{p.get('accuracy')}|{json_key(extra)}|{lg}|{fmt}"
+    h = SIZES[fmt]
+    out, fresh = _out(cache, key)
+    if fresh:
+        return out
+    img = _bg(h)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _brand(img, d, 60 if fmt == "post" else 130) + 40
+    r = 110
+    d.ellipse([W / 2 - r - 8, y - 8, W / 2 + r + 8, y + 2 * r + 8], fill=LIME)
+    d.ellipse([W / 2 - r, y, W / 2 + r, y + 2 * r], fill=(31, 122, 76))
+    d.text((W / 2, y + r), (p["username"] or "?")[0].upper(), font=font(120), fill=WHITE, anchor="mm")
+    y += 2 * r + 60
+    d.text((W / 2, y), p["username"], font=fit(d, p["username"], 72, W - 140), fill=WHITE, anchor="mm")
+    lvl = f'{labels.get("level", "Level")} {int(p.get("fan_level") or 1)}' + ("  ·  👑 VIP" if extra.get("vip") else "")
+    _pill(d, W / 2, y + 80, lvl, fit(d, lvl, 30, W - 240), h=56)
+    y += 150
+    acc = p.get("accuracy")
+    num = lambda v: "—" if v is None else f"{v:,}"
+    big = [(num(p.get("xp")), labels["points"]), (num(p.get("predictions")), labels["predictions"]),
+           ("—" if acc is None else f"{round(acc)}%", labels["accuracy"])]
+    tw = (W - 120 - 40) / 3
+    for i, (v, lbl) in enumerate(big):
+        x0 = 60 + i * (tw + 20)
+        d.rounded_rectangle([x0, y, x0 + tw, y + 160], radius=28, fill=(255, 255, 255, 20), outline=(255, 255, 255, 40), width=2)
+        d.text((x0 + tw / 2, y + 66), v, font=fit(d, v, 64, tw - 20), fill=LIME, anchor="mm")
+        d.text((x0 + tw / 2, y + 124), lbl, font=fit(d, lbl, 26, tw - 20, False), fill=MUTE, anchor="mm")
+    y += 200
+    rows = [(lbl, v) for lbl, v in extra.get("rows") or [] if v not in (None, 0, "")]
+    for lbl, v in rows[:6 if fmt == "post" else 8]:
+        d.rounded_rectangle([60, y, W - 60, y + 84], radius=22, fill=(255, 255, 255, 14))
+        rtl = lang in RTL
+        d.text((W - 96 if rtl else 96, y + 42), lbl, font=fit(d, lbl, 30, W - 420, False), fill=WHITE, anchor="rm" if rtl else "lm")
+        vs = str(v)
+        d.text((96 if rtl else W - 96, y + 42), vs, font=fit(d, vs, 34, 300), fill=LIME, anchor="lm" if rtl else "rm")
+        y += 100
+    _footer(d, h, labels.get("cta") or "yalla90.app")
+    img.save(out, "JPEG", quality=88)
+    return out
+
+
+def json_key(x):
+    import json
+    return hashlib.sha256(json.dumps(x, sort_keys=True, default=str).encode()).hexdigest()[:12]

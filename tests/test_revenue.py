@@ -83,7 +83,7 @@ class RevenueTests(unittest.TestCase):
         j = self.client.get("/api/premium/card?lang=ku", headers=self.member).json()
         self.assertFalse(j["premium"])
         self.assertIsNone(j["until"])
-        self.assertEqual(len(j["labels"]["items"]), 4)
+        self.assertEqual(len(j["labels"]["items"]), 5)   # i1, i2, i5 (Fantasy), i3, i4
         pack = json.loads(Path("langpacks/premium.json").read_text(encoding="utf-8"))
         self.assertEqual(len(pack), 20)
         for lang, v in pack.items():

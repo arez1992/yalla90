@@ -23,7 +23,8 @@ CSS = """
 .wa-x{display:inline-flex;gap:6px;padding:1px 7px;border-radius:999px;background:#00a88414;color:#027a5f;font-size:11px;font-weight:800;white-space:nowrap}
 .wa-m.me .wa-x{background:#0000000d;color:#2f5f2a}.wa-mine-x{display:flex;justify-content:flex-end;margin-bottom:2px}
 .wa-t{position:absolute;bottom:3px;inset-inline-end:8px;font-size:10.5px;color:#667781;white-space:nowrap}
-.wa-t a{color:#667781}.wa-m a.lnk{color:#027eb5;font-weight:600;text-decoration:underline}
+.wa-t a{color:#667781}.wa-m a.wa-fy{display:flex;align-items:center;gap:10px;margin:2px 0 4px;padding:9px 10px;border-radius:12px;background:#111512;color:#fff;text-decoration:none;min-width:210px}
+.wa-fy i{font-style:normal;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#ffffff14;flex:none}.wa-fy span{flex:1;min-width:0}.wa-fy b{display:block;color:#c6ff3d;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wa-fy small{display:block;color:#ffffffb0;font-size:11.5px}.wa-fy em{font-style:normal;font-weight:900;font-size:18px}.wa-m a.lnk{color:#027eb5;font-weight:600;text-decoration:underline}
 .wa-act{align-self:center;width:min(92%,420px);margin:8px 0;padding:10px 12px;border-radius:12px;background:#fffbe9;border:1px solid #f1e3b0;
  color:#3b3320;font-size:13px;box-shadow:0 1px 1px #0000000f}
 .wa-act .h{display:flex;align-items:center;gap:6px;font-weight:800}.wa-act .h small{margin-inline-start:auto;font-weight:600;color:#8a7d59}
@@ -75,10 +76,15 @@ function render(r){const items=[...(r.messages||[]).map(m=>({...m,_t:'msg'})),..
         shown.map(m=>'<span><bdi>'+esc(who(m))+'</bdi>'+(m.pick?'<b>'+esc(m.pick)+'</b>':'')+'</span>').join('')+(more>0?'<span>'+esc(f(G.and_more,{n:more}))+'</span>':'')+'</div>'+
         '<div class="ft"><span>'+esc(ms.length+' · '+line)+(i.type==='pred'&&!i.started?' · '+esc(G.picks_hidden):'')+'</span>'+(i.type==='pred'?'<a href="#" data-fx="'+esc(i.fixture)+'">'+esc(G.open_match)+' ›</a>':'')+'</div></div>'}}
   list.innerHTML=h||'<div class="wa-empty">'+esc(G.chat_empty)+'</div>';
+  list.querySelectorAll('[data-path]').forEach(a=>{const m=/^(?:[/]lang[/][a-z]{2})?[/]fantasy[/]t[/](\d+)/.exec(a.dataset.path);if(m)fyCard(a,m[1])});
   list.querySelectorAll('[data-path]').forEach(a=>a.onclick=e=>{if(o.openPath){e.preventDefault();o.openPath(a.dataset.path)}});
   list.querySelectorAll('[data-fx]').forEach(a=>a.onclick=e=>{e.preventDefault();o.openMatch&&o.openMatch(a.dataset.fx)});
   list.querySelectorAll('[data-del]').forEach(a=>a.onclick=async e=>{e.preventDefault();try{await o.api('/api/leagues/'+o.code+'/chat/'+a.dataset.del+'/delete',{});load()}catch(_){}});
   if(near||!list.dataset.ready){list.scrollTop=list.scrollHeight;list.dataset.ready=1}}
+const FYC={};
+async function fyCard(a,id){a.classList.remove('lnk');a.classList.add('wa-fy');a.innerHTML='<i>🛡</i><span><b>Fantasy</b><small>…</small></span>';
+  try{const t=FYC[id]||(FYC[id]=await fetch('/api/fantasy/team/'+id+'/summary').then(r=>r.ok?r.json():null));if(!t)return;
+    a.innerHTML='<i>🛡</i><span><b><bdi>'+esc(t.name)+'</bdi></b><small>'+esc(t.league_name)+(t.rank?' · #'+t.rank:'')+(t.gw_no?' · GW '+t.gw_no+': '+t.gw_pts:'')+'</small></span><em>'+t.total+'</em>'}catch(e){}}
 async function load(){if(stop||!document.body.contains(root))return stop=true;try{render(await o.api('/api/leagues/'+o.code+'/chat'))}catch(e){}}
 async function go(){const t=inp.value.trim();if(!t)return;btn.disabled=true;err.textContent='';
   try{await o.api('/api/leagues/'+o.code+'/chat',{body:t});inp.value='';inp.style.height='';try{o.onEvent&&o.onEvent('league_msg')}catch(e){}list.dataset.ready='';await load()}

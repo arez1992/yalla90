@@ -233,6 +233,25 @@ def due_notifications(c, data, now):
         text = (f"{icon} <b>{_esc(h)} {rh}–{ra} {_esc(a)}</b>\n{_esc(t['your_pick'])}: {_esc(pick)}\n"
                 f"<b>+{points} {_esc(t['pts'])}</b>")
         out.append((f"res:{fixture}:{tg_id}", tg_id, text, "🏆 " + t["rank"]))
+    try:   # YALLA90 Fantasy: one reminder in the last 24 hours before a deadline, when no transfer was made for that week
+        import fantasy, fantasy_page
+        fantasy.ensure(c)
+        soon = (now + timedelta(hours=24)).isoformat()
+        for tg_id, lang, uid, created, tid, tname, lg, gw, dl in c.execute(
+                """SELECT a.tg_id, a.lang, u.id, u.created, t.id, t.name, t.league, g.gw, g.deadline
+                   FROM tg_accounts a JOIN users u ON u.id=a.user_id JOIN fantasy_teams t ON t.user_id=u.id AND t.account_created=u.created
+                   JOIN fantasy_gws g ON g.league=t.league AND g.locked=0 AND g.deadline>? AND g.deadline<=?
+                   WHERE a.notify=1""", (now.isoformat(), soon)).fetchall():
+            if tid not in fantasy._active_ids(c, uid, created, now):
+                continue
+            if c.execute("SELECT 1 FROM fantasy_transfers WHERE team_id=? AND gw=? LIMIT 1", (tid, gw)).fetchone():
+                continue
+            g = fantasy_page.strings(lang or "en")
+            left = max(1, int((fantasy._parse(dl) - now).total_seconds() // 3600))
+            out.append((f"fy:{tid}:{gw}", tg_id, f"⏱ <b>{_esc(g['deadline'])} · {_esc(fantasy.LEAGUE_NAMES[lg])}</b>\n🛡 {_esc(tname)} · {left}{_esc(g['h'])}",
+                        "🛡 " + g["t_team"]))
+    except Exception:
+        pass
     local = now.astimezone(quiz.ZONE)
     if 20 <= local.hour < 22:
         day = local.strftime("%Y-%m-%d")

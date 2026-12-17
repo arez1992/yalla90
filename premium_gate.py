@@ -4,7 +4,7 @@ from html import escape
 from pathlib import Path
 
 _PACK = json.loads((Path(__file__).parent / "langpacks" / "premium.json").read_text(encoding="utf-8"))
-ITEMS = ("i1", "i2", "i3", "i4")
+ITEMS = ("i1", "i2", "i5", "i3", "i4")
 
 
 def tr(lang, key, **kw):

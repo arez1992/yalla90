@@ -11,6 +11,7 @@ T = json.loads((Path(__file__).parent / "langpacks" / "tgapp.json").read_text(en
 import hl_page
 import potw
 import league_chat
+import fantasy_page
 LG = json.loads((Path(__file__).parent / "langpacks" / "leagues.json").read_text(encoding="utf-8"))   # friends leagues
 
 HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -124,6 +125,7 @@ a{color:var(--acc2)}.big{font-size:24px;font-weight:900;margin:24px 0 6px}
 .lgb{display:block!important}.lgb>b,.lgb>div,.lgb>small{display:block}.lgb b{font-size:12.5px}.lgb small{font-size:11px;margin-top:2px}.lgin{display:flex;gap:8px;margin-top:10px}.lgin input{margin:0;flex:1;min-width:0}.lgin .btn{width:auto;margin:0;padding:0 16px}
 
 .hlpromo{display:flex;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line)}
+.fypromo{background:radial-gradient(120% 90% at 100% 0,#2b3d16 0,#111512 58%);color:#fff;border:0}.fypromo .muted{color:#ffffffa8}.fypromo b{color:#c6ff3d}.fyi{font-size:26px;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:#ffffff14;flex:none}
 .hlpromo .go{margin-inline-start:auto;width:38px;height:38px;border-radius:50%;background:#2faf62;color:#fff;display:grid;place-items:center;flex:none}
 </style></head><body>
 <div class="top"><div class="logo"><img src="/brand/yalla90-sm.webp" alt="YALLA90" width="124" height="36"></div><div class="chips" id="chips"></div></div>
@@ -132,7 +134,7 @@ a{color:var(--acc2)}.big{font-size:24px;font-weight:900;margin:24px 0 6px}
 <nav class="nav" id="nav" hidden></nav>
 <script>/*__HLJS__*/</script>
 <script>
-const T=__T__;const LGT=__LG__;const HLT=__HLT__;const PWT=__PWT__;
+const T=__T__;const LGT=__LG__;const HLT=__HLT__;const PWT=__PWT__;const FYT=__FYT__;
 const tg=window.Telegram&&Telegram.WebApp;const O=location.origin;
 const user=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
 let lc=String((user&&user.language_code)||navigator.language||'en').split('-')[0].toLowerCase();if(lc==='ckb')lc='ku';if(lc==='nb'||lc==='nn')lc='no';if(lc==='in')lc='id';
@@ -187,7 +189,7 @@ function linkForm(){
     catch(e){$('#er').textContent=e.message==='wrong email or password'?e.message:L.error;$('#go').disabled=false}}}
 async function signedIn(r){TOK=r.token;try{localStorage.setItem('kp_tok',TOK)}catch(e){}
   $('#nav').hidden=false;nav();refreshHand();maybePromo();setInterval(refreshHand,140000);await loadMe();show(TAB);
-  const sp=String((tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'');if(/^lg_[A-Z0-9]{8}$/.test(sp))inviteSheet(sp.slice(3))}
+  const sp=String((tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'');if(/^lg_[A-Z0-9]{8}$/.test(sp))inviteSheet(sp.slice(3));else if(sp==='fy'){show('rank');fantasyOpen()}}
 async function loadMe(){try{ME=await api('/api/tg/me?lang='+apiLang)}catch(e){ME=null}chips()}
 function chips(){if(!ME){$('#chips').innerHTML='';return}const q=ME.quiz||{};
   $('#chips').innerHTML=(q.streak?'<span class="chip">🔥 '+q.streak+'</span>':'')+'<span class="chip">⚡ '+(q.xp??'—')+' XP</span>'+(ME.premium?'<span class="chip" style="color:var(--gold)">⭐</span>':'')}
@@ -314,7 +316,9 @@ async function rank(){const v=$('#view');v.innerHTML='<p class="muted center">'+
   else h+='<p class="muted center" style="margin:18px 0 6px">—</p>';
   h+='</section>';
   if(rest.length)h+='<div class="card">'+rest.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span>'+av(x)+'<span>'+esc(nm(x))+'</span><span class="p">'+x.points+' '+esc(L.pts)+'</span></div>').join('')+'</div>';
-  v.innerHTML=h+'<section class="card" id="potw" hidden></section><div id="lgs"></div>';leaguesBox();
+  const FG=FYT[lang]||FYT.en;
+  v.innerHTML='<button class="card hlpromo fypromo" id="fypromo"><span class="fyi">🛡</span><span><b>'+esc(FG.page_title)+'</b><br><small class="muted">'+esc(FG.sub)+'</small></span><span class="go">▶</span></button>'+h+'<section class="card" id="potw" hidden></section><div id="lgs"></div>';leaguesBox();
+  $('#fypromo').onclick=()=>fantasyOpen();
   Y90POTW($('#potw'),PWT[lang]||PWT.en,{api:(u,b)=>api(u,b?{method:'POST',body:JSON.stringify(b)}:{}),signedIn:()=>!!TOK,login:()=>{},awards:()=>openSite(SITEP+'/awards'),onEvent:k=>beacon(k)})}
 /* ---------- live discussion: a peek here, the real conversation on the website ---------- */
 const SITEP=apiLang==='en'?'':'/lang/'+apiLang;
@@ -332,6 +336,11 @@ function hlGame(){beacon('hl');const s=sheetOpen('<div id="hlg"></div><button cl
   Y90HL($('#hlg'),HG,{api:(u,b)=>api(u,b?{method:'POST',body:JSON.stringify(b)}:{}),signedIn:()=>!!TOK,login:()=>{},ranking:()=>openSite(SITEP+'/higher-lower'),onEvent:k=>beacon(k)}).start()}
 /* ---------- friends leagues ---------- */
 const gerr=e=>{const k=String(e&&e.message||'');return G[k.startsWith('too_many')?'too_many':k]||G.error};
+function fantasyOpen(){beacon('fantasy');const FG=FYT[lang]||FYT.en;const s=sheetOpen('<div id="fyw"></div><button class="btn g" id="x">'+esc(G.back)+'</button>');$('#x').onclick=()=>{closeSheet();if(TAB==='rank')rank()};
+  Y90Fantasy($('#fyw'),FG,{api:(u,b)=>api(u,b?{method:'POST',body:JSON.stringify(b)}:{}),signedIn:()=>!!TOK,login:()=>{},premium:()=>{beacon('fantasy_premium');openSite('/#premium')},
+    share:(url,text)=>{const u='https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+encodeURIComponent(text);try{tg.openTelegramLink(u)}catch(e){location.href=u}},
+    sitePath:p=>{closeSheet();show('rank')},leagues:async()=>{try{return (await api('/api/leagues')).leagues||[]}catch(e){return []}},
+    origin:O,prefix:SITEP,lang:apiLang,onEvent:k=>beacon(k)})}
 function lgName(x){return x.is_me?G.you:(x.name||(G.fan+' #'+x.tag))}
 async function leaguesBox(){const box=$('#lgs');if(!box)return;let r=null;try{r=await api('/api/leagues')}catch(e){}
   const rows=(r&&r.leagues)||[];
@@ -361,12 +370,12 @@ const lgLink=t=>esc(t).replace(/(?:https?:[/][/])?(?:www[.])?yalla90[.]app([/][^
 async function openLeague(code,tab){const s=sheetOpen('<p class="muted center">'+esc(L.loading)+'</p>');let d=null;clearInterval(LGPOLL);
   try{d=await api('/api/leagues/'+encodeURIComponent(code))}catch(e){s.innerHTML='<p class="err center">'+esc(gerr(e))+'</p><button class="btn g" id="x">'+esc(G.back)+'</button>';$('#x').onclick=closeSheet;return}
   if(!d.member)return inviteSheet(code,d);
-  const T5=[['table','🏆',G.t_table],['chat','💬',G.t_chat],['predict','🎯',G.t_predict],['results','⚽',G.t_results],['vote','⭐',G.t_vote]];
+  const T5=[['table','🏆',G.t_table],['chat','💬',G.t_chat],['predict','🎯',G.t_predict],['results','⚽',G.t_results],['vote','⭐',G.t_vote],['fantasy','🛡',(FYT[lang]||FYT.en).league_tab]];
   s.innerHTML='<div class="big" style="font-size:22px">👥 '+esc(d.name)+'</div><p class="muted" style="margin:2px 0 10px">'+esc(f(G.members,{n:d.members}))+' · '+esc(d.public?G.public:G.private)+'</p>'+
     '<div class="lgtabs">'+T5.map(([k,i,t])=>'<button data-lt="'+k+'">'+i+'<span>'+esc(t)+'</span></button>').join('')+'</div><div id="lgpanel"></div><button class="btn g" id="x">'+esc(G.back)+'</button>';
   $('#x').onclick=()=>{clearInterval(LGPOLL);closeSheet();if(TAB==='rank')rank()};
   const show=k=>{clearInterval(LGPOLL);s.querySelectorAll('[data-lt]').forEach(b=>b.setAttribute('aria-current',b.dataset.lt===k?'page':'false'));beacon('league_'+k);
-    ({table:lgTable,chat:lgChat,predict:lgPredict,results:lgResults,vote:lgVote})[k](code,d,$('#lgpanel'))};
+    ({table:lgTable,chat:lgChat,predict:lgPredict,results:lgResults,vote:lgVote,fantasy:lgFantasy})[k](code,d,$('#lgpanel'))};
   s.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>show(b.dataset.lt));show(tab||'table')}
 function lgTable(code,d,box){const link=(d.links&&(d.links.telegram||d.links.web))||'',text=f(G.invite_text,{name:d.name});
   box.innerHTML='<div class="card">'+d.table.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span><span>'+esc(lgName(x))+(x.owner?' <small class="muted">· '+esc(G.owner)+'</small>':'')+'</span><span class="p">'+x.points+' '+esc(G.pts)+'</span></div>').join('')+
@@ -378,6 +387,15 @@ function lgTable(code,d,box){const link=(d.links&&(d.links.telegram||d.links.web
   if($('#lpub'))$('#lpub').onclick=async()=>{try{await api('/api/leagues/'+encodeURIComponent(code)+'/visibility',{method:'POST',body:JSON.stringify({public:!d.public})});openLeague(code)}catch(e){$('#lpub').textContent=gerr(e)}};
   let sure=false;$('#llv').onclick=async()=>{if(!sure){sure=true;$('#llv').textContent=d.owner?G.confirm_delete:G.confirm_leave;return}
     try{await api('/api/leagues/'+encodeURIComponent(code)+'/leave',{method:'POST',body:'{}'});clearInterval(LGPOLL);closeSheet();if(TAB==='rank')rank()}catch(e){$('#llv').textContent=gerr(e)}}}
+async function lgFantasy(code,d,box,lg){lg=lg||'39';const FG=FYT[lang]||FYT.en;box.innerHTML='<p class="muted center">'+esc(L.loading)+'</p>';let r=null;
+  try{r=await api('/api/leagues/'+encodeURIComponent(code)+'/fantasy?league='+lg)}catch(e){}
+  const rows=(r&&r.rows)||[],LS=[['39','Premier League'],['140','La Liga'],['135','Serie A'],['78','Bundesliga'],['61','Ligue 1']];
+  box.innerHTML='<div class="fy-pills">'+LS.map(x=>'<button class="fy-pill" data-fl="'+x[0]+'" aria-pressed="'+(x[0]===lg)+'">'+esc(x[1])+'</button>').join('')+'</div><div class="card">'+
+    (rows.length?rows.map(x=>'<div class="row'+(x.is_me?' me':'')+'" data-ft="'+x.id+'" style="cursor:pointer"><span class="n">'+x.position+'</span><span><b>'+esc(x.name)+'</b><br><small class="muted">'+esc(x.manager||FG.manager)+'</small></span><span class="p">'+x.total+' '+esc(FG.pts)+'</span></div>').join(''):'<p class="muted center">'+esc(FG.league_none)+'</p>')+'</div>'+
+    '<button class="btn" id="fygo2">🛡 '+esc(FG.home_cta)+'</button>';
+  box.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>lgFantasy(code,d,box,b.dataset.fl));
+  box.querySelectorAll('[data-ft]').forEach(b=>b.onclick=()=>openSite(SITEP+'/fantasy/t/'+b.dataset.ft));
+  $('#fygo2').onclick=()=>fantasyOpen()}
 function lgChat(code,d,box){box.innerHTML='<div id="lgwa"></div>';
   Y90LGChat($('#lgwa'),G,{api:(u,b)=>api(u,b?{method:'POST',body:JSON.stringify(b)}:{}),code:encodeURIComponent(code),owner:d.owner,
     openPath:p=>openSite(p),openMatch:fx=>openSite(SITEP+'/match/'+fx+'#fan-matches-picks'),onEvent:k=>beacon(k)})}
@@ -422,4 +440,4 @@ function profile(){const v=$('#view');const q=(ME&&ME.quiz)||{};const name=(user
   api('/api/leagues').then(r=>{const n=((r&&r.leagues)||[]).length,b=$('#pflg');if(!b)return;b.textContent='👥 '+f(G.member_of,{n:n});b.hidden=false;b.onclick=()=>show('rank')}).catch(()=>{});
   $('#ch').onclick=()=>{beacon('channel');try{tg.openTelegramLink('https://t.me/YALLA90Global')}catch(e){}}}
 start();
-</script></body></html>""".replace("__T__", json.dumps(T, ensure_ascii=False)).replace("__LG__", json.dumps(LG, ensure_ascii=False)).replace("__HLT__", json.dumps(hl_page.COPY, ensure_ascii=False)).replace("/*__HLCSS__*/", hl_page.CSS).replace("/*__HLJS__*/", hl_page.JS + potw.JS + league_chat.JS).replace("__PWT__", json.dumps(potw.COPY, ensure_ascii=False)).replace("/*__PWCSS__*/", potw.CSS + league_chat.CSS)
+</script></body></html>""".replace("__T__", json.dumps(T, ensure_ascii=False)).replace("__LG__", json.dumps(LG, ensure_ascii=False)).replace("__HLT__", json.dumps(hl_page.COPY, ensure_ascii=False)).replace("/*__HLCSS__*/", hl_page.CSS).replace("/*__HLJS__*/", hl_page.JS + potw.JS + league_chat.JS + fantasy_page.JS).replace("__PWT__", json.dumps(potw.COPY, ensure_ascii=False)).replace("/*__PWCSS__*/", potw.CSS + league_chat.CSS + fantasy_page.CSS).replace("__FYT__", json.dumps({k: fantasy_page.strings(k) for k in fantasy_page.COPY}, ensure_ascii=False))

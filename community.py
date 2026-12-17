@@ -11,7 +11,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from html import escape
 from io import BytesIO
 from pathlib import Path
@@ -1534,13 +1534,12 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                              "accuracy":metrics["accuracy"],"since":str(row["account_created"])[:7],
                              **({"country":row["country"]} if row["country"] else {})},headers=NO_STORE)
 
-    @app.get("/fan-profile/{username}",include_in_schema=False)
-    def public_fan_page(username:str,lang:str="en"):
-        if lang not in seo.LANGUAGES:
-            raise HTTPException(404)
-        payload=json.loads(public_fan(username).body)
-        import profile_page
-        extra={"country_label":"","quiz_xp":None,"quiz_level":None,"leagues":None,"votes":None,"vip":False,"hl_best":None}
+    def _cards_dir():
+        return Path(os.environ.get("DB_PATH",os.path.join(os.path.dirname(os.path.abspath(__file__)),"private","site.db"))).parent/"share-cards"
+
+    def public_extra(payload,lang):
+        """Real activity counts of a public profile (page and share card share them)."""
+        extra={"country_label":"","quiz_xp":None,"quiz_level":None,"leagues":None,"votes":None,"vip":False,"hl_best":None,"fantasy":[]}
         country=payload.get("country")
         if country:
             try:
@@ -1573,6 +1572,13 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                         hg=hl_page.strings(lang); extra["hl_label"]=hg["title"]+" · "+hg["best"]
                     except Exception:
                         pass
+                    try:   # Fantasy teams are public by design (name, league, total, rank)
+                        import fantasy
+                        fantasy.ensure(c)
+                        for tid, in c.execute("SELECT id FROM fantasy_teams WHERE user_id=? AND account_created=? ORDER BY id",tuple(who)).fetchall():
+                            extra["fantasy"].append(fantasy.summary(c,tid))
+                    except Exception:
+                        pass
                     try:
                         until=c.execute("SELECT premium_until FROM users WHERE id=? AND created=?",tuple(who)).fetchone()[0]
                         extra["vip"]=bool(until and until>clock().isoformat())
@@ -1580,11 +1586,40 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                         pass
         except Exception:
             pass
+        return extra
+
+    @app.get("/fan-profile/{username}",include_in_schema=False)
+    def public_fan_page(username:str,lang:str="en"):
+        if lang not in seo.LANGUAGES:
+            raise HTTPException(404)
+        payload=json.loads(public_fan(username).body)
+        import profile_page
+        extra=public_extra(payload,lang)
         result=analysis_release.page(lang,payload["username"],"/fan-profile/"+payload["username"],
                 profile_page.render(lang,payload,extra)+'<section id="fan-public" hidden data-level="'+str(int(payload["fan_level"]))+'" data-badges="[]"></section>'
-                '<script defer src="/assets/fan.js"></script>',active="",show_title=False)
+                '<script defer src="/assets/fan.js"></script>',active="",show_title=False,
+                description=payload["username"]+" · YALLA90",image="/share/profile/"+payload["username"]+".png?lang="+lang)
         result.headers.update(NO_STORE)
         return result
+
+    @app.get("/share/profile/{username}.png",include_in_schema=False)
+    def public_fan_card(request:Request,username:str,lang:str="en",f:str="post"):
+        """The public profile as a share card (only what the public page shows)."""
+        import sharecards, profile_page
+        if lang not in seo.LANGUAGES or f not in sharecards.SIZES:
+            raise HTTPException(404)
+        payload=json.loads(public_fan(username).body)
+        extra=public_extra(payload,lang)
+        g=profile_page.strings(lang)
+        lg=sharecards.card_lang(lang)
+        gl=profile_page.strings(lg)
+        rows=[(gl["votes"],extra.get("votes")),(gl["quiz"],extra.get("quiz_xp")),(gl["leagues"],extra.get("leagues")),
+              ("Higher or Lower",extra.get("hl_best"))]
+        for t in extra.get("fantasy") or []:
+            rows.append(("Fantasy · "+t["league_name"],f'{t["total"]}'+(f' · #{t["rank"]}' if t.get("rank") else "")))
+        labels={"points":gl["points"],"predictions":gl["predictions"],"accuracy":gl["accuracy"],"level":gl.get("level","Level"),"cta":"yalla90.app/fan-profile/"+payload["username"]}
+        path=sharecards.profile_card(payload,{"vip":extra.get("vip"),"rows":rows},lang,f,_cards_dir(),labels)
+        return FileResponse(path,media_type="image/jpeg",headers={"Cache-Control":"public, max-age=600"})
 
     @app.get("/fan-achievements/{share_id}",dependencies=[Depends(release_context)],include_in_schema=False)
     def public_achievement(share_id:str,lang:str="en"):

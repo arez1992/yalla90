@@ -497,6 +497,23 @@ def _language_and_signup(c, data, now):
     K.append(kpi("CPO", "league_chat_msgs", "نامەی چاتی لیگ (٧ ڕۆژ)", _q(c, "SELECT COUNT(*) FROM fan_league_messages WHERE sent>=?", (week,)), None))
     K.append(kpi("CPO", "hl_games", "یاریی Higher or Lower (٧ ڕۆژ)", _q(c, "SELECT COUNT(*) FROM hl_scores WHERE day>=?", (week,)), None))
     K.append(kpi("CPO", "potw_votes", "دەنگی Player of the Week (٧ ڕۆژ)", _q(c, "SELECT COUNT(*) FROM potw_votes WHERE created>=?", (week,)), None))
+    try:
+        import fantasy
+        fc = fantasy.counts(c)
+        K.append(kpi("CPO", "fantasy_teams", "تیمی Fantasy (کۆی گشتی)", fc["teams"], None))
+        K.append(kpi("CPO", "fantasy_new", "تیمی Fantasy ـی نوێ (٧ ڕۆژ)", fc["teams_new"], None))
+        K.append(kpi("CPO", "fantasy_transfers", "گواستنەوەی Fantasy (٧ ڕۆژ)", fc["transfers"], None))
+        K.append(kpi("CFO", "fantasy_multi", "بەڕێوەبەری Fantasy بە زیاتر لە یەک تیم (Premium)", fc["multi"], None))
+        K.append(kpi("CDO", "fantasy_players", "یاریزانی Fantasy (لە داتای ڕاستەقینە)", fc["players"], None))
+        late = _q(c, "SELECT COUNT(*) FROM fantasy_fixtures WHERE done=0 AND kickoff<?", ((now - timedelta(hours=12)).isoformat(),))
+        K.append(kpi("CTO", "fantasy_unscored", "یاریی Fantasy ـی بێ خاڵ (١٢+ کاتژمێر دوای دەستپێک)", late, 0, better="down"))
+        if late:
+            S.append(sig("CTO", "fantasy_unscored", "warn", "یاریی Fantasy بێ خاڵ",
+                         f"{late} یاری ١٢ کاتژمێر دوای دەستپێک هێشتا خاڵیان نییە. داتای fixtures?id= لە Match Center بپشکنە."))
+        if fc["teams"] and not fc["players"]:
+            S.append(sig("CTO", "fantasy_pool", "bad", "Fantasy بێ یاریزان", "هیچ یاریزانێک لە داتای players?team= نەدۆزرایەوە."))
+    except Exception:
+        pass
     mv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='market_view' AND day>=?", (week,))
     K.append(kpi("CMO", "market_views", "سەردانی Transfer Market (٧ ڕۆژ)", mv, None))
     # Site search — what visitors look for, and what they cannot find
@@ -948,7 +965,30 @@ BRIEF27_BODY = {
             "لە سەرەکی: کاردی Top fans this week و League ranking گوازرانەوە بۆ ژێر Discover YALLA90."),
 }
 
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY), (BRIEF25, BRIEF25_BODY), (BRIEF26, BRIEF26_BODY), (BRIEF27, BRIEF27_BODY))
+BRIEF28 = "YALLA90 Fantasy (بەشی نوێی گەورە) — ١٧ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF28_BODY = {
+    "ALL": ("بەشی نوێ: YALLA90 Fantasy بۆ پێنج خولە گەورەکە (Premier League، La Liga، Serie A، Bundesliga، Ligue 1). "
+            "هەموو شتێک ڕاستەقینەیە: یاریزان و یانە و پۆست و ئاماری وەرز لە API-Football (players?team=)، خاڵەکان لە ئاماری کۆتایی یاری (fixtures?id=). "
+            "تیم: ١٥ یاریزان (٢ گۆڵپارێز، ٥ بەرگری، ٥ ناوەڕاست، ٣ هێرش)، بودجە 100M، زۆرترین ٣ یاریزان لە یەک یانە. "
+            "گەڕ (Gameweek) = هەفتەی ڕۆژژمێری (سێشەممە ← دووشەممە UTC)؛ Deadline یەک کاتژمێر پێش یەکەم یاریی خولەکە لەو هەفتەیەدا. "
+            "خاڵ: یاریکردن ١/٢، گۆڵ ١٠/٦/٥/٤، ئەسیست ٣، Clean Sheet ٤/٤/١، هەر ٣ ڕزگارکردن ١، پێناڵتی ٥/−٢، زەرد −١، سوور −٣، گۆڵ لە خۆ −٢، هەر ٢ گۆڵی لێدراو −١؛ "
+            "بۆنەس ٣/٢/١ بۆ سێ باشترین هەڵسەنگاندنی یارییەکە. کاپتن ×٢. هەر هەفتە ١ گواستنەوەی بەخۆڕایی (تا ٥ کۆدەبێتەوە)، زیادە −٤. "
+            "ئامرازەکان: Wildcard (٢ جار)، Triple Captain و Bench Boost (یەک جار) لە وەرزێکدا. نرخەکان بەپێی کڕین و فرۆشتنی بەڕێوەبەرانی YALLA90 دەجووڵێن (±0.1M، زۆرترین 0.3M لە هەفتەیەکدا). "
+            "بەخۆڕایی: یەک تیم لە خولێکی دڵخواز. Premium: یەک تیم لە هەر پێنج خولەکە + خاڵی چاوەڕوانکراو (xP) لە مۆدێلی خۆمان (تەنها خوێندنەوە، مۆدێلی پێشبینی دەستکاری ناکرێت). "
+            "ئەگەر Premium تەواو بوو، تیمە زیادەکان ڕادەگیرێن (نە دەسڕێنەوە نە خاڵ دەهێنن). براوەی مانگی هەر خولێک ٧ ڕۆژ Premium (ئەکاونت ١٤+ ڕۆژ، ٢+ گەڕ؛ یەکسانبوون = هیچ). "
+            "شوێنەکان: سایت /fantasy، لاپەڕەی گشتیی تیم /fantasy/t/<id> لەگەڵ کاردی شەیر، Home (کاردی پلەبەندیی Fantasy)، Profile (تیمەکانم + شەیری پرۆفایل)، "
+            "Leaderboard (کارد)، لیگی هاوڕێیان (تابی Fantasy + شەیری تیم لە چات وەک کارد)، Mini App (کاردی سەرەوەی تابی Ranking، start_param=fy). هەموو ٢٠ زمان. "
+            "لە Mini App هیچ پارەدانێک نییە؛ دوگمەی Premium سایتەکە دەکاتەوە."),
+    "CEO": "Fantasy دەبێتە هۆکاری گەڕانەوەی هەفتانە؛ ئامانجی سەرەتا: ٥٠٠ تیم لە مانگی یەکەم، و ڕێژەی گۆڕینی Free بۆ Premium لە ڕێگەی Fantasy ـەوە بپێوە.",
+    "CMO": "پۆستی هەفتانە: «Team of the Week» و «Deadline in 24h» بە لینکی /fantasy؛ کاردی تیمەکان (/share/fantasy/<id>.png) بۆ شەیرکردن. هیچ ژمارەیەک دروست مەکە.",
+    "CPO": "KPI: fantasy_teams، fantasy_new، fantasy_transfers، و ڕووداوەکانی fantasy_* (new، save، transfer، chip، share، chat، premium).",
+    "CTO": ("خشتەکان: fantasy_players، fantasy_teams، fantasy_squad، fantasy_picks، fantasy_transfers، fantasy_chips، fantasy_gws، fantasy_fixtures، fantasy_points، fantasy_scores، fantasy_prices. "
+            "هەر ٣٠ خولەک fantasy.tick دەڕوات (Deadline، خاڵ، نرخ، خەڵات). ئەگەر یارییەکی کۆتاییهاتوو ١٢+ کاتژمێر خاڵی نەبوو، داتای Match Center بپشکنە."),
+    "CFO": "خەڵاتی Fantasy (٧ ڕۆژ بۆ هەر خولێک لە مانگێکدا) لەناو هەمان سنووری ١٢٠ ڕۆژی مانگانەیە و سویچی fantasy_rewards هەیە.",
+    "QA": "پشکنین: یارییەکی تەواونەبوو خاڵ وەرناگرێت؛ دوای Deadline تیم ناگۆڕێت؛ تیمی دووەم بەبێ Premium ڕەت دەکرێتەوە؛ هیچ یاریزانێک بەبێ ئاماری ڕاستەقینە زیاد ناکرێت.",
+}
+
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY), (BRIEF25, BRIEF25_BODY), (BRIEF26, BRIEF26_BODY), (BRIEF27, BRIEF27_BODY), (BRIEF28, BRIEF28_BODY))
 
 
 def brief(store):

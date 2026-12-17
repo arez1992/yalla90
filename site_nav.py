@@ -22,6 +22,7 @@ PROFILE = {"en": "Profile", "ar": "الملف الشخصي", "ku": "پرۆفای
            "tr": "Profil", "fa": "پروفایل", "id": "Profil", "hi": "प्रोफ़ाइल"}
 
 ICONS = {
+    "fantasy": '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
     "leaderboard": '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
     "home": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     "analysis": '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',
@@ -76,6 +77,7 @@ def nav(language, active="", analysis_label=None):
     items.append(("transfers", prefix(language) + "/transfers", TRANSFERS.get(language, TRANSFERS["en"])))
     items.append(("latest", latest_path(language), LATEST.get(language, LATEST["en"])))
     items.append(("leaderboard", leaderboard_path(language), LEADER.get(language, LEADER["en"])))
+    items.append(("fantasy", prefix(language) + "/fantasy", "Fantasy"))
     current = ' aria-current="page"'
     links = "".join(
         f'<a href="{href}"{current if key == active else ""}>'

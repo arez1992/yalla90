@@ -8,6 +8,10 @@ COPY = json.loads((Path(__file__).parent / "langpacks" / "profile.json").read_te
 COLORS = {"pitch": "#00875a", "lime": "#9be22d", "gold": "#f2c14e", "blue": "#317ee7"}
 
 CSS = """
+.pf-fys{display:grid;gap:8px}.pf-fy{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--sf2,#f6faf7);border:1px solid var(--line,#0000001a);color:inherit;text-decoration:none}
+.pf-fy i{font-style:normal;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#16241b,#2b4a17)}
+.pf-fy span{flex:1;min-width:0}.pf-fy b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf-fy small{color:var(--mute,#667);font-size:12.5px}
+.pf-fy em{font-style:normal;font-weight:900;font-size:20px;color:#1f7a4c}.pf-share .sc-btn{width:100%;justify-content:center}
 .pf{max-width:760px;margin:0 auto;display:grid;gap:14px}
 .pf-hero{position:relative;overflow:hidden;border-radius:26px;padding:26px 18px 20px;text-align:center;color:#fff;
  background:radial-gradient(120% 90% at 50% -20%,#2b4a17 0,#0e1310 62%)}
@@ -73,6 +77,26 @@ def render(lang, p, extra):
         + tile("👥", extra.get("leagues"), g["leagues"])
         + tile("🎮", extra.get("hl_best"), extra.get("hl_label") or "Higher or Lower")
         + '</div></section>'
-        f'<section class="pf-card"><h2>🏅 {escape(g["badges"])}</h2><div class="pf-badges" id="pf-badges" data-badges="{badges}">'
+        + _fantasy(lang, extra.get("fantasy") or [])
+        + f'<section class="pf-card"><h2>🏅 {escape(g["badges"])}</h2><div class="pf-badges" id="pf-badges" data-badges="{badges}">'
         f'{"" if p.get("badges") else "<p class=pf-empty>" + escape(g["no_badges"]) + "</p>"}</div></section>'
-        '</div>')
+        + _share(lang, p["username"])
+        + '</div>')
+
+
+def _fantasy(lang, teams):
+    """The fan's YALLA90 Fantasy teams (public: name, league, total, rank), each linking to its page."""
+    import fantasy_page, site_nav
+    G = fantasy_page.strings(lang)
+    if not teams:
+        return ""
+    pre = site_nav.prefix(lang)
+    rows = "".join(f'<a class="pf-fy" href="{escape(pre)}/fantasy/t/{int(t["id"])}"><i>🛡</i><span><b><bdi>{escape(t["name"])}</bdi></b>'
+                   f'<small>{escape(t["league_name"])}{(" · #" + str(t["rank"])) if t.get("rank") else ""}</small></span><em>{int(t["total"])}</em></a>'
+                   for t in teams)
+    return f'<section class="pf-card"><h2>🛡 {escape(G["profile_title"])}</h2><div class="pf-fys">{rows}</div></section>'
+
+
+def _share(lang, username):
+    import sharecards
+    return '<section class="pf-card pf-share">' + sharecards.widget(lang, f"/share/profile/{username}.png?lang={lang}", f"yalla90-{username}") + '</section>'
