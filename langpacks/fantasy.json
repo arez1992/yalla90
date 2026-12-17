@@ -159,7 +159,15 @@
   "share_link": "Share link",
   "f_post": "Post",
   "f_story": "Story",
-  "live_note": "Points of matches still in play are provisional (updated every 5 minutes); clean sheets and bonus are settled at full time."
+  "live_note": "Points of matches still in play are provisional (updated every 5 minutes); clean sheets and bonus are settled at full time.",
+  "rt1": "Your squad",
+  "rt2": "Points",
+  "rt3": "Bonus",
+  "rt4": "Captain",
+  "rt5": "Transfers",
+  "rt6": "Deadline & prices",
+  "rt7": "Monthly prize",
+  "rules_sub": "Simple rules, real football"
  },
  "ar": {
   "sub_short": "أقوى خمسة دوريات في أوروبا",
@@ -321,7 +329,15 @@
   "share_link": "مشاركة الرابط",
   "f_post": "منشور",
   "f_story": "قصة",
-  "live_note": "نقاط المباريات الجارية مؤقتة (تُحدَّث كل 5 دقائق)؛ الشباك النظيفة والمكافأة تُحسم بنهاية المباراة."
+  "live_note": "نقاط المباريات الجارية مؤقتة (تُحدَّث كل 5 دقائق)؛ الشباك النظيفة والمكافأة تُحسم بنهاية المباراة.",
+  "rt1": "فريقك",
+  "rt2": "النقاط",
+  "rt3": "المكافأة",
+  "rt4": "القائد",
+  "rt5": "الانتقالات",
+  "rt6": "الموعد النهائي والأسعار",
+  "rt7": "جائزة الشهر",
+  "rules_sub": "قواعد بسيطة وكرة حقيقية"
  },
  "ku": {
   "sub_short": "پێنج خولە گەورەکەی ئەوروپا",
@@ -483,7 +499,15 @@
   "share_link": "شەیری لینک",
   "f_post": "پۆست",
   "f_story": "ستۆری",
-  "live_note": "خاڵی ئەو یاریانەی هێشتا بەردەوامن کاتین (هەر ٥ خولەک نوێ دەبنەوە)؛ Clean Sheet و بۆنەس لە کۆتایی یاری یەکلا دەبنەوە."
+  "live_note": "خاڵی ئەو یاریانەی هێشتا بەردەوامن کاتین (هەر ٥ خولەک نوێ دەبنەوە)؛ Clean Sheet و بۆنەس لە کۆتایی یاری یەکلا دەبنەوە.",
+  "rt1": "تیمەکەت",
+  "rt2": "خاڵەکان",
+  "rt3": "بۆنەس",
+  "rt4": "کاپتن",
+  "rt5": "گواستنەوە",
+  "rt6": "Deadline و نرخ",
+  "rt7": "خەڵاتی مانگانە",
+  "rules_sub": "یاسای سادە، تۆپی ڕاستەقینە"
  },
  "es": {
   "sub_short": "Las cinco grandes ligas de Europa",
@@ -645,7 +669,15 @@
   "share_link": "Compartir enlace",
   "f_post": "Post",
   "f_story": "Historia",
-  "live_note": "Los puntos de partidos en juego son provisionales (cada 5 minutos); portería a cero y bonus se cierran al final."
+  "live_note": "Los puntos de partidos en juego son provisionales (cada 5 minutos); portería a cero y bonus se cierran al final.",
+  "rt1": "Tu plantilla",
+  "rt2": "Puntos",
+  "rt3": "Bonus",
+  "rt4": "Capitán",
+  "rt5": "Fichajes",
+  "rt6": "Cierre y precios",
+  "rt7": "Premio mensual",
+  "rules_sub": "Reglas simples, fútbol real"
  },
  "pt": {
   "sub_short": "As cinco grandes ligas da Europa",
@@ -807,7 +839,15 @@
   "share_link": "Compartilhar link",
   "f_post": "Post",
   "f_story": "Story",
-  "live_note": "Os pontos de jogos em andamento são provisórios (a cada 5 minutos); jogo sem sofrer gol e bônus fecham no apito final."
+  "live_note": "Os pontos de jogos em andamento são provisórios (a cada 5 minutos); jogo sem sofrer gol e bônus fecham no apito final.",
+  "rt1": "Seu elenco",
+  "rt2": "Pontos",
+  "rt3": "Bônus",
+  "rt4": "Capitão",
+  "rt5": "Transferências",
+  "rt6": "Prazo e preços",
+  "rt7": "Prêmio do mês",
+  "rules_sub": "Regras simples, futebol real"
  },
  "fr": {
   "sub_short": "Les cinq grands championnats d'Europe",
@@ -969,7 +1009,15 @@
   "share_link": "Partager le lien",
   "f_post": "Post",
   "f_story": "Story",
-  "live_note": "Les points des matchs en cours sont provisoires (toutes les 5 minutes) ; clean sheet et bonus sont fixés à la fin du match."
+  "live_note": "Les points des matchs en cours sont provisoires (toutes les 5 minutes) ; clean sheet et bonus sont fixés à la fin du match.",
+  "rt1": "Votre effectif",
+  "rt2": "Points",
+  "rt3": "Bonus",
+  "rt4": "Capitaine",
+  "rt5": "Transferts",
+  "rt6": "Échéance et prix",
+  "rt7": "Prix du mois",
+  "rules_sub": "Règles simples, vrai football"
  },
  "tr": {
   "sub_short": "Avrupa'nın beş büyük ligi",
@@ -1131,7 +1179,15 @@
   "share_link": "Bağlantıyı paylaş",
   "f_post": "Gönderi",
   "f_story": "Hikâye",
-  "live_note": "Süren maçların puanları geçicidir (5 dakikada bir güncellenir); gol yememe ve bonus maç sonunda kesinleşir."
+  "live_note": "Süren maçların puanları geçicidir (5 dakikada bir güncellenir); gol yememe ve bonus maç sonunda kesinleşir.",
+  "rt1": "Kadron",
+  "rt2": "Puanlar",
+  "rt3": "Bonus",
+  "rt4": "Kaptan",
+  "rt5": "Transferler",
+  "rt6": "Son tarih ve fiyatlar",
+  "rt7": "Aylık ödül",
+  "rules_sub": "Basit kurallar, gerçek futbol"
  },
  "fa": {
   "sub_short": "پنج لیگ بزرگ اروپا",
@@ -1293,7 +1349,15 @@
   "share_link": "اشتراک لینک",
   "f_post": "پست",
   "f_story": "استوری",
-  "live_note": "امتیاز بازی‌های در جریان موقت است (هر ۵ دقیقه به‌روز می‌شود)؛ کلین‌شیت و بونوس در پایان بازی قطعی می‌شوند."
+  "live_note": "امتیاز بازی‌های در جریان موقت است (هر ۵ دقیقه به‌روز می‌شود)؛ کلین‌شیت و بونوس در پایان بازی قطعی می‌شوند.",
+  "rt1": "تیم تو",
+  "rt2": "امتیازها",
+  "rt3": "بونوس",
+  "rt4": "کاپیتان",
+  "rt5": "نقل‌وانتقال",
+  "rt6": "مهلت و قیمت‌ها",
+  "rt7": "جایزه ماهانه",
+  "rules_sub": "قوانین ساده، فوتبال واقعی"
  },
  "id": {
   "sub_short": "Lima liga top Eropa",
@@ -1455,7 +1519,15 @@
   "share_link": "Bagikan tautan",
   "f_post": "Post",
   "f_story": "Story",
-  "live_note": "Poin laga yang masih berjalan bersifat sementara (diperbarui tiap 5 menit); clean sheet dan bonus ditetapkan di akhir laga."
+  "live_note": "Poin laga yang masih berjalan bersifat sementara (diperbarui tiap 5 menit); clean sheet dan bonus ditetapkan di akhir laga.",
+  "rt1": "Skuadmu",
+  "rt2": "Poin",
+  "rt3": "Bonus",
+  "rt4": "Kapten",
+  "rt5": "Transfer",
+  "rt6": "Tenggat & harga",
+  "rt7": "Hadiah bulanan",
+  "rules_sub": "Aturan sederhana, sepak bola nyata"
  },
  "hi": {
   "sub_short": "यूरोप की पाँच बड़ी लीग",
@@ -1617,7 +1689,15 @@
   "share_link": "लिंक शेयर करें",
   "f_post": "पोस्ट",
   "f_story": "स्टोरी",
-  "live_note": "चल रहे मैचों के अंक अस्थायी हैं (हर 5 मिनट में अपडेट); क्लीन शीट और बोनस मैच खत्म होने पर तय होते हैं।"
+  "live_note": "चल रहे मैचों के अंक अस्थायी हैं (हर 5 मिनट में अपडेट); क्लीन शीट और बोनस मैच खत्म होने पर तय होते हैं।",
+  "rt1": "आपकी टीम",
+  "rt2": "अंक",
+  "rt3": "बोनस",
+  "rt4": "कप्तान",
+  "rt5": "ट्रांसफ़र",
+  "rt6": "डेडलाइन और कीमतें",
+  "rt7": "मासिक इनाम",
+  "rules_sub": "आसान नियम, असली फ़ुटबॉल"
  },
  "de": {
   "sub_short": "Europas fünf Top-Ligen",
@@ -1779,7 +1859,15 @@
   "share_link": "Link teilen",
   "f_post": "Post",
   "f_story": "Story",
-  "live_note": "Punkte laufender Spiele sind vorläufig (alle 5 Minuten); Zu-null und Bonus stehen erst nach Abpfiff fest."
+  "live_note": "Punkte laufender Spiele sind vorläufig (alle 5 Minuten); Zu-null und Bonus stehen erst nach Abpfiff fest.",
+  "rt1": "Dein Kader",
+  "rt2": "Punkte",
+  "rt3": "Bonus",
+  "rt4": "Kapitän",
+  "rt5": "Transfers",
+  "rt6": "Deadline & Preise",
+  "rt7": "Monatspreis",
+  "rules_sub": "Einfache Regeln, echter Fußball"
  },
  "it": {
   "sub_short": "I cinque grandi campionati d'Europa",
@@ -1941,7 +2029,15 @@
   "share_link": "Condividi link",
   "f_post": "Post",
   "f_story": "Storia",
-  "live_note": "I punti delle partite in corso sono provvisori (ogni 5 minuti); porta inviolata e bonus si decidono a fine gara."
+  "live_note": "I punti delle partite in corso sono provvisori (ogni 5 minuti); porta inviolata e bonus si decidono a fine gara.",
+  "rt1": "La tua rosa",
+  "rt2": "Punti",
+  "rt3": "Bonus",
+  "rt4": "Capitano",
+  "rt5": "Trasferimenti",
+  "rt6": "Scadenza e prezzi",
+  "rt7": "Premio mensile",
+  "rules_sub": "Regole semplici, calcio vero"
  },
  "nl": {
   "sub_short": "De vijf grootste competities van Europa",
@@ -2103,7 +2199,15 @@
   "share_link": "Link delen",
   "f_post": "Post",
   "f_story": "Story",
-  "live_note": "Punten van lopende wedstrijden zijn voorlopig (elke 5 minuten); clean sheet en bonus staan pas na het eindsignaal vast."
+  "live_note": "Punten van lopende wedstrijden zijn voorlopig (elke 5 minuten); clean sheet en bonus staan pas na het eindsignaal vast.",
+  "rt1": "Je selectie",
+  "rt2": "Punten",
+  "rt3": "Bonus",
+  "rt4": "Aanvoerder",
+  "rt5": "Transfers",
+  "rt6": "Deadline & prijzen",
+  "rt7": "Maandprijs",
+  "rules_sub": "Simpele regels, echt voetbal"
  },
  "ja": {
   "sub_short": "欧州5大リーグ",
@@ -2265,7 +2369,15 @@
   "share_link": "リンクをシェア",
   "f_post": "投稿",
   "f_story": "ストーリー",
-  "live_note": "試合中のポイントは暫定です（5分ごとに更新）。無失点とボーナスは試合終了時に確定します。"
+  "live_note": "試合中のポイントは暫定です（5分ごとに更新）。無失点とボーナスは試合終了時に確定します。",
+  "rt1": "スカッド",
+  "rt2": "ポイント",
+  "rt3": "ボーナス",
+  "rt4": "キャプテン",
+  "rt5": "移籍",
+  "rt6": "締切と価格",
+  "rt7": "月間賞",
+  "rules_sub": "シンプルなルール、本物のサッカー"
  },
  "ko": {
   "sub_short": "유럽 5대 리그",
@@ -2427,7 +2539,15 @@
   "share_link": "링크 공유",
   "f_post": "게시물",
   "f_story": "스토리",
-  "live_note": "진행 중인 경기 점수는 임시입니다(5분마다 갱신). 무실점과 보너스는 경기 종료 후 확정됩니다."
+  "live_note": "진행 중인 경기 점수는 임시입니다(5분마다 갱신). 무실점과 보너스는 경기 종료 후 확정됩니다.",
+  "rt1": "스쿼드",
+  "rt2": "점수",
+  "rt3": "보너스",
+  "rt4": "주장",
+  "rt5": "이적",
+  "rt6": "마감과 가격",
+  "rt7": "월간 상",
+  "rules_sub": "쉬운 규칙, 실제 축구"
  },
  "pl": {
   "sub_short": "Pięć największych lig Europy",
@@ -2589,7 +2709,15 @@
   "share_link": "Udostępnij link",
   "f_post": "Post",
   "f_story": "Relacja",
-  "live_note": "Punkty z trwających meczów są tymczasowe (co 5 minut); czyste konto i bonus ustala się po końcowym gwizdku."
+  "live_note": "Punkty z trwających meczów są tymczasowe (co 5 minut); czyste konto i bonus ustala się po końcowym gwizdku.",
+  "rt1": "Twój skład",
+  "rt2": "Punkty",
+  "rt3": "Bonus",
+  "rt4": "Kapitan",
+  "rt5": "Transfery",
+  "rt6": "Termin i ceny",
+  "rt7": "Nagroda miesiąca",
+  "rules_sub": "Proste zasady, prawdziwy futbol"
  },
  "sv": {
   "sub_short": "Europas fem största ligor",
@@ -2751,7 +2879,15 @@
   "share_link": "Dela länk",
   "f_post": "Inlägg",
   "f_story": "Story",
-  "live_note": "Poäng från pågående matcher är preliminära (var 5:e minut); hållen nolla och bonus avgörs vid slutsignalen."
+  "live_note": "Poäng från pågående matcher är preliminära (var 5:e minut); hållen nolla och bonus avgörs vid slutsignalen.",
+  "rt1": "Din trupp",
+  "rt2": "Poäng",
+  "rt3": "Bonus",
+  "rt4": "Kapten",
+  "rt5": "Byten",
+  "rt6": "Deadline & priser",
+  "rt7": "Månadspris",
+  "rules_sub": "Enkla regler, riktig fotboll"
  },
  "vi": {
   "sub_short": "5 giải hàng đầu châu Âu",
@@ -2913,7 +3049,15 @@
   "share_link": "Chia sẻ liên kết",
   "f_post": "Bài đăng",
   "f_story": "Tin",
-  "live_note": "Điểm của trận đang diễn ra là tạm tính (cập nhật mỗi 5 phút); giữ sạch lưới và điểm thưởng chốt khi hết trận."
+  "live_note": "Điểm của trận đang diễn ra là tạm tính (cập nhật mỗi 5 phút); giữ sạch lưới và điểm thưởng chốt khi hết trận.",
+  "rt1": "Đội hình",
+  "rt2": "Điểm",
+  "rt3": "Thưởng",
+  "rt4": "Đội trưởng",
+  "rt5": "Chuyển nhượng",
+  "rt6": "Hạn chót & giá",
+  "rt7": "Giải tháng",
+  "rules_sub": "Luật đơn giản, bóng đá thật"
  },
  "th": {
   "sub_short": "5 ลีกใหญ่ของยุโรป",
@@ -3075,7 +3219,15 @@
   "share_link": "แชร์ลิงก์",
   "f_post": "โพสต์",
   "f_story": "สตอรี่",
-  "live_note": "แต้มของแมตช์ที่ยังแข่งอยู่เป็นแต้มชั่วคราว (อัปเดตทุก 5 นาที) คลีนชีตและโบนัสจะสรุปเมื่อจบเกม"
+  "live_note": "แต้มของแมตช์ที่ยังแข่งอยู่เป็นแต้มชั่วคราว (อัปเดตทุก 5 นาที) คลีนชีตและโบนัสจะสรุปเมื่อจบเกม",
+  "rt1": "ทีมของคุณ",
+  "rt2": "แต้ม",
+  "rt3": "โบนัส",
+  "rt4": "กัปตัน",
+  "rt5": "ซื้อขาย",
+  "rt6": "เส้นตายและราคา",
+  "rt7": "รางวัลประจำเดือน",
+  "rules_sub": "กติกาง่าย ฟุตบอลจริง"
  },
  "no": {
   "sub_short": "Europas fem største ligaer",
@@ -3237,6 +3389,14 @@
   "share_link": "Del lenke",
   "f_post": "Innlegg",
   "f_story": "Story",
-  "live_note": "Poeng fra kamper som pågår er foreløpige (hvert 5. minutt); holdt null og bonus avgjøres etter slutt."
+  "live_note": "Poeng fra kamper som pågår er foreløpige (hvert 5. minutt); holdt null og bonus avgjøres etter slutt.",
+  "rt1": "Troppen din",
+  "rt2": "Poeng",
+  "rt3": "Bonus",
+  "rt4": "Kaptein",
+  "rt5": "Bytter",
+  "rt6": "Frist og priser",
+  "rt7": "Månedens premie",
+  "rules_sub": "Enkle regler, ekte fotball"
  }
 }

@@ -78,6 +78,16 @@ CSS = """
 .fy-xp{display:inline-block;padding:1px 6px;border-radius:999px;background:#c6ff3d40;color:#2d5a12;font-size:11px;font-weight:900;margin-inline-start:4px}
 .fy-act{display:grid;gap:8px;margin-top:12px}
 .fy-msg{min-height:20px;margin-top:8px;font-weight:800;font-size:13.5px;text-align:center}.fy-msg.err{color:#c0392b}.fy-msg.ok{color:#1f7a4c}
+.fy-rk{background:radial-gradient(120% 70% at 100% 0,#2b3d16 0,#111512 55%);color:#fff;border-radius:26px;padding:16px;margin:12px 0}
+.fy-rkh{display:flex;align-items:center;gap:12px}.fy-rkh b{display:block;font-size:18px;font-weight:900}.fy-rkh small{display:block;color:#ffffff99;font-size:12.5px;font-weight:700;margin-top:2px}
+.fy-rkb{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;background:linear-gradient(145deg,#d9ff6b,#8fdc3f);color:#0e1310}.fy-rkb svg{width:24px;height:24px}
+.fy-rkp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 6px}
+.fy-rkp span{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 4px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff17}
+.fy-rkp i{font-style:normal;font-size:15px}.fy-rkp b{color:#c6ff3d;font-size:13px;font-weight:900;white-space:nowrap}
+.fy-rr{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid #ffffff12}
+.fy-rr .n{width:22px;flex:none;color:#ffffff55;font-weight:900;font-size:13px;padding-top:9px;text-align:center}
+.fy-rr .ic{width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;background:#c6ff3d1a;color:#c6ff3d}.fy-rr .ic svg{width:20px;height:20px}
+.fy-rr .tx{flex:1;min-width:0}.fy-rr .tx b{display:block;font-size:15px;font-weight:900}.fy-rr .tx small{display:block;color:#ffffffb8;font-size:13px;line-height:1.5;margin-top:2px}
 .fy-rules{margin:8px 0 0;padding-inline-start:18px;font-size:13.5px;line-height:1.55;color:var(--mute,#556)}
 .fy-totw .fy-p .vl{background:#ffd76a}
 .fy-hist{display:flex;gap:6px;overflow-x:auto;margin-top:10px}.fy-hist div{flex:none;min-width:58px;text-align:center;padding:8px 6px;border-radius:12px;background:#ffffff0d;border:1px solid var(--fy-line)}
@@ -127,7 +137,15 @@ function welcome(){
   const c=root.querySelector('#fyc');if(c)c.onclick=async()=>{const name=root.querySelector('#fyn').value.trim(),msg=root.querySelector('#fym');
     if(!pick){msg.className='fy-msg err';msg.textContent=G.pick_league;return}
     c.disabled=true;try{const r=await o.api('/api/fantasy/teams',{league:pick,name});ev('fantasy_new');CUR=r.id;TAB='transfers';await load()}catch(e){msg.className='fy-msg err';msg.textContent=err(e);c.disabled=false}}}
-function rulesCard(){return '<div class="fy-card"><div class="fy-h">📘 '+esc(G.rules)+'</div><ul class="fy-rules">'+['r1','r2','r3','r4','r5','r6','r7'].map(k=>'<li>'+esc(G[k])+'</li>').join('')+'</ul></div>'}
+const RIC=['<path d="M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 20v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+ '<circle cx="12" cy="12" r="9"/><path d="M12 7l3 2-1 4h-4l-1-4z"/>','<path d="M12 3l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.4l6-.9z"/>',
+ '<circle cx="12" cy="12" r="9"/><path d="M15 9.5a3.5 3.5 0 1 0 0 5"/>','<path d="M7 7h11l-3-3M17 17H6l3 3"/>','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
+ '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'];
+const PTS=[['⚽','10·6·5·4'],['🎯','+3'],['🧱','4·4·1'],['⭐','3·2·1'],['🧤','+5'],['🟨','−1'],['🟥','−3'],['🔁','−4']];
+function rulesCard(){return '<div class="fy-rk"><div class="fy-rkh"><span class="fy-rkb">'+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/></svg>'+
+  '</span><span><b>'+esc(G.rules)+'</b><small>'+esc(G.rules_sub)+'</small></span></div>'+
+  '<div class="fy-rkp">'+PTS.map(p=>'<span><i>'+p[0]+'</i><b dir="ltr">'+p[1]+'</b></span>').join('')+'</div>'+
+  [1,2,3,4,5,6,7].map(i=>'<div class="fy-rr"><span class="n">'+i+'</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+RIC[i-1]+'</svg></span><span class="tx"><b>'+esc(G['rt'+i])+'</b><small>'+esc(G['r'+i])+'</small></span></div>').join('')+'</div>'}
 async function openTeam(id){CUR=id;try{VIEW=await o.api('/api/fantasy/team/'+id)}catch(e){root.innerHTML='<div class="fy"><p class="fy-msg err">'+esc(err(e))+'</p></div>';return}
   if(!POOL[VIEW.league]){try{const r=await o.api('/api/fantasy/players/'+VIEW.league);POOL[VIEW.league]=r.players;XP=r.xpts}catch(e){POOL[VIEW.league]=[]}}
   if(!VIEW.squad||VIEW.squad.length<15)TAB='transfers';
