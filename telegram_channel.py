@@ -14,6 +14,7 @@ Turned on only when TELEGRAM_CHANNEL_POSTS=1, TELEGRAM_CHANNEL_BOT_TOKEN and TEL
 import json
 import os
 import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from html import escape
@@ -159,17 +160,52 @@ def send(post):
         return _call("sendPoll", dict({k: v for k, v in base.items() if k != "parse_mode"}, question=q["question"][:300],
                                        options=[o[:100] for o in q["options"]], type="quiz", correct_option_id=q["correct"],
                                        is_anonymous=True))
-    if post.get("photo_file"):
-        try:
-            return _upload(dict(base, caption=post["text"][:1024]), post["photo_file"])
-        except Exception as e:
-            print(f"telegram channel: card upload failed ({e}); sending text", file=sys.stderr)
-    elif post.get("photo"):
-        try:
-            return _call("sendPhoto", dict(base, photo=post["photo"], caption=post["text"][:1024]))
-        except Exception as e:
-            print(f"telegram channel: photo failed ({e}); sending text", file=sys.stderr)
+    if post.get("photo_file") or post.get("photo"):
+        caption = fit_caption(post["text"])
+        last = None
+        for attempt in range(3):                 # a dropped connection is retried; every post goes out with its image
+            try:
+                if post.get("photo_file"):
+                    return _upload(dict(base, caption=caption), post["photo_file"])
+                return _call("sendPhoto", dict(base, photo=post["photo"], caption=caption))
+            except Exception as e:
+                last = e
+                if "400" in str(e) or "Bad Request" in str(e):
+                    break                        # Telegram refused the content itself: retrying will not help
+                time.sleep(2 + attempt * 3)
+        key = post.get("key") or ""
+        FAILS[key] = FAILS.get(key, 0) + 1
+        if post.get("kind") not in LIVE_KINDS and FAILS[key] < 4:
+            raise RuntimeError(f"image not sent ({last}); the post waits for the next run")
+        print(f"telegram channel: image failed ({last}); sending text", file=sys.stderr)
     return _call("sendMessage", dict(base, text=post["text"][:4096], disable_web_page_preview=True))
+
+
+FAILS = {}
+LIVE_KINDS = ("goal", "halftime")          # stale after a few minutes: text rather than nothing
+CAPTION_MAX = 1024
+
+
+def _visible(html):
+    import re
+    from html import unescape
+    return len(unescape(re.sub(r"<[^>]+>", "", html)))
+
+
+def fit_caption(text):
+    """Telegram captions hold 1024 visible characters. Drop the optional lines (app hint, hashtags, calls) first,
+    then whole lines from the end — never cut inside an HTML tag."""
+    if _visible(text) <= CAPTION_MAX:
+        return text
+    lines = text.split("\n")
+    optional = ("📱 Predictions, Fantasy", "#YALLA90", PRIZE)
+    for mark in optional:
+        lines = [ln for ln in lines if mark not in ln]
+        if _visible("\n".join(lines)) <= CAPTION_MAX:
+            return "\n".join(lines).strip()
+    while lines and _visible("\n".join(lines)) > CAPTION_MAX - 1:
+        lines.pop()
+    return ("\n".join(lines) + "…").strip()
 
 
 # ---------------------------------------------------------------- posts
