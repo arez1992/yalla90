@@ -2655,8 +2655,8 @@ def leagues_chat(code: str, after: int = 0, authorization: str = Header(None)):
     u = user_from(authorization)
     def run(c):
         now = now_utc()
-        return {"messages": friends.chat(c, code, u, now, after), "activity": friends.activity(c, code, u, now, _fixture_info),
-                "activity_on": friends.activity_on(c, code)}
+        # members' activity is shown as day counts on their names (owner-approved), not as separate cards
+        return {"messages": friends.chat(c, code, u, now, after), "activity": [], "activity_on": friends.activity_on(c, code)}
     return JSONResponse(_league_call(run), headers={"Cache-Control": "private, no-store"})
 
 
@@ -4499,8 +4499,11 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
         page=page.replace('<body', '<body data-fan-enabled="1"',1)
         page=page.replace('</body>', '<script defer src="/assets/fan.js?v='+ASSET_VERSION+'"></script></body>',1)
         if not match_id:   # home: top-3 fans instead of the model accuracy card
-            page=page.replace('<section class="card" id="acc"','<section class="card" id="fan-top3" aria-live="polite"></section>' + _top_leagues_card(language) +
-                              '<section class="card" id="acc" style="display:none!important"',1)
+            page=page.replace('<section class="card" id="acc"','<section class="card" id="acc" style="display:none!important"',1)
+            # Top fans and the league ranking sit under the "Discover YALLA90" slider
+            page=page.replace('<section class="card sc" id="showcase" hidden></section>',
+                              '<section class="card sc" id="showcase" hidden></section><section class="card" id="fan-top3" aria-live="polite"></section>'
+                              + _top_leagues_card(language),1)
         if match_id and match_id.isascii() and match_id.isdecimal() and len(match_id)<=20 and seo.fixtures(data).get(match_id):
             from html import escape as _esc
             home,away,_=seo.match_names(data,seo.fixtures(data)[match_id],language)

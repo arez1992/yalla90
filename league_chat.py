@@ -19,7 +19,9 @@ CSS = """
 .wa-m:not(.cont):before{content:"";position:absolute;top:0;inset-inline-start:-7px;border:7px solid transparent;border-top-color:#fff;border-inline-end-color:#fff}
 .wa-m.me:not(.cont):before{inset-inline-start:auto;inset-inline-end:-7px;border-top-color:#d9fdd3;border-inline-end-color:transparent;border-inline-start-color:#d9fdd3}
 .wa-m.vip{background:linear-gradient(135deg,#fff6da,#ffefc2)}.wa-m.vip:before{border-top-color:#fff6da!important}
-.wa-n{display:block;font-size:12.5px;font-weight:800;margin-bottom:2px}
+.wa-n{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;font-weight:800;margin-bottom:2px}
+.wa-x{display:inline-flex;gap:6px;padding:1px 7px;border-radius:999px;background:#00a88414;color:#027a5f;font-size:11px;font-weight:800;white-space:nowrap}
+.wa-m.me .wa-x{background:#0000000d;color:#2f5f2a}.wa-mine-x{display:flex;justify-content:flex-end;margin-bottom:2px}
 .wa-t{position:absolute;bottom:3px;inset-inline-end:8px;font-size:10.5px;color:#667781;white-space:nowrap}
 .wa-t a{color:#667781}.wa-m a.lnk{color:#027eb5;font-weight:600;text-decoration:underline}
 .wa-act{align-self:center;width:min(92%,420px);margin:8px 0;padding:10px 12px;border-radius:12px;background:#fffbe9;border:1px solid #f1e3b0;
@@ -49,9 +51,10 @@ const dayLabel=iso=>{const d=new Date(iso),t=new Date(),y=new Date(Date.now()-86
 const COL=['#1f7a4c','#c0392b','#2a6fdb','#8e44ad','#d35400','#16a085','#b7950b','#7f5539','#e84393','#0984e3'];
 const colorOf=k=>{let h=0;for(const c of String(k))h=(h*31+c.charCodeAt(0))>>>0;return COL[h%COL.length]};
 const who=m=>m.me||m.mine?G.you:(m.name||G.fan+' #'+m.tag);
+const badge=m=>{const a=m.act;if(!a||(!a.p&&!a.v))return '';const parts=[];if(a.p)parts.push('<span title="'+esc(G.t_predict)+'">🎯 '+a.p+'</span>');if(a.v)parts.push('<span title="'+esc(G.t_vote)+'">⭐ '+a.v+'</span>');return '<span class="wa-x">'+parts.join('·')+'</span>'};
 const linkify=t=>esc(t).replace(/(?:https?:[/][/])?(?:www[.])?yalla90[.]app([/][^\s<&]*)?/gi,(m,p)=>'<a href="'+(p||'/')+'" class="lnk" data-path="'+(p||'/')+'">yalla90.app'+(p||'')+'</a>');
 const send='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.53L15.99 12 3.39 13.87z"/></svg>';
-root.innerHTML='<div class="wa">'+(o.owner?'<div class="wa-own"><span>⚙️ '+esc(G.act_toggle)+'</span><button type="button" class="wa-sw" id="wasw" aria-pressed="false" aria-label="'+esc(G.act_toggle)+'"></button></div>':'')+
+root.innerHTML='<div class="wa">'+(o.owner?'<div class="wa-own"><span>⚙️ '+esc(G.act_toggle)+'<br><small style="color:#667781">'+esc(G.act_on_hint)+'</small></span><button type="button" class="wa-sw" id="wasw" aria-pressed="false" aria-label="'+esc(G.act_toggle)+'"></button></div>':'')+
   '<div class="wa-list" id="wal"></div><div class="wa-bar"><textarea class="wa-in" id="wat" rows="1" maxlength="300" placeholder="'+esc(G.chat_ph)+'"></textarea><button type="button" class="wa-send" id="was" aria-label="'+esc(G.send)+'">'+send+'</button></div>'+
   '<div class="wa-err" id="wae"></div><div class="wa-rules">'+esc(G.chat_rules)+'</div></div>';
 const list=root.querySelector('#wal'),inp=root.querySelector('#wat'),btn=root.querySelector('#was'),err=root.querySelector('#wae'),sw=root.querySelector('#wasw');
@@ -62,7 +65,8 @@ function render(r){const items=[...(r.messages||[]).map(m=>({...m,_t:'msg'})),..
   const near=list.scrollHeight-list.scrollTop-list.clientHeight<80;let h='',day='',prev=null;
   for(const i of items){const dk=dayKey(i.sent);if(dk!==day){day=dk;h+='<div class="wa-day">'+esc(dayLabel(i.sent))+'</div>';prev=null}
     if(i._t==='msg'){const key=i.mine?'me':(i.name||i.tag),cont=prev===key;prev=key;
-      h+='<div class="wa-m'+(i.mine?' me':'')+(i.vip?' vip':'')+(cont?' cont':'')+'">'+(!i.mine&&!cont?'<span class="wa-n" style="color:'+colorOf(key)+'"><bdi>'+esc(who(i))+'</bdi>'+(i.vip?' 👑':'')+'</span>':'')+
+      h+='<div class="wa-m'+(i.mine?' me':'')+(i.vip?' vip':'')+(cont?' cont':'')+'">'+(!i.mine&&!cont?'<span class="wa-n" style="color:'+colorOf(key)+'"><bdi>'+esc(who(i))+'</bdi>'+(i.vip?' 👑':'')+badge(i)+'</span>':'')+
+        (i.mine&&!cont&&badge(i)?'<div class="wa-mine-x">'+badge(i)+'</div>':'')+
         '<bdi>'+linkify(i.body)+'</bdi><span class="wa-t">'+(i.can_delete?'<a href="#" data-del="'+i.id+'">'+esc(G.del)+'</a> · ':'')+hhmm(i.sent)+(i.mine?' ✓':'')+'</span></div>'}
     else{prev=null;const ms=i.members||[],shown=ms.slice(0,8),more=ms.length-shown.length;
       const title=i.type==='pred'?'🎯 <bdi>'+esc(i.home)+' – '+esc(i.away)+'</bdi>':'⭐ '+esc(G.t_vote);

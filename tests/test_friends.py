@@ -187,3 +187,20 @@ class ActivityInChat(unittest.TestCase):
         after = friends.activity(c, code, A, dt.datetime(2026, 12, 17, 21, tzinfo=dt.timezone.utc), resolve)
         picks = [m["pick"] for i in after if i.get("fixture") == "77" for m in i["members"]]
         self.assertEqual(sorted(picks), ["1", "2–1"])
+
+
+class ActivityOnNames(unittest.TestCase):
+    def test_day_counts_on_names_only_when_owner_allows(self):
+        c = db()
+        c.execute("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT)")
+        c.execute("CREATE TABLE users(id INT, created TEXT, premium_until TEXT)")
+        c.execute("CREATE TABLE fan_picks(fixture TEXT, user_id INT, account_created TEXT, home INT, away INT, submitted TEXT, kind TEXT)")
+        c.execute("CREATE TABLE potw_votes(week TEXT, user_id INT, account_created TEXT, player TEXT, created TEXT)")
+        code = friends.create(c, A, "Counts", NOW)
+        day = NOW.isoformat()
+        c.executemany("INSERT INTO fan_picks VALUES(?,1,'2026-01-01',1,0,?,'score')", [(str(i), day) for i in range(8)])
+        c.execute("INSERT INTO potw_votes VALUES('2026-W51',1,'2026-01-01','5',?)", (day,))
+        friends.post(c, code, A, "hello", NOW)
+        self.assertNotIn("act", friends.chat(c, code, A, NOW)[0])          # off until the owner allows it
+        friends.set_activity(c, code, A, True)
+        self.assertEqual(friends.chat(c, code, A, NOW)[0]["act"], {"p": 8, "v": 1})

@@ -328,10 +328,28 @@ def chat(c, code, user, now, after=0):
         except sqlite3.Error:
             pass
     owner = (row[2], row[3]) == _key(user)
+    show_act = activity_on(c, code)
+    day_counts = {}
+
+    def act(k, day):
+        # that member's fan predictions and player votes on the day of the message (only when the owner allows it)
+        if (k, day) not in day_counts:
+            n_p = n_v = 0
+            try:
+                n_p = c.execute("SELECT COUNT(*) FROM fan_picks WHERE user_id=? AND account_created=? AND substr(submitted,1,10)=?", (*k, day)).fetchone()[0]
+            except sqlite3.OperationalError:
+                pass
+            try:
+                n_v = c.execute("SELECT COUNT(*) FROM potw_votes WHERE user_id=? AND account_created=? AND substr(created,1,10)=?", (*k, day)).fetchone()[0]
+            except sqlite3.OperationalError:
+                pass
+            day_counts[(k, day)] = {"p": n_p, "v": n_v}
+        return day_counts[(k, day)]
     out = []
     for mid, uid, created, body, sent in rows:
         k = (uid, created)
-        out.append({"id": mid, "body": body, "sent": sent, "name": names.get(k),
+        extra = {"act": act(k, str(sent)[:10])} if show_act else {}
+        out.append({**extra, "id": mid, "body": body, "sent": sent, "name": names.get(k),
                     "tag": None if names.get(k) else hashlib.sha256(f"{uid}:{created}".encode()).hexdigest()[:4].upper(),
                     "mine": k == _key(user), "vip": k in vip, "can_delete": owner or k == _key(user)})
     return out

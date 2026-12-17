@@ -427,9 +427,10 @@ background:radial-gradient(120% 140% at 100% 0,#2b4a12 0,#0c100d 55%)}
   // ---------- public profile page
   if(publicProfile){
     const level=Number(publicProfile.dataset.level);
-    const badges=JSON.parse(publicProfile.dataset.badges);
-    publicProfile.append(h('p',{text:copy.levels[level-1]||''}),
-      h('div',{class:'fan-badges'},badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean).map(b=>h('span',{text:b}))));
+    const lv=document.querySelector('#pf-level'), bx=document.querySelector('#pf-badges');
+    if(lv) lv.textContent='★ '+(copy.levels[level-1]||'');
+    if(bx){ const badges=JSON.parse(bx.dataset.badges||'[]');
+      if(badges.length){ bx.textContent=''; badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]||b).forEach(b=>bx.append(h('span',{text:'🏅 '+b}))); } }
     return;
   }
 

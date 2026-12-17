@@ -1530,6 +1530,8 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             metrics=fan_metrics(total,fan_results(c,account),counts,row["account_created"],clock())
         return JSONResponse({"username":row["username"],"avatar":row["avatar"],"xp":metrics["xp"],
                              "fan_level":metrics["level"],"badges":metrics["badges"],"championships":counts,
+                             "predictions":metrics["total"],"settled":metrics["settled"],"exact":metrics["exact"],
+                             "accuracy":metrics["accuracy"],"since":str(row["account_created"])[:7],
                              **({"country":row["country"]} if row["country"] else {})},headers=NO_STORE)
 
     @app.get("/fan-profile/{username}",include_in_schema=False)
@@ -1537,39 +1539,50 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
         if lang not in seo.LANGUAGES:
             raise HTTPException(404)
         payload=json.loads(public_fan(username).body)
+        import profile_page
+        extra={"country_label":"","quiz_xp":None,"quiz_level":None,"leagues":None,"votes":None,"vip":False,"hl_best":None}
         country=payload.get("country")
-        country_label=""
         if country:
-            names=json.loads(Path(__file__).with_name("country-names.json").read_text())
-            flag="".join(chr(127397+ord(char)) for char in country)
-            country_label=f"<p>{escape(flag+' '+names[lang].get(country,country))}</p>"
-        counts=payload["championships"]
-        avatar={"pitch":"#00875a","lime":"#aaff3e","gold":"#f2c14e","blue":"#317ee7"}.get(payload["avatar"],"#00875a")
-        badges=escape(json.dumps(payload["badges"]),quote=True)
-        quiz_line=""
+            try:
+                names=json.loads(Path(__file__).with_name("country-names.json").read_text())
+                extra["country_label"]="".join(chr(127397+ord(char)) for char in country)+" "+names[lang].get(country,country)
+            except Exception:
+                pass
         try:
-            import quiz
             with closing(db()) as c:
                 who=c.execute("SELECT user_id,account_created FROM fan_profile_identity WHERE username=? AND public=1",(payload["username"],)).fetchone()
                 if who:
-                    q=quiz.public_stats(c,who[0],who[1],lang)
-                    if q["xp"]:
-                        quiz_line=f'<p>🧠 {escape(quiz.tr(lang,"title"))} · {q["xp"]} XP · {escape(q["level_title"])}</p>'
-                    try:   # how many friends leagues this fan plays in (a count only, never which ones)
-                        import friends, json as _j
-                        from pathlib import Path as _P
-                        n=friends.count_for(c,who[0],who[1])
-                        g=_j.loads((_P(__file__).parent/"langpacks"/"leagues.json").read_text(encoding="utf-8"))
-                        g=g.get("ku" if lang=="ckb" else lang) or g["en"]
-                        quiz_line+=f'<p>👥 {escape(g["member_of"].replace("{n}",str(n)))}</p>'
+                    try:
+                        import quiz
+                        q=quiz.public_stats(c,who[0],who[1],lang)
+                        extra["quiz_xp"],extra["quiz_level"]=q["xp"],(q["level_title"] if q["xp"] else None)
+                    except Exception:
+                        pass
+                    try:   # a count only, never which leagues
+                        import friends
+                        extra["leagues"]=friends.count_for(c,who[0],who[1])
+                    except Exception:
+                        pass
+                    try:
+                        extra["votes"]=c.execute("SELECT COUNT(*) FROM potw_votes WHERE user_id=? AND account_created=?",tuple(who)).fetchone()[0]
+                    except sqlite3.Error:
+                        extra["votes"]=0
+                    try:
+                        import higher_lower, hl_page
+                        extra["hl_best"]=higher_lower.best(c,{"id":who[0],"created":who[1]})
+                        hg=hl_page.strings(lang); extra["hl_label"]=hg["title"]+" · "+hg["best"]
+                    except Exception:
+                        pass
+                    try:
+                        until=c.execute("SELECT premium_until FROM users WHERE id=? AND created=?",tuple(who)).fetchone()[0]
+                        extra["vip"]=bool(until and until>clock().isoformat())
                     except Exception:
                         pass
         except Exception:
-            quiz_line=""
+            pass
         result=analysis_release.page(lang,payload["username"],"/fan-profile/"+payload["username"],
-                f'<span aria-hidden="true" style="color:{avatar}">●</span>{country_label}<section id="fan-public" data-level="{payload["fan_level"]}" data-badges="{badges}">'
-                f'<p>XP · {payload["xp"]}</p><p>★ {counts.get("week",0)} · ★ {counts.get("month",0)}</p>{quiz_line}</section>'
-                '<script defer src="/assets/fan.js"></script>',active="")
+                profile_page.render(lang,payload,extra)+'<section id="fan-public" hidden data-level="'+str(int(payload["fan_level"]))+'" data-badges="[]"></section>'
+                '<script defer src="/assets/fan.js"></script>',active="",show_title=False)
         result.headers.update(NO_STORE)
         return result
 
