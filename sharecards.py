@@ -869,7 +869,9 @@ def fantasy_card(team, lang, fmt, cache, G):
     """team: fantasy.view() of a team (public part). Shows the latest frozen week on a pitch with real points."""
     lg = card_lang(lang)
     live = team.get("live") or {}
-    key = f"fy3|{team['id']}|{team['total']}|{live.get('gw')}|{live.get('pts')}|{lg}|{fmt}"
+    pre = None if live else (team.get("preview") or {})
+    sig = json_key([(p["id"], p["slot"], p.get("captain")) for p in (pre or {}).get("picks") or []]) if pre else ""
+    key = f"fy4|{team['id']}|{team['total']}|{live.get('gw')}|{live.get('pts')}|{sig}|{lg}|{fmt}"
     h = SIZES[fmt]
     out, fresh = _out(cache, key)
     if fresh:
@@ -886,6 +888,8 @@ def fantasy_card(team, lang, fmt, cache, G):
              ("#" + str(team["rank"]) if team.get("rank") else "—", G["card_rank"].upper() if lg not in RTL else G["card_rank"])]
     if live:
         tiles.append((str(live["pts"] - live.get("hits", 0)), f'{G["gw"]} {live["gw_no"]}'))
+    elif pre and pre.get("gw_no"):
+        tiles.append((str(pre["gw_no"]), G["gw"] if lg in RTL else G["gw"].upper()))
     tw = (W - 120 - 20 * (len(tiles) - 1)) / len(tiles)
     for i, (v, lbl) in enumerate(tiles):
         x0 = 60 + i * (tw + 20)
@@ -894,7 +898,7 @@ def fantasy_card(team, lang, fmt, cache, G):
         d.text((x0 + tw / 2, ty + 104), lbl, font=fit(d, lbl, 24, tw - 20, False), fill=MUTE, anchor="mm")
     py0 = ty + 160
     py1 = h - 190
-    picks = [p for p in (live.get("picks") or []) if p.get("slot", 99) <= 11]
+    picks = [p for p in ((live or pre or {}).get("picks") or []) if p.get("slot", 99) <= 11]
     prefetch([p.get("photo") for p in picks] + [TEAM_LOGO % p["team"] for p in picks if p.get("team")], cache)
     d.rounded_rectangle([50, py0, W - 50, py1], radius=34, fill=(47, 107, 59))
     stripe = (py1 - py0) / 8
@@ -925,8 +929,9 @@ def fantasy_card(team, lang, fmt, cache, G):
                 ny = cy + sz / 2 + 4
                 d.rounded_rectangle([cx - nw / 2, ny, cx + nw / 2, ny + 30], radius=8, fill=(14, 19, 16, 235))
                 d.text((cx, ny + 15), nm, font=nf, fill=WHITE, anchor="mm")
-                val = str(p["counted"] if p.get("counted") is not None else p.get("pts", 0)) + (" ©" if p.get("captain") else "")
-                d.rounded_rectangle([cx - 42, ny + 30, cx + 42, ny + 56], radius=8, fill=LIME)
+                val = (f'{p["price"] / 10:.1f}M' if pre else str(p["counted"] if p.get("counted") is not None else p.get("pts", 0))) + (" ©" if p.get("captain") else "")
+                vw = max(84, d.textlength(val, font=font(21)) + 20)
+                d.rounded_rectangle([cx - vw / 2, ny + 30, cx + vw / 2, ny + 56], radius=8, fill=LIME)
                 d.text((cx, ny + 43), val, font=font(21), fill=INK, anchor="mm")
     else:
         d.text((W / 2, (py0 + py1) / 2), G["points_soon"], font=fit(d, G["points_soon"], 32, W - 200, False), fill=WHITE, anchor="mm")

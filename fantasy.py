@@ -977,6 +977,11 @@ def view(c, team_id, viewer, now):
     played = [h["gw"] for h in hist if c.execute("SELECT 1 FROM fantasy_picks WHERE team_id=? AND gw=? LIMIT 1", (team_id, h["gw"])).fetchone()]
     if played:
         out["live"] = _live_picks(c, team_id, t["league"], played[-1])
+    else:          # before its first deadline the shared team shows its squad (line-up, captain, prices)
+        gw, _ = open_gw(c, t["league"], now)
+        out["preview"] = {"gw_no": gw_number(gw) if gw else None, "picks": [
+            {k: r[k] for k in ("id", "slot", "captain", "vice", "name", "photo", "team", "team_name", "pos", "price")}
+            for r in squad(c, team_id)]}
     if owner:
         gw, dl = open_gw(c, t["league"], now)
         active = t["id"] in _active_ids(c, t["user_id"], t["created"], now)
