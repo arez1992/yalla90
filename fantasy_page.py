@@ -368,3 +368,38 @@ def profile_block(lang, prefix):
           "if(id&&id.username&&id.public)el.innerHTML+='<a class=\"go\" style=\"background:transparent;color:#fff;border:1px solid #ffffff33\" href=\"/fan-profile/'+encodeURIComponent(id.username)+'?lang='+document.documentElement.lang+'\">↗ '+esc(G.share)+' · <bdi>'+esc(id.username)+'</bdi></a>';"
           "el.hidden=false;const pf=document.getElementById('lg-profile');if(pf&&pf.parentNode)pf.parentNode.insertBefore(el,pf)})()})();")
     return '<style>' + CARD_CSS + '</style><section class="fyc" id="fy-prof" hidden></section><script>' + js + '</script>'
+
+
+PROMO_CSS = """
+.fyp{position:relative;display:block;width:100%;text-align:start;border:0;border-radius:24px;padding:16px;margin:0 0 12px;overflow:hidden;cursor:pointer;
+ color:#fff;text-decoration:none;font:inherit;background:linear-gradient(135deg,#0f1511 0%,#16241a 55%,#1f3a1c 100%);box-shadow:0 10px 30px #0b120d40}
+.fyp:before{content:"";position:absolute;inset:0;background:radial-gradient(70% 90% at 100% 0,#c6ff3d2e,transparent 60%);pointer-events:none}
+.fyp .fyp-pi{position:absolute;inset-inline-end:-26px;top:50%;width:150px;height:110px;transform:translateY(-50%) rotate(-8deg);border:2px solid #c6ff3d40;border-radius:12px;opacity:.5}
+.fyp .fyp-pi:before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:2px solid #c6ff3d40}
+.fyp .fyp-pi:after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #c6ff3d40;border-radius:50%}
+.fyp .fyp-hd{position:relative;display:flex;align-items:center;gap:12px}
+.fyp .fyp-bd{width:52px;height:52px;border-radius:16px;flex:none;display:grid;place-items:center;background:linear-gradient(145deg,#d9ff6b,#8fdc3f);box-shadow:0 6px 16px #8fdc3f55}
+.fyp .fyp-bd svg{width:28px;height:28px;color:#0e1310}
+.fyp .fyp-k{display:block;color:#c6ff3d;font-size:11.5px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+.fyp .fyp-t{display:block;font-size:21px;font-weight:900;line-height:1.15;margin-top:2px}
+.fyp .fyp-ch{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.fyp .fyp-ch span{padding:5px 10px;border-radius:999px;background:#ffffff12;border:1px solid #ffffff1f;font-size:12px;font-weight:800;color:#ffffffde}
+.fyp .fyp-ch span b{color:#c6ff3d}
+.fyp .fyp-go{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:15px;background:#c6ff3d;color:#0e1310;font-weight:900;font-size:15px}
+.fyp .fyp-go svg{width:18px;height:18px}
+"""
+
+SHIELD = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
+          '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>')
+ARROW = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+         '<path d="M5 12h14M13 6l6 6-6 6"/></svg>')
+
+
+def promo(g, tag="button", attrs=""):
+    """The Fantasy entry card, the same on the website and in the Mini App."""
+    from html import escape as e
+    chips = (f'<span><b>100M</b> {e(g["budget"])}</span><span><b>15</b> {e(g["squad"])}</span>'
+             f'<span><b>5</b> {e(g["leagues"])}</span><span>⚡ {e(g["t_points"])} LIVE</span>')
+    return (f'<{tag} class="fyp" {attrs}><i class="fyp-pi" aria-hidden="true"></i><span class="fyp-hd"><span class="fyp-bd">{SHIELD}</span>'
+            f'<span><span class="fyp-k">{e(g["sub_short"])}</span><span class="fyp-t">{e(g["page_title"])}</span></span></span>'
+            f'<span class="fyp-ch">{chips}</span><span class="fyp-go">{e(g["home_cta"])} <span style="display:inline-flex;transform:scaleX(var(--fy-dir,1))">{ARROW}</span></span></{tag}>')

@@ -134,7 +134,7 @@ a{color:var(--acc2)}.big{font-size:24px;font-weight:900;margin:24px 0 6px}
 <nav class="nav" id="nav" hidden></nav>
 <script>/*__HLJS__*/</script>
 <script>
-const T=__T__;const LGT=__LG__;const HLT=__HLT__;const PWT=__PWT__;const FYT=__FYT__;
+const T=__T__;const LGT=__LG__;const HLT=__HLT__;const PWT=__PWT__;const FYT=__FYT__;const FYPROMO=__FYPROMO__;
 const tg=window.Telegram&&Telegram.WebApp;const O=location.origin;
 const user=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
 let lc=String((user&&user.language_code)||navigator.language||'en').split('-')[0].toLowerCase();if(lc==='ckb')lc='ku';if(lc==='nb'||lc==='nn')lc='no';if(lc==='in')lc='id';
@@ -317,7 +317,7 @@ async function rank(){const v=$('#view');v.innerHTML='<p class="muted center">'+
   h+='</section>';
   if(rest.length)h+='<div class="card">'+rest.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span>'+av(x)+'<span>'+esc(nm(x))+'</span><span class="p">'+x.points+' '+esc(L.pts)+'</span></div>').join('')+'</div>';
   const FG=FYT[lang]||FYT.en;
-  v.innerHTML='<button class="card hlpromo fypromo" id="fypromo"><span class="fyi">🛡</span><span><b>'+esc(FG.page_title)+'</b><br><small class="muted">'+esc(FG.sub)+'</small></span><span class="go">▶</span></button>'+h+'<section class="card" id="potw" hidden></section><div id="lgs"></div>';leaguesBox();
+  v.innerHTML=FYPROMO[lang]+h+'<section class="card" id="potw" hidden></section><div id="lgs"></div>';leaguesBox();
   $('#fypromo').onclick=()=>fantasyOpen();
   Y90POTW($('#potw'),PWT[lang]||PWT.en,{api:(u,b)=>api(u,b?{method:'POST',body:JSON.stringify(b)}:{}),signedIn:()=>!!TOK,login:()=>{},awards:()=>openSite(SITEP+'/awards'),onEvent:k=>beacon(k)})}
 /* ---------- live discussion: a peek here, the real conversation on the website ---------- */
@@ -440,4 +440,4 @@ function profile(){const v=$('#view');const q=(ME&&ME.quiz)||{};const name=(user
   api('/api/leagues').then(r=>{const n=((r&&r.leagues)||[]).length,b=$('#pflg');if(!b)return;b.textContent='👥 '+f(G.member_of,{n:n});b.hidden=false;b.onclick=()=>show('rank')}).catch(()=>{});
   $('#ch').onclick=()=>{beacon('channel');try{tg.openTelegramLink('https://t.me/YALLA90Global')}catch(e){}}}
 start();
-</script></body></html>""".replace("__T__", json.dumps(T, ensure_ascii=False)).replace("__LG__", json.dumps(LG, ensure_ascii=False)).replace("__HLT__", json.dumps(hl_page.COPY, ensure_ascii=False)).replace("/*__HLCSS__*/", hl_page.CSS).replace("/*__HLJS__*/", hl_page.JS + potw.JS + league_chat.JS + fantasy_page.JS).replace("__PWT__", json.dumps(potw.COPY, ensure_ascii=False)).replace("/*__PWCSS__*/", potw.CSS + league_chat.CSS + fantasy_page.CSS).replace("__FYT__", json.dumps({k: fantasy_page.strings(k) for k in fantasy_page.COPY}, ensure_ascii=False))
+</script></body></html>""".replace("__T__", json.dumps(T, ensure_ascii=False)).replace("__LG__", json.dumps(LG, ensure_ascii=False)).replace("__HLT__", json.dumps(hl_page.COPY, ensure_ascii=False)).replace("/*__HLCSS__*/", hl_page.CSS).replace("/*__HLJS__*/", hl_page.JS + potw.JS + league_chat.JS + fantasy_page.JS).replace("__PWT__", json.dumps(potw.COPY, ensure_ascii=False)).replace("/*__PWCSS__*/", potw.CSS + league_chat.CSS + fantasy_page.CSS + fantasy_page.PROMO_CSS + "[dir=rtl] .fyp{--fy-dir:-1}").replace("__FYT__", json.dumps({k: fantasy_page.strings(k) for k in fantasy_page.COPY}, ensure_ascii=False)).replace("__FYPROMO__", json.dumps({k: fantasy_page.promo(fantasy_page.strings(k), "button", 'type="button" id="fypromo"') for k in fantasy_page.COPY}, ensure_ascii=False))

@@ -5044,8 +5044,8 @@ def _leagues_teaser(lang):
     return ('<style>' + _LEAGUES_CSS + '</style><div id="lg-top" style="max-width:1000px;margin:18px auto"><div class="lgl">'
             + card(pre + "/leagues", "👥", g["title"], g["sub"], g["open_league"].replace("›", "").strip(), "")
             + card(pre + "/higher-lower", "🎮", h["title"], h["sub"], h["play"], "pub")
-            + card(pre + "/fantasy", "🛡", fy["page_title"], fy["sub"], fy["home_cta"], "")
-            + '</div></div>')
+            + '</div><div style="margin-top:12px"><style>' + fantasy_page.PROMO_CSS + '[dir=rtl] .fyp{--fy-dir:-1}</style>'
+            + fantasy_page.promo(fy, "a", f'href="{pre}/fantasy"') + '</div></div>')
 
 
 @app.get("/profile")

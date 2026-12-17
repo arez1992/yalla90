@@ -108,7 +108,8 @@ def app_link(kind=None):
         except Exception:
             return None
     u = BOT.get("username")
-    return f"https://t.me/{u}?startapp={(kind or 'ch')[:20]}" if u else None
+    start = {"fantasy": "fy"}.get(kind or "", (kind or "ch")[:20])      # fy opens Fantasy inside the Mini App
+    return f"https://t.me/{u}?startapp={start}" if u else None
 
 
 def setup_menu(origin):
@@ -125,7 +126,7 @@ def send(post):
     rows = [[{"text": post["button"][0], "url": post["button"][1]}]] if post.get("button") else []
     app = app_link(post.get("kind"))
     if app:
-        rows.append([{"text": "🎮 Predict & Quiz in Telegram", "url": app}])
+        rows.append([{"text": "🛡 Play Fantasy in Telegram" if post.get("kind") == "fantasy" else "📱 Open the YALLA90 App", "url": app}])
     markup = {"inline_keyboard": rows} if rows else None
     base = {"chat_id": chat, "parse_mode": "HTML"}
     if markup:
@@ -469,6 +470,9 @@ WEEKLY = {0: ("awards", "🏆 <b>TEAM OF THE WEEK</b>\nThe best XI, Player and C
               "🏆 See the Awards", "/awards"),
           1: ("power", "⚡ <b>GLOBAL POWER RANKINGS</b>\nThe strongest clubs in the world this week, rated by the YALLA90 Power Index.",
               "⚡ Full Top 100", "/power-rankings"),
+          3: ("fantasy", "🛡 <b>YALLA90 FANTASY</b>\nBuild your team from real players of the Premier League, La Liga, Serie A, Bundesliga and Ligue 1. "
+                         "Live points every 5 minutes. Free to play — the weekend deadline is coming!",
+              "🛡 Play Fantasy", "/fantasy"),
           4: ("wonderkids", "⭐ <b>WONDERKIDS</b>\nThe best young talents (16–23), ranked by the YALLA90 Talent Index.",
               "⭐ See all young talents", "/wonderkids")}
 
@@ -478,8 +482,11 @@ def weekly(now, origin):
     if local.weekday() not in WEEKLY or local.hour < 15:
         return None
     kind, text, label, path = WEEKLY[local.weekday()]
-    return {"key": f"{kind}:{local.strftime('%G-W%V')}", "kind": kind, "text": text + "\n\nNew every week 👇",
+    post = {"key": f"{kind}:{local.strftime('%G-W%V')}", "kind": kind, "text": text + "\n\nNew every week 👇",
             "photo": f"{origin}/share/pillar/{kind}.png?lang=en&f=post", "button": (label, url(origin, path))}
+    if kind == "fantasy":
+        post.pop("photo")
+    return post
 
 
 PRIZE = "🏆 Top Fan Predictors win free YALLA90 Premium!"
@@ -495,7 +502,8 @@ CTA = {"free": "🎯 Fan Predictions: predict the exact score before kick-off\n�
        "fans": "🎯 The Fan Predictions table resets every Monday · 💬 Live Discussion on every match",
        "goal": "💬 React in the Live Discussion now",
        "halftime": "💬 Second half coming — join the Live Discussion",
-       "quiz": "🧠 Play the full quiz on YALLA90 · 🎯 Fan Predictions on every match"}
+       "quiz": "🧠 Play the full quiz on YALLA90 · 🎯 Fan Predictions on every match",
+       "fantasy": "🛡 One free team · Premium: all five leagues · 🏆 Monthly winners get Premium"}
 CTA_DEFAULT = "🎯 Fan Predictions · 💬 Live Discussion on every match"
 
 
@@ -510,6 +518,12 @@ def with_link(post):
     shown = full.split("?")[0].replace("https://", "").replace("http://", "").rstrip("/")
     tags = "#YALLA90 #Football #Predictions"
     post["text"] = f'{post["text"]}\n\n🔗 <a href="{escape(full, quote=True)}">{escape(shown)}</a>\n{tags}'
+    try:      # the Mini App button sits under the post: say so in the text too
+        if app_link(post.get("kind")):
+            label = "Play Fantasy in Telegram" if post.get("kind") == "fantasy" else "Open the YALLA90 App"
+            post["text"] += f"\n\n📱 Predictions, Fantasy & Quiz inside Telegram — tap <b>{label}</b> 👇"
+    except Exception:
+        pass
     return post
 
 
