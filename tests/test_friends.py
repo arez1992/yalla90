@@ -91,3 +91,41 @@ class PublicLeagues(unittest.TestCase):
         self.assertEqual(len(friends.public_list(c)), 2)
         friends.join(c, pub, C, NOW)
         self.assertTrue([x for x in friends.public_list(c, C) if x["code"] == pub][0]["member"])
+
+
+class InsideALeague(unittest.TestCase):
+    def setUp(self):
+        self.c = db()
+        self.c.execute("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT)")
+        self.c.execute("CREATE TABLE users(id INT, created TEXT, premium_until TEXT)")
+        self.code = friends.create(self.c, A, "Chatters", NOW, public=True)
+        friends.join(self.c, self.code, B, NOW)
+
+    def test_chat_members_only_and_own_links(self):
+        friends.post(self.c, self.code, A, "Look: https://yalla90.app/awards", NOW)
+        with self.assertRaises(friends.LeagueError) as e:
+            friends.post(self.c, self.code, B, "go to https://spam.example.com now", NOW)
+        self.assertEqual(e.exception.key, "external_link")
+        with self.assertRaises(friends.LeagueError):
+            friends.post(self.c, self.code, C, "hi", NOW)                         # not a member
+        with self.assertRaises(friends.LeagueError) as e:
+            friends.post(self.c, self.code, A, "again", NOW + dt.timedelta(seconds=2))
+        self.assertEqual(e.exception.key, "too_fast")
+        msgs = friends.chat(self.c, self.code, B, NOW)
+        self.assertEqual(len(msgs), 1)
+        self.assertFalse(msgs[0]["can_delete"])                                 # B is neither author nor owner
+        with self.assertRaises(friends.LeagueError):
+            friends.delete_message(self.c, self.code, B, msgs[0]["id"])
+        friends.delete_message(self.c, self.code, A, msgs[0]["id"])
+        self.assertEqual(friends.chat(self.c, self.code, A, NOW), [])
+
+    def test_ranking_by_average_not_size(self):
+        big = friends.create(self.c, C, "Big", NOW, public=True, premium=True)
+        for uid in range(10, 16):
+            friends.join(self.c, big, {"id": uid, "created": "z"}, NOW)
+        friends.join(self.c, self.code, {"id": 30, "created": "z"}, NOW)        # 3 members
+        self.c.execute("INSERT INTO fan_results VALUES('m',1,'x','2026-12-18T10:00:00+00:00',1,0,0,'r')")
+        self.c.executemany("INSERT INTO fan_points VALUES('m',1,?,?,?,0)", [(1, "2026-01-01", 5), (2, "2026-01-01", 3), (10, "z", 5)])
+        r = friends.ranking(self.c, "")
+        self.assertEqual([x["name"] for x in r], ["Chatters", "Big"])            # 8/3 beats 5/7 although smaller
+        self.assertEqual(r[0]["avg"], 2.7)

@@ -99,6 +99,14 @@ a{color:var(--acc2)}.big{font-size:24px;font-weight:900;margin:24px 0 6px}
 .promo .add{margin-top:22px;background:#fff;color:#1f7a4c;font-size:18px;padding:16px;border-radius:18px;font-weight:900;width:100%}
 .promo .later{margin-top:12px;color:#fffc;font-weight:700;padding:10px;width:100%}
 /*__HLCSS__*//*__PWCSS__*/
+.lgtabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;scrollbar-width:none}.lgtabs::-webkit-scrollbar{display:none}
+.lgtabs button{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:#fff;font:inherit;font-size:12px;font-weight:800;color:inherit;cursor:pointer}
+.lgtabs button[aria-current=page]{background:#16241b;color:#c6ff3d;border-color:#16241b}
+.lgm{max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
+.lgb{background:#f1f3f2;border-radius:14px;padding:8px 12px;max-width:85%;align-self:flex-start;font-size:14px;overflow-wrap:anywhere}
+.lgb.mine{align-self:flex-end;background:#e7f8d6}.lgb.vip{background:linear-gradient(135deg,#f2c14e33,#d4a0171a);border:1px solid #e0b43a}
+.lgb{display:block!important}.lgb>b,.lgb>div,.lgb>small{display:block}.lgb b{font-size:12.5px}.lgb small{font-size:11px;margin-top:2px}.lgin{display:flex;gap:8px;margin-top:10px}.lgin input{margin:0;flex:1;min-width:0}.lgin .btn{width:auto;margin:0;padding:0 16px}
+
 .hlpromo{display:flex;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line)}
 .hlpromo .go{margin-inline-start:auto;width:38px;height:38px;border-radius:50%;background:#2faf62;color:#fff;display:grid;place-items:center;flex:none}
 </style></head><body>
@@ -311,7 +319,11 @@ async function leaguesBox(){const box=$('#lgs');if(!box)return;let r=null;try{r=
       :'<p class="muted center" style="font-size:13px">'+esc(G.empty)+'</p>')+
     (r&&r.can_create===false?'<p class="muted" style="font-size:13px;margin:12px 0 0">'+esc(G.premium_required)+'</p><button class="btn" id="lgp" style="background:#f2c14e;color:#1a1406">'+esc(G.go_premium)+'</button>'
       :'<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="margin-top:10px"><label class="ck"><input type="checkbox" id="lgpub"><span><b>'+esc(G.public)+'</b> · '+esc(G.public_hint)+'</span></label><button class="btn" id="lgc">'+esc(G.create)+'</button><p class="err" id="lge"></p>')+'</section>'+
-    '<section class="card"><div style="font-weight:900">🔎 '+esc(G.discover)+'</div><div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="lgcode" maxlength="8" placeholder="'+esc(G.code_ph)+'" style="text-transform:uppercase;margin:0" dir="ltr"><button class="btn" id="lgj" style="width:auto;margin:0;padding:12px 16px;white-space:nowrap">'+esc(G.join_code)+'</button></div><div id="lgpl"></div></section>';
+    '<section class="card"><div style="font-weight:900">🔎 '+esc(G.discover)+'</div><div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="lgcode" maxlength="8" placeholder="'+esc(G.code_ph)+'" style="text-transform:uppercase;margin:0" dir="ltr"><button class="btn" id="lgj" style="width:auto;margin:0;padding:12px 16px;white-space:nowrap">'+esc(G.join_code)+'</button></div><div id="lgpl"></div></section><section class="card" id="lgrk" hidden></section>';
+  api('/api/leagues/ranking').then(r=>{const l=(r&&r.leagues)||[];if(!l.length||!$('#lgrk'))return;$('#lgrk').hidden=false;
+    $('#lgrk').innerHTML='<div style="font-weight:900">🏅 '+esc(G.ranking)+'</div><p class="muted" style="font-size:12px;margin:2px 0 6px">'+esc(G.ranking_hint)+'</p>'+
+      l.map(x=>'<button class="row'+(x.member?' me':'')+'" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit;text-align:start" data-rk="'+esc(x.code)+'"><span class="n">'+x.position+'</span><span><b>'+esc(x.name)+'</b><br><small class="muted">'+esc(f(G.members,{n:x.members}))+' · '+x.points+' '+esc(G.pts)+'</small></span><span class="p">'+x.avg+' <small class="muted">'+esc(G.avg)+'</small></span></button>').join('');
+    $('#lgrk').querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>inviteSheet(b.dataset.rk))}).catch(()=>{});
   $('#lgj').onclick=()=>{const c=String($('#lgcode').value||'').trim().toUpperCase();if(/^[A-Z0-9]{8}$/.test(c))inviteSheet(c);else $('#lgcode').focus()};
   api('/api/leagues/public').then(p=>{const l=(p&&p.leagues)||[];$('#lgpl').innerHTML=l.length?l.map(x=>'<button class="row" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit;text-align:start" data-pl="'+esc(x.code)+'"><span><b>'+esc(x.name)+'</b><br><small class="muted">'+esc(f(G.members,{n:x.members}))+'</small></span><span class="p">'+(x.member?'✓':esc(G.join))+'</span></button>').join(''):'<p class="muted" style="font-size:13px">'+esc(G.none_public)+'</p>';
     $('#lgpl').querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>inviteSheet(b.dataset.pl))}).catch(()=>{});
@@ -321,21 +333,60 @@ async function leaguesBox(){const box=$('#lgs');if(!box)return;let r=null;try{r=
     try{const r=await api('/api/leagues',{method:'POST',body:JSON.stringify({name:$('#lgn').value,public:$('#lgpub').checked})});haptic('success');beacon('league_new');openLeague(r.code)}
     catch(e){if(e.message==='premium_required')return leaguesBox();$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
 function sheetOpen(html){const s=$('#sheet');s.classList.add('on');document.body.style.overflow='hidden';try{tg.BackButton.show();tg.BackButton.onClick(closeSheet)}catch(e){}s.innerHTML=html;return s}
-async function openLeague(code){const s=sheetOpen('<p class="muted center">'+esc(L.loading)+'</p>');let d=null;
+let LGPOLL=null;
+const lgLink=t=>esc(t).replace(/(?:https?:[/][/])?(?:www[.])?yalla90[.]app([/][^\\s<&]*)?/gi,(m,p)=>'<a href="#" data-site="'+(p||'/')+'" style="color:var(--acc2);font-weight:700">yalla90.app'+(p||'')+'</a>');
+async function openLeague(code,tab){const s=sheetOpen('<p class="muted center">'+esc(L.loading)+'</p>');let d=null;clearInterval(LGPOLL);
   try{d=await api('/api/leagues/'+encodeURIComponent(code))}catch(e){s.innerHTML='<p class="err center">'+esc(gerr(e))+'</p><button class="btn g" id="x">'+esc(G.back)+'</button>';$('#x').onclick=closeSheet;return}
   if(!d.member)return inviteSheet(code,d);
-  const link=(d.links&&(d.links.telegram||d.links.web))||'',text=f(G.invite_text,{name:d.name});
-  s.innerHTML='<div class="big" style="font-size:22px">👥 '+esc(d.name)+'</div><p class="muted" style="margin:2px 0 12px">'+esc(f(G.members,{n:d.members}))+' · '+esc(d.public?G.public:G.private)+'</p>'+
-    '<div class="card">'+d.table.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span><span>'+esc(lgName(x))+(x.owner?' <small class="muted">· '+esc(G.owner)+'</small>':'')+'</span><span class="p">'+x.points+' '+esc(G.pts)+'</span></div>').join('')+
+  const T5=[['table','🏆',G.t_table],['chat','💬',G.t_chat],['predict','🎯',G.t_predict],['results','⚽',G.t_results],['vote','⭐',G.t_vote]];
+  s.innerHTML='<div class="big" style="font-size:22px">👥 '+esc(d.name)+'</div><p class="muted" style="margin:2px 0 10px">'+esc(f(G.members,{n:d.members}))+' · '+esc(d.public?G.public:G.private)+'</p>'+
+    '<div class="lgtabs">'+T5.map(([k,i,t])=>'<button data-lt="'+k+'">'+i+'<span>'+esc(t)+'</span></button>').join('')+'</div><div id="lgp"></div><button class="btn g" id="x">'+esc(G.back)+'</button>';
+  $('#x').onclick=()=>{clearInterval(LGPOLL);closeSheet();if(TAB==='rank')rank()};
+  const show=k=>{clearInterval(LGPOLL);s.querySelectorAll('[data-lt]').forEach(b=>b.setAttribute('aria-current',b.dataset.lt===k?'page':'false'));beacon('league_'+k);
+    ({table:lgTable,chat:lgChat,predict:lgPredict,results:lgResults,vote:lgVote})[k](code,d,$('#lgp'))};
+  s.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>show(b.dataset.lt));show(tab||'table')}
+function lgTable(code,d,box){const link=(d.links&&(d.links.telegram||d.links.web))||'',text=f(G.invite_text,{name:d.name});
+  box.innerHTML='<div class="card">'+d.table.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span><span>'+esc(lgName(x))+(x.owner?' <small class="muted">· '+esc(G.owner)+'</small>':'')+'</span><span class="p">'+x.points+' '+esc(G.pts)+'</span></div>').join('')+
     '<p class="muted" style="font-size:12px;margin:10px 0 0">'+esc(G.since)+'</p></div>'+
     '<button class="btn" id="lsh">📨 '+esc(G.share_tg)+'</button><button class="btn g" id="lcp">'+esc(G.copy)+'</button>'+
-    (d.owner?'<button class="btn g" id="lpub">'+esc(d.public?G.make_private:G.make_public)+'</button>':'')+'<button class="btn g" id="llv" style="color:#c0392b">'+esc(d.owner?G.delete:G.leave)+'</button><button class="btn g" id="x">'+esc(G.back)+'</button>';
-  $('#x').onclick=()=>{closeSheet();if(TAB==='rank')rank()};
+    (d.owner?'<button class="btn g" id="lpub">'+esc(d.public?G.make_private:G.make_public)+'</button>':'')+'<button class="btn g" id="llv" style="color:#c0392b">'+esc(d.owner?G.delete:G.leave)+'</button>';
   $('#lsh').onclick=()=>{beacon('league_share');const u='https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(text);try{tg.openTelegramLink(u)}catch(e){location.href=u}};
   $('#lcp').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#lcp').textContent=G.copied;haptic('success')}catch(e){$('#lcp').textContent=link}};
   if($('#lpub'))$('#lpub').onclick=async()=>{try{await api('/api/leagues/'+encodeURIComponent(code)+'/visibility',{method:'POST',body:JSON.stringify({public:!d.public})});openLeague(code)}catch(e){$('#lpub').textContent=gerr(e)}};
   let sure=false;$('#llv').onclick=async()=>{if(!sure){sure=true;$('#llv').textContent=d.owner?G.confirm_delete:G.confirm_leave;return}
-    try{await api('/api/leagues/'+encodeURIComponent(code)+'/leave',{method:'POST',body:'{}'});closeSheet();if(TAB==='rank')rank()}catch(e){$('#llv').textContent=gerr(e)}}}
+    try{await api('/api/leagues/'+encodeURIComponent(code)+'/leave',{method:'POST',body:'{}'});clearInterval(LGPOLL);closeSheet();if(TAB==='rank')rank()}catch(e){$('#llv').textContent=gerr(e)}}}
+async function lgChat(code,d,box){
+  box.innerHTML='<div class="card lgchat"><div id="lgm" class="lgm"></div><div class="lgin"><input id="lgt" maxlength="300" placeholder="'+esc(G.chat_ph)+'"><button class="btn" id="lgs2">'+esc(G.send)+'</button></div><p class="err" id="lgce"></p><p class="muted" style="font-size:11.5px;margin:4px 0 0">'+esc(G.chat_rules)+'</p></div>';
+  const list=$('#lgm');
+  const load=async()=>{let r=null;try{r=await api('/api/leagues/'+encodeURIComponent(code)+'/chat')}catch(e){return}
+    if(!$('#lgm'))return clearInterval(LGPOLL);const ms=r.messages||[];
+    list.innerHTML=ms.length?ms.map(m=>'<div class="lgb'+(m.mine?' mine':'')+(m.vip?' vip':'')+'"><b><bdi>'+esc(m.mine?G.you:(m.name||G.fan+' #'+m.tag))+'</bdi>'+(m.vip?' 👑':'')+'</b><div><bdi>'+lgLink(m.body)+'</bdi></div>'+
+      '<small class="muted">'+hhmm(m.sent)+(m.can_delete?' · <a href="#" data-del="'+m.id+'" style="color:inherit">'+esc(G.del)+'</a>':'')+'</small></div>').join(''):'<p class="muted center" style="font-size:13px">'+esc(G.chat_empty)+'</p>';
+    list.querySelectorAll('[data-site]').forEach(a=>a.onclick=e=>{e.preventDefault();openSite(a.dataset.site)});
+    list.querySelectorAll('[data-del]').forEach(a=>a.onclick=async e=>{e.preventDefault();try{await api('/api/leagues/'+encodeURIComponent(code)+'/chat/'+a.dataset.del+'/delete',{method:'POST',body:'{}'});load()}catch(_){}});
+    list.scrollTop=list.scrollHeight};
+  const send=async()=>{const t=$('#lgt').value.trim();if(!t)return;$('#lgs2').disabled=true;$('#lgce').textContent='';
+    try{await api('/api/leagues/'+encodeURIComponent(code)+'/chat',{method:'POST',body:JSON.stringify({body:t})});$('#lgt').value='';haptic('success');beacon('league_msg');await load()}
+    catch(e){$('#lgce').textContent=gerr(e)}$('#lgs2').disabled=false};
+  $('#lgs2').onclick=send;$('#lgt').onkeydown=e=>{if(e.key==='Enter')send()};
+  await load();LGPOLL=setInterval(load,8000)}
+async function lgPredict(code,d,box){box.innerHTML='<p class="muted center">'+esc(L.loading)+'</p>';let r=null;
+  try{r=await api('/api/tg/today?lang='+apiLang)}catch(e){}
+  const ms=((r&&r.matches)||[]).filter(m=>!m.st||m.st==='NS'||m.st==='TBD').slice(0,25);
+  box.innerHTML='<p class="muted" style="font-size:13px;margin:0 0 8px">'+esc(G.predict_hint)+'</p>'+(ms.length?'<div class="card" style="padding:4px 8px">'+ms.map(row).join('')+'</div>':'<p class="muted center">'+esc(G.no_matches)+'</p>');
+  box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>openMatch(ms.find(m=>m.id===b.dataset.m)))}
+async function lgResults(code,d,box){box.innerHTML='<p class="muted center">'+esc(L.loading)+'</p>';let r=null;
+  try{r=await api('/api/leagues/results?lang='+apiLang)}catch(e){}
+  const ms=(r&&r.matches)||[];
+  box.innerHTML=ms.length?'<div class="card" style="padding:4px 8px">'+ms.map(m=>'<button class="m" data-r="'+esc(m.id)+'"><span class="lg">'+esc(m.league)+' · '+dayname(m.kickoff)+'</span><span class="t">'+crest(m.hl,m.home)+'<span>'+esc(m.home)+'</span></span><span class="mid"><b>'+m.hg+'–'+m.ag+'</b></span><span class="t a">'+crest(m.al,m.away)+'<span>'+esc(m.away)+'</span></span></button>').join('')+'</div>'
+    :'<p class="muted center">'+esc(G.no_matches)+'</p>';
+  box.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>openSite(SITEP+'/match/'+b.dataset.r))}
+async function lgVote(code,d,box){box.innerHTML='<section class="card" id="lgpw"></section><section class="card" id="lgpt" hidden></section>';
+  const PW=PWT[lang]||PWT.en,url='/api/leagues/'+encodeURIComponent(code)+'/vote';
+  const tally=st=>{const t=$('#lgpt');if(!t||!st||!st.mine||!st.candidates)return;t.hidden=false;
+    t.innerHTML='<div style="font-weight:900">👥 '+esc(G.league_votes)+'</div>'+st.candidates.map(p=>'<div class="row"><span><bdi>'+esc(p.name)+'</bdi></span><span class="p">'+(p.league_pct||0)+'%</span></div>').join('')+'<p class="muted" style="font-size:12px;margin:6px 0 0">'+esc(f(PW.votes,{n:st.league_total||0}))+'</p>'};
+  const lapi=async(u,b)=>{if(b){await api('/api/potw',{method:'POST',body:JSON.stringify(b)});beacon('potw_vote')}const st=await api(url);tally(st);return st};
+  Y90POTW($('#lgpw'),PW,{api:lapi,signedIn:()=>!!TOK,login:()=>{},awards:()=>openSite(SITEP+'/awards')})}
 async function inviteSheet(code,d){const s=sheetOpen('<p class="muted center">'+esc(L.loading)+'</p>');
   if(!d){try{d=await api('/api/leagues/'+encodeURIComponent(code))}catch(e){s.innerHTML='<p class="err center">'+esc(gerr(e))+'</p><button class="btn g" id="x">'+esc(G.back)+'</button>';$('#x').onclick=closeSheet;return}}
   if(d.member)return openLeague(code);

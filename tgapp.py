@@ -280,3 +280,34 @@ def notify_tick(c, data, now, origin, call):
         c.commit()
         sent += 1
     return sent
+
+
+def results(data, now, lang="en", hours=36, limit=40):
+    """Finished matches of the last hours with their real final scores (settled results only), big matches first."""
+    import auto_analysis
+    import tiers
+    leagues = data.get("leagues") or {}
+    teams = data.get("teams") or {}
+    logo = lambda k: ((teams.get(str(k)) or [None] * 5) + [None] * 5)[4]
+    lo = now - timedelta(hours=hours)
+    out = []
+    for m in data.get("past") or []:
+        if m.get("hg") is None or m.get("ag") is None:
+            continue
+        try:
+            ko = datetime.fromisoformat(m["kickoff"].replace("Z", "+00:00"))
+        except (KeyError, ValueError):
+            continue
+        if not lo <= ko <= now:
+            continue
+        try:
+            big = tiers.match(data, m) == 1
+        except Exception:
+            big = False
+        out.append({"id": str(m.get("id")), "league": (leagues.get(str(m.get("league"))) or {}).get("name") or "",
+                    "home": auto_analysis.team(data, m["hk"])[0], "away": auto_analysis.team(data, m["ak"])[0],
+                    "hl": logo(m["hk"]), "al": logo(m["ak"]), "hg": m["hg"], "ag": m["ag"], "kickoff": m["kickoff"], "big": big})
+    out.sort(key=lambda r: (not r["big"], r["kickoff"]), reverse=False)
+    out.sort(key=lambda r: r["kickoff"], reverse=True)
+    out.sort(key=lambda r: not r["big"])
+    return out[:limit]

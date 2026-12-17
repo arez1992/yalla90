@@ -230,3 +230,159 @@ def public_list(c, user=None, limit=30):
             continue
         out.append({"code": code, "name": name, "members": n, "member": bool(user) and is_member(c, code, user)})
     return out[:limit]
+
+
+# ---------------------------------------------------------------- inside a league: chat, vote, ranking
+import re as _re
+
+CHAT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS fan_league_messages (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, user_id INT NOT NULL, account_created TEXT NOT NULL,
+ body TEXT NOT NULL, sent TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS fan_league_messages_code ON fan_league_messages(code, id);
+"""
+CHAT_MAX, CHAT_GAP_SECONDS, CHAT_PER_DAY, CHAT_KEEP_DAYS = 300, 5, 200, 30
+# our own pages only: yalla90.app/... (any scheme or none) or a bare site path
+_OWN = _re.compile(r"(?:https?://)?(?:www\.)?yalla90\.app(?:/[^\s<>\"']*)?", _re.I)
+
+
+def _policy(c):
+    import match_discussion as discussion
+    import seo
+    for fn in (lambda: discussion.effective_policy(c), discussion.reviewed_policy):
+        try:
+            return fn()
+        except Exception:
+            continue
+    # no reviewed word list yet: the link / contact-detail check still applies; owners delete anything else
+    return {"languages": {lang: [] for lang in seo.LANGUAGES}}
+
+
+def check_text(c, body):
+    """Same word filter as the match discussion; YALLA90 links are allowed, every other link is refused."""
+    import match_discussion as discussion
+    from fastapi import HTTPException
+    body = _re.sub(r"\s+", " ", str(body or "")).strip()
+    if not 1 <= len(body) <= CHAT_MAX:
+        raise LeagueError(400, "bad_length")
+    rest = _OWN.sub(" ", body).strip() or "ok"
+    try:
+        _, decision = discussion.moderation_decision(rest, _policy(c))
+    except HTTPException as e:
+        raise LeagueError(400, "external_link" if "link" in str(e.detail).lower() else "policy")
+    if decision != "safe":
+        raise LeagueError(400, "policy")
+    return body
+
+
+def post(c, code, user, body, now):
+    ensure(c)
+    c.executescript(CHAT_SCHEMA)
+    code = valid_code(code)
+    _league(c, code)
+    if not is_member(c, code, user):
+        raise LeagueError(403, "not_member")
+    body = check_text(c, body)
+    last = c.execute("SELECT sent FROM fan_league_messages WHERE user_id=? AND account_created=? ORDER BY id DESC LIMIT 1",
+                     _key(user)).fetchone()
+    from datetime import datetime, timedelta
+    if last and datetime.fromisoformat(last[0]) > now - timedelta(seconds=CHAT_GAP_SECONDS):
+        raise LeagueError(429, "too_fast")
+    day = now.date().isoformat()
+    n = c.execute("SELECT COUNT(*) FROM fan_league_messages WHERE user_id=? AND account_created=? AND substr(sent,1,10)=?",
+                  (*_key(user), day)).fetchone()[0]
+    if n >= CHAT_PER_DAY:
+        raise LeagueError(429, "too_fast")
+    c.execute("DELETE FROM fan_league_messages WHERE sent<?", ((now - timedelta(days=CHAT_KEEP_DAYS)).isoformat(),))
+    cur = c.execute("INSERT INTO fan_league_messages(code,user_id,account_created,body,sent) VALUES(?,?,?,?,?)",
+                    (code, *_key(user), body, now.isoformat()))
+    return cur.lastrowid
+
+
+def chat(c, code, user, now, after=0):
+    ensure(c)
+    c.executescript(CHAT_SCHEMA)
+    code = valid_code(code)
+    row = _league(c, code)
+    if not is_member(c, code, user):
+        raise LeagueError(403, "not_member")
+    rows = c.execute("SELECT id,user_id,account_created,body,sent FROM fan_league_messages WHERE code=? AND id>? ORDER BY id DESC LIMIT 60",
+                     (code, max(int(after or 0), 0))).fetchall()[::-1]
+    keys = list({(r[1], r[2]) for r in rows})
+    names = _names(c, keys) if keys else {}
+    vip = set()
+    stamp = now.isoformat()
+    for k in keys:
+        try:
+            hit = c.execute("SELECT premium_until FROM users WHERE id=? AND created=?", k).fetchone()
+            if hit and hit[0] and hit[0] > stamp:
+                vip.add(k)
+        except sqlite3.Error:
+            pass
+    owner = (row[2], row[3]) == _key(user)
+    out = []
+    for mid, uid, created, body, sent in rows:
+        k = (uid, created)
+        out.append({"id": mid, "body": body, "sent": sent, "name": names.get(k),
+                    "tag": None if names.get(k) else hashlib.sha256(f"{uid}:{created}".encode()).hexdigest()[:4].upper(),
+                    "mine": k == _key(user), "vip": k in vip, "can_delete": owner or k == _key(user)})
+    return out
+
+
+def delete_message(c, code, user, mid):
+    ensure(c)
+    c.executescript(CHAT_SCHEMA)
+    code = valid_code(code)
+    row = _league(c, code)
+    m = c.execute("SELECT user_id,account_created FROM fan_league_messages WHERE id=? AND code=?", (int(mid), code)).fetchone()
+    if not m:
+        raise LeagueError(404, "not_found")
+    if tuple(m) != _key(user) and (row[2], row[3]) != _key(user):
+        raise LeagueError(403, "not_owner")
+    c.execute("DELETE FROM fan_league_messages WHERE id=?", (int(mid),))
+
+
+def vote_tally(c, code, user, week):
+    """How this league's members voted for the Fans' Player of the Week (shown once the viewer has voted)."""
+    code = valid_code(code)
+    if not is_member(c, code, user):
+        raise LeagueError(403, "not_member")
+    try:
+        rows = c.execute("""SELECT v.player,COUNT(*) FROM potw_votes v JOIN fan_league_members m
+                            ON m.user_id=v.user_id AND m.account_created=v.account_created
+                            WHERE m.code=? AND v.week=? GROUP BY v.player""", (code, week)).fetchall()
+    except sqlite3.OperationalError:
+        rows = []
+    return dict(rows)
+
+
+def ranking(c, since, user=None, limit=20, min_members=3):
+    """Public leagues ranked by average points per member (not by size), then by exact scores per member.
+    Only matches after `since` count; a league needs at least `min_members` members to be ranked."""
+    ensure(c)
+    leagues = c.execute("""SELECT l.code,l.name,l.created FROM fan_leagues l WHERE l.public=1
+                           AND (SELECT COUNT(*) FROM fan_league_members m WHERE m.code=l.code)>=?""", (min_members,)).fetchall()
+    out = []
+    for code, name, created in leagues:
+        members = [tuple(r) for r in c.execute("SELECT user_id,account_created FROM fan_league_members WHERE code=?", (code,))]
+        start = max(since, created)
+        pts = exact = 0
+        try:
+            r = c.execute(f"""SELECT COALESCE(SUM(p.points),0),COALESCE(SUM(p.points=5),0) FROM fan_points p JOIN fan_results r USING(fixture,revision)
+                              WHERE r.kickoff>=? AND r.revision=(SELECT MAX(rr.revision) FROM fan_results rr WHERE rr.fixture=r.fixture)
+                              AND (p.user_id,p.account_created) IN (VALUES {",".join("(?,?)" for _ in members)})""",
+                          [start, *[x for k in members for x in k]]).fetchone()
+            pts, exact = r[0] or 0, r[1] or 0
+        except sqlite3.OperationalError:
+            pass
+        n = len(members)
+        out.append({"code": code, "name": name, "members": n, "points": pts, "avg": round(pts / n, 1),
+                    "exact_avg": round(exact / n, 2), "member": bool(user) and (user["id"], user["created"]) in members})
+    out.sort(key=lambda r: (-r["avg"], -r["exact_avg"], -r["points"], r["name"]))
+    last, place = None, 0
+    for i, r in enumerate(out, 1):
+        sig = (r["avg"], r["exact_avg"])
+        if sig != last:
+            place, last = i, sig
+        r["position"] = place
+    return out[:limit]
