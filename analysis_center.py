@@ -138,6 +138,22 @@ def _profiles():
 
 # ---------------------------------------------------------------- html primitives
 CSS = """
+.acx-lg{display:grid;gap:12px}@media(min-width:760px){.acx-lg{grid-template-columns:repeat(2,1fr)}}
+.acx-l{border:1px solid var(--line);border-radius:18px;padding:14px;background:var(--sf2)}
+.acx-lh{display:flex;align-items:center;gap:10px;margin-bottom:12px}.acx-lh b{font-size:17px}
+.acx-li{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:900;color:#c6ff3d;background:linear-gradient(135deg,#16241b,#2b4a17);flex:none}
+.acx-la{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.acx-la a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:14px;background:var(--sf);border:1px solid var(--line);color:inherit;text-decoration:none;font-size:12.5px;font-weight:800;text-align:center;line-height:1.2}
+.acx-la a:hover{border-color:var(--acc)}.acx-la .ac-ic{margin:0}
+.acx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}@media(max-width:420px){.acx-it em{display:none}.acx-it{padding:9px 10px;gap:9px}.acx-cr{width:36px;height:36px}.acx-cr img{width:26px;height:26px}.acx-it b{font-size:13.5px}}
+.acx-it{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;border:1px solid var(--line);background:var(--sf2);color:inherit;text-decoration:none;min-width:0}
+.acx-it:hover{border-color:var(--acc)}.acx-it>span:not(.acx-cr){flex:1;min-width:0}
+.acx-it b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acx-it small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acx-it em{font-style:normal;color:var(--mute);font-size:20px;flex:none}
+.acx-cr{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;background:#fff;border:1px solid var(--line);overflow:hidden;font-size:12px;font-weight:900;color:#0a0d0b}
+.acx-cr img{width:30px;height:30px;object-fit:contain}.acx-face img{width:100%;height:100%;object-fit:cover}
+.acx-rt{font-style:normal!important;font-weight:900;font-size:13px!important;color:#0e1310!important;background:#c6ff3d;border-radius:999px;padding:4px 9px}
+
 .ac{display:grid;gap:14px;margin-top:6px}
 .ac-hero{background:#111512;color:#fff;border-radius:22px;padding:22px 18px;position:relative;overflow:hidden}
 .ac-hero:after{content:"";position:absolute;inset:auto -30% -60% -30%;height:120%;background:radial-gradient(closest-side,#c6ff3d22,transparent);pointer-events:none}
@@ -592,22 +608,38 @@ def hub(lang, site, topics=()):
     to = targets(lang, site)
     tiles = [(k, to[k]) for k in KINDS]
     cards = "".join(tile(lang, k, h) for k, h in tiles)
-    per_league = "".join(f'<section class="ac-card"><h2>{escape(nm(l))}</h2>' + links(lang, [(tr(lang, "t_" + k), path(lang, k, l)) for k in ("competition", "stats", "transfers")])
-                         + "</section>" for l in main)
+    per_league = '<section class="ac-card"><div class="acx-lg">' + "".join(
+        f'<div class="acx-l"><div class="acx-lh"><span class="acx-li">{escape((nm(l) or "?")[0])}</span><b>{escape(nm(l))}</b></div><div class="acx-la">'
+        + "".join(f'<a href="{escape(path(lang, k, l), quote=True)}"><span class="ac-ic">{icon(k, 18)}</span><span>{escape(tr(lang, "t_" + k))}</span></a>'
+                  for k in ("competition", "stats", "transfers")) + '</div></div>' for l in main) + '</div></section>'
     # teams: leaders of each main league; players: best-rated regulars (real season numbers only)
     teams = []
     for l in main:
         try:
             _, t, _ = _table(site, l)
-            teams += [(r["id"], r["name"]) for r in t[:4]]
+            teams += [(r["id"], r["name"], nm(l)) for r in t[:4]]
         except Exception:
             pass
-    team_links = links(lang, [(n, path(lang, "team", tid)) for tid, n in teams])
+    import club_pages
+    def _crest(tid, name):
+        u = club_pages.crest_url(tid, site)
+        ok = u and str(u).startswith("https://media.api-sports.io/")
+        return (f'<span class="acx-cr">' + (f'<img loading="lazy" src="{escape(u, quote=True)}" alt="">' if ok else escape(name[:3])) + '</span>')
+    team_links = '<div class="acx-grid">' + "".join(
+        f'<a class="acx-it" href="{escape(path(lang, "team", tid), quote=True)}">{_crest(tid, n)}<span><b>{escape(n)}</b><small>{escape(lg)}</small></span><em>›</em></a>'
+        for tid, n, lg in teams) + '</div>'
     import stats_centre as sc
     profiles = _profiles()
     players = sorted((p for p in profiles.values() if (p.get("season") or {}).get("min", 0) >= sc.MIN_MINUTES and (p["season"].get("rating") or 0)),
                      key=lambda p: -p["season"]["rating"])[:16]
-    player_links = links(lang, [(p["name"], path(lang, "player", p["id"])) for p in players])
+    def _face(p):
+        u = p.get("photo")
+        ok = u and str(u).startswith("https://media.api-sports.io/")
+        return '<span class="acx-cr acx-face">' + (f'<img loading="lazy" src="{escape(u, quote=True)}" alt="">' if ok else escape((p["name"] or "?")[0])) + '</span>'
+    player_links = '<div class="acx-grid">' + "".join(
+        f'<a class="acx-it" href="{escape(path(lang, "player", p["id"]), quote=True)}">{_face(p)}<span><b>{escape(p["name"])}</b>'
+        f'<small>{escape(p["season"].get("team_name") or "")}</small></span><em class="acx-rt">{p["season"]["rating"]:.1f}</em></a>'
+        for p in players) + '</div>'
     tp = ""
     if topics:
         tp = card(tr(lang, "topics"), '<ul class="ac-ins">' + "".join(

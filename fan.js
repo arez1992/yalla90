@@ -278,6 +278,27 @@ html.fan-lock,html.fan-lock body{overflow:hidden}
 .fan-hero.dark .fan-hero-id b{font-size:26px;color:#fff;margin-top:6px}.fan-hero.dark .fan-hero-id span{color:#ffffffb3}
 .fan-hero.dark .fan-trophy{display:none}.fan-hero.dark .fan-tiles{position:relative}
 .fan-hero.dark .fan-tile{background:#ffffff0f;border-color:#ffffff1f;text-align:center}.fan-hero.dark .fan-tile b{color:#c6ff3d}.fan-hero.dark .fan-tile span{color:#ffffffb3}
+#fan-profile-page .fan-card{border-radius:22px;padding:18px;box-shadow:0 4px 18px #0000000a}
+#fan-profile-page .fan-card>h2,#fan-profile-page .fan-card>h3{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:900;margin:0 0 14px}
+#fan-profile-page .fan-btn{display:block;width:100%;padding:13px;border:0;border-radius:16px;background:#c6ff3d;color:#0e1310;font:inherit;font-weight:900;font-size:15px;text-align:center;cursor:pointer;margin-top:12px}
+#fan-profile-page .fan-btn.ghost{background:var(--sf);color:var(--ink);border:1px solid var(--line)}
+#fan-profile-page .fan-tile{border-radius:16px}
+#fan-profile-page .fan-tile.qlv b{white-space:normal;font-size:16px;line-height:1.25}
+#fan-profile-page .fan-qz{background:linear-gradient(135deg,#f5ffe0,var(--sf) 60%);border-color:#c6ff3d80}
+#fan-profile-page .fan-qz .fan-tile b{color:#1f7a4c}
+#fan-profile-page .fan-field input{border-radius:14px;padding:13px 14px;font-size:15px}
+#fan-profile-page .fan-swatches{gap:14px;flex-wrap:wrap}
+#fan-profile-page .fan-swatches i{display:block;width:38px;height:38px;border-radius:50%;box-shadow:0 0 0 3px var(--sf),0 0 0 4px var(--line);transition:.15s}
+#fan-profile-page .fan-swatches input:checked+i{box-shadow:0 0 0 3px var(--sf),0 0 0 6px #16241b;transform:scale(1.05)}
+#fan-profile-page .fan-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 2px;border-bottom:1px solid var(--line);font-size:14.5px;font-weight:600;cursor:pointer}
+#fan-profile-page .fan-toggle input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:48px;height:28px;margin:0;border-radius:999px;background:#c9cfcb;cursor:pointer;transition:.2s}
+#fan-profile-page .fan-toggle input:after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:.2s}
+#fan-profile-page .fan-toggle input:checked{background:#2faf62}#fan-profile-page .fan-toggle input:checked:after{inset-inline-start:23px}
+#fan-profile-page .fan-toggle input:disabled{opacity:.4;cursor:not-allowed}
+#fan-profile-page .fan-ref{background:linear-gradient(135deg,#fff6da,var(--sf) 60%);border-color:#f2c14e80}
+#fan-profile-page .fan-ref-link input{border-radius:14px;padding:12px 14px}#fan-profile-page .fan-ref-link .fan-btn{margin:0;width:auto;padding:0 18px}
+#fan-profile-page .fan-sh-row{display:flex;gap:10px;margin-top:4px}
+#fan-profile-page .fan-ref-stats div{border-radius:16px}
 .fan-act-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:720px){.fan-act-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .fan-act-grid>*{display:block;border-radius:16px;padding:12px;background:var(--sf2);border:1px solid var(--line)}.fan-act-grid i{font-style:normal;font-size:18px}
 .fan-act-grid b{display:block;font-size:22px;font-weight:900;margin-top:4px}.fan-act-grid span{display:block;color:var(--mute);font-size:12px;margin-top:2px}
@@ -804,7 +825,7 @@ background:radial-gradient(120% 140% at 100% 0,#2b4a12 0,#0c100d 55%)}
             h('em',{text:'+'+num(r.reward_days)+' Premium'})))));
         const badges=stats.badges.map(b=>copy.badges[profileCopy.en.badges.indexOf(b)]).filter(Boolean);
         card.append(h('h3',{text:x[32]}),badges.length?h('div',{class:'fan-badges'},badges.map(b=>h('span',{text:b}))):h('p',{class:'fan-empty',style:'text-align:start;padding:0 0 8px',text:t[23]}));
-        const qz=h('section',{class:'fan-card'});
+        const qz=h('section',{class:'fan-card fan-qz'});
         const pm=h('section',{class:'fan-card',style:'border-color:#f2c14e66;background:linear-gradient(135deg,#f2c14e1a,transparent)'});pm.hidden=true;
         fetch('/api/premium/card?lang='+lang,{headers:{Authorization:'Bearer '+token()}}).then(r=>r.ok?r.json():null).then(p=>{
           if(!p||!p.labels) return; const P=p.labels, home=(lang==='en'?'':'/lang/'+lang); pm.hidden=false;
@@ -816,7 +837,7 @@ background:radial-gradient(120% 140% at 100% 0,#2b4a12 0,#0c100d 55%)}
         }).catch(()=>{});
         fetch('/api/quiz/me?lang='+lang,{headers:{Authorization:'Bearer '+token()}}).then(r=>r.ok?r.json():null).then(s=>{
           if(!s||!s.labels) return; const Q=s.labels;
-          qz.append(h('h3',{text:'🧠 '+Q.title}),h('div',{class:'fan-tiles'},tile('XP',num(s.xp)),tile(Q.level,num(s.level)+' · '+s.level_title),
+          qz.append(h('h3',{text:'🧠 '+Q.title}),h('div',{class:'fan-tiles'},tile('XP',num(s.xp)),(()=>{const t2=tile(Q.level,num(s.level)+' · '+s.level_title);t2.classList.add('qlv');return t2})(),
             tile(Q.streak,num(s.streak)),tile(Q.rank,s.rank?'#'+num(s.rank):'—')),
             h('a',{class:'fan-btn',href:(lang==='en'?'':'/lang/'+lang)+'/quiz',style:'text-decoration:none;margin-top:10px;display:block;text-align:center',text:Q.play}));
         }).catch(()=>{});
@@ -844,7 +865,7 @@ background:radial-gradient(120% 140% at 100% 0,#2b4a12 0,#0c100d 55%)}
         }));
         const link=h('a',{class:'fan-btn ghost',style:'margin-top:8px;text-decoration:none',hidden:!stats.identity?.public,
           href:stats.identity?.public?'/fan-profile/'+encodeURIComponent(stats.identity.username)+'?lang='+lang:'#',text:x[35]});
-        form.append(h('h2',{text:t[0]}),
+        form.append(h('h2',{text:'⚙️ '+t[0]}),
           h('label',{class:'fan-field'},t[1],username,h('small',{text:x[38]})),
           h('div',{class:'fan-field'},t[2],swatches),
           pub.el,shareC.el,notify.el,h('div',{style:'height:12px'}),save,status,link);
