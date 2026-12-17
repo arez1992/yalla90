@@ -309,11 +309,13 @@ async function leaguesBox(){const box=$('#lgs');if(!box)return;let r=null;try{r=
   box.innerHTML='<section class="card"><div style="font-weight:900;font-size:17px">👥 '+esc(G.title)+'</div><p class="muted" style="margin:4px 0 10px;font-size:13px">'+esc(G.sub)+'</p>'+
     (rows.length?rows.map(x=>'<button class="row" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit;text-align:start" data-lg="'+esc(x.code)+'"><span class="n">'+(x.position?'#'+x.position:'—')+'</span><span><b>'+esc(x.name)+'</b><br><small class="muted">'+esc(f(G.members,{n:x.members}))+'</small></span><span class="p">'+x.points+' '+esc(G.pts)+'</span></button>').join('')
       :'<p class="muted center" style="font-size:13px">'+esc(G.empty)+'</p>')+
-    '<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="margin-top:10px"><button class="btn" id="lgc">'+esc(G.create)+'</button><p class="err" id="lge"></p></section>';
+    (r&&r.can_create===false?'<p class="muted" style="font-size:13px;margin:12px 0 0">'+esc(G.premium_required)+'</p><button class="btn" id="lgp" style="background:#f2c14e;color:#1a1406">'+esc(G.go_premium)+'</button>'
+      :'<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="margin-top:10px"><button class="btn" id="lgc">'+esc(G.create)+'</button><p class="err" id="lge"></p>')+'</section>';
+  if($('#lgp')){$('#lgp').onclick=()=>{beacon('league_premium');openSite('/#premium')};return}
   box.querySelectorAll('[data-lg]').forEach(b=>b.onclick=()=>openLeague(b.dataset.lg));
   $('#lgc').onclick=async()=>{$('#lgc').disabled=true;$('#lge').textContent='';
     try{const r=await api('/api/leagues',{method:'POST',body:JSON.stringify({name:$('#lgn').value})});haptic('success');beacon('league_new');openLeague(r.code)}
-    catch(e){$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
+    catch(e){if(e.message==='premium_required')return leaguesBox();$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
 function sheetOpen(html){const s=$('#sheet');s.classList.add('on');document.body.style.overflow='hidden';try{tg.BackButton.show();tg.BackButton.onClick(closeSheet)}catch(e){}s.innerHTML=html;return s}
 async function openLeague(code){const s=sheetOpen('<p class="muted center">'+esc(L.loading)+'</p>');let d=null;
   try{d=await api('/api/leagues/'+encodeURIComponent(code))}catch(e){s.innerHTML='<p class="err center">'+esc(gerr(e))+'</p><button class="btn g" id="x">'+esc(G.back)+'</button>';$('#x').onclick=closeSheet;return}

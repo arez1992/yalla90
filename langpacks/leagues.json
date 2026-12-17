@@ -32,7 +32,9 @@
   "owner": "Owner",
   "invite_text": "Join my YALLA90 prediction league \"{name}\" and let's see who predicts better!",
   "error": "Something went wrong, try again",
-  "open": "Open"
+  "open": "Open",
+  "premium_required": "Your free league is ready. Go Premium to create up to 5 leagues.",
+  "go_premium": "★ Go Premium"
  },
  "ku": {
   "title": "لیگی هاوڕێیان",
@@ -67,7 +69,9 @@
   "owner": "خاوەن",
   "invite_text": "وەرە ناو لیگی پێشبینی YALLA90ـی من \"{name}\" با بزانین کێ باشتر پێشبینی دەکات!",
   "error": "هەڵەیەک ڕوویدا، دووبارە هەوڵ بدەوە",
-  "open": "کردنەوە"
+  "open": "کردنەوە",
+  "premium_required": "لیگە فرییەکەت دروست کراوە. بۆ دروستکردنی تا ٥ لیگ ببە بە Premium.",
+  "go_premium": "★ ببە بە Premium"
  },
  "ar": {
   "title": "دوريات الأصدقاء",
@@ -102,7 +106,9 @@
   "owner": "المالك",
   "invite_text": "انضم إلى دوري توقعات YALLA90 الخاص بي \"{name}\" ولنرَ من يتوقع أفضل!",
   "error": "حدث خطأ، حاول مرة أخرى",
-  "open": "فتح"
+  "open": "فتح",
+  "premium_required": "دوريك المجاني جاهز. اشترك في Premium لإنشاء حتى 5 دوريات.",
+  "go_premium": "★ اشترك في Premium"
  },
  "es": {
   "title": "Ligas de amigos",
@@ -137,7 +143,9 @@
   "owner": "Creador",
   "invite_text": "¡Únete a mi liga de predicciones YALLA90 \"{name}\" y veamos quién acierta más!",
   "error": "Algo salió mal, inténtalo de nuevo",
-  "open": "Abrir"
+  "open": "Abrir",
+  "premium_required": "Tu liga gratis ya está creada. Hazte Premium para crear hasta 5 ligas.",
+  "go_premium": "★ Hazte Premium"
  },
  "pt": {
   "title": "Ligas de amigos",
@@ -172,7 +180,9 @@
   "owner": "Criador",
   "invite_text": "Entre na minha liga de palpites YALLA90 \"{name}\" e vamos ver quem acerta mais!",
   "error": "Algo deu errado, tente novamente",
-  "open": "Abrir"
+  "open": "Abrir",
+  "premium_required": "Sua liga grátis já foi criada. Seja Premium para criar até 5 ligas.",
+  "go_premium": "★ Seja Premium"
  },
  "fr": {
   "title": "Ligues entre amis",
@@ -207,7 +217,9 @@
   "owner": "Créateur",
   "invite_text": "Rejoins ma ligue de pronostics YALLA90 « {name} » et voyons qui pronostique le mieux !",
   "error": "Une erreur s’est produite, réessayez",
-  "open": "Ouvrir"
+  "open": "Ouvrir",
+  "premium_required": "Votre ligue gratuite est créée. Passez Premium pour créer jusqu’à 5 ligues.",
+  "go_premium": "★ Passer Premium"
  },
  "tr": {
   "title": "Arkadaş ligleri",
@@ -242,7 +254,9 @@
   "owner": "Kurucu",
   "invite_text": "YALLA90 tahmin ligim \"{name}\"e katıl, bakalım kim daha iyi tahmin ediyor!",
   "error": "Bir hata oluştu, tekrar dene",
-  "open": "Aç"
+  "open": "Aç",
+  "premium_required": "Ücretsiz ligin hazır. 5 lige kadar oluşturmak için Premium'a geç.",
+  "go_premium": "★ Premium'a geç"
  },
  "fa": {
   "title": "لیگ دوستان",
@@ -277,7 +291,9 @@
   "owner": "سازنده",
   "invite_text": "به لیگ پیش‌بینی YALLA90 من «{name}» بپیوند تا ببینیم کی بهتر پیش‌بینی می‌کند!",
   "error": "خطایی رخ داد، دوباره تلاش کن",
-  "open": "باز کردن"
+  "open": "باز کردن",
+  "premium_required": "لیگ رایگانت ساخته شده. برای ساخت تا ۵ لیگ Premium بگیر.",
+  "go_premium": "★ Premium بگیر"
  },
  "id": {
   "title": "Liga teman",
@@ -312,7 +328,9 @@
   "owner": "Pembuat",
   "invite_text": "Gabung ke liga prediksi YALLA90-ku \"{name}\", ayo lihat siapa yang lebih jago menebak!",
   "error": "Terjadi kesalahan, coba lagi",
-  "open": "Buka"
+  "open": "Buka",
+  "premium_required": "Liga gratismu sudah dibuat. Jadilah Premium untuk membuat hingga 5 liga.",
+  "go_premium": "★ Jadi Premium"
  },
  "hi": {
   "title": "दोस्तों की लीग",
@@ -347,7 +365,9 @@
   "owner": "निर्माता",
   "invite_text": "मेरी YALLA90 भविष्यवाणी लीग \"{name}\" में शामिल हों, देखते हैं कौन बेहतर अनुमान लगाता है!",
   "error": "कुछ गलत हुआ, फिर से कोशिश करें",
-  "open": "खोलें"
+  "open": "खोलें",
+  "premium_required": "आपकी मुफ़्त लीग बन चुकी है। 5 लीग तक बनाने के लिए Premium लें।",
+  "go_premium": "★ Premium लें"
  },
  "de": {
   "title": "Freundesligen",
@@ -382,7 +402,9 @@
   "owner": "Gründer",
   "invite_text": "Tritt meiner YALLA90-Tippliga „{name}“ bei und lass uns sehen, wer besser tippt!",
   "error": "Etwas ist schiefgelaufen, versuche es erneut",
-  "open": "Öffnen"
+  "open": "Öffnen",
+  "premium_required": "Deine kostenlose Liga ist erstellt. Mit Premium kannst du bis zu 5 Ligen erstellen.",
+  "go_premium": "★ Premium holen"
  },
  "it": {
   "title": "Leghe tra amici",
@@ -417,7 +439,9 @@
   "owner": "Creatore",
   "invite_text": "Unisciti alla mia lega di pronostici YALLA90 \"{name}\" e vediamo chi indovina di più!",
   "error": "Qualcosa è andato storto, riprova",
-  "open": "Apri"
+  "open": "Apri",
+  "premium_required": "La tua lega gratuita è pronta. Passa a Premium per creare fino a 5 leghe.",
+  "go_premium": "★ Passa a Premium"
  },
  "nl": {
   "title": "Vriendencompetities",
@@ -452,7 +476,9 @@
   "owner": "Maker",
   "invite_text": "Doe mee met mijn YALLA90-voorspellingscompetitie \"{name}\" en laten we zien wie beter voorspelt!",
   "error": "Er ging iets mis, probeer het opnieuw",
-  "open": "Openen"
+  "open": "Openen",
+  "premium_required": "Je gratis competitie is aangemaakt. Neem Premium om tot 5 competities te maken.",
+  "go_premium": "★ Neem Premium"
  },
  "ja": {
   "title": "フレンドリーグ",
@@ -487,7 +513,9 @@
   "owner": "作成者",
   "invite_text": "YALLA90の予想リーグ「{name}」に参加して、どっちが予想上手か勝負しよう！",
   "error": "エラーが発生しました。もう一度お試しください",
-  "open": "開く"
+  "open": "開く",
+  "premium_required": "無料リーグは作成済みです。Premiumなら最大5つまで作成できます。",
+  "go_premium": "★ Premiumにする"
  },
  "ko": {
   "title": "친구 리그",
@@ -522,7 +550,9 @@
   "owner": "만든 사람",
   "invite_text": "내 YALLA90 예측 리그 \"{name}\"에 참가해서 누가 더 잘 맞히는지 겨뤄 보자!",
   "error": "문제가 발생했습니다. 다시 시도하세요",
-  "open": "열기"
+  "open": "열기",
+  "premium_required": "무료 리그는 이미 만들었습니다. Premium으로 최대 5개까지 만들 수 있어요.",
+  "go_premium": "★ Premium 시작"
  },
  "pl": {
   "title": "Ligi znajomych",
@@ -557,7 +587,9 @@
   "owner": "Założyciel",
   "invite_text": "Dołącz do mojej ligi typerów YALLA90 „{name}” i sprawdźmy, kto lepiej typuje!",
   "error": "Coś poszło nie tak, spróbuj ponownie",
-  "open": "Otwórz"
+  "open": "Otwórz",
+  "premium_required": "Twoja darmowa liga jest gotowa. Z Premium utworzysz do 5 lig.",
+  "go_premium": "★ Przejdź na Premium"
  },
  "sv": {
   "title": "Kompisligor",
@@ -592,7 +624,9 @@
   "owner": "Skapare",
   "invite_text": "Gå med i min YALLA90-tipsliga \"{name}\" så ser vi vem som tippar bäst!",
   "error": "Något gick fel, försök igen",
-  "open": "Öppna"
+  "open": "Öppna",
+  "premium_required": "Din gratisliga är skapad. Skaffa Premium för att skapa upp till 5 ligor.",
+  "go_premium": "★ Skaffa Premium"
  },
  "vi": {
   "title": "Giải đấu bạn bè",
@@ -627,7 +661,9 @@
   "owner": "Người tạo",
   "invite_text": "Tham gia giải dự đoán YALLA90 \"{name}\" của mình, xem ai đoán giỏi hơn nhé!",
   "error": "Đã xảy ra lỗi, hãy thử lại",
-  "open": "Mở"
+  "open": "Mở",
+  "premium_required": "Giải miễn phí của bạn đã được tạo. Nâng cấp Premium để tạo tối đa 5 giải.",
+  "go_premium": "★ Nâng cấp Premium"
  },
  "th": {
   "title": "ลีกเพื่อน",
@@ -662,7 +698,9 @@
   "owner": "ผู้สร้าง",
   "invite_text": "มาเข้าลีกทายผล YALLA90 \"{name}\" ของฉัน แล้วดูกันว่าใครทายเก่งกว่า!",
   "error": "เกิดข้อผิดพลาด ลองอีกครั้ง",
-  "open": "เปิด"
+  "open": "เปิด",
+  "premium_required": "ลีกฟรีของคุณสร้างแล้ว อัปเกรด Premium เพื่อสร้างได้สูงสุด 5 ลีก",
+  "go_premium": "★ อัปเกรด Premium"
  },
  "no": {
   "title": "Venneligaer",
@@ -697,6 +735,8 @@
   "owner": "Oppretter",
   "invite_text": "Bli med i YALLA90-tippeligaen min \"{name}\", så ser vi hvem som tipper best!",
   "error": "Noe gikk galt, prøv igjen",
-  "open": "Åpne"
+  "open": "Åpne",
+  "premium_required": "Gratisligaen din er opprettet. Ta Premium for å opprette opptil 5 ligaer.",
+  "go_premium": "★ Ta Premium"
  }
 }

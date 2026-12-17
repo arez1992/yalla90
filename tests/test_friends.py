@@ -58,10 +58,14 @@ class FriendsLeagues(unittest.TestCase):
         self.assertEqual(friends.leave(c, code, A), "deleted")
         with self.assertRaises(friends.LeagueError):
             friends.preview(c, code)
-        for i in range(friends.MAX_OWNED):
-            friends.create(c, C, f"League {i}", NOW)
+        friends.create(c, C, "Free one", NOW)
         with self.assertRaises(friends.LeagueError) as e:
-            friends.create(c, C, "One more", NOW)
+            friends.create(c, C, "Second", NOW)              # the second league needs Premium
+        self.assertEqual((e.exception.status, e.exception.key), (402, "premium_required"))
+        for i in range(friends.MAX_OWNED - 1):
+            friends.create(c, C, f"League {i}", NOW, premium=True)
+        with self.assertRaises(friends.LeagueError) as e:
+            friends.create(c, C, "One more", NOW, premium=True)
         self.assertEqual(e.exception.key, "too_many_owned")
 
     def test_bad_code(self):

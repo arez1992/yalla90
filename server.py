@@ -2583,7 +2583,11 @@ def leagues_mine(authorization: str = Header(None)):
     rows = _league_call(lambda c: friends.mine(c, u))
     for r in rows:
         r["links"] = _league_links(r["code"])
-    return JSONResponse({"leagues": rows, "max_owned": friends.MAX_OWNED}, headers={"Cache-Control": "private, no-store"})
+    until = parse(u["premium_until"])
+    premium = bool(until and until > now_utc())
+    owned = sum(1 for r in rows if r["owner"])
+    return JSONResponse({"leagues": rows, "max_owned": friends.MAX_OWNED if premium else friends.FREE_OWNED, "premium": premium,
+                         "can_create": owned < (friends.MAX_OWNED if premium else friends.FREE_OWNED)}, headers={"Cache-Control": "private, no-store"})
 
 
 @app.post("/api/leagues")
@@ -2591,7 +2595,8 @@ def leagues_create(body: dict, authorization: str = Header(None)):
     _leagues_on()
     import friends
     u = user_from(authorization)
-    code = _league_call(lambda c: friends.create(c, u, (body or {}).get("name"), now_utc()))
+    until = parse(u["premium_until"])
+    code = _league_call(lambda c: friends.create(c, u, (body or {}).get("name"), now_utc(), premium=bool(until and until > now_utc())))
     return JSONResponse({"code": code, "links": _league_links(code)}, headers={"Cache-Control": "private, no-store"})
 
 
@@ -4405,9 +4410,11 @@ async function list(){if(!tok){root.innerHTML=card('<p>'+esc(G.sub)+'</p>'+btn('
  let r=null;try{r=await api('/api/leagues')}catch(e){if(e.status===401){tok=null;return list()}}
  const rows=(r&&r.leagues)||[];
  root.innerHTML=card('<p style="margin-top:0">'+esc(G.sub)+'</p>'+(rows.length?'<table style="width:100%;border-collapse:collapse">'+rows.map(x=>'<tr data-lg="'+esc(x.code)+'" style="cursor:pointer;border-top:1px solid var(--line,#8883)"><td style="padding:10px 4px;width:44px;font-weight:800">'+(x.position?'#'+x.position:'—')+'</td><td><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(f(G.members,{n:x.members}))+'</small></td><td style="text-align:end;font-weight:900">'+x.points+' '+esc(G.pts)+'</td></tr>').join('')+'</table>':'<p style="opacity:.75">'+esc(G.empty)+'</p>')
-  +'<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="width:100%;box-sizing:border-box;margin-top:14px;padding:12px;border-radius:12px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit">'+btn('lgc',G.create)+'<p id="lge" style="color:#d33"></p>');
+  +(r&&r.can_create===false?'<p style="opacity:.8;margin-top:14px">'+esc(G.premium_required)+'</p><a href="'+P+'/#premium" style="display:block;text-align:center;margin-top:10px;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:#f2c14e;color:#1a1406">'+esc(G.go_premium)+'</a>'
+   :'<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="width:100%;box-sizing:border-box;margin-top:14px;padding:12px;border-radius:12px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit">'+btn('lgc',G.create)+'<p id="lge" style="color:#d33"></p>'));
+ if(!$('#lgc'))return;
  root.querySelectorAll('[data-lg]').forEach(t=>t.onclick=()=>{location.href=P+'/leagues/'+t.dataset.lg});
- $('#lgc').onclick=async()=>{$('#lgc').disabled=true;try{const r=await api('/api/leagues',{name:$('#lgn').value});location.href=P+'/leagues/'+r.code}catch(e){$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
+ $('#lgc').onclick=async()=>{$('#lgc').disabled=true;try{const r=await api('/api/leagues',{name:$('#lgn').value});location.href=P+'/leagues/'+r.code}catch(e){if(e.message==='premium_required')return list();$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
 async function one(){let d=null;try{d=await api('/api/leagues/'+CODE)}catch(e){if(e.status===401&&tok){tok=null;return one()}root.innerHTML=card('<p>'+esc(gerr(e))+'</p>'+btn('bk',G.back,1));$('#bk').onclick=()=>location.href=P+'/leagues';return}
  if(!d.member){root.innerHTML=card('<div style="text-align:center"><div style="font-size:42px">👥</div><p style="opacity:.75">'+esc(G.invited)+'</p><h2 style="margin:4px 0">'+esc(d.name)+'</h2><p style="opacity:.75">'+esc(f(G.members,{n:d.members}))+'</p><p>'+esc(G.sub)+'</p></div>'
    +(d.full?'<p style="color:#d33">'+esc(G.full)+'</p>':btn('lj',tok?G.join:G.login))+'<p id="lje" style="color:#d33"></p>');

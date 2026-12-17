@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS fan_league_members (
 CREATE INDEX IF NOT EXISTS fan_league_members_user ON fan_league_members(user_id, account_created);
 """
 
-MAX_OWNED, MAX_JOINED, MAX_MEMBERS = 5, 20, 50
+FREE_OWNED, MAX_OWNED, MAX_JOINED, MAX_MEMBERS = 1, 5, 20, 50   # one league free; more with Premium
 CODE = re.compile(r"^[A-Z0-9]{8}$")
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O/1/I: easy to read aloud
 _NAME_BAD = re.compile(r"(https?:|www\.|t\.me|@|<|>|\.com|\.net)", re.I)
@@ -61,12 +61,14 @@ def _key(user):
     return user["id"], user["created"]
 
 
-def create(c, user, name, now):
+def create(c, user, name, now, premium=False):
     ensure(c)
     name = clean_name(name)
     owned = c.execute("SELECT COUNT(*) FROM fan_leagues WHERE owner_id=? AND owner_created=?", _key(user)).fetchone()[0]
     if owned >= MAX_OWNED:
         raise LeagueError(409, "too_many_owned")
+    if owned >= FREE_OWNED and not premium:
+        raise LeagueError(402, "premium_required")
     if _joined_count(c, user) >= MAX_JOINED:
         raise LeagueError(409, "too_many_joined")
     code = _new_code(c)
