@@ -4713,7 +4713,7 @@ if(!box||!tok)return;const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'
 fetch('/api/leagues',{headers:{Authorization:'Bearer '+tok},cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(r=>{const rows=r.leagues||[];
  box.innerHTML='<section class="fan-card" style="max-width:1000px;margin:14px auto"><h2>👥 '+esc(G.title)+'</h2><p class="fan-lead"><b>'+esc(G.member_of.replace('{n}',rows.length))+'</b> · '+esc(G.sub)+'</p>'+
   (rows.length?'<div class="lgl">'+rows.map(x=>'<a class="lgc" href="'+P+'/leagues/'+esc(x.code)+'"><span class="lgi">'+esc((String(x.name||'?').trim()[0]||'?').toUpperCase())+'</span><span class="lgt"><b>'+esc(x.name)+'</b><small>👥 '+esc(G.members.replace('{n}',x.members))+' · '+(x.position?'#'+x.position:'—')+' · '+x.points+' '+esc(G.pts)+'</small></span><span class="lgo">'+esc(G.open_league)+'</span></a>').join('')+'</div>':'<p style="opacity:.75">'+esc(G.empty)+'</p>')+
-  '<a class="x-btn" href="'+P+'/leagues">＋ '+esc(G.create)+'</a></section>';box.hidden=false}).catch(()=>{})})();"""
+  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><a class="x-btn" style="margin:0" href="'+P+'/leagues">＋ '+esc(G.create)+'</a><a class="x-btn g" style="margin:0" href="'+P+'/leagues">🔎 '+esc(G.discover)+'</a></div></section>';box.hidden=false}).catch(()=>{})})();"""
 
 
 def _leagues_profile(lang):
@@ -4752,23 +4752,23 @@ def _top_leagues_card(language):
 
 
 def _leagues_teaser(lang):
-    try:
-        packs = json.loads((Path(HERE) / "langpacks" / "leagues.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return ""
-    import site_nav
-    g = packs.get(lang) or packs["en"]
-    from html import escape as _e
-    return (f'<a class="card" href="{site_nav.prefix(lang)}/leagues" rel="nofollow" style="display:block;max-width:1000px;margin:14px auto;padding:16px 18px;'
-            f'text-decoration:none;color:inherit"><b>👥 {_e(g["title"])}</b><br><span style="opacity:.75">{_e(g["sub"])}</span> →</a>' + _hl_teaser(lang))
-
-
-def _hl_teaser(lang):
+    """Leaderboard page: Friends leagues and Higher or Lower as cards in the Mini App design."""
     import hl_page, site_nav
     from html import escape as _e
-    g = hl_page.strings(lang)
-    return (f'<a class="card" href="{site_nav.prefix(lang)}/higher-lower" style="display:block;max-width:1000px;margin:14px auto;padding:16px 18px;'
-            f'text-decoration:none;color:inherit"><b>🎮 {_e(g["title"])}</b><br><span style="opacity:.75">{_e(g["sub"])}</span> →</a>')
+    try:
+        g = json.loads((Path(HERE) / "langpacks" / "leagues.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    g = g.get(lang) or g["en"]
+    h = hl_page.strings(lang)
+    pre = site_nav.prefix(lang)
+    card = lambda href, icon, title, sub, btn, cls: (
+        f'<a class="lgc" href="{href}" style="padding:16px"><span class="lgi {cls}" style="font-size:24px">{icon}</span>'
+        f'<span class="lgt"><b>{_e(title)}</b><small style="white-space:normal">{_e(sub)}</small></span><span class="lgo">{_e(btn)} ›</span></a>')
+    return ('<style>' + _LEAGUES_CSS + '</style><div id="lg-top" style="max-width:1000px;margin:18px auto"><div class="lgl">'
+            + card(pre + "/leagues", "👥", g["title"], g["sub"], g["open_league"].replace("›", "").strip(), "")
+            + card(pre + "/higher-lower", "🎮", h["title"], h["sub"], h["play"], "pub")
+            + '</div></div>')
 
 
 @app.get("/profile")
