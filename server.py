@@ -2554,6 +2554,21 @@ def leagues_leave(code: str, authorization: str = Header(None)):
     return JSONResponse({"status": _league_call(lambda c: friends.leave(c, code, u))}, headers={"Cache-Control": "private, no-store"})
 
 
+@app.get("/api/tg/room/{fixture}")
+def tg_room_count(fixture: str, lang: str = "en"):
+    """Read-only: how many people are in the site's live discussion room right now (nobody is added by asking)."""
+    if not re.fullmatch(r"\d{1,12}", fixture) or lang not in seo.LANGUAGES:
+        raise HTTPException(404)
+    cutoff = (now_utc() - dt.timedelta(minutes=2)).isoformat()
+    try:
+        with closing(db()) as c:
+            n = c.execute("SELECT COUNT(*) FROM fan_room_presence WHERE fixture=? AND language=? AND heartbeat>=?",
+                          (fixture, lang, cutoff)).fetchone()[0]
+    except sqlite3.Error:
+        n = None
+    return JSONResponse({"active": n}, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/tg/me")
 def tg_me(authorization: str = Header(None), lang: str = "en"):
     """What the app's header and missions need: Premium, quiz XP/streak, today's predictions, quiz done today."""

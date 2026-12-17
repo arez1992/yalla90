@@ -221,9 +221,9 @@ async function openMatch(m){if(!m)return;beacon('match');const s=$('#sheet');s.c
     (LIVE(m.st)||['FT','AET','PEN'].includes(m.st)?(m.hg??'—')+'–'+(m.ag??'—'):'<span style="font-size:20px">'+hhmm(m.kickoff)+'</span>')+'</div><div>'+crest(m.al,m.away)+'<b>'+esc(m.away)+'</b></div></div>'+
     (m.pick?'<div class="card"><div style="font-weight:800">🆓 '+esc(L.our_pick)+'</div>'+bar3(m.pick)+pctl(m)+(m.pick.tip?'<div class="pk">🎯 <b>'+esc(m.pick.tip)+'</b>'+(m.pick.p?' · '+Math.round(m.pick.p*100)+'%':'')+'</div>':'')+'</div>':'')+
     '<div class="card" id="pk"><p class="muted center">'+esc(L.loading)+'</p></div>'+
-    (m.analysis?'<button class="btn" id="an">'+esc(L.analysis)+'</button>':'')+'<button class="btn g" id="dc">'+esc(L.discussion)+'</button>'+
+    (m.analysis?'<button class="btn" id="an">'+esc(L.analysis)+'</button>':'')+'<div class="card" id="room" hidden></div><button class="btn g" id="dc">'+esc(L.discussion)+'</button>'+
     '<button class="btn g" id="x">'+esc(L.back)+'</button>';
-  $('#x').onclick=closeSheet;$('#dc').onclick=()=>openSite('/match/'+m.id);if($('#an'))$('#an').onclick=()=>openSite('/analysis/match/'+m.id);
+  $('#x').onclick=closeSheet;$('#dc').onclick=()=>{beacon('room_open');openSite(SITEP+'/match/'+m.id+'#fan-matches-discussion')};roomPeek(m);if($('#an'))$('#an').onclick=()=>openSite('/analysis/match/'+m.id);
   let c=null;try{c=await api('/api/community/fan/'+encodeURIComponent(m.id)+'/community')}catch(e){}
   const pk=$('#pk'),win=t=>f(L.to_win,{t});let mode='outcome',choice=null;
   const outcomeOf=x=>x.home>x.away?'1':x.home<x.away?'2':'X',olabel={'1':win(m.home),'X':L.draw2,'2':win(m.away)};
@@ -279,6 +279,16 @@ async function rank(){const v=$('#view');v.innerHTML='<p class="muted center">'+
   h+='</section>';
   if(rest.length)h+='<div class="card">'+rest.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span>'+av(x)+'<span>'+esc(nm(x))+'</span><span class="p">'+x.points+' '+esc(L.pts)+'</span></div>').join('')+'</div>';
   v.innerHTML=h+'<div id="lgs"></div>';leaguesBox()}
+/* ---------- live discussion: a peek here, the real conversation on the website ---------- */
+const SITEP=apiLang==='en'?'':'/lang/'+apiLang;
+async function roomPeek(m){const box=$('#room');if(!box)return;let msgs=null,act=null;
+  try{msgs=await api('/api/community/discussion/'+encodeURIComponent(m.id)+'/'+apiLang)}catch(e){return}
+  try{act=(await api('/api/tg/room/'+encodeURIComponent(m.id)+'?lang='+apiLang)).active}catch(e){}
+  if(!$('#room'))return;const last=(msgs||[]).filter(x=>!x.pending).slice(-3);
+  box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;font-weight:800"><span>'+esc(L.discussion)+'</span>'+
+    (act?'<span class="muted" style="font-size:12.5px">🟢 '+act+'</span>':'')+'</div>'+
+    (last.length?last.map(x=>'<div style="margin-top:8px;font-size:13.5px"><b><bdi>'+esc(x.username||G.fan)+'</bdi>'+(x.vip?' ⭐':'')+'</b> <span class="muted">·</span> <bdi>'+esc(String(x.body||'').slice(0,140))+'</bdi></div>').join(''):'<p class="muted" style="font-size:13px;margin:8px 0 0">—</p>');
+  box.hidden=false}
 /* ---------- friends leagues ---------- */
 const gerr=e=>{const k=String(e&&e.message||'');return G[k.startsWith('too_many')?'too_many':k]||G.error};
 function lgName(x){return x.is_me?G.you:(x.name||(G.fan+' #'+x.tag))}
