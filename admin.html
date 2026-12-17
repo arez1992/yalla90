@@ -54,14 +54,31 @@ input[type=text],input[type=email],input[type=password],input[type=number],input
 
 <div id="app" hidden>
 <style>
-.top{background:var(--sf);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.top .w{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px}
-.top b{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
-.top b i{width:10px;height:10px;border-radius:50%;background:var(--acc)}
-.top a{color:var(--acc);font-weight:600;font-size:14px;text-decoration:none}
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .w{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+.top .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.top .brand img{width:103px;height:30px;object-fit:contain;background:#081310;border-radius:5px;display:block;flex:none}
+.top .brand span{font-size:12px;font-weight:800;color:var(--acc);background:var(--accbg);border-radius:999px;padding:3px 10px}
+.top .acts{display:flex;gap:8px}
+.top .acts a{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font-weight:700;font-size:13px;text-decoration:none}
+.top .acts a:hover{border-color:var(--acc);color:var(--acc)}
+.top .acts svg,.nav2 #gtabs svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media(max-width:520px){.top .acts a span{display:none}.top .acts a{padding:0 10px}}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:10px}
 .tabs button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--sf);font-weight:600;font-size:14px}
+.nav2{display:block}
+.nav2 #gtabs{gap:8px;padding-block:2px 10px}
+.nav2 #gtabs button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--sf);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:14px}
+.nav2 #gtabs button svg{color:var(--acc)}
+.nav2 #gtabs button:hover{border-color:var(--acc);color:var(--acc)}
+.nav2 #gtabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0b120c)}
+.nav2 #gtabs button[aria-selected=true] svg{color:inherit}
+.nav2 #gtabs .bd{margin-inline-start:2px}
+.nav2 .tabs.sub{gap:22px;padding:0 2px;margin-top:-2px;border-top:1px solid var(--line)}
+.nav2 .tabs.sub button{min-height:42px;padding:0 2px;border:0;border-radius:0;background:none;color:var(--mute);font-weight:700;font-size:14px;border-bottom:2px solid transparent}
+.nav2 .tabs.sub button:hover{color:var(--ink)}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--sf);border-color:var(--ink)}
+.nav2 .tabs.sub button[aria-selected=true]{background:none;color:var(--acc);border-color:var(--acc)}
 main.w{padding:18px 16px 40px}
 .card{background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
 .card h2{margin:0 0 4px;font-size:17px}
@@ -108,23 +125,46 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
 .empty{color:var(--mute);text-align:center;padding:24px;font-size:14px}
 </style>
 <header class="top">
-  <div class="w"><b><i></i>پانێڵی ئەدمین</b><span><a href="/" target="_blank" rel="noopener">بینینی سایت</a> · <a href="#" id="out">چوونەدەرەوە</a></span></div>
-  <div class="w"><div class="tabs" role="tablist" id="tabs">
-    <button role="tab" data-v="ov" aria-selected="true">گشتی</button>
-    <button role="tab" data-v="us" aria-selected="false">بەکارهێنەران</button>
-    <button role="tab" data-v="su" aria-selected="false">پشتگیری <span class="bd" id="suBadge" hidden></span></button>
-    <button role="tab" data-v="pa" aria-selected="false">پارەدانەکان</button>
-    <button role="tab" data-v="rv" aria-selected="false">💰 زیرەکی داهات</button>
-    <button role="tab" data-v="ae" aria-selected="false">🧠 زیرەکی شیکردنەوە</button>
-    <button role="tab" data-v="ln" aria-selected="false">🔗 لینکی ناوخۆیی</button>
-    <button role="tab" data-v="tg" aria-selected="false">📣 تەلەگرام</button>
-    <button role="tab" data-v="se" aria-selected="false">ڕێکخستنەکان و API</button>
-    <button role="tab" data-v="legal" aria-selected="false" lang="en">Legal Settings</button>
-    <button role="tab" data-v="corp" aria-selected="false">ناوەندی کۆمپانیا</button>
-    <button role="tab" data-v="mg" aria-selected="false">👥 کاری بەڕێوەبەران</button>
-    <button role="tab" data-v="gr" aria-selected="false">🤖 Autonomous Growth Center</button>
-    <button role="tab" data-v="ap" aria-selected="false">ڕەزامەندی و بڵاوکردنەوە <span class="bd" id="apBadge" hidden></span></button>
-    <button role="tab" data-v="st" aria-selected="false">دۆخی سایت</button>
+  <div class="w"><a class="brand" href="/" target="_blank" rel="noopener"><img src="/brand/yalla90-sm.webp" alt="YALLA90" width="103" height="30"><span>ئەدمین</span></a><span class="acts"><a href="/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>بینینی سایت</span></a><a href="#" id="out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3"/></svg><span>چوونەدەرەوە</span></a></span></div>
+  <div class="w"><div id="tabs" class="nav2">
+    <div class="tabs" role="tablist" id="gtabs">
+      <button role="tab" data-g="ov" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>گشتی<span class="bd" data-gb hidden></span></button>
+      <button role="tab" data-g="people" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg>بەکارهێنەران و پشتگیری<span class="bd" data-gb hidden></span></button>
+      <button role="tab" data-g="money" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>پارە<span class="bd" data-gb hidden></span></button>
+      <button role="tab" data-g="tg" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/><path d="M9 13l12-9"/></svg>تەلەگرام<span class="bd" data-gb hidden></span></button>
+      <button role="tab" data-g="growth" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>گەشە و ناوەڕۆک<span class="bd" data-gb hidden></span></button>
+      <button role="tab" data-g="ai" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6M2 12v3M22 12v3"/></svg>بەڕێوبەرە AIـەکان<span class="bd" data-gb hidden></span></button>
+      <button role="tab" data-g="sys" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>ڕێکخستن و سیستەم<span class="bd" data-gb hidden></span></button>
+    </div>
+    <div class="tabs sub" role="tablist" data-sub="ov" hidden>
+      <button role="tab" data-v="ov" aria-selected="true">گشتی</button>
+    </div>
+    <div class="tabs sub" role="tablist" data-sub="people" hidden>
+      <button role="tab" data-v="us" aria-selected="false">بەکارهێنەران</button>
+      <button role="tab" data-v="su" aria-selected="false">پشتگیری <span class="bd" id="suBadge" hidden></span></button>
+    </div>
+    <div class="tabs sub" role="tablist" data-sub="money" hidden>
+      <button role="tab" data-v="pa" aria-selected="false">پارەدانەکان</button>
+      <button role="tab" data-v="rv" aria-selected="false">زیرەکی داهات</button>
+    </div>
+    <div class="tabs sub" role="tablist" data-sub="tg" hidden>
+      <button role="tab" data-v="tg" aria-selected="false">تەلەگرام</button>
+    </div>
+    <div class="tabs sub" role="tablist" data-sub="growth" hidden>
+      <button role="tab" data-v="ae" aria-selected="false">زیرەکی شیکردنەوە</button>
+      <button role="tab" data-v="ln" aria-selected="false">لینکی ناوخۆیی</button>
+    </div>
+    <div class="tabs sub" role="tablist" data-sub="ai" hidden>
+      <button role="tab" data-v="mg" aria-selected="false">کاری بەڕێوەبەران</button>
+      <button role="tab" data-v="corp" aria-selected="false">ناوەندی کۆمپانیا</button>
+      <button role="tab" data-v="gr" aria-selected="false">ناوەندی گەشەی خۆکار</button>
+      <button role="tab" data-v="ap" aria-selected="false">ڕەزامەندی و بڵاوکردنەوە <span class="bd" id="apBadge" hidden></span></button>
+    </div>
+    <div class="tabs sub" role="tablist" data-sub="sys" hidden>
+      <button role="tab" data-v="se" aria-selected="false">ڕێکخستنەکان و API</button>
+      <button role="tab" data-v="legal" aria-selected="false">ڕێکخستنی یاسایی</button>
+      <button role="tab" data-v="st" aria-selected="false">دۆخی سایت</button>
+    </div>
   </div></div>
 </header>
 <main class="w">
@@ -362,10 +402,18 @@ $('out').addEventListener('click',e=>{e.preventDefault();try{localStorage.remove
 
 // ---- tabs
 const views=['ov','us','su','pa','rv','ae','ln','tg','se','legal','st','corp','ap','gr','mg'];
-function show(v){views.forEach(x=>{$('v-'+x).hidden=x!==v});$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+const lastIn={};
+function show(v){views.forEach(x=>{$('v-'+x).hidden=x!==v});$('tabs').querySelectorAll('[data-v]').forEach(b=>{b.setAttribute('aria-selected',b.dataset.v===v);if(b.dataset.v===v)setTimeout(()=>{try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch(_){}})});
+  const sub=$('tabs').querySelector('[data-v="'+v+'"]').closest('[data-sub]'),g=sub.dataset.sub;lastIn[g]=v;
+  $('tabs').querySelectorAll('[data-sub]').forEach(x=>{x.hidden=x!==sub||x.children.length<2});
+  $('gtabs').querySelectorAll('[data-g]').forEach(b=>{b.setAttribute('aria-selected',b.dataset.g===g);if(b.dataset.g===g)try{b.scrollIntoView({block:'nearest',inline:'nearest'})}catch(_){}});
   ({ov:loadOv,us:()=>loadUsers(true),su:()=>loadChats(),pa:loadPay,rv:()=>window.loadRevenue&&window.loadRevenue(),ae:()=>window.loadAnalysisEngine&&window.loadAnalysisEngine(),ln:()=>window.loadLinks&&window.loadLinks(),tg:()=>window.loadTelegram&&window.loadTelegram(),se:()=>{loadSet();loadCardBg();loadSeo();loadRewards()},legal:loadLegal,st:loadSt,corp:()=>{},ap:()=>window.loadApprovals&&window.loadApprovals(),gr:()=>window.loadGrowth&&window.loadGrowth(),mg:()=>window.loadManagers&&window.loadManagers()})[v]();
   document.dispatchEvent(new CustomEvent('corporate:section',{detail:v}))}
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)return show(b.dataset.v);
+  const g=e.target.closest('[data-g]');if(g){const sub=$('tabs').querySelector('[data-sub="'+g.dataset.g+'"]');show(lastIn[g.dataset.g]||sub.querySelector('[data-v]').dataset.v)}});
+// a group shows the dot of a waiting item inside it (support chats, approvals)
+(()=>{const sync=()=>$('gtabs').querySelectorAll('[data-g]').forEach(b=>{const bs=[...$('tabs').querySelectorAll('[data-sub="'+b.dataset.g+'"] .bd')].filter(x=>!x.hidden);const d=b.querySelector('[data-gb]'),t=bs.map(x=>x.textContent).filter(Boolean).join('+');if(d.hidden!==!bs.length)d.hidden=!bs.length;if(d.textContent!==t)d.textContent=t});
+  new MutationObserver(sync).observe($('tabs'),{subtree:true,attributes:true,attributeFilter:['hidden'],childList:true,characterData:true});sync()})();
 
 
 
