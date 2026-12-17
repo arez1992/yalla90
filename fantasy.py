@@ -1081,4 +1081,9 @@ def promo_facts(c, now):
                 best = {"gw": g[0], "gw_no": gw_number(g[0]), "league": LEAGUE_NAMES[lid], "top": sorted(xi, key=lambda r: -r["pts"])[:3]}
     out["totw"] = best
     out["prices"] = price_changes(c, now.date().isoformat())
+    try:                                                # the ad names the monthly prize only while it can really be given
+        import rewards_policy
+        out["reward_days"] = REWARD_DAYS if rewards_policy.allow(c, "fantasy", REWARD_DAYS, now) else 0
+    except Exception:
+        out["reward_days"] = 0
     return out

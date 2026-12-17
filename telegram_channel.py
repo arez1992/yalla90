@@ -139,6 +139,9 @@ def app_intro(origin):
 FANTASY_ADS_FROM = "2026-12-18"     # the owner saw the preview first; daily from the next day
 
 
+REWARD_MIN_GWS = 2                  # same rule as fantasy.REWARD_MIN_GWS
+
+
 def fantasy_daily(now, origin, facts):
     """One YALLA90 Fantasy ad a day (from 13:00 Baghdad), built on one real fact: the next deadline, the latest
     Team of the Week, or what the game is."""
@@ -163,8 +166,11 @@ def fantasy_daily(now, origin, facts):
                  "©️ Captain, Wildcard, Triple Captain and Bench Boost",
                  "👥 Play against your friends in your own league"]
         head = "🛡 <b>YALLA90 FANTASY</b>\n\n" + "\n".join(lines)
-    text = (head + "\n\n💰 <b>100M budget · 15 players · max 3 per club</b>\n"
-            "🏆 Each league's <b>best manager of the month wins free Premium</b>\n"
+    prize = ""
+    if facts.get("reward_days"):
+        prize = (f'🏆 <b>Monthly winner of each league: {facts["reward_days"]} days of Premium</b> '
+                 f"(account 14+ days old · {REWARD_MIN_GWS}+ gameweeks played · no prize on a tie)\n")
+    text = (head + "\n\n💰 <b>100M budget · 15 players · max 3 per club</b>\n" + prize +
             "🆓 <b>Free to play</b> — one team free, all five leagues with Premium")
     return {"key": f"fyday:{local.strftime('%Y-%m-%d')}", "kind": "fantasy", "text": text,
             "card": lambda cache, f=facts, v=variant: __import__("sharecards").fantasy_promo_card(f, v, cache),
@@ -630,7 +636,7 @@ CTA = {"free": "🎯 Fan Predictions: predict the exact score before kick-off\n�
        "goal": "💬 React in the Live Discussion now",
        "halftime": "💬 Second half coming — join the Live Discussion",
        "quiz": "🧠 Play the full quiz on YALLA90 · 🎯 Fan Predictions on every match",
-       "fantasy": "🛡 One free team · Premium: all five leagues · 🏆 Monthly winners get Premium"}
+       "fantasy": "🛡 One free team · Premium: all five leagues · ⚡ Live points"}
 CTA_DEFAULT = "🎯 Fan Predictions · 💬 Live Discussion on every match"
 
 

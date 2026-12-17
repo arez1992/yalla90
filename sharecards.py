@@ -991,7 +991,7 @@ def json_key(x):
 
 def fantasy_promo_card(facts, variant, cache):
     """The daily YALLA90 Fantasy ad (English channel): one real fact of the day + what the game is."""
-    key = f"fyp2|{variant}|{json_key(facts)}"
+    key = f"fyp3|{variant}|{json_key(facts)}"
     h = SIZES["post"]
     out, fresh = _out(cache, key)
     if fresh:
@@ -1042,7 +1042,7 @@ def fantasy_promo_card(facts, variant, cache):
             d.text((cx, top + 195), big, font=font(72), fill=LIME, anchor="mm")
             d.text((cx, top + 265), small, font=font(28), fill=MUTE, anchor="mm")
     ty = top + 470
-    feats = ["LIVE POINTS", "MONTHLY PREMIUM", "PLAY WITH FRIENDS"]
+    feats = ["LIVE POINTS", "MONTHLY PRIZE" if facts.get("reward_days") else "REAL PLAYERS", "PLAY WITH FRIENDS"]
     f = font(26)
     ws = [d.textlength(t, font=f) + 44 for t in feats]
     x = (W - sum(ws) - 16 * (len(ws) - 1)) / 2
