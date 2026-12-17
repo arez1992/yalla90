@@ -816,6 +816,13 @@ def _v2_tick(data):
     except Exception:
         pass
     try:
+        if os.environ.get("TELEGRAM_CHANNEL_ID") and os.environ.get("TELEGRAM_CHANNEL_BOT_TOKEN"):
+            import tg_stats, telegram_channel
+            with closing(db()) as c, c:
+                tg_stats.channel_snapshot(c, now_utc(), telegram_channel._call, os.environ.get("TELEGRAM_CHANNEL_ID"))
+    except Exception as e:
+        print(f"tg channel count: {e}", file=sys.stderr)
+    try:
         _fantasy_tick(data)
     except Exception as e:
         print(f"fantasy tick: {e}", file=sys.stderr)
@@ -2397,6 +2404,16 @@ def _tg_lang(user):
     return code if code in seo.LANGUAGES else "en"
 
 
+def _tg_open(c, user, b, request):
+    """Admin/managers numbers: unique daily Mini App users, launch source and connection country (totals only)."""
+    try:
+        import tg_stats
+        cc = geo.country(client_ip(request)) if geo._reader is not None else None     # no guess: unknown stays unknown
+        tg_stats.record_open(c, user["id"], cc, str((b or {}).get("initData") or ""), now_utc())
+    except Exception as e:
+        print(f"tg stats: {e}", file=sys.stderr)
+
+
 def _tg_metric(kind, key=""):
     try:
         import metrics
@@ -2421,6 +2438,7 @@ async def tg_auth(request: Request):
             u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
             if u:
                 _tg_metric("tg_app", "signin")
+                _tg_open(c, user, b, request)
                 return {"token": make_token(u["id"]), "me": me(u), "lang": lang}
         if not b.get("consent"):
             cc = client_country(request) if country_selection_enabled() else None
@@ -2446,6 +2464,7 @@ async def tg_auth(request: Request):
             metrics.bump(c, "tg_app", "signup")
         except Exception:
             pass
+        _tg_open(c, user, b, request)
         u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     return {"token": make_token(uid), "me": me(u), "lang": lang, "created": True}
 
@@ -5408,6 +5427,28 @@ def ceo_chat_asset():
 @app.get("/assets/managers.js", include_in_schema=False)
 def managers_asset():
     return FileResponse(Path(HERE)/"managers.js", media_type="text/javascript")
+
+
+@app.get("/api/admin/telegram")
+def admin_telegram(authorization: str = Header(None)):
+    """Telegram channel and Mini App numbers (real totals only)."""
+    admin_from(authorization)
+    import tg_stats
+    with closing(db()) as c, c:
+        c.execute("CREATE TABLE IF NOT EXISTS tg_posts(key TEXT PRIMARY KEY, sent TEXT NOT NULL, kind TEXT, message_id INTEGER)")
+        try:
+            import tgapp
+            tgapp.ensure_notify(c)
+        except Exception:
+            pass
+        out = tg_stats.summary(c, now_utc())
+    out["channel_configured"] = bool(os.environ.get("TELEGRAM_CHANNEL_ID"))
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/assets/telegram-admin.js", include_in_schema=False)
+def telegram_admin_asset():
+    return FileResponse(Path(HERE)/"telegram_admin.js", media_type="text/javascript")
 
 
 @app.get("/assets/links-admin.js", include_in_schema=False)

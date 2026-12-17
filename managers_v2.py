@@ -498,6 +498,22 @@ def _language_and_signup(c, data, now):
     K.append(kpi("CPO", "hl_games", "یاریی Higher or Lower (٧ ڕۆژ)", _q(c, "SELECT COUNT(*) FROM hl_scores WHERE day>=?", (week,)), None))
     K.append(kpi("CPO", "potw_votes", "دەنگی Player of the Week (٧ ڕۆژ)", _q(c, "SELECT COUNT(*) FROM potw_votes WHERE created>=?", (week,)), None))
     try:
+        import tg_stats
+        tg = tg_stats.summary(c, now)
+        K.append(kpi("CMO", "tg_channel_members", "بەشداربووانی کەناڵی تێلێگرام", tg["channel"]["members"], None))
+        K.append(kpi("CMO", "tg_channel_growth", "گەشەی کەناڵی تێلێگرام (٧ ڕۆژ)", tg["channel"]["week"], None))
+        K.append(kpi("CPO", "tg_app_wau", "بەکارهێنەری Mini App (٧ ڕۆژ، بێ دووبارە)", tg["app"]["wau"], None))
+        K.append(kpi("CPO", "tg_app_mau", "بەکارهێنەری Mini App (٣٠ ڕۆژ، بێ دووبارە)", tg["app"]["mau"], None))
+        K.append(kpi("CMO", "tg_site_visits", "سەردانی سایت لە تێلێگرامەوە (٧ ڕۆژ)", tg["app"]["site_visits7"], None))
+        top = [k for k, _ in tg["countries"] if k != "??"][:5]
+        K.append(kpi("CDO", "tg_top_countries", "وڵاتانی سەرەکیی بەکارهێنەرانی Mini App (٣٠ ڕۆژ): " + (", ".join(top) if top else "هێشتا نییە"),
+                     len(top), None))
+        if tg["channel"]["week"] is not None and tg["channel"]["week"] < 0:
+            S.append(sig("CMO", "tg_channel_drop", "warn", "کەمبوونەوەی بەشداربووانی کەناڵ",
+                         f"کەناڵ لە ٧ ڕۆژدا {tg['channel']['week']} بەشداربووی گۆڕاوە. جۆری پۆستەکان و ژمارەیان بپشکنە."))
+    except Exception:
+        pass
+    try:
         import fantasy
         fc = fantasy.counts(c)
         K.append(kpi("CPO", "fantasy_teams", "تیمی Fantasy (کۆی گشتی)", fc["teams"], None))
@@ -988,7 +1004,19 @@ BRIEF28_BODY = {
     "QA": "پشکنین: یارییەکی تەواونەبوو خاڵ وەرناگرێت؛ دوای Deadline تیم ناگۆڕێت؛ تیمی دووەم بەبێ Premium ڕەت دەکرێتەوە؛ هیچ یاریزانێک بەبێ ئاماری ڕاستەقینە زیاد ناکرێت.",
 }
 
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY), (BRIEF25, BRIEF25_BODY), (BRIEF26, BRIEF26_BODY), (BRIEF27, BRIEF27_BODY), (BRIEF28, BRIEF28_BODY))
+BRIEF29 = "داتای تێلێگرام لە داشبۆرد (کەناڵ + Mini App) — ١٧ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF29_BODY = {
+    "ALL": ("تابی نوێی «📣 تەلەگرام» لە داشبۆردی ئەدمین: ژمارەی بەشداربووانی کەناڵ (ڕۆژانە لە Bot API، گەشەی ٧ و ٣٠ ڕۆژ)، "
+            "بەکارهێنەری Mini App بێ دووبارە (ڕۆژانە، ٧ ڕۆژ، ٣٠ ڕۆژ)، سەرچاوەی کردنەوە (دوگمەی بۆت، پۆستی کەناڵ، Fantasy، بانگهێشتی لیگ)، "
+            "وڵات بەپێی IP ـی پەیوەندی (نەزانراو وەک نەزانراو دەمێنێتەوە)، وڵاتی ئەکاونت، زمانی تێلێگرام، سەردانی سایت لە تێلێگرامەوە. "
+            "Bot API بینینی پۆستەکان (views) نادات، بۆیە هیچ ژمارەیەکی بینین دروست مەکە. کەناڵ ئێستا پۆستێکی pin کراوی هەیە کە Mini App دەکاتەوە، "
+            "و لە ژێر هەموو پۆستێکدا دوگمەی «Open the YALLA90 App» هەیە."),
+    "CMO": "KPI: tg_channel_members، tg_channel_growth، tg_site_visits. ئامانج: گەشەی هەفتانەی کەناڵ و گۆڕینی بەشداربوو بۆ بەکارهێنەری Mini App.",
+    "CPO": "KPI: tg_app_wau، tg_app_mau. بەراوردی سەرچاوەکان بکە: کام جۆری پۆست زیاتر خەڵک دەهێنێتە ناو ئەپ.",
+    "CDO": "KPI: tg_top_countries — بۆ هەڵبژاردنی زمان و کاتی پۆستەکان بەکاری بهێنە.",
+}
+
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY), (BRIEF25, BRIEF25_BODY), (BRIEF26, BRIEF26_BODY), (BRIEF27, BRIEF27_BODY), (BRIEF28, BRIEF28_BODY), (BRIEF29, BRIEF29_BODY))
 
 
 def brief(store):
