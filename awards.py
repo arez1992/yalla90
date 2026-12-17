@@ -121,7 +121,9 @@ def _range(week):
 
 
 def dates(data):
-    f, t = data["from"], data["to"]
+    f, t = data.get("from"), data.get("to")
+    if not (f and t):
+        return _range(data["week"]) if data.get("week") else "—"
     return f"{f[8:10]}.{f[5:7]} – {t[8:10]}.{t[5:7]}.{t[:4]}"
 
 

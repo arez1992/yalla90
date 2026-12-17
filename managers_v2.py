@@ -490,6 +490,13 @@ def _language_and_signup(c, data, now):
                      f"{qf} لە {qd} کویز وەڵامی زۆر خێرایان هەبوو و XP یان پێ نەدرا. ئەکاونتەکان بپشکنە."))
     qr = _q(c, "SELECT COALESCE(SUM(days),0) FROM quiz_reward_ledger WHERE substr(granted,1,7)=?", (now.strftime("%Y-%m"),))
     K.append(kpi("CFO", "quiz_reward_days", "ڕۆژی Premium وەک خەڵاتی کویز (ئەم مانگە)", qr, None))
+    # Friends leagues, league chat, Higher or Lower and Fans' Player of the Week — real counts only
+    K.append(kpi("CPO", "leagues_total", "لیگی هاوڕێیان (کۆی گشتی)", _q(c, "SELECT COUNT(*) FROM fan_leagues"), None))
+    K.append(kpi("CPO", "leagues_new", "لیگی نوێ (٧ ڕۆژ)", _q(c, "SELECT COUNT(*) FROM fan_leagues WHERE created>=?", (week,)), None))
+    K.append(kpi("CPO", "league_joins", "چوونە ناو لیگ (٧ ڕۆژ)", _q(c, "SELECT COUNT(*) FROM fan_league_members WHERE joined>=?", (week,)), None))
+    K.append(kpi("CPO", "league_chat_msgs", "نامەی چاتی لیگ (٧ ڕۆژ)", _q(c, "SELECT COUNT(*) FROM fan_league_messages WHERE sent>=?", (week,)), None))
+    K.append(kpi("CPO", "hl_games", "یاریی Higher or Lower (٧ ڕۆژ)", _q(c, "SELECT COUNT(*) FROM hl_scores WHERE day>=?", (week,)), None))
+    K.append(kpi("CPO", "potw_votes", "دەنگی Player of the Week (٧ ڕۆژ)", _q(c, "SELECT COUNT(*) FROM potw_votes WHERE created>=?", (week,)), None))
     mv = _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind='market_view' AND day>=?", (week,))
     K.append(kpi("CMO", "market_views", "سەردانی Transfer Market (٧ ڕۆژ)", mv, None))
     # Site search — what visitors look for, and what they cannot find

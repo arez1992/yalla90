@@ -510,8 +510,10 @@ def hero(lang, data, title=None):
             f'<div class="pw-by">{escape(tr(lang, "by"))}</div><div class="pw-mt">{escape(tr(lang, "motto"))}</div>{meta}</section>')
 
 
-def nav(lang, current=None):
-    items = [("", tr(lang, "global"))] + [(k, tr(lang, "l_" + k.replace("-", "_"))) for k in LISTS]
+def nav(lang, current=None, data=None):
+    # only lists that have a page right now (an empty list answers 404)
+    keys = [k for k in LISTS if data is None or list_title(lang, k, data)]
+    items = [("", tr(lang, "global"))] + [(k, tr(lang, "l_" + k.replace("-", "_"))) for k in keys]
     return '<nav class="pw-nav">' + "".join(f'<a href="{escape(path(lang, k or None), quote=True)}"{" aria-current=page" if (k or None) == current else ""}>'
                                             f'{escape(t)}</a>' for k, t in items) + "</nav>"
 
@@ -578,7 +580,7 @@ def _value_for(key):
 
 def hub(lang, data):
     import internal_links
-    out = [f"<style>{CSS}</style><div class='pw'>", hero(lang, data), nav(lang)]
+    out = [f"<style>{CSS}</style><div class='pw'>", hero(lang, data), nav(lang, None, data)]
     if not data or not main_rows(data):
         out.append(f'<section class="pw-card pw-empty">{escape(tr(lang, "preparing"))}</section>{method(lang, data)}</div>')
         return "".join(out) + SCRIPT.replace("__P__", json.dumps(prefix(lang)))
@@ -615,7 +617,7 @@ def list_page(lang, data, key, title):
     else:
         preview = table(lang, rows[:5], _value_for(key))
     note = f'<p class="pw-note">{escape(tr(lang, "region_note"))}</p>' if key in REGIONS else ""
-    return (f"<style>{CSS}</style><div class='pw'>{hero(lang, data, title)}{nav(lang, key)}"
+    return (f"<style>{CSS}</style><div class='pw'>{hero(lang, data, title)}{nav(lang, key, data)}"
             f'<section class="pw-card" data-pwpub><h2>{escape(title)}</h2>{preview}{note}</section>{gate(lang, key)}{method(lang, data)}</div>'
             + SCRIPT.replace("__P__", json.dumps(prefix(lang))) + internal_links.BEACON)
 

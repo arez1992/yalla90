@@ -364,8 +364,10 @@ def table(lang, rows, start=1):
     return '<ol class="wk-tbl">' + "".join(_row(lang, r, i) for i, r in enumerate(rows, start)) + "</ol>"
 
 
-def nav(lang, current=None):
-    items = [("", tr(lang, "hub"))] + [(k, tr(lang, "l_" + k.replace("-", "_"))) for k in LISTS]
+def nav(lang, current=None, rows=None):
+    # "rising" has a page only once some player has moved (the server answers 404 otherwise)
+    keys = [k for k in LISTS if not (k == "rising" and rows is not None and not any(r.get("delta") for r in rows))]
+    items = [("", tr(lang, "hub"))] + [(k, tr(lang, "l_" + k.replace("-", "_"))) for k in keys]
     return '<nav class="wk-lists" aria-label="Wonderkids">' + "".join(
         f'<a href="{escape(path(lang, k or None), quote=True)}"{" aria-current=page" if (k or None) == current else ""}>{escape(t)}</a>'
         for k, t in items) + "</nav>"
@@ -456,7 +458,7 @@ def hub(lang, rows, young_of_week=None):
     yw = ""
     if young_of_week:
         yw = featured(lang, young_of_week, tr(lang, "young_week"))
-    body = (f"<style>{CSS}</style><div class='wk'>{hero(lang, st)}{nav(lang)}"
+    body = (f"<style>{CSS}</style><div class='wk'>{hero(lang, st)}{nav(lang, None, rows)}"
             + (featured(lang, off[0], tr(lang, "top_talent")) if off else "") + '<div id="wkMine"></div>' + yw +
             f'<section class="wk-card"><h2>{LIST}{escape(tr(lang, "l_top_100"))}<a href="{escape(path(lang, "top-100"), quote=True)}">{escape(tr(lang, "see_all"))} →</a></h2>'
             f'{table(lang, off[:10])}</section>' + rising_strip(lang, off) + (sharecards.widget(lang, f"/share/pillar/wonderkids.png?lang={lang}", "yalla90-wonderkids") if off else "") +
@@ -474,7 +476,7 @@ def list_page(lang, rows, key, title):
         note = f'<p class="wk-note">{escape(tr(lang, "gems_note"))}</p>'
     if key == "rising":
         note = f'<p class="wk-note">{escape(tr(lang, "rising_note"))}</p>'
-    return (f"<style>{CSS}</style><div class='wk'>{hero(lang, st, title, search=False)}{nav(lang, key)}"
+    return (f"<style>{CSS}</style><div class='wk'>{hero(lang, st, title, search=False)}{nav(lang, key, rows)}"
             f'<section class="wk-card"><h2>{LIST}{escape(title)}</h2>{preview}{note}</section>{gate(lang, key)}{method(lang)}</div>'
             + _script(lang, []) + wk_follow.assets(lang))
 

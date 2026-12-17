@@ -295,7 +295,7 @@ def hero(data, m, lang, middle):
     h, _, _ = team(data, m["hk"])
     a, _, _ = team(data, m["ak"])
     import club_pages
-    link = lambda k, n: f'<a href="{escape(club_pages.team_path(lang, k, n), quote=True)}" style="color:inherit;text-decoration:none">{escape(n)}</a>'
+    link = lambda k, n: club_pages.team_link(lang, k, n, escape(n))   # plain name when the team has no numeric id
     return (f'<div class="aa-hero"><div class="aa-team">{crest(data, m["hk"])}<span>{link(m["hk"], h)}</span></div>'
             f'<div class="aa-mid">{middle}</div>'
             f'<div class="aa-team">{crest(data, m["ak"])}<span>{link(m["ak"], a)}</span></div></div>')
