@@ -10,6 +10,7 @@ from pathlib import Path
 T = json.loads((Path(__file__).parent / "langpacks" / "tgapp.json").read_text(encoding="utf-8"))   # 20 languages
 import hl_page
 import potw
+import league_chat
 LG = json.loads((Path(__file__).parent / "langpacks" / "leagues.json").read_text(encoding="utf-8"))   # friends leagues
 
 HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -355,21 +356,9 @@ function lgTable(code,d,box){const link=(d.links&&(d.links.telegram||d.links.web
   if($('#lpub'))$('#lpub').onclick=async()=>{try{await api('/api/leagues/'+encodeURIComponent(code)+'/visibility',{method:'POST',body:JSON.stringify({public:!d.public})});openLeague(code)}catch(e){$('#lpub').textContent=gerr(e)}};
   let sure=false;$('#llv').onclick=async()=>{if(!sure){sure=true;$('#llv').textContent=d.owner?G.confirm_delete:G.confirm_leave;return}
     try{await api('/api/leagues/'+encodeURIComponent(code)+'/leave',{method:'POST',body:'{}'});clearInterval(LGPOLL);closeSheet();if(TAB==='rank')rank()}catch(e){$('#llv').textContent=gerr(e)}}}
-async function lgChat(code,d,box){
-  box.innerHTML='<div class="card lgchat"><div id="lgm" class="lgm"></div><div class="lgin"><input id="lgt" maxlength="300" placeholder="'+esc(G.chat_ph)+'"><button class="btn" id="lgs2">'+esc(G.send)+'</button></div><p class="err" id="lgce"></p><p class="muted" style="font-size:11.5px;margin:4px 0 0">'+esc(G.chat_rules)+'</p></div>';
-  const list=$('#lgm');
-  const load=async()=>{let r=null;try{r=await api('/api/leagues/'+encodeURIComponent(code)+'/chat')}catch(e){return}
-    if(!$('#lgm'))return clearInterval(LGPOLL);const ms=r.messages||[];
-    list.innerHTML=ms.length?ms.map(m=>'<div class="lgb'+(m.mine?' mine':'')+(m.vip?' vip':'')+'"><b><bdi>'+esc(m.mine?G.you:(m.name||G.fan+' #'+m.tag))+'</bdi>'+(m.vip?' 👑':'')+'</b><div><bdi>'+lgLink(m.body)+'</bdi></div>'+
-      '<small class="muted">'+hhmm(m.sent)+(m.can_delete?' · <a href="#" data-del="'+m.id+'" style="color:inherit">'+esc(G.del)+'</a>':'')+'</small></div>').join(''):'<p class="muted center" style="font-size:13px">'+esc(G.chat_empty)+'</p>';
-    list.querySelectorAll('[data-site]').forEach(a=>a.onclick=e=>{e.preventDefault();openSite(a.dataset.site)});
-    list.querySelectorAll('[data-del]').forEach(a=>a.onclick=async e=>{e.preventDefault();try{await api('/api/leagues/'+encodeURIComponent(code)+'/chat/'+a.dataset.del+'/delete',{method:'POST',body:'{}'});load()}catch(_){}});
-    list.scrollTop=list.scrollHeight};
-  const send=async()=>{const t=$('#lgt').value.trim();if(!t)return;$('#lgs2').disabled=true;$('#lgce').textContent='';
-    try{await api('/api/leagues/'+encodeURIComponent(code)+'/chat',{method:'POST',body:JSON.stringify({body:t})});$('#lgt').value='';haptic('success');beacon('league_msg');await load()}
-    catch(e){$('#lgce').textContent=gerr(e)}$('#lgs2').disabled=false};
-  $('#lgs2').onclick=send;$('#lgt').onkeydown=e=>{if(e.key==='Enter')send()};
-  await load();LGPOLL=setInterval(load,8000)}
+function lgChat(code,d,box){box.innerHTML='<div id="lgwa"></div>';
+  Y90LGChat($('#lgwa'),G,{api:(u,b)=>api(u,b?{method:'POST',body:JSON.stringify(b)}:{}),code:encodeURIComponent(code),owner:d.owner,
+    openPath:p=>openSite(p),openMatch:fx=>openSite(SITEP+'/match/'+fx+'#fan-matches-picks'),onEvent:k=>beacon(k)})}
 async function lgPredict(code,d,box){box.innerHTML='<p class="muted center">'+esc(L.loading)+'</p>';let r=null;
   try{r=await api('/api/tg/today?lang='+apiLang)}catch(e){}
   const ms=((r&&r.matches)||[]).filter(m=>!m.st||m.st==='NS'||m.st==='TBD').slice(0,25);
@@ -411,4 +400,4 @@ function profile(){const v=$('#view');const q=(ME&&ME.quiz)||{};const name=(user
   api('/api/leagues').then(r=>{const n=((r&&r.leagues)||[]).length,b=$('#pflg');if(!b)return;b.textContent='👥 '+f(G.member_of,{n:n});b.hidden=false;b.onclick=()=>show('rank')}).catch(()=>{});
   $('#ch').onclick=()=>{beacon('channel');try{tg.openTelegramLink('https://t.me/YALLA90Global')}catch(e){}}}
 start();
-</script></body></html>""".replace("__T__", json.dumps(T, ensure_ascii=False)).replace("__LG__", json.dumps(LG, ensure_ascii=False)).replace("__HLT__", json.dumps(hl_page.COPY, ensure_ascii=False)).replace("/*__HLCSS__*/", hl_page.CSS).replace("/*__HLJS__*/", hl_page.JS + potw.JS).replace("__PWT__", json.dumps(potw.COPY, ensure_ascii=False)).replace("/*__PWCSS__*/", potw.CSS)
+</script></body></html>""".replace("__T__", json.dumps(T, ensure_ascii=False)).replace("__LG__", json.dumps(LG, ensure_ascii=False)).replace("__HLT__", json.dumps(hl_page.COPY, ensure_ascii=False)).replace("/*__HLCSS__*/", hl_page.CSS).replace("/*__HLJS__*/", hl_page.JS + potw.JS + league_chat.JS).replace("__PWT__", json.dumps(potw.COPY, ensure_ascii=False)).replace("/*__PWCSS__*/", potw.CSS + league_chat.CSS)

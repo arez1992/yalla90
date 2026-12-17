@@ -411,3 +411,88 @@ def check_name(c, name):
 def count_for(c, user_id, created):
     ensure(c)
     return c.execute("SELECT COUNT(*) FROM fan_league_members WHERE user_id=? AND account_created=?", (user_id, created)).fetchone()[0]
+
+
+# ---------------------------------------------------------------- members' activity as tidy chat summaries (owner opt-in)
+def _ensure_activity_col(c):
+    ensure(c)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(fan_leagues)")}
+    if "activity" not in cols:
+        c.execute("ALTER TABLE fan_leagues ADD COLUMN activity INT NOT NULL DEFAULT 0")
+
+
+def activity_on(c, code):
+    _ensure_activity_col(c)
+    r = c.execute("SELECT activity FROM fan_leagues WHERE code=?", (valid_code(code),)).fetchone()
+    return bool(r and r[0])
+
+
+def set_activity(c, code, user, on):
+    """Only the owner decides whether members' predictions and votes appear in the chat."""
+    _ensure_activity_col(c)
+    code = valid_code(code)
+    row = _league(c, code)
+    if (row[2], row[3]) != _key(user):
+        raise LeagueError(403, "not_owner")
+    c.execute("UPDATE fan_leagues SET activity=? WHERE code=?", (int(bool(on)), code))
+    return bool(on)
+
+
+def _pick_text(home, away, kind):
+    if kind == "outcome":
+        return "1" if home > away else "X" if home == away else "2"
+    return f"{home}–{away}"
+
+
+def activity(c, code, user, now, resolve, days=7):
+    """One summary per match (who predicted; the picks only once the match has kicked off) and one per vote week.
+    `resolve(fixture)` returns {"home","away","kickoff"} or None. Nothing is shown unless the owner turned it on."""
+    from datetime import datetime, timedelta
+    _ensure_activity_col(c)
+    code = valid_code(code)
+    row = _league(c, code)
+    if not is_member(c, code, user):
+        raise LeagueError(403, "not_member")
+    if not activity_on(c, code):
+        return []
+    members = [tuple(r) for r in c.execute("SELECT user_id,account_created FROM fan_league_members WHERE code=?", (code,))]
+    names = _names(c, members)
+    me = _key(user)
+    label = lambda k: {"me": k == me, "name": names.get(k),
+                       "tag": None if names.get(k) else hashlib.sha256(f"{k[0]}:{k[1]}".encode()).hexdigest()[:4].upper()}
+    since = max(row[4], (now - timedelta(days=days)).isoformat())
+    inlist = ",".join("(?,?)" for _ in members)
+    flat = [x for k in members for x in k]
+    out = []
+    try:
+        picks = c.execute(f"""SELECT fixture,user_id,account_created,home,away,kind,submitted FROM fan_picks
+                              WHERE submitted>=? AND (user_id,account_created) IN (VALUES {inlist}) ORDER BY submitted""",
+                          [since, *flat]).fetchall()
+    except sqlite3.OperationalError:
+        picks = []
+    by = {}
+    for fx, uid, created, h, a, kind, sent in picks:
+        by.setdefault(str(fx), []).append(((uid, created), h, a, kind, sent))
+    for fx, rows in by.items():
+        info = resolve(fx)
+        if not info:
+            continue
+        try:
+            started = datetime.fromisoformat(str(info["kickoff"]).replace("Z", "+00:00")) <= now
+        except (KeyError, ValueError):
+            started = False
+        out.append({"type": "pred", "fixture": fx, "home": info["home"], "away": info["away"], "kickoff": info["kickoff"],
+                    "started": started, "sent": max(r[4] for r in rows),
+                    "members": [{**label(k), "pick": _pick_text(h, a, kind) if started else None} for k, h, a, kind, _ in rows]})
+    try:
+        votes = c.execute(f"""SELECT week,user_id,account_created,created FROM potw_votes
+                              WHERE created>=? AND (user_id,account_created) IN (VALUES {inlist}) ORDER BY created""",
+                          [since, *flat]).fetchall()
+    except sqlite3.OperationalError:
+        votes = []
+    weeks = {}
+    for week, uid, created, sent in votes:
+        weeks.setdefault(week, []).append(((uid, created), sent))
+    for week, rows in weeks.items():
+        out.append({"type": "vote", "week": week, "sent": max(r[1] for r in rows), "members": [label(k) for k, _ in rows]})
+    return out

@@ -920,7 +920,18 @@ BRIEF25_BODY = {
     "CTO": "لیستی وشە بۆ moderation دابنێ (effective_policy) بۆ ئەوەی فلتەری وشە لە چاتی لیگ و گفتوگۆی یاری کار بکات.",
 }
 
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY), (BRIEF25, BRIEF25_BODY))
+BRIEF26 = "چاتی لیگ بە شێوەی WhatsApp + چالاکی ئەندامان + سنووری لیگ — ١٧ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF26_BODY = {
+    "ALL": ("چاتی لیگ ئێستا وەک WhatsApp ـە (بڵقی سەوز بۆ خۆت، ناوی ڕەنگاوڕەنگ، کات لە ناو بڵق، جیاکەرەوەی ڕۆژ). "
+            "چالاکی ئەندامان (پێشبینی و دەنگدان) وەک کارتی کورت لە چاتدا دەردەکەون: یەک کارت بۆ هەر یارییەک و یەک بۆ دەنگدانی هەفتە؛ "
+            "پێشبینییەکان تا دەستپێکی یاری شاراوەن. ئەمە بە بنەڕەت کوژاوەیە و تەنها خاوەنی لیگ دەتوانێت چالاکی بکات. "
+            "هەروەها: ئەکاونتی فری تەنها دەتوانێت ئەندامی ٢ لیگ بێت (Premium تا ٢٠)؛ لیستی بنەڕەتی وشە خراپەکان بە ٢٠ زمان بۆ چات و ناوی لیگ؛ "
+            "ژمارەی لیگەکان لە پرۆفایل؛ کارتی «ڕیزبەندی لیگەکان» لە ژێر Top fans لە سەرەکی."),
+    "CMO": "ئەمە باشترین تایبەتمەندییە بۆ بانگەشە: «Create your league, chat like WhatsApp, see who predicted what».",
+    "CFO": "سنووری ٢ لیگ بۆ فری هۆکارێکی نوێی Premium ـە؛ league_premium بپشکنە.",
+}
+
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY), (BRIEF25, BRIEF25_BODY), (BRIEF26, BRIEF26_BODY))
 
 
 def brief(store):

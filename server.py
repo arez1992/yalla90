@@ -2632,12 +2632,41 @@ def leagues_ranking(period: str = "week", authorization: str = Header(None)):
                         headers={"Cache-Control": "no-store"})
 
 
+def _fixture_info(fid):
+    """Teams and kick-off of a match: the current data first, then the prediction archive (real names only)."""
+    import auto_analysis, predict
+    data, _ = public_snapshot()
+    m = seo.fixtures(data or {}).get(str(fid))
+    if m:
+        try:
+            return {"home": auto_analysis.team(data, m["hk"])[0], "away": auto_analysis.team(data, m["ak"])[0], "kickoff": m["kickoff"]}
+        except Exception:
+            pass
+    if time.time() - _ARCHIVE_CACHE["at"] > 600:
+        _ARCHIVE_CACHE.update(at=time.time(), data=predict.load_archive() or {})
+    a = _ARCHIVE_CACHE["data"].get(str(fid)) or {}
+    return {"home": a["home"], "away": a["away"], "kickoff": a["kickoff"]} if a.get("home") and a.get("away") and a.get("kickoff") else None
+
+
 @app.get("/api/leagues/{code}/chat")
 def leagues_chat(code: str, after: int = 0, authorization: str = Header(None)):
     _leagues_on()
     import friends
     u = user_from(authorization)
-    return JSONResponse({"messages": _league_call(lambda c: friends.chat(c, code, u, now_utc(), after))}, headers={"Cache-Control": "private, no-store"})
+    def run(c):
+        now = now_utc()
+        return {"messages": friends.chat(c, code, u, now, after), "activity": friends.activity(c, code, u, now, _fixture_info),
+                "activity_on": friends.activity_on(c, code)}
+    return JSONResponse(_league_call(run), headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/leagues/{code}/activity")
+def leagues_activity(code: str, body: dict, authorization: str = Header(None)):
+    _leagues_on()
+    import friends
+    u = user_from(authorization)
+    on = (body or {}).get("on") is True
+    return JSONResponse({"on": _league_call(lambda c: friends.set_activity(c, code, u, on))}, headers={"Cache-Control": "private, no-store"})
 
 
 @app.post("/api/leagues/{code}/chat")
@@ -4548,15 +4577,8 @@ async function one(){let d=null;try{d=await api('/api/leagues/'+CODE)}catch(e){i
    try{await api('/api/leagues/'+CODE+'/leave',{});location.href=P+'/leagues'}catch(e){$('#llv').textContent=gerr(e)}}}
  const link2=t=>esc(t).replace(/(?:https?:[/][/])?(?:www[.])?yalla90[.]app([/][^\s<&]*)?/gi,(m,p)=>'<a href="'+(p||'/')+'" style="color:var(--acc,#2faf62);font-weight:700">yalla90.app'+(p||'')+'</a>');
  const hhmm=iso=>{try{return new Date(iso).toLocaleTimeString(document.documentElement.lang||'en',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
- async function chat(box){box.innerHTML=card('<div id="lgm" style="max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:8px"></div><div style="display:flex;gap:8px;margin-top:12px"><input id="lgt" maxlength="300" placeholder="'+esc(G.chat_ph)+'" style="flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit"><button type="button" id="lgs2" style="padding:0 18px;border-radius:12px;border:0;background:var(--acc,#2faf62);color:#fff;font-weight:800;cursor:pointer">'+esc(G.send)+'</button></div><p id="lgce" style="color:#d33;margin:6px 0 0"></p><p style="opacity:.6;font-size:12px;margin:4px 0 0">'+esc(G.chat_rules)+'</p>');
-  const list=$('#lgm');
-  const load=async()=>{let r=null;try{r=await api('/api/leagues/'+CODE+'/chat')}catch(e){return}if(!$('#lgm'))return clearInterval(poll);const ms=r.messages||[];
-   list.innerHTML=ms.length?ms.map(m=>'<div style="max-width:85%;align-self:'+(m.mine?'flex-end':'flex-start')+';padding:8px 12px;border-radius:14px;overflow-wrap:anywhere;'+(m.vip?'background:linear-gradient(135deg,#f2c14e2e,#d4a01714);border:1px solid #e0b43a':m.mine?'background:#2faf6226':'background:var(--sf2,#8881)')+'"><b style="font-size:12.5px;'+(m.vip?'color:#e0a91e':'')+'"><bdi>'+esc(m.mine?G.you:(m.name||G.fan+' #'+m.tag))+'</bdi>'+(m.vip?' 👑':'')+'</b><div><bdi>'+link2(m.body)+'</bdi></div><small style="opacity:.6">'+hhmm(m.sent)+(m.can_delete?' · <a href="#" data-del="'+m.id+'" style="color:inherit">'+esc(G.del)+'</a>':'')+'</small></div>').join(''):'<p style="opacity:.6;text-align:center">'+esc(G.chat_empty)+'</p>';
-   list.querySelectorAll('[data-del]').forEach(a=>a.onclick=async e=>{e.preventDefault();try{await api('/api/leagues/'+CODE+'/chat/'+a.dataset.del+'/delete',{});load()}catch(_){}});
-   list.scrollTop=list.scrollHeight};
-  const send=async()=>{const t=$('#lgt').value.trim();if(!t)return;$('#lgs2').disabled=true;$('#lgce').textContent='';
-   try{await api('/api/leagues/'+CODE+'/chat',{body:t});$('#lgt').value='';await load()}catch(e){$('#lgce').textContent=gerr(e)}$('#lgs2').disabled=false};
-  $('#lgs2').onclick=send;$('#lgt').onkeydown=e=>{if(e.key==='Enter')send()};await load();poll=setInterval(load,8000)}
+ function chat(box){box.innerHTML='<div id="lgwa"></div>';
+  Y90LGChat($('#lgwa'),G,{api,code:CODE,owner:d.owner,openMatch:fx=>location.href=P+'/match/'+fx+'#fan-matches-picks'})}
  const mrow=(m,score,href)=>'<a href="'+href+'" style="display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:10px 4px;border-top:1px solid var(--line,#8883);color:inherit;text-decoration:none"><span style="text-align:end;font-weight:700">'+esc(m.home)+'</span><b style="min-width:54px;text-align:center">'+score+'</b><span style="font-weight:700">'+esc(m.away)+'</span><small style="grid-column:1/4;text-align:center;opacity:.6;margin-top:-4px">'+esc(m.league)+'</small></a>';
  async function predict(box){box.innerHTML=card('…');let r=null;try{r=await api('/api/tg/today?lang='+LANG)}catch(e){}
   const ms=((r&&r.matches)||[]).filter(m=>!m.st||m.st==='NS'||m.st==='TBD').slice(0,25);
@@ -4586,14 +4608,14 @@ def leagues_page(language: str = "en", code: str | None = None):
         raise HTTPException(404)
     packs = json.loads((Path(HERE) / "langpacks" / "leagues.json").read_text(encoding="utf-8"))
     g = packs.get(language) or packs["en"]
-    import potw
+    import potw, league_chat
     js = (_LEAGUES_JS.replace("__G__", json.dumps(g, ensure_ascii=False).replace("<", "\\u003c"))
           .replace("__PW__", json.dumps(potw.strings(language), ensure_ascii=False).replace("<", "\\u003c")).replace("__LANG__", json.dumps(language))
           .replace("__P__", json.dumps(site_nav.prefix(language))).replace("__CODE__", json.dumps(code.upper() if code else None)))
     path = site_nav.prefix(language) + "/leagues" + (f"/{code.upper()}" if code else "")
     html = analysis_release.page(language, g["title"], PUBLIC_URL + path, '<div id="lg-app"><p style="opacity:.6">…</p></div>',
                                  active="leaderboard", description=g["sub"],
-                                 tail="<style>" + potw.CSS + ".lg-tabs{display:flex;gap:8px;overflow-x:auto;margin:4px 0 6px}.lg-tabs button{flex:none;padding:9px 14px;border-radius:999px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit;font-weight:800;cursor:pointer}.lg-tabs button[aria-pressed=true]{background:var(--acc,#2faf62);border-color:var(--acc,#2faf62);color:#fff}</style><script>" + potw.JS + "</script><script>" + js + "</script>")
+                                 tail="<style>" + potw.CSS + ".lg-tabs{display:flex;gap:8px;overflow-x:auto;margin:4px 0 6px}.lg-tabs button{flex:none;padding:9px 14px;border-radius:999px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit;font-weight:800;cursor:pointer}.lg-tabs button[aria-pressed=true]{background:var(--acc,#2faf62);border-color:var(--acc,#2faf62);color:#fff}" + league_chat.CSS + "</style><script>" + potw.JS + league_chat.JS + "</script><script>" + js + "</script>")
     # Private, sign-in pages: never indexed (invite codes must not end up in search results)
     html.headers["Cache-Control"] = "no-store"
     html.headers["X-Robots-Tag"] = "noindex, nofollow"

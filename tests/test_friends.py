@@ -156,3 +156,34 @@ class FreeLimitsAndWords(unittest.TestCase):
             friends.post(c, code, A, "you are a bitch", NOW)
         self.assertEqual(e.exception.key, "policy")
         friends.post(c, code, A, "What a technique from Hancock!", NOW)
+
+
+class ActivityInChat(unittest.TestCase):
+    def test_owner_opt_in_and_picks_hidden_until_kickoff(self):
+        c = db()
+        c.execute("CREATE TABLE fan_picks(fixture TEXT, user_id INT, account_created TEXT, home INT, away INT, submitted TEXT, kind TEXT)")
+        c.execute("CREATE TABLE potw_votes(week TEXT, user_id INT, account_created TEXT, player TEXT, created TEXT)")
+        code = friends.create(c, A, "Act", NOW - dt.timedelta(days=1))
+        friends.join(c, code, B, NOW)
+        later = (NOW + dt.timedelta(hours=1)).isoformat()
+        c.executemany("INSERT INTO fan_picks VALUES(?,?,?,?,?,?,?)",
+                      [("77", 1, "2026-01-01", 2, 1, later, "score"), ("77", 2, "2026-01-01", 1, 0, later, "outcome"),
+                       ("88", 2, "2026-01-01", 0, 0, later, "score")])
+        c.execute("INSERT INTO potw_votes VALUES('2026-W50',2,'2026-01-01','5',?)", (later,))
+        info = {"77": {"home": "Arsenal", "away": "Chelsea", "kickoff": "2026-12-17T20:00:00+00:00"},
+                "88": {"home": "Inter", "away": "Milan", "kickoff": "2026-12-17T10:00:00+00:00"}}
+        resolve = info.get
+        when = NOW + dt.timedelta(hours=2)
+        self.assertEqual(friends.activity(c, code, A, when, resolve), [])          # off by default
+        with self.assertRaises(friends.LeagueError):
+            friends.set_activity(c, code, B, True)                                  # only the owner
+        friends.set_activity(c, code, A, True)
+        items = {(i["type"], i.get("fixture")): i for i in friends.activity(c, code, A, when, resolve)}
+        arsenal = items[("pred", "77")]
+        self.assertFalse(arsenal["started"])
+        self.assertEqual([m["pick"] for m in arsenal["members"]], [None, None])    # hidden before kick-off
+        self.assertEqual(items[("pred", "88")]["members"][0]["pick"], "0–0")       # shown after kick-off
+        self.assertEqual(len(items[("vote", None)]["members"]), 1)
+        after = friends.activity(c, code, A, dt.datetime(2026, 12, 17, 21, tzinfo=dt.timezone.utc), resolve)
+        picks = [m["pick"] for i in after if i.get("fixture") == "77" for m in i["members"]]
+        self.assertEqual(sorted(picks), ["1", "2–1"])
