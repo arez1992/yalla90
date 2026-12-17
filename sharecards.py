@@ -869,7 +869,7 @@ def fantasy_card(team, lang, fmt, cache, G):
     """team: fantasy.view() of a team (public part). Shows the latest frozen week on a pitch with real points."""
     lg = card_lang(lang)
     live = team.get("live") or {}
-    key = f"fy2|{team['id']}|{team['total']}|{live.get('gw')}|{live.get('pts')}|{lg}|{fmt}"
+    key = f"fy3|{team['id']}|{team['total']}|{live.get('gw')}|{live.get('pts')}|{lg}|{fmt}"
     h = SIZES[fmt]
     out, fresh = _out(cache, key)
     if fresh:
@@ -895,6 +895,7 @@ def fantasy_card(team, lang, fmt, cache, G):
     py0 = ty + 160
     py1 = h - 190
     picks = [p for p in (live.get("picks") or []) if p.get("slot", 99) <= 11]
+    prefetch([p.get("photo") for p in picks] + [TEAM_LOGO % p["team"] for p in picks if p.get("team")], cache)
     d.rounded_rectangle([50, py0, W - 50, py1], radius=34, fill=(47, 107, 59))
     stripe = (py1 - py0) / 8
     for i in range(0, 8, 2):
@@ -911,8 +912,12 @@ def fantasy_card(team, lang, fmt, cache, G):
             n = len(row)
             for ci, p in enumerate(row):
                 cx = 70 + (W - 140) * (ci + 1) / (n + 1)
-                _shirt(d, cx, cy, sz, (255, 215, 106) if p["pos"] == "G" else LIME)
-                _crest(img, TEAM_LOGO % p["team"] if p.get("team") else None, cx, cy + sz * .06, int(sz * .36), cache)
+                ring = (255, 215, 106) if p["pos"] == "G" else LIME
+                if p.get("photo") and str(p["photo"]).startswith("https://media.api-sports.io/"):
+                    _photo(img, p["photo"], cx, cy, int(sz * .95), cache, ring, TEAM_LOGO % p["team"] if p.get("team") else None)
+                else:
+                    _shirt(d, cx, cy, sz, ring)
+                    _crest(img, TEAM_LOGO % p["team"] if p.get("team") else None, cx, cy + sz * .06, int(sz * .36), cache)
                 d = ImageDraw.Draw(img, "RGBA")
                 nm = p["name"].split(" ")[-1] if len(p["name"]) > 11 else p["name"]
                 nf = fit(d, nm, 23, 150)

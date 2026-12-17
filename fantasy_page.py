@@ -50,6 +50,13 @@ CSS = """
 .fy-p{width:72px;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:#fff;padding:0;position:relative}
 .fy-shirt{position:relative;width:46px;height:44px}.fy-shirt svg{width:46px;height:44px;filter:drop-shadow(0 2px 3px #0005)}
 .fy-shirt img{position:absolute;left:50%;top:15px;width:18px;height:18px;transform:translateX(-50%);object-fit:contain}
+.fy-av{position:relative;width:50px;height:50px;border-radius:50%;background:linear-gradient(180deg,#eef3ee,#cfd9d1);box-shadow:0 0 0 2.5px #c6ff3d,0 4px 10px #0006;margin:2px 0 1px}
+.fy-av.gk{box-shadow:0 0 0 2.5px #ffd76a,0 4px 10px #0006}
+.fy-av>img:first-child{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:top}
+.fy-av.nf>img:first-child{opacity:0}
+.fy-av .cb{position:absolute;bottom:-4px;inset-inline-end:-6px;width:22px;height:22px;padding:2px;border-radius:50%;background:#fff;object-fit:contain;box-shadow:0 1px 4px #0005}
+.fy-p.out .fy-av{filter:grayscale(1);opacity:.55}.fy-p.sel .fy-av{box-shadow:0 0 0 3px #ffd76a,0 0 0 6px #ffd76a55}
+.fy-p .cap{z-index:2}.fy-p .lv{z-index:2}
 .fy-p.empty .fy-shirt svg{opacity:.35}.fy-p .nm{max-width:72px;padding:2px 5px;border-radius:6px 6px 0 0;background:#0e1310e8;font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
 .fy-p .vl{min-width:46px;padding:1px 5px;border-radius:0 0 6px 6px;background:var(--fy-lime,#c6ff3d);color:var(--fy-ink,#0e1310);font-size:11px;font-weight:900;margin-top:-3px}
 .fy-p .cap{position:absolute;top:-2px;inset-inline-end:8px;width:18px;height:18px;border-radius:50%;background:#fff;color:#0e1310;font-size:10.5px;font-weight:900;display:grid;place-items:center;box-shadow:0 1px 3px #0005}
@@ -202,7 +209,10 @@ function draw(){
   const body=root.querySelector('#fybody');
   ({points:tabPoints,team:tabTeam,transfers:tabTransfers,table:tabTable,stats:tabStats}[TAB]||tabPoints)(body)}
 function player(p,val,extra){if(!p)return '<button class="fy-p empty" '+(extra||'')+'><div class="fy-shirt">'+SHIRT('#ffffff')+'</div><span class="nm">＋</span><span class="vl">&nbsp;</span></button>';
-  return '<button class="fy-p'+(p._cls||'')+'" '+(extra||'')+'><div class="fy-shirt">'+SHIRT(p.pos==='G'?'#ffd76a':'#c6ff3d')+crest(p.team)+'</div>'+(p.captain?'<span class="cap">C</span>':p.vice?'<span class="cap v">V</span>':'')+
+  const ph=p.photo&&/^https:[/][/]media[.]api-sports[.]io[/]/.test(p.photo);
+  const face=ph?'<div class="fy-av'+(p.pos==='G'?' gk':'')+'"><img loading="lazy" alt="" src="'+esc(p.photo)+'" onerror="this.parentNode.classList.add(\'nf\')">'+(p.team?'<img class="cb" loading="lazy" alt="" src="https://media.api-sports.io/football/teams/'+(+p.team)+'.png">':'')+'</div>'
+    :'<div class="fy-shirt">'+SHIRT(p.pos==='G'?'#ffd76a':'#c6ff3d')+crest(p.team)+'</div>';
+  return '<button class="fy-p'+(p._cls||'')+'" '+(extra||'')+'>'+face+(p.captain?'<span class="cap">C</span>':p.vice?'<span class="cap v">V</span>':'')+
     (p.live?'<span class="lv"></span>':'')+'<span class="nm"><bdi>'+esc(short(p.name))+'</bdi></span><span class="vl">'+esc(val)+'</span></button>'}
 function short(n){n=String(n||'');const s=n.split(' ');return s.length>1&&n.length>11?s[s.length-1]:n}
 function pitch(xi,bench,val,attr,head){const lines=POS.map(k=>xi.filter(p=>p&&p.pos===k));
