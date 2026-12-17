@@ -747,6 +747,27 @@ def _registered_team(tid):
     return (json.loads(r[0]), r[1], json.loads(r[2]) if r[2] else None) if r else None
 
 
+_ARCHIVE_CACHE = {"at": 0.0, "data": {}}
+
+
+def _old_match_target(language, match_id):
+    """A match that left the data window and has no report: its home club's page (then the away club's), never a 404."""
+    import club_pages, predict
+    if time.time() - _ARCHIVE_CACHE["at"] > 600:
+        _ARCHIVE_CACHE.update(at=time.time(), data=predict.load_archive() or {})
+    row = _ARCHIVE_CACHE["data"].get(str(match_id)) or {}
+    data, _ = public_snapshot()
+    teams = (data or {}).get("teams") or {}
+    for k in ("hk", "ak"):
+        tid = str(row.get(k) or "")
+        if not tid.isdigit():
+            continue
+        team = teams.get(tid) or (_registered_team(tid) or [None])[0]
+        if team:
+            return club_pages.team_path(language, tid, team[0])
+    return None
+
+
 def _v2_tick(data):
     """Managers V2: every 30 minutes each manager checks its part of YALLA90 from real data."""
     import managers_v2
@@ -4158,6 +4179,9 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
                 f = news.report(c, match_id)
             if f:
                 return RedirectResponse(news.path(language, f), status_code=301)
+            moved = _old_match_target(language, match_id)
+            if moved:
+                return RedirectResponse(moved, status_code=301)
         raise HTTPException(404)
     if community.release_enabled():
         page=page.replace('<body', '<body data-fan-enabled="1"',1)
@@ -4306,8 +4330,12 @@ def legal_page(request: Request, page: str, language: str = "en", v: str | None 
         return RedirectResponse(canonical + suffix, status_code=308)
     with closing(db()) as c:
         published = legal.publication(c, v)
+        current = legal.publication(c) if v else None
     if v and published is None:
         raise HTTPException(404)
+    if v and current and current.get("version") == published.get("version"):
+        # The current version has one address: no indexable duplicates (and no noindex pages in Search Console)
+        return RedirectResponse(canonical, status_code=301)
     headers = {"Cache-Control": "no-cache"}
     if v or published is None:
         headers["X-Robots-Tag"] = "noindex"

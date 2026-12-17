@@ -360,7 +360,7 @@ def policy_client(language, published, policy_copy):
         **policy_copy["ui"],
         **{k: policy_copy["labels"][k] for k in ("draft", "renew", "renew_notice", "reload")},
         "links": {
-            key: [legal.url(language, key) + ("?v=" + published["version"] if published else ""), doc["title"]]
+            key: [legal.url(language, key), doc["title"]]
             for key, doc in policy_copy["pages"].items()
         },
     }

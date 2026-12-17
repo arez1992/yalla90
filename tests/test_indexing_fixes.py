@@ -49,3 +49,22 @@ class TeamRegistry(unittest.TestCase):
                 r = TestClient(server.app).get("/lang/tr/analysis/tactics/50", follow_redirects=False)
                 self.assertEqual(r.status_code, 301)
                 self.assertTrue(r.headers["location"].endswith("/team/50-manchester-city"), r.headers["location"])
+
+
+class OldMatchAndLegalTests(unittest.TestCase):
+    def test_old_match_goes_to_club_page(self):
+        import server, predict
+        from unittest import mock
+        server._ARCHIVE_CACHE.update(at=0.0, data={})
+        with mock.patch.object(predict, "load_archive", return_value={"999": {"hk": "42", "ak": "43"}}), \
+             mock.patch.object(server, "public_snapshot", return_value=({"teams": {"42": ["Erbil SC", ""]}}, None)):
+            self.assertEqual(server._old_match_target("ja", "999"), "/lang/ja/team/42-erbil-sc")
+            server._ARCHIVE_CACHE.update(at=0.0)
+            self.assertIsNone(server._old_match_target("en", "1000"))
+
+    def test_policy_links_have_no_version_query(self):
+        import seo, legal
+        pub = {"version": "1.2"}
+        copy = legal.COPY["en"]
+        links = seo.policy_client("en", pub, copy)["links"]
+        self.assertTrue(all("?v=" not in v[0] for v in links.values()))

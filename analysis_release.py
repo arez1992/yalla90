@@ -308,7 +308,7 @@ def install(app, db, snapshot, clock, origin):
         return page(language,LABELS[language],origin()+path(language),auto_alternates=True,show_title=not auto,
                     description=INDEX_DESC.get(language,INDEX_DESC["en"]),content=
                     auto+f'<div class="an-chips"><a href="{path(language)}/daily-model-performance">{escape(words[0])}</a>'
-                    f'<a href="{member_path}">★ {escape(words[8])}</a></div>'
+                    f'<a href="{member_path}" rel="nofollow">★ {escape(words[8])}</a></div>'
                     + (f'<ul class="an-list">{links}</ul>' if links else ("" if auto else empty_state(EMPTY[language]))))
 
     @app.get("/analysis/{slug}")
