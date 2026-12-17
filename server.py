@@ -2479,6 +2479,49 @@ def tg_quiz(lang: str = "en"):
     return JSONResponse({"html": quiz.page(lang, board)}, headers={"Cache-Control": "no-store"})
 
 
+# ------------------------------------------------------------------ Higher or Lower (real season stats)
+def _hl_call(fn):
+    import higher_lower
+    if not community.release_enabled():
+        raise HTTPException(404)
+    try:
+        with closing(db()) as c, c:
+            return fn(c)
+    except higher_lower.HLError as e:
+        raise HTTPException(e.status, e.key)
+
+
+@app.post("/api/hl/start")
+def hl_start(authorization: str = Header(None)):
+    import compare, higher_lower
+    u = user_from(authorization)
+    out = _hl_call(lambda c: {**higher_lower.start(c, u, compare.data()[0], now_utc()), "best": higher_lower.best(c, u)})
+    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/hl/{sid}/guess")
+def hl_guess(sid: str, body: dict, authorization: str = Header(None)):
+    import compare, higher_lower
+    u = user_from(authorization)
+    out = _hl_call(lambda c: higher_lower.guess(c, sid, u, (body or {}).get("pick"), compare.data()[0], now_utc()))
+    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/hl/top")
+def hl_top(period: str = "week", authorization: str = Header(None)):
+    import higher_lower
+    u = None
+    if authorization:
+        try:
+            u = user_from(authorization)
+        except HTTPException:
+            u = None
+    today = now_utc().date()   # scores are stored by UTC day
+    since = (today - dt.timedelta(days=today.weekday())).isoformat() if period == "week" else None
+    out = _hl_call(lambda c: {"top": higher_lower.top(c, since, 20, u), "best": higher_lower.best(c, u) if u else None})
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
 # ------------------------------------------------------------------ friends leagues
 def _leagues_on():
     if not community.release_enabled():
@@ -4366,6 +4409,27 @@ def leagues_page(language: str = "en", code: str | None = None):
     return html
 
 
+@app.get("/higher-lower")
+@app.get("/lang/{language}/higher-lower")
+def higher_lower_page(language: str = "en"):
+    import hl_page, site_nav
+    lang = "ku" if language == "ckb" else language
+    g = hl_page.strings(lang)
+    boot = ("(()=>{const G=" + json.dumps(g, ensure_ascii=False).replace("<", "\\u003c") + ",P=" + json.dumps(site_nav.prefix(lang)) + ";"
+            "const tok=()=>{try{return localStorage.getItem('kp_tok')}catch(e){return null}};"
+            "const api=(u,b)=>fetch(u,{method:b?'POST':'GET',headers:Object.assign({'Content-Type':'application/json'},tok()?{Authorization:'Bearer '+tok()}:{}),body:b?JSON.stringify(b):undefined})"
+            ".then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.detail||r.status),{status:r.status});return j});"
+            "const login=()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'};"
+            "const bd=Y90HLBoard(document.getElementById('hl-board'),G,{api});"
+            "Y90HL(document.getElementById('hl-game'),G,{api,login,signedIn:()=>!!tok(),ranking:()=>{bd.load('week');document.getElementById('hl-board').scrollIntoView({behavior:'smooth'})},"
+            "onEvent:k=>{try{navigator.sendBeacon('/api/m',new Blob([JSON.stringify({k:k})],{type:'application/json'}))}catch(e){}}})})();")
+    inner = ('<style>' + hl_page.CSS + '.hl-card{--hl-card:var(--card,#fff)}</style>'
+             '<section class="fan-card" style="max-width:560px;margin:0 auto"><div id="hl-game"></div></section>'
+             '<section class="fan-card" style="max-width:560px;margin:14px auto"><div id="hl-board"></div></section>'
+             '<script>' + hl_page.JS + boot + '</script>')
+    return _fan_shell(language, "higher-lower", g["title"], inner)
+
+
 @app.get("/leaderboard")
 @app.get("/lang/{language}/leaderboard")
 def leaderboard_page(language: str = "en"):
@@ -4373,6 +4437,26 @@ def leaderboard_page(language: str = "en"):
     lang = "ku" if language == "ckb" else language
     return _fan_shell(language, "leaderboard", site_nav.LEADER.get(lang, "Leaderboard"),
                       '<div id="fan-leaderboard-page"></div>' + _leagues_teaser(lang))
+
+
+_LEAGUES_PROFILE_JS = r"""(()=>{const G=__G__,P=__P__,box=document.getElementById('lg-profile');let tok=null;try{tok=localStorage.getItem('kp_tok')}catch(e){}
+if(!box||!tok)return;const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+fetch('/api/leagues',{headers:{Authorization:'Bearer '+tok},cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(r=>{const rows=r.leagues||[];
+ box.innerHTML='<section class="fan-card" style="max-width:1000px;margin:14px auto"><h2>👥 '+esc(G.title)+'</h2><p class="fan-lead">'+esc(G.sub)+'</p>'+
+  (rows.length?rows.map(x=>'<a href="'+P+'/leagues/'+esc(x.code)+'" style="display:flex;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--line,#8883);color:inherit;text-decoration:none"><b style="width:40px">'+(x.position?'#'+x.position:'—')+'</b><span style="flex:1"><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(G.members.replace('{n}',x.members))+'</small></span><b>'+x.points+' '+esc(G.pts)+'</b></a>').join(''):'<p style="opacity:.75">'+esc(G.empty)+'</p>')+
+  '<a class="fan-btn" href="'+P+'/leagues" style="display:flex;justify-content:center;max-width:320px;margin:14px auto 0;text-decoration:none">＋ '+esc(G.create)+'</a></section>';box.hidden=false}).catch(()=>{})})();"""
+
+
+def _leagues_profile(lang):
+    import site_nav
+    try:
+        packs = json.loads((Path(HERE) / "langpacks" / "leagues.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    g = packs.get(lang) or packs["en"]
+    js = (_LEAGUES_PROFILE_JS.replace("__G__", json.dumps(g, ensure_ascii=False).replace("<", "\\u003c"))
+          .replace("__P__", json.dumps(site_nav.prefix(lang))))
+    return '<div id="lg-profile" hidden></div><script>' + js + '</script>'
 
 
 def _leagues_teaser(lang):
@@ -4384,7 +4468,15 @@ def _leagues_teaser(lang):
     g = packs.get(lang) or packs["en"]
     from html import escape as _e
     return (f'<a class="card" href="{site_nav.prefix(lang)}/leagues" rel="nofollow" style="display:block;max-width:1000px;margin:14px auto;padding:16px 18px;'
-            f'text-decoration:none;color:inherit"><b>👥 {_e(g["title"])}</b><br><span style="opacity:.75">{_e(g["sub"])}</span> →</a>')
+            f'text-decoration:none;color:inherit"><b>👥 {_e(g["title"])}</b><br><span style="opacity:.75">{_e(g["sub"])}</span> →</a>' + _hl_teaser(lang))
+
+
+def _hl_teaser(lang):
+    import hl_page, site_nav
+    from html import escape as _e
+    g = hl_page.strings(lang)
+    return (f'<a class="card" href="{site_nav.prefix(lang)}/higher-lower" style="display:block;max-width:1000px;margin:14px auto;padding:16px 18px;'
+            f'text-decoration:none;color:inherit"><b>🎮 {_e(g["title"])}</b><br><span style="opacity:.75">{_e(g["sub"])}</span> →</a>')
 
 
 @app.get("/profile")
@@ -4392,7 +4484,7 @@ def _leagues_teaser(lang):
 def profile_page(language: str = "en"):
     import site_nav
     lang = "ku" if language == "ckb" else language
-    response = _fan_shell(language, "profile", site_nav.PROFILE.get(lang, "Profile"), '<div id="fan-profile-page"></div>')
+    response = _fan_shell(language, "profile", site_nav.PROFILE.get(lang, "Profile"), '<div id="fan-profile-page"></div>' + _leagues_profile(lang))
     response.headers["X-Robots-Tag"] = "noindex"
     return response
 
