@@ -310,25 +310,30 @@ async function leaguesBox(){const box=$('#lgs');if(!box)return;let r=null;try{r=
     (rows.length?rows.map(x=>'<button class="row" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit;text-align:start" data-lg="'+esc(x.code)+'"><span class="n">'+(x.position?'#'+x.position:'—')+'</span><span><b>'+esc(x.name)+'</b><br><small class="muted">'+esc(f(G.members,{n:x.members}))+'</small></span><span class="p">'+x.points+' '+esc(G.pts)+'</span></button>').join('')
       :'<p class="muted center" style="font-size:13px">'+esc(G.empty)+'</p>')+
     (r&&r.can_create===false?'<p class="muted" style="font-size:13px;margin:12px 0 0">'+esc(G.premium_required)+'</p><button class="btn" id="lgp" style="background:#f2c14e;color:#1a1406">'+esc(G.go_premium)+'</button>'
-      :'<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="margin-top:10px"><button class="btn" id="lgc">'+esc(G.create)+'</button><p class="err" id="lge"></p>')+'</section>';
+      :'<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="margin-top:10px"><label class="ck"><input type="checkbox" id="lgpub"><span><b>'+esc(G.public)+'</b> · '+esc(G.public_hint)+'</span></label><button class="btn" id="lgc">'+esc(G.create)+'</button><p class="err" id="lge"></p>')+'</section>'+
+    '<section class="card"><div style="font-weight:900">🔎 '+esc(G.discover)+'</div><div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="lgcode" maxlength="8" placeholder="'+esc(G.code_ph)+'" style="text-transform:uppercase;margin:0" dir="ltr"><button class="btn" id="lgj" style="width:auto;margin:0;padding:12px 16px;white-space:nowrap">'+esc(G.join_code)+'</button></div><div id="lgpl"></div></section>';
+  $('#lgj').onclick=()=>{const c=String($('#lgcode').value||'').trim().toUpperCase();if(/^[A-Z0-9]{8}$/.test(c))inviteSheet(c);else $('#lgcode').focus()};
+  api('/api/leagues/public').then(p=>{const l=(p&&p.leagues)||[];$('#lgpl').innerHTML=l.length?l.map(x=>'<button class="row" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit;text-align:start" data-pl="'+esc(x.code)+'"><span><b>'+esc(x.name)+'</b><br><small class="muted">'+esc(f(G.members,{n:x.members}))+'</small></span><span class="p">'+(x.member?'✓':esc(G.join))+'</span></button>').join(''):'<p class="muted" style="font-size:13px">'+esc(G.none_public)+'</p>';
+    $('#lgpl').querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>inviteSheet(b.dataset.pl))}).catch(()=>{});
   if($('#lgp')){$('#lgp').onclick=()=>{beacon('league_premium');openSite('/#premium')};return}
   box.querySelectorAll('[data-lg]').forEach(b=>b.onclick=()=>openLeague(b.dataset.lg));
   $('#lgc').onclick=async()=>{$('#lgc').disabled=true;$('#lge').textContent='';
-    try{const r=await api('/api/leagues',{method:'POST',body:JSON.stringify({name:$('#lgn').value})});haptic('success');beacon('league_new');openLeague(r.code)}
+    try{const r=await api('/api/leagues',{method:'POST',body:JSON.stringify({name:$('#lgn').value,public:$('#lgpub').checked})});haptic('success');beacon('league_new');openLeague(r.code)}
     catch(e){if(e.message==='premium_required')return leaguesBox();$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
 function sheetOpen(html){const s=$('#sheet');s.classList.add('on');document.body.style.overflow='hidden';try{tg.BackButton.show();tg.BackButton.onClick(closeSheet)}catch(e){}s.innerHTML=html;return s}
 async function openLeague(code){const s=sheetOpen('<p class="muted center">'+esc(L.loading)+'</p>');let d=null;
   try{d=await api('/api/leagues/'+encodeURIComponent(code))}catch(e){s.innerHTML='<p class="err center">'+esc(gerr(e))+'</p><button class="btn g" id="x">'+esc(G.back)+'</button>';$('#x').onclick=closeSheet;return}
   if(!d.member)return inviteSheet(code,d);
   const link=(d.links&&(d.links.telegram||d.links.web))||'',text=f(G.invite_text,{name:d.name});
-  s.innerHTML='<div class="big" style="font-size:22px">👥 '+esc(d.name)+'</div><p class="muted" style="margin:2px 0 12px">'+esc(f(G.members,{n:d.members}))+'</p>'+
+  s.innerHTML='<div class="big" style="font-size:22px">👥 '+esc(d.name)+'</div><p class="muted" style="margin:2px 0 12px">'+esc(f(G.members,{n:d.members}))+' · '+esc(d.public?G.public:G.private)+'</p>'+
     '<div class="card">'+d.table.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span><span>'+esc(lgName(x))+(x.owner?' <small class="muted">· '+esc(G.owner)+'</small>':'')+'</span><span class="p">'+x.points+' '+esc(G.pts)+'</span></div>').join('')+
     '<p class="muted" style="font-size:12px;margin:10px 0 0">'+esc(G.since)+'</p></div>'+
     '<button class="btn" id="lsh">📨 '+esc(G.share_tg)+'</button><button class="btn g" id="lcp">'+esc(G.copy)+'</button>'+
-    '<button class="btn g" id="llv" style="color:#c0392b">'+esc(d.owner?G.delete:G.leave)+'</button><button class="btn g" id="x">'+esc(G.back)+'</button>';
+    (d.owner?'<button class="btn g" id="lpub">'+esc(d.public?G.make_private:G.make_public)+'</button>':'')+'<button class="btn g" id="llv" style="color:#c0392b">'+esc(d.owner?G.delete:G.leave)+'</button><button class="btn g" id="x">'+esc(G.back)+'</button>';
   $('#x').onclick=()=>{closeSheet();if(TAB==='rank')rank()};
   $('#lsh').onclick=()=>{beacon('league_share');const u='https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(text);try{tg.openTelegramLink(u)}catch(e){location.href=u}};
   $('#lcp').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#lcp').textContent=G.copied;haptic('success')}catch(e){$('#lcp').textContent=link}};
+  if($('#lpub'))$('#lpub').onclick=async()=>{try{await api('/api/leagues/'+encodeURIComponent(code)+'/visibility',{method:'POST',body:JSON.stringify({public:!d.public})});openLeague(code)}catch(e){$('#lpub').textContent=gerr(e)}};
   let sure=false;$('#llv').onclick=async()=>{if(!sure){sure=true;$('#llv').textContent=d.owner?G.confirm_delete:G.confirm_leave;return}
     try{await api('/api/leagues/'+encodeURIComponent(code)+'/leave',{method:'POST',body:'{}'});closeSheet();if(TAB==='rank')rank()}catch(e){$('#llv').textContent=gerr(e)}}}
 async function inviteSheet(code,d){const s=sheetOpen('<p class="muted center">'+esc(L.loading)+'</p>');

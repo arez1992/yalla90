@@ -693,5 +693,7 @@
 "You already made a prediction for this match.": "이미 이 경기를 예측했습니다.",
 "Result (1 · X · 2)": "결과(1 · X · 2)",
 "Choose one: the match result or an exact score. One prediction per match.": "경기 결과나 정확한 스코어 중 하나를 선택하세요. 경기당 예측은 하나입니다.",
-"Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed.": "정확한 스코어: 5점 · 골 득실 적중: 3점 · 결과 적중(승, 무, 패): 2점 · 미적중: 0점. 가장 높은 것만 인정됩니다. 예측은 킥오프 5분 전에 마감되며 변경할 수 없습니다."
+"Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed.": "정확한 스코어: 5점 · 골 득실 적중: 3점 · 결과 적중(승, 무, 패): 2점 · 미적중: 0점. 가장 높은 것만 인정됩니다. 예측은 킥오프 5분 전에 마감되며 변경할 수 없습니다.",
+"Weekly champion: 7 days of Premium · at least 20 predictions": "주간 챔피언: 프리미엄 7일 · 최소 20회 예측",
+"Monthly champion: 30 days of Premium · at least 70 predictions": "월간 챔피언: 프리미엄 30일 · 최소 70회 예측"
 }

@@ -693,5 +693,7 @@
 "You already made a prediction for this match.": "คุณทายผลเกมนี้ไปแล้ว",
 "Result (1 · X · 2)": "ผล (1 · X · 2)",
 "Choose one: the match result or an exact score. One prediction per match.": "เลือกอย่างใดอย่างหนึ่ง: ผลการแข่งขันหรือสกอร์ที่แน่นอน ทายได้หนึ่งครั้งต่อเกม",
-"Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed.": "สกอร์ถูกเป๊ะ: 5 คะแนน · ผลต่างประตูถูก: 3 คะแนน · ผลถูก (ชนะ เสมอ หรือแพ้): 2 คะแนน · ผิด: 0 นับเฉพาะคะแนนสูงสุด ปิดรับการทาย 5 นาทีก่อนเริ่มเกมและเปลี่ยนไม่ได้"
+"Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed.": "สกอร์ถูกเป๊ะ: 5 คะแนน · ผลต่างประตูถูก: 3 คะแนน · ผลถูก (ชนะ เสมอ หรือแพ้): 2 คะแนน · ผิด: 0 นับเฉพาะคะแนนสูงสุด ปิดรับการทาย 5 นาทีก่อนเริ่มเกมและเปลี่ยนไม่ได้",
+"Weekly champion: 7 days of Premium · at least 20 predictions": "แชมป์ประจำสัปดาห์: Premium 7 วัน · ทายอย่างน้อย 20 ครั้ง",
+"Monthly champion: 30 days of Premium · at least 70 predictions": "แชมป์ประจำเดือน: Premium 30 วัน · ทายอย่างน้อย 70 ครั้ง"
 }

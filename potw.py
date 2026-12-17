@@ -87,7 +87,7 @@ CSS = """
 .pw{display:grid;gap:8px}.pw-h{font-weight:900;font-size:18px}.pw-s{opacity:.75;font-size:13.5px;margin:2px 0 8px}
 .pw-c{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;border:1px solid #8884;position:relative;overflow:hidden}
 .pw-c img.ph,.pw-c .ph{width:50px;height:50px;border-radius:50%;object-fit:cover;background:#e9eeeb;flex:none;display:grid;place-items:center;font-weight:900;color:#2b3a31}
-.pw-c .nm{font-weight:900}.pw-c .tm{opacity:.65;font-size:12px}.pw-c .bt{margin-inline-start:auto;border:0;border-radius:12px;padding:9px 14px;background:#2faf62;color:#fff;font:inherit;font-weight:900;cursor:pointer}
+.pw-c .nm{font-weight:900}.pw-c .tm{opacity:.65;font-size:12px}.pw-c .bt{margin-inline-start:auto;border:0;border-radius:12px;padding:9px 14px;white-space:nowrap;flex:none;background:#2faf62;color:#fff;font:inherit;font-weight:900;cursor:pointer}
 .pw-c .bar{position:absolute;inset:0;background:#2faf621f;transform-origin:left;z-index:0}.pw-c>*:not(.bar){position:relative;z-index:1}
 [dir=rtl] .pw-c .bar{transform-origin:right}.pw-c.me{border-color:#2faf62}.pw-c .pc{margin-inline-start:auto;font-weight:900;font-size:17px}
 .pw-n{text-align:center;opacity:.7;font-size:13px}.pw-go{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid #8885;background:transparent;color:inherit;font:inherit;font-weight:800;cursor:pointer;margin-top:4px}

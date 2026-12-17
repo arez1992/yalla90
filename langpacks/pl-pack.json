@@ -693,5 +693,7 @@
 "You already made a prediction for this match.": "Już wytypowałeś ten mecz.",
 "Result (1 · X · 2)": "Wynik (1 · X · 2)",
 "Choose one: the match result or an exact score. One prediction per match.": "Wybierz jedno: rezultat meczu albo dokładny wynik. Jeden typ na mecz.",
-"Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed.": "Dokładny wynik: 5 pkt · Trafiona różnica bramek: 3 pkt · Trafiony rezultat (wygrana, remis lub porażka): 2 pkt · Błędny: 0. Liczy się tylko najwyższy. Typy zamykają się 5 minut przed meczem i nie można ich zmienić."
+"Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed.": "Dokładny wynik: 5 pkt · Trafiona różnica bramek: 3 pkt · Trafiony rezultat (wygrana, remis lub porażka): 2 pkt · Błędny: 0. Liczy się tylko najwyższy. Typy zamykają się 5 minut przed meczem i nie można ich zmienić.",
+"Weekly champion: 7 days of Premium · at least 20 predictions": "Mistrz tygodnia: 7 dni Premium · co najmniej 20 typów",
+"Monthly champion: 30 days of Premium · at least 70 predictions": "Mistrz miesiąca: 30 dni Premium · co najmniej 70 typów"
 }

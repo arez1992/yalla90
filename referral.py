@@ -2,7 +2,7 @@
 
 Every member gets a personal link (/?ref=CODE). A friend who registers through it is recorded once.
 A friend only counts after real activity — account at least 24 hours old and fan predictions on at
-least 3 different matches — so empty or throw-away accounts earn nothing. Every 3 qualified friends
+least MIN_PICKS (10) different matches — so empty or throw-away accounts earn nothing. Every FRIENDS_PER_REWARD (5) qualified friends
 add REWARD_DAYS of Premium, at most MAX_PER_MONTH rewards in 30 days. Friends who sign up from the
 same network as another of the member's friends are recorded but never counted. The owner can pause
 the programme with the settings key referral_rewards = 0.
@@ -13,10 +13,10 @@ import os
 import secrets
 from datetime import datetime, timedelta
 
-FRIENDS_PER_REWARD = 3
+FRIENDS_PER_REWARD = 5
 REWARD_DAYS = 7
 MAX_PER_MONTH = 2
-MIN_PICKS = 3
+MIN_PICKS = 10
 MIN_AGE = timedelta(hours=24)
 
 SCHEMA = """

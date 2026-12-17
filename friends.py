@@ -33,6 +33,9 @@ class LeagueError(Exception):
 
 def ensure(c):
     c.executescript(SCHEMA)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(fan_leagues)")}
+    if "public" not in cols:
+        c.execute("ALTER TABLE fan_leagues ADD COLUMN public INT NOT NULL DEFAULT 0")
 
 
 def clean_name(name):
@@ -61,7 +64,7 @@ def _key(user):
     return user["id"], user["created"]
 
 
-def create(c, user, name, now, premium=False):
+def create(c, user, name, now, premium=False, public=False):
     ensure(c)
     name = clean_name(name)
     owned = c.execute("SELECT COUNT(*) FROM fan_leagues WHERE owner_id=? AND owner_created=?", _key(user)).fetchone()[0]
@@ -73,7 +76,8 @@ def create(c, user, name, now, premium=False):
         raise LeagueError(409, "too_many_joined")
     code = _new_code(c)
     t = now.isoformat()
-    c.execute("INSERT INTO fan_leagues(code,name,owner_id,owner_created,created) VALUES(?,?,?,?,?)", (code, name, *_key(user), t))
+    c.execute("INSERT INTO fan_leagues(code,name,owner_id,owner_created,created,public) VALUES(?,?,?,?,?,?)",
+              (code, name, *_key(user), t, int(bool(public))))
     c.execute("INSERT INTO fan_league_members(code,user_id,account_created,joined) VALUES(?,?,?,?)", (code, *_key(user), t))
     return code
 
@@ -83,7 +87,7 @@ def _joined_count(c, user):
 
 
 def _league(c, code):
-    row = c.execute("SELECT code,name,owner_id,owner_created,created FROM fan_leagues WHERE code=?", (code,)).fetchone()
+    row = c.execute("SELECT code,name,owner_id,owner_created,created,public FROM fan_leagues WHERE code=?", (code,)).fetchone()
     if not row:
         raise LeagueError(404, "not_found")
     return row
@@ -103,7 +107,7 @@ def preview(c, code, user=None):
     ensure(c)
     code = valid_code(code)
     row = _league(c, code)
-    return {"code": code, "name": row[1], "members": _members(c, code),
+    return {"code": code, "name": row[1], "members": _members(c, code), "public": bool(row[5]),
             "member": bool(user) and is_member(c, code, user), "full": _members(c, code) >= MAX_MEMBERS}
 
 
@@ -202,3 +206,27 @@ def detail(c, code, user):
     table = standings(c, p["code"], user)
     row = _league(c, p["code"])
     return {**p, "owner": (row[2], row[3]) == _key(user), "since": row[4], "table": table}
+
+
+def set_public(c, code, user, on):
+    """Only the owner decides whether the league is listed for everyone."""
+    ensure(c)
+    code = valid_code(code)
+    row = _league(c, code)
+    if (row[2], row[3]) != _key(user):
+        raise LeagueError(403, "not_owner")
+    c.execute("UPDATE fan_leagues SET public=? WHERE code=?", (int(bool(on)), code))
+    return bool(on)
+
+
+def public_list(c, user=None, limit=30):
+    """Public leagues with room left, the biggest first (name and member count only)."""
+    ensure(c)
+    rows = c.execute("""SELECT l.code,l.name,(SELECT COUNT(*) FROM fan_league_members m WHERE m.code=l.code) n FROM fan_leagues l
+                        WHERE l.public=1 ORDER BY n DESC, l.created DESC LIMIT ?""", (limit * 2,)).fetchall()
+    out = []
+    for code, name, n in rows:
+        if n >= MAX_MEMBERS:
+            continue
+        out.append({"code": code, "name": name, "members": n, "member": bool(user) and is_member(c, code, user)})
+    return out[:limit]

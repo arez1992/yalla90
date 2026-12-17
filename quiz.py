@@ -31,8 +31,8 @@ STARTS_PER_DAY = 40
 BOT_SECONDS, BOT_LIMIT = 0.8, 5      # 5+ answers under 0.8 s in one quiz -> no XP, flagged
 LEVELS = ((0, "Football Rookie"), (500, "Football Fan"), (2000, "Football Expert"), (5000, "Football Master"),
           (10000, "Football Legend"), (25000, "Football GOAT"))
-MONTHLY_MIN_DAILIES, MONTHLY_MIN_XP, MONTHLY_DAYS = 20, 2000, 7
-LEGEND_XP, LEGEND_DAYS = 10000, 7
+MONTHLY_MIN_DAILIES, MONTHLY_MIN_XP, MONTHLY_DAYS = 25, 5000, 7
+LEGEND_XP, LEGEND_DAYS = 25000, 7
 MODES = ("daily", "classic", "world-cup", "champions-league", "euro", "premier-league", "ballon-dor", "friend")
 TOPIC_OF = {"world-cup": "wc", "champions-league": "ucl", "euro": "euro", "premier-league": "pl", "ballon-dor": "bd"}
 

@@ -17,7 +17,7 @@ class ReferralTests(unittest.TestCase):
         self.owner = {"id": 1, "created": "2026-01-01T00:00:00+00:00"}
         self.code = referral.code_for(self.c, self.owner)
 
-    def friend(self, uid, ip, picks=3, age=timedelta(days=2)):
+    def friend(self, uid, ip, picks=10, age=timedelta(days=2)):
         created = (NOW - age).isoformat()
         self.c.execute("INSERT INTO users VALUES(?,?,NULL)", (uid, created))
         referral.attach(self.c, uid, created, self.code, ip, NOW - age)
@@ -27,20 +27,22 @@ class ReferralTests(unittest.TestCase):
     def premium(self):
         return self.c.execute("SELECT premium_until FROM users WHERE id=1").fetchone()[0]
 
-    def test_three_active_friends_earn_seven_days(self):
-        for uid, ip in ((2, "1.1.1.1"), (3, "2.2.2.2"), (4, "3.3.3.3")):
+    def test_five_active_friends_earn_seven_days(self):
+        for uid, ip in ((2, "1.1.1.1"), (3, "2.2.2.2"), (4, "3.3.3.3"), (5, "4.4.4.4")):
             self.friend(uid, ip)
+        self.assertEqual(referral.settle(self.c, NOW), 0)          # four friends are not enough any more
+        self.friend(6, "5.5.5.5")
         self.assertEqual(referral.settle(self.c, NOW), 1)
         self.assertEqual(self.premium(), (NOW + timedelta(days=7)).isoformat())
         self.assertEqual(referral.settle(self.c, NOW), 0)
         st = referral.status(self.c, self.owner, "https://yalla90.app")
-        self.assertEqual((st["joined"], st["qualified"], st["rewards"]), (3, 3, 1))
+        self.assertEqual((st["joined"], st["qualified"], st["rewards"]), (5, 5, 1))
         self.assertTrue(st["link"].startswith("https://yalla90.app/?ref="))
 
     def test_inactive_new_or_same_network_friends_do_not_count(self):
         self.friend(2, "1.1.1.1")
         self.friend(3, "1.1.1.9")                       # same /24 network
-        self.friend(4, "3.3.3.3", picks=1)              # not active enough
+        self.friend(4, "3.3.3.3", picks=9)              # not active enough (10 needed)
         self.friend(5, "4.4.4.4", age=timedelta(hours=2))  # too new
         self.assertEqual(referral.settle(self.c, NOW), 0)
         self.assertIsNone(self.premium())

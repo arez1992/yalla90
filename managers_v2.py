@@ -895,7 +895,20 @@ BRIEF23_BODY = {
     "QA": "پشکنین: یاریزانی دەرەوەی ٥ کاندیدەکە ڕەت دەکرێتەوە؛ دەنگی دووەم ڕەت دەکرێتەوە؛ Higher or Lower بەبێ داتا «no_data» دەڵێت، هیچ ژمارەیەک دروست ناکات.",
 }
 
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY))
+BRIEF24 = "یاسای نوێی خەڵاتەکان + لیگی گشتی + VIP لە چات — ١٧ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF24_BODY = {
+    "ALL": ("خاوەنی سایت خەڵاتەکانی قورستر کرد: یەکەمی Fan Prediction ی هەفتە دەبێت لانیکەم ٢٠ پێشبینیی یەکلاکراوەی هەبێت (پێشتر ٣)، "
+            "یەکەمی مانگ لانیکەم ٧٠ (پێشتر ١٠). کوییز: پاڵەوانی مانگ ٥٬٠٠٠ XP و ٢٥ تەحەدای ڕۆژانە (پێشتر ٢٬٠٠٠ و ٢٠)؛ خەڵاتی یەکجاری لە ٢٥٬٠٠٠ XP (پێشتر ١٠٬٠٠٠). "
+            "بانگهێشت: ٥ هاوڕێ کە هەریەکە ١٠ پێشبینی بکات (پێشتر ٣ × ٣). سنووری گشتیی ١٢٠ ڕۆژی Premium لە مانگێکدا وەک خۆیەتی. "
+            "لیگ: یەک لیگ فرییە؛ لیگی دووەم تا پێنجەم تەنها بۆ Premium (دوگمەی Premium سایتەکە دەکاتەوە، هیچ پارەدانێک لە Mini App نییە). "
+            "لیگی گشتی: خاوەن هەڵدەبژێرێت گشتی بێت یان تایبەت؛ گشتییەکان لە لیستی «دۆزینەوەی لیگ» دەردەکەون؛ تایبەتەکان بە لینک یان کۆدی ٨ پیتی. "
+            "چات: نامەی ئەندامانی Premium بە بڵقی زێڕین و ناوی زێڕین دەردەکەون (لەگەڵ 👑 VIP)."),
+    "CFO": "خەڵاتی قورستر = ڕۆژی Premium ـی بێبەرامبەری کەمتر. چاودێری بکە: league_premium (کلیک لە دوگمەی Premium ی لیگ) و گۆڕانی فرۆشتن.",
+    "CMO": "لە پۆستەکاندا مەرجی نوێ بە ڕوونی بڵێ (٢٠ پێشبینی لە هەفتەیەکدا بۆ خەڵات). بانگەشەی لیگی گشتی بکە.",
+    "QA": "ناوی لیگی گشتی بۆ هەمووان دیارە: ئەگەر ناوێکی نەشیاو بینرا، خاوەن دەتوانێت بیگۆڕێت بۆ تایبەت؛ ڕاپۆرت بکە.",
+}
+
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY))
 
 
 def brief(store):

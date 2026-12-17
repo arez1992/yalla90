@@ -75,3 +75,19 @@ class FriendsLeagues(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublicLeagues(unittest.TestCase):
+    def test_public_listing_and_owner_only_toggle(self):
+        c = db()
+        pub = friends.create(c, A, "Open League", NOW, public=True)
+        priv = friends.create(c, B, "Secret", NOW)
+        listed = [x["code"] for x in friends.public_list(c, C)]
+        self.assertEqual(listed, [pub])
+        self.assertTrue(friends.preview(c, pub)["public"])
+        with self.assertRaises(friends.LeagueError):
+            friends.set_public(c, priv, A, True)              # not the owner
+        friends.set_public(c, priv, B, True)
+        self.assertEqual(len(friends.public_list(c)), 2)
+        friends.join(c, pub, C, NOW)
+        self.assertTrue([x for x in friends.public_list(c, C) if x["code"] == pub][0]["member"])

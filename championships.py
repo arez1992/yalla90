@@ -281,7 +281,7 @@ def _commit_grant(c, period, starts, ends, now, fingerprint, *, require_evidence
 
 
 AUTO_GRACE = timedelta(hours=12)          # late results and corrections settle before an award
-AUTO_MIN_SETTLED = {"week": 3, "month": 10}  # a champion must have played the window, not one lucky pick
+AUTO_MIN_SETTLED = {"week": 20, "month": 70}  # a champion must have played the window, not one lucky pick
 
 
 def closed_window(now, period):

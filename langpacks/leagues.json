@@ -34,7 +34,16 @@
   "error": "Something went wrong, try again",
   "open": "Open",
   "premium_required": "Your free league is ready. Go Premium to create up to 5 leagues.",
-  "go_premium": "★ Go Premium"
+  "go_premium": "★ Go Premium",
+  "public": "Public league",
+  "private": "Private league",
+  "public_hint": "Anyone can find it and join",
+  "discover": "Find a league",
+  "code_ph": "League code",
+  "join_code": "Join with code",
+  "make_public": "Make it public",
+  "make_private": "Make it private",
+  "none_public": "No public leagues yet. Be the first!"
  },
  "ku": {
   "title": "لیگی هاوڕێیان",
@@ -71,7 +80,16 @@
   "error": "هەڵەیەک ڕوویدا، دووبارە هەوڵ بدەوە",
   "open": "کردنەوە",
   "premium_required": "لیگە فرییەکەت دروست کراوە. بۆ دروستکردنی تا ٥ لیگ ببە بە Premium.",
-  "go_premium": "★ ببە بە Premium"
+  "go_premium": "★ ببە بە Premium",
+  "public": "لیگی گشتی",
+  "private": "لیگی تایبەت",
+  "public_hint": "هەموو کەس دەیدۆزێتەوە و دەتوانێت بچێتە ناوی",
+  "discover": "دۆزینەوەی لیگ",
+  "code_ph": "کۆدی لیگ",
+  "join_code": "چوونە ناو بە کۆد",
+  "make_public": "بیکە بە گشتی",
+  "make_private": "بیکە بە تایبەت",
+  "none_public": "هێشتا هیچ لیگێکی گشتی نییە. یەکەم کەس بە!"
  },
  "ar": {
   "title": "دوريات الأصدقاء",
@@ -108,7 +126,16 @@
   "error": "حدث خطأ، حاول مرة أخرى",
   "open": "فتح",
   "premium_required": "دوريك المجاني جاهز. اشترك في Premium لإنشاء حتى 5 دوريات.",
-  "go_premium": "★ اشترك في Premium"
+  "go_premium": "★ اشترك في Premium",
+  "public": "دوري عام",
+  "private": "دوري خاص",
+  "public_hint": "يمكن لأي شخص العثور عليه والانضمام",
+  "discover": "ابحث عن دوري",
+  "code_ph": "رمز الدوري",
+  "join_code": "انضم بالرمز",
+  "make_public": "اجعله عامًا",
+  "make_private": "اجعله خاصًا",
+  "none_public": "لا توجد دوريات عامة بعد. كن الأول!"
  },
  "es": {
   "title": "Ligas de amigos",
@@ -145,7 +172,16 @@
   "error": "Algo salió mal, inténtalo de nuevo",
   "open": "Abrir",
   "premium_required": "Tu liga gratis ya está creada. Hazte Premium para crear hasta 5 ligas.",
-  "go_premium": "★ Hazte Premium"
+  "go_premium": "★ Hazte Premium",
+  "public": "Liga pública",
+  "private": "Liga privada",
+  "public_hint": "Cualquiera puede encontrarla y unirse",
+  "discover": "Buscar una liga",
+  "code_ph": "Código de la liga",
+  "join_code": "Unirse con código",
+  "make_public": "Hacerla pública",
+  "make_private": "Hacerla privada",
+  "none_public": "Aún no hay ligas públicas. ¡Sé el primero!"
  },
  "pt": {
   "title": "Ligas de amigos",
@@ -182,7 +218,16 @@
   "error": "Algo deu errado, tente novamente",
   "open": "Abrir",
   "premium_required": "Sua liga grátis já foi criada. Seja Premium para criar até 5 ligas.",
-  "go_premium": "★ Seja Premium"
+  "go_premium": "★ Seja Premium",
+  "public": "Liga pública",
+  "private": "Liga privada",
+  "public_hint": "Qualquer pessoa pode encontrá-la e entrar",
+  "discover": "Encontrar uma liga",
+  "code_ph": "Código da liga",
+  "join_code": "Entrar com código",
+  "make_public": "Tornar pública",
+  "make_private": "Tornar privada",
+  "none_public": "Ainda não há ligas públicas. Seja o primeiro!"
  },
  "fr": {
   "title": "Ligues entre amis",
@@ -219,7 +264,16 @@
   "error": "Une erreur s’est produite, réessayez",
   "open": "Ouvrir",
   "premium_required": "Votre ligue gratuite est créée. Passez Premium pour créer jusqu’à 5 ligues.",
-  "go_premium": "★ Passer Premium"
+  "go_premium": "★ Passer Premium",
+  "public": "Ligue publique",
+  "private": "Ligue privée",
+  "public_hint": "Tout le monde peut la trouver et la rejoindre",
+  "discover": "Trouver une ligue",
+  "code_ph": "Code de la ligue",
+  "join_code": "Rejoindre avec un code",
+  "make_public": "La rendre publique",
+  "make_private": "La rendre privée",
+  "none_public": "Aucune ligue publique pour l’instant. Soyez le premier !"
  },
  "tr": {
   "title": "Arkadaş ligleri",
@@ -256,7 +310,16 @@
   "error": "Bir hata oluştu, tekrar dene",
   "open": "Aç",
   "premium_required": "Ücretsiz ligin hazır. 5 lige kadar oluşturmak için Premium'a geç.",
-  "go_premium": "★ Premium'a geç"
+  "go_premium": "★ Premium'a geç",
+  "public": "Herkese açık lig",
+  "private": "Özel lig",
+  "public_hint": "Herkes bulup katılabilir",
+  "discover": "Lig bul",
+  "code_ph": "Lig kodu",
+  "join_code": "Kodla katıl",
+  "make_public": "Herkese aç",
+  "make_private": "Özel yap",
+  "none_public": "Henüz herkese açık lig yok. İlk sen ol!"
  },
  "fa": {
   "title": "لیگ دوستان",
@@ -293,7 +356,16 @@
   "error": "خطایی رخ داد، دوباره تلاش کن",
   "open": "باز کردن",
   "premium_required": "لیگ رایگانت ساخته شده. برای ساخت تا ۵ لیگ Premium بگیر.",
-  "go_premium": "★ Premium بگیر"
+  "go_premium": "★ Premium بگیر",
+  "public": "لیگ عمومی",
+  "private": "لیگ خصوصی",
+  "public_hint": "همه می‌توانند پیدایش کنند و بپیوندند",
+  "discover": "پیدا کردن لیگ",
+  "code_ph": "کد لیگ",
+  "join_code": "پیوستن با کد",
+  "make_public": "عمومی‌اش کن",
+  "make_private": "خصوصی‌اش کن",
+  "none_public": "هنوز لیگ عمومی‌ای نیست. اولین نفر باش!"
  },
  "id": {
   "title": "Liga teman",
@@ -330,7 +402,16 @@
   "error": "Terjadi kesalahan, coba lagi",
   "open": "Buka",
   "premium_required": "Liga gratismu sudah dibuat. Jadilah Premium untuk membuat hingga 5 liga.",
-  "go_premium": "★ Jadi Premium"
+  "go_premium": "★ Jadi Premium",
+  "public": "Liga publik",
+  "private": "Liga privat",
+  "public_hint": "Siapa saja bisa menemukan dan bergabung",
+  "discover": "Cari liga",
+  "code_ph": "Kode liga",
+  "join_code": "Gabung dengan kode",
+  "make_public": "Jadikan publik",
+  "make_private": "Jadikan privat",
+  "none_public": "Belum ada liga publik. Jadilah yang pertama!"
  },
  "hi": {
   "title": "दोस्तों की लीग",
@@ -367,7 +448,16 @@
   "error": "कुछ गलत हुआ, फिर से कोशिश करें",
   "open": "खोलें",
   "premium_required": "आपकी मुफ़्त लीग बन चुकी है। 5 लीग तक बनाने के लिए Premium लें।",
-  "go_premium": "★ Premium लें"
+  "go_premium": "★ Premium लें",
+  "public": "सार्वजनिक लीग",
+  "private": "निजी लीग",
+  "public_hint": "कोई भी इसे ढूँढकर जुड़ सकता है",
+  "discover": "लीग खोजें",
+  "code_ph": "लीग कोड",
+  "join_code": "कोड से जुड़ें",
+  "make_public": "सार्वजनिक करें",
+  "make_private": "निजी करें",
+  "none_public": "अभी कोई सार्वजनिक लीग नहीं। पहले बनें!"
  },
  "de": {
   "title": "Freundesligen",
@@ -404,7 +494,16 @@
   "error": "Etwas ist schiefgelaufen, versuche es erneut",
   "open": "Öffnen",
   "premium_required": "Deine kostenlose Liga ist erstellt. Mit Premium kannst du bis zu 5 Ligen erstellen.",
-  "go_premium": "★ Premium holen"
+  "go_premium": "★ Premium holen",
+  "public": "Öffentliche Liga",
+  "private": "Private Liga",
+  "public_hint": "Jeder kann sie finden und beitreten",
+  "discover": "Liga finden",
+  "code_ph": "Liga-Code",
+  "join_code": "Mit Code beitreten",
+  "make_public": "Öffentlich machen",
+  "make_private": "Privat machen",
+  "none_public": "Noch keine öffentlichen Ligen. Sei der Erste!"
  },
  "it": {
   "title": "Leghe tra amici",
@@ -441,7 +540,16 @@
   "error": "Qualcosa è andato storto, riprova",
   "open": "Apri",
   "premium_required": "La tua lega gratuita è pronta. Passa a Premium per creare fino a 5 leghe.",
-  "go_premium": "★ Passa a Premium"
+  "go_premium": "★ Passa a Premium",
+  "public": "Lega pubblica",
+  "private": "Lega privata",
+  "public_hint": "Chiunque può trovarla e unirsi",
+  "discover": "Trova una lega",
+  "code_ph": "Codice della lega",
+  "join_code": "Unisciti con il codice",
+  "make_public": "Rendila pubblica",
+  "make_private": "Rendila privata",
+  "none_public": "Ancora nessuna lega pubblica. Sii il primo!"
  },
  "nl": {
   "title": "Vriendencompetities",
@@ -478,7 +586,16 @@
   "error": "Er ging iets mis, probeer het opnieuw",
   "open": "Openen",
   "premium_required": "Je gratis competitie is aangemaakt. Neem Premium om tot 5 competities te maken.",
-  "go_premium": "★ Neem Premium"
+  "go_premium": "★ Neem Premium",
+  "public": "Openbare competitie",
+  "private": "Privécompetitie",
+  "public_hint": "Iedereen kan hem vinden en meedoen",
+  "discover": "Zoek een competitie",
+  "code_ph": "Competitiecode",
+  "join_code": "Meedoen met code",
+  "make_public": "Openbaar maken",
+  "make_private": "Privé maken",
+  "none_public": "Nog geen openbare competities. Wees de eerste!"
  },
  "ja": {
   "title": "フレンドリーグ",
@@ -515,7 +632,16 @@
   "error": "エラーが発生しました。もう一度お試しください",
   "open": "開く",
   "premium_required": "無料リーグは作成済みです。Premiumなら最大5つまで作成できます。",
-  "go_premium": "★ Premiumにする"
+  "go_premium": "★ Premiumにする",
+  "public": "公開リーグ",
+  "private": "非公開リーグ",
+  "public_hint": "誰でも見つけて参加できます",
+  "discover": "リーグを探す",
+  "code_ph": "リーグコード",
+  "join_code": "コードで参加",
+  "make_public": "公開にする",
+  "make_private": "非公開にする",
+  "none_public": "まだ公開リーグはありません。最初に作ろう！"
  },
  "ko": {
   "title": "친구 리그",
@@ -552,7 +678,16 @@
   "error": "문제가 발생했습니다. 다시 시도하세요",
   "open": "열기",
   "premium_required": "무료 리그는 이미 만들었습니다. Premium으로 최대 5개까지 만들 수 있어요.",
-  "go_premium": "★ Premium 시작"
+  "go_premium": "★ Premium 시작",
+  "public": "공개 리그",
+  "private": "비공개 리그",
+  "public_hint": "누구나 찾아서 참가할 수 있어요",
+  "discover": "리그 찾기",
+  "code_ph": "리그 코드",
+  "join_code": "코드로 참가",
+  "make_public": "공개로 전환",
+  "make_private": "비공개로 전환",
+  "none_public": "아직 공개 리그가 없습니다. 첫 번째가 되어 보세요!"
  },
  "pl": {
   "title": "Ligi znajomych",
@@ -589,7 +724,16 @@
   "error": "Coś poszło nie tak, spróbuj ponownie",
   "open": "Otwórz",
   "premium_required": "Twoja darmowa liga jest gotowa. Z Premium utworzysz do 5 lig.",
-  "go_premium": "★ Przejdź na Premium"
+  "go_premium": "★ Przejdź na Premium",
+  "public": "Liga publiczna",
+  "private": "Liga prywatna",
+  "public_hint": "Każdy może ją znaleźć i dołączyć",
+  "discover": "Znajdź ligę",
+  "code_ph": "Kod ligi",
+  "join_code": "Dołącz kodem",
+  "make_public": "Ustaw jako publiczną",
+  "make_private": "Ustaw jako prywatną",
+  "none_public": "Nie ma jeszcze lig publicznych. Bądź pierwszy!"
  },
  "sv": {
   "title": "Kompisligor",
@@ -626,7 +770,16 @@
   "error": "Något gick fel, försök igen",
   "open": "Öppna",
   "premium_required": "Din gratisliga är skapad. Skaffa Premium för att skapa upp till 5 ligor.",
-  "go_premium": "★ Skaffa Premium"
+  "go_premium": "★ Skaffa Premium",
+  "public": "Offentlig liga",
+  "private": "Privat liga",
+  "public_hint": "Alla kan hitta den och gå med",
+  "discover": "Hitta en liga",
+  "code_ph": "Ligakod",
+  "join_code": "Gå med med kod",
+  "make_public": "Gör offentlig",
+  "make_private": "Gör privat",
+  "none_public": "Inga offentliga ligor än. Bli först!"
  },
  "vi": {
   "title": "Giải đấu bạn bè",
@@ -663,7 +816,16 @@
   "error": "Đã xảy ra lỗi, hãy thử lại",
   "open": "Mở",
   "premium_required": "Giải miễn phí của bạn đã được tạo. Nâng cấp Premium để tạo tối đa 5 giải.",
-  "go_premium": "★ Nâng cấp Premium"
+  "go_premium": "★ Nâng cấp Premium",
+  "public": "Giải công khai",
+  "private": "Giải riêng tư",
+  "public_hint": "Ai cũng có thể tìm và tham gia",
+  "discover": "Tìm giải đấu",
+  "code_ph": "Mã giải",
+  "join_code": "Tham gia bằng mã",
+  "make_public": "Chuyển công khai",
+  "make_private": "Chuyển riêng tư",
+  "none_public": "Chưa có giải công khai nào. Hãy là người đầu tiên!"
  },
  "th": {
   "title": "ลีกเพื่อน",
@@ -700,7 +862,16 @@
   "error": "เกิดข้อผิดพลาด ลองอีกครั้ง",
   "open": "เปิด",
   "premium_required": "ลีกฟรีของคุณสร้างแล้ว อัปเกรด Premium เพื่อสร้างได้สูงสุด 5 ลีก",
-  "go_premium": "★ อัปเกรด Premium"
+  "go_premium": "★ อัปเกรด Premium",
+  "public": "ลีกสาธารณะ",
+  "private": "ลีกส่วนตัว",
+  "public_hint": "ทุกคนค้นหาและเข้าร่วมได้",
+  "discover": "ค้นหาลีก",
+  "code_ph": "รหัสลีก",
+  "join_code": "เข้าร่วมด้วยรหัส",
+  "make_public": "ตั้งเป็นสาธารณะ",
+  "make_private": "ตั้งเป็นส่วนตัว",
+  "none_public": "ยังไม่มีลีกสาธารณะ มาเป็นคนแรกกันเลย!"
  },
  "no": {
   "title": "Venneligaer",
@@ -737,6 +908,15 @@
   "error": "Noe gikk galt, prøv igjen",
   "open": "Åpne",
   "premium_required": "Gratisligaen din er opprettet. Ta Premium for å opprette opptil 5 ligaer.",
-  "go_premium": "★ Ta Premium"
+  "go_premium": "★ Ta Premium",
+  "public": "Offentlig liga",
+  "private": "Privat liga",
+  "public_hint": "Alle kan finne den og bli med",
+  "discover": "Finn en liga",
+  "code_ph": "Ligakode",
+  "join_code": "Bli med med kode",
+  "make_public": "Gjør offentlig",
+  "make_private": "Gjør privat",
+  "none_public": "Ingen offentlige ligaer ennå. Bli den første!"
  }
 }

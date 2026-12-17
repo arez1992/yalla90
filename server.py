@@ -2596,8 +2596,31 @@ def leagues_create(body: dict, authorization: str = Header(None)):
     import friends
     u = user_from(authorization)
     until = parse(u["premium_until"])
-    code = _league_call(lambda c: friends.create(c, u, (body or {}).get("name"), now_utc(), premium=bool(until and until > now_utc())))
+    code = _league_call(lambda c: friends.create(c, u, (body or {}).get("name"), now_utc(), premium=bool(until and until > now_utc()),
+                                                 public=(body or {}).get("public") is True))
     return JSONResponse({"code": code, "links": _league_links(code)}, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/leagues/public")
+def leagues_public(authorization: str = Header(None)):
+    _leagues_on()
+    import friends
+    u = None
+    if authorization:
+        try:
+            u = user_from(authorization)
+        except HTTPException:
+            u = None
+    return JSONResponse({"leagues": _league_call(lambda c: friends.public_list(c, u))}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/leagues/{code}/visibility")
+def leagues_visibility(code: str, body: dict, authorization: str = Header(None)):
+    _leagues_on()
+    import friends
+    u = user_from(authorization)
+    on = (body or {}).get("public") is True
+    return JSONResponse({"public": _league_call(lambda c: friends.set_public(c, code, u, on))}, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/api/leagues/{code}")
@@ -4411,20 +4434,25 @@ async function list(){if(!tok){root.innerHTML=card('<p>'+esc(G.sub)+'</p>'+btn('
  const rows=(r&&r.leagues)||[];
  root.innerHTML=card('<p style="margin-top:0">'+esc(G.sub)+'</p>'+(rows.length?'<table style="width:100%;border-collapse:collapse">'+rows.map(x=>'<tr data-lg="'+esc(x.code)+'" style="cursor:pointer;border-top:1px solid var(--line,#8883)"><td style="padding:10px 4px;width:44px;font-weight:800">'+(x.position?'#'+x.position:'—')+'</td><td><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(f(G.members,{n:x.members}))+'</small></td><td style="text-align:end;font-weight:900">'+x.points+' '+esc(G.pts)+'</td></tr>').join('')+'</table>':'<p style="opacity:.75">'+esc(G.empty)+'</p>')
   +(r&&r.can_create===false?'<p style="opacity:.8;margin-top:14px">'+esc(G.premium_required)+'</p><a href="'+P+'/#premium" style="display:block;text-align:center;margin-top:10px;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:#f2c14e;color:#1a1406">'+esc(G.go_premium)+'</a>'
-   :'<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="width:100%;box-sizing:border-box;margin-top:14px;padding:12px;border-radius:12px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit">'+btn('lgc',G.create)+'<p id="lge" style="color:#d33"></p>'));
+   :'<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="width:100%;box-sizing:border-box;margin-top:14px;padding:12px;border-radius:12px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit">'
+    +'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="lgpub"><span><b>'+esc(G.public)+'</b> · '+esc(G.public_hint)+'</span></label>'+btn('lgc',G.create)+'<p id="lge" style="color:#d33"></p>'))
+  +card('<b>🔎 '+esc(G.discover)+'</b><div style="display:flex;gap:8px;margin-top:10px"><input id="lgcode" maxlength="8" dir="ltr" placeholder="'+esc(G.code_ph)+'" style="flex:1;min-width:0;text-transform:uppercase;padding:12px;border-radius:12px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit"><button type="button" id="lgj" class="btn" style="padding:0 16px;border-radius:12px;border:0;background:var(--acc,#2faf62);color:#fff;font-weight:800;cursor:pointer">'+esc(G.join_code)+'</button></div><div id="lgpl" style="margin-top:8px"></div>');
+ $('#lgj').onclick=()=>{const c=String($('#lgcode').value||'').trim().toUpperCase();if(/^[A-Z0-9]{8}$/.test(c))location.href=P+'/leagues/'+c;else $('#lgcode').focus()};
+ api('/api/leagues/public').then(p=>{const l=(p&&p.leagues)||[];$('#lgpl').innerHTML=l.length?l.map(x=>'<a href="'+P+'/leagues/'+esc(x.code)+'" style="display:flex;gap:10px;align-items:center;padding:10px 4px;border-top:1px solid var(--line,#8883);color:inherit;text-decoration:none"><span style="flex:1"><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(f(G.members,{n:x.members}))+'</small></span><b>'+(x.member?'✓':esc(G.join))+'</b></a>').join(''):'<p style="opacity:.7">'+esc(G.none_public)+'</p>'}).catch(()=>{});
  if(!$('#lgc'))return;
  root.querySelectorAll('[data-lg]').forEach(t=>t.onclick=()=>{location.href=P+'/leagues/'+t.dataset.lg});
- $('#lgc').onclick=async()=>{$('#lgc').disabled=true;try{const r=await api('/api/leagues',{name:$('#lgn').value});location.href=P+'/leagues/'+r.code}catch(e){if(e.message==='premium_required')return list();$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
+ $('#lgc').onclick=async()=>{$('#lgc').disabled=true;try{const r=await api('/api/leagues',{name:$('#lgn').value,public:$('#lgpub').checked});location.href=P+'/leagues/'+r.code}catch(e){if(e.message==='premium_required')return list();$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
 async function one(){let d=null;try{d=await api('/api/leagues/'+CODE)}catch(e){if(e.status===401&&tok){tok=null;return one()}root.innerHTML=card('<p>'+esc(gerr(e))+'</p>'+btn('bk',G.back,1));$('#bk').onclick=()=>location.href=P+'/leagues';return}
  if(!d.member){root.innerHTML=card('<div style="text-align:center"><div style="font-size:42px">👥</div><p style="opacity:.75">'+esc(G.invited)+'</p><h2 style="margin:4px 0">'+esc(d.name)+'</h2><p style="opacity:.75">'+esc(f(G.members,{n:d.members}))+'</p><p>'+esc(G.sub)+'</p></div>'
    +(d.full?'<p style="color:#d33">'+esc(G.full)+'</p>':btn('lj',tok?G.join:G.login))+'<p id="lje" style="color:#d33"></p>');
   if($('#lj'))$('#lj').onclick=async()=>{if(!tok)return login();$('#lj').disabled=true;try{await api('/api/leagues/'+CODE+'/join',{});one()}catch(e){$('#lje').textContent=gerr(e);$('#lj').disabled=false}};return}
  const link=(d.links&&d.links.web)||location.href,tl=(d.links&&d.links.telegram)||link,text=f(G.invite_text,{name:d.name});
- root.innerHTML=card('<h2 style="margin:0">👥 '+esc(d.name)+'</h2><p style="opacity:.75;margin:4px 0 12px">'+esc(f(G.members,{n:d.members}))+'</p><table style="width:100%;border-collapse:collapse"><tr style="opacity:.7;font-size:13px"><th style="text-align:start">#</th><th></th><th>'+esc(G.exact)+'</th><th>'+esc(G.acc)+'</th><th style="text-align:end">'+esc(G.pts)+'</th></tr>'
+ root.innerHTML=card('<h2 style="margin:0">👥 '+esc(d.name)+'</h2><p style="opacity:.75;margin:4px 0 12px">'+esc(f(G.members,{n:d.members}))+' · '+esc(d.public?G.public:G.private)+'</p><table style="width:100%;border-collapse:collapse"><tr style="opacity:.7;font-size:13px"><th style="text-align:start">#</th><th></th><th>'+esc(G.exact)+'</th><th>'+esc(G.acc)+'</th><th style="text-align:end">'+esc(G.pts)+'</th></tr>'
    +d.table.map(x=>'<tr style="border-top:1px solid var(--line,#8883)'+(x.is_me?';background:#2faf6218':'')+'"><td style="padding:10px 4px;font-weight:800">'+x.position+'</td><td>'+esc(nm(x))+(x.owner?' <small style="opacity:.6">· '+esc(G.owner)+'</small>':'')+'</td><td style="text-align:center">'+x.exact+'</td><td style="text-align:center">'+(x.accuracy==null?'—':x.accuracy+'%')+'</td><td style="text-align:end;font-weight:900">'+x.points+'</td></tr>').join('')
    +'</table><p style="opacity:.7;font-size:12.5px">'+esc(G.since)+'</p>')
   +card('<b>📨 '+esc(G.invite)+'</b>'+btn('lcp',G.copy)+btn('ltg',G.share_tg,1)+(navigator.share?btn('lsh','↗ '+G.invite,1):''))
-  +btn('llv',d.owner?G.delete:G.leave,1)+btn('bk',G.back,1);
+  +(d.owner?btn('lpub',d.public?G.make_private:G.make_public,1):'')+btn('llv',d.owner?G.delete:G.leave,1)+btn('bk',G.back,1);
+ if($('#lpub'))$('#lpub').onclick=async()=>{try{await api('/api/leagues/'+CODE+'/visibility',{public:!d.public});one()}catch(e){$('#lpub').textContent=gerr(e)}};
  $('#lcp').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#lcp').textContent=G.copied}catch(e){$('#lcp').textContent=link}};
  $('#ltg').onclick=()=>window.open('https://t.me/share/url?url='+encodeURIComponent(tl)+'&text='+encodeURIComponent(text),'_blank','noopener');
  if($('#lsh'))$('#lsh').onclick=()=>navigator.share({title:d.name,text:text,url:link}).catch(()=>{});

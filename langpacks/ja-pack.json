@@ -693,5 +693,7 @@
 "You already made a prediction for this match.": "この試合はすでに予想済みです。",
 "Result (1 · X · 2)": "結果（1 · X · 2）",
 "Choose one: the match result or an exact score. One prediction per match.": "試合結果か正確なスコアのどちらかを選んでください。1試合につき予想は1つです。",
-"Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed.": "正確なスコア：5ポイント · 得失点差的中：3ポイント · 勝敗的中（勝ち、引き分け、負け）：2ポイント · 外れ：0。最も高いものだけがカウントされます。予想はキックオフ5分前に締め切られ、変更できません。"
+"Exact score: 5 pts · Right goal difference: 3 pts · Right result (win, draw or loss): 2 pts · Wrong: 0. Only the highest counts. Picks lock 5 minutes before kick-off and can't be changed.": "正確なスコア：5ポイント · 得失点差的中：3ポイント · 勝敗的中（勝ち、引き分け、負け）：2ポイント · 外れ：0。最も高いものだけがカウントされます。予想はキックオフ5分前に締め切られ、変更できません。",
+"Weekly champion: 7 days of Premium · at least 20 predictions": "週間チャンピオン：プレミアム7日間 · 20件以上の予想",
+"Monthly champion: 30 days of Premium · at least 70 predictions": "月間チャンピオン：プレミアム30日間 · 70件以上の予想"
 }

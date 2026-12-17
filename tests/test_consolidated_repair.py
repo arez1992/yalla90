@@ -177,7 +177,7 @@ class AutoReward(unittest.TestCase):
         c.executemany("INSERT INTO users VALUES (?,?,NULL,0)", [(1, "a"), (2, "a")])
         now = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)       # Monday, week closed 13 Dec 21:00 UTC
         starts, ends = championships.closed_window(now, "week")
-        for i in range(4):
+        for i in range(20):                                              # a weekly champion needs 20 settled picks
             k = (starts + timedelta(days=1, hours=i)).isoformat()
             c.execute("INSERT INTO fan_results VALUES (?,?,?,?,?,?,?,?)", (100 + i, 1, k, k, 1, 0, 0, "regulation-v1"))
             c.execute("INSERT INTO fan_points VALUES (?,?,?,?,?,?)", (100 + i, 1, 1, "a", 5, 5))
