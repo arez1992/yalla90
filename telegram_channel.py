@@ -136,6 +136,39 @@ def app_intro(origin):
             "photo": f"{origin}/og-image.png?v=2", "button": ("📱 Open YALLA90", link)}
 
 
+def app_intro_v2(origin):
+    """The full presentation of YALLA90 (every part of the site and the Mini App), image above the text."""
+    link = app_link("app") or bot_link()
+    if not link:
+        return None
+    text = (
+        "📱 <b>YALLA90 — Football Intelligence, built on real data</b>\n"
+        "<i>Everything below is free to open, right here inside Telegram.</i>\n\n"
+        "⚽ <b>Matches</b>\n"
+        "• <b>Live scores & Match Centre</b> — line-ups, events, statistics and player ratings\n"
+        "• <b>Match predictions</b> from our own model, with win chances and likely scores\n"
+        "• <b>Match analysis</b>, form, head-to-head and injury news\n\n"
+        "🎯 <b>Play</b>\n"
+        "• <b>Fan Predictions</b> — predict before kick-off and climb the weekly and monthly tables\n"
+        "• <b>YALLA90 Fantasy</b> — build a team from the five big leagues, live points every 5 minutes\n"
+        "• <b>Football Quiz</b> daily and <b>Higher or Lower</b>\n"
+        "• <b>Friends leagues</b> with their own chat, and the <b>Fans' Player of the Week</b> vote\n\n"
+        "📊 <b>Football intelligence</b>\n"
+        "• <b>Football Awards</b> — Team, Player and Coach of the Week\n"
+        "• <b>Global Power Rankings</b> — the strongest clubs in the world, every week\n"
+        "• <b>Wonderkids</b> — the best young talents, ranked\n"
+        "• <b>Transfer Market</b> with the Value Index, and <b>Transfer news</b>\n"
+        "• <b>Advanced Statistics</b>, <b>player and team comparisons</b> and <b>Football History</b>\n\n"
+        "🏆 <b>Rewards</b>\n"
+        "Top fan predictors, quiz champions and each league's best Fantasy manager of the month can win <b>free YALLA90 Premium</b>.\n\n"
+        "🌍 <b>20 languages</b> · free account · daily updates\n\n"
+        "👇 <b>Tap “Open YALLA90”</b> — no download needed.\n"
+        f'🔗 <a href="{escape(url(origin, "/"), quote=True)}">yalla90.app</a>'
+    )
+    return {"key": "app-intro:v2", "kind": "app", "text": text, "preview": f"{origin}/og-image.png?v=2",
+            "button": ("📱 Open YALLA90", link)}
+
+
 def setup_menu(origin):
     """The bot chat's menu button opens the Mini App (done once per process)."""
     if BOT.get("menu"):
@@ -160,6 +193,9 @@ def send(post):
         return _call("sendPoll", dict({k: v for k, v in base.items() if k != "parse_mode"}, question=q["question"][:300],
                                        options=[o[:100] for o in q["options"]], type="quiz", correct_option_id=q["correct"],
                                        is_anonymous=True))
+    if post.get("preview"):
+        return _call("sendMessage", dict(base, text=post["text"][:4096],
+                                         link_preview_options={"url": post["preview"], "prefer_large_media": True, "show_above_text": True}))
     if post.get("photo_file") or post.get("photo"):
         caption = fit_caption(post["text"])
         last = None
@@ -794,6 +830,10 @@ def stats_post(data, now, origin):
 def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None):
     local = now.astimezone(BAGHDAD)
     posts = []
+    try:
+        posts.append(app_intro_v2(origin))      # once; first in line so the daily cap never holds it back
+    except Exception as e:
+        print(f"telegram channel: app_intro_v2: {e}", file=sys.stderr)
     if local.hour >= 10:
         posts.append(morning_digest(data, now, origin))
     posts += free_analyses(data, now, origin)
