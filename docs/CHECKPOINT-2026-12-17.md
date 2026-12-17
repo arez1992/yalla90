@@ -1,6 +1,6 @@
 # YALLA90 checkpoint — 17 December 2026
 
-Git tag: `checkpoint-2026-12-17-telegram` → commit `01c22c15d602778a2fdd23a556c88d079e3efa6e` (branch `master-v3-private`, live on Railway).
+Git branch: `checkpoint-2026-12-17-telegram` → commit `01c22c15d602778a2fdd23a556c88d079e3efa6e` (branch `master-v3-private`, live on Railway).
 
 ## Done and live at this checkpoint
 
@@ -39,4 +39,4 @@ Git tag: `checkpoint-2026-12-17-telegram` → commit `01c22c15d602778a2fdd23a556
 
 ## How to go back to this checkpoint
 
-Connect the Railway service to the tag's commit (`01c22c15d602778a2fdd23a556c88d079e3efa6e`) on branch `master-v3-private`.
+Connect the Railway service to the checkpoint branch commit (`01c22c15d602778a2fdd23a556c88d079e3efa6e`) on branch `master-v3-private`.
