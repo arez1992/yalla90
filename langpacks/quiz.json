@@ -69,7 +69,15 @@
   "t_most_ucl": "Which club has won the most Champions League titles?",
   "q_count": "{n} questions",
   "per_q": "{n}s per question",
-  "next_in": "New challenge in"
+  "next_in": "New challenge in",
+  "levels": [
+   "Football Rookie",
+   "Football Fan",
+   "Football Expert",
+   "Football Master",
+   "Football Legend",
+   "Football GOAT"
+  ]
  },
  "ku": {
   "title": "کویزی تۆپی پێ",
@@ -141,7 +149,15 @@
   "t_most_ucl": "کام یانە زۆرترین جار Champions League ی بردووەتەوە؟",
   "q_count": "{n} پرسیار",
   "per_q": "{n} چرکە بۆ هەر پرسیارێک",
-  "next_in": "تەحەدای نوێ لە"
+  "next_in": "تەحەدای نوێ لە",
+  "levels": [
+   "تازەکاری تۆپی پێ",
+   "هاندەری تۆپی پێ",
+   "شارەزای تۆپی پێ",
+   "مامۆستای تۆپی پێ",
+   "ئەفسانەی تۆپی پێ",
+   "باشترینی هەموو کاتەکان"
+  ]
  },
  "ar": {
   "title": "مسابقة كرة القدم",
@@ -213,7 +229,15 @@
   "t_most_ucl": "أي نادٍ فاز بدوري الأبطال أكثر من غيره؟",
   "q_count": "{n} أسئلة",
   "per_q": "{n} ث لكل سؤال",
-  "next_in": "تحدٍّ جديد بعد"
+  "next_in": "تحدٍّ جديد بعد",
+  "levels": [
+   "مبتدئ كرة القدم",
+   "مشجّع كرة القدم",
+   "خبير كرة القدم",
+   "أستاذ كرة القدم",
+   "أسطورة كرة القدم",
+   "الأعظم في كرة القدم"
+  ]
  },
  "es": {
   "title": "Quiz de fútbol",
@@ -285,7 +309,15 @@
   "t_most_ucl": "¿Qué club ha ganado más Champions League?",
   "q_count": "{n} preguntas",
   "per_q": "{n} s por pregunta",
-  "next_in": "Nuevo reto en"
+  "next_in": "Nuevo reto en",
+  "levels": [
+   "Novato del fútbol",
+   "Aficionado al fútbol",
+   "Experto en fútbol",
+   "Maestro del fútbol",
+   "Leyenda del fútbol",
+   "GOAT del fútbol"
+  ]
  },
  "pt": {
   "title": "Quiz de futebol",
@@ -357,7 +389,15 @@
   "t_most_ucl": "Qual clube venceu mais vezes a Champions League?",
   "q_count": "{n} perguntas",
   "per_q": "{n} s por pergunta",
-  "next_in": "Novo desafio em"
+  "next_in": "Novo desafio em",
+  "levels": [
+   "Novato do futebol",
+   "Fã de futebol",
+   "Especialista em futebol",
+   "Mestre do futebol",
+   "Lenda do futebol",
+   "GOAT do futebol"
+  ]
  },
  "fr": {
   "title": "Quiz foot",
@@ -429,7 +469,15 @@
   "t_most_ucl": "Quel club a gagné le plus de Ligues des champions ?",
   "q_count": "{n} questions",
   "per_q": "{n} s par question",
-  "next_in": "Nouveau défi dans"
+  "next_in": "Nouveau défi dans",
+  "levels": [
+   "Débutant du foot",
+   "Fan de foot",
+   "Expert du foot",
+   "Maître du foot",
+   "Légende du foot",
+   "GOAT du foot"
+  ]
  },
  "tr": {
   "title": "Futbol Bilgi Yarışması",
@@ -501,7 +549,15 @@
   "t_most_ucl": "Şampiyonlar Ligi'ni en çok hangi kulüp kazandı?",
   "q_count": "{n} soru",
   "per_q": "Soru başına {n} sn",
-  "next_in": "Yeni meydan okuma"
+  "next_in": "Yeni meydan okuma",
+  "levels": [
+   "Futbol Çaylağı",
+   "Futbol Taraftarı",
+   "Futbol Uzmanı",
+   "Futbol Ustası",
+   "Futbol Efsanesi",
+   "Futbolun GOAT'ı"
+  ]
  },
  "fa": {
   "title": "مسابقه فوتبال",
@@ -573,7 +629,15 @@
   "t_most_ucl": "کدام باشگاه بیشترین قهرمانی لیگ قهرمانان را دارد؟",
   "q_count": "{n} سؤال",
   "per_q": "{n} ثانیه برای هر سؤال",
-  "next_in": "چالش جدید تا"
+  "next_in": "چالش جدید تا",
+  "levels": [
+   "تازه‌کار فوتبال",
+   "هوادار فوتبال",
+   "کارشناس فوتبال",
+   "استاد فوتبال",
+   "اسطوره فوتبال",
+   "بهترین تاریخ فوتبال"
+  ]
  },
  "id": {
   "title": "Kuis Sepak Bola",
@@ -645,7 +709,15 @@
   "t_most_ucl": "Klub mana yang paling banyak menjuarai Liga Champions?",
   "q_count": "{n} pertanyaan",
   "per_q": "{n} dtk per pertanyaan",
-  "next_in": "Tantangan baru dalam"
+  "next_in": "Tantangan baru dalam",
+  "levels": [
+   "Pemula Sepak Bola",
+   "Penggemar Sepak Bola",
+   "Ahli Sepak Bola",
+   "Master Sepak Bola",
+   "Legenda Sepak Bola",
+   "GOAT Sepak Bola"
+  ]
  },
  "hi": {
   "title": "फ़ुटबॉल क्विज़",
@@ -717,7 +789,15 @@
   "t_most_ucl": "सबसे ज़्यादा चैंपियंस लीग किस क्लब ने जीती है?",
   "q_count": "{n} प्रश्न",
   "per_q": "प्रति प्रश्न {n} सेकंड",
-  "next_in": "नई चुनौती"
+  "next_in": "नई चुनौती",
+  "levels": [
+   "फ़ुटबॉल नौसिखिया",
+   "फ़ुटबॉल प्रशंसक",
+   "फ़ुटबॉल विशेषज्ञ",
+   "फ़ुटबॉल मास्टर",
+   "फ़ुटबॉल लीजेंड",
+   "फ़ुटबॉल GOAT"
+  ]
  },
  "de": {
   "title": "Fußball-Quiz",
@@ -789,7 +869,15 @@
   "t_most_ucl": "Welcher Verein hat die Champions League am häufigsten gewonnen?",
   "q_count": "{n} Fragen",
   "per_q": "{n} s pro Frage",
-  "next_in": "Neue Challenge in"
+  "next_in": "Neue Challenge in",
+  "levels": [
+   "Fußball-Neuling",
+   "Fußball-Fan",
+   "Fußball-Experte",
+   "Fußball-Meister",
+   "Fußball-Legende",
+   "Fußball-GOAT"
+  ]
  },
  "it": {
   "title": "Quiz di calcio",
@@ -861,7 +949,15 @@
   "t_most_ucl": "Quale club ha vinto più Champions League?",
   "q_count": "{n} domande",
   "per_q": "{n} s per domanda",
-  "next_in": "Nuova sfida tra"
+  "next_in": "Nuova sfida tra",
+  "levels": [
+   "Principiante del calcio",
+   "Tifoso di calcio",
+   "Esperto di calcio",
+   "Maestro del calcio",
+   "Leggenda del calcio",
+   "GOAT del calcio"
+  ]
  },
  "nl": {
   "title": "Voetbalquiz",
@@ -933,7 +1029,15 @@
   "t_most_ucl": "Welke club won de Champions League het vaakst?",
   "q_count": "{n} vragen",
   "per_q": "{n} s per vraag",
-  "next_in": "Nieuwe uitdaging over"
+  "next_in": "Nieuwe uitdaging over",
+  "levels": [
+   "Voetbalnieuweling",
+   "Voetbalfan",
+   "Voetbalexpert",
+   "Voetbalmeester",
+   "Voetballegende",
+   "Voetbal-GOAT"
+  ]
  },
  "ja": {
   "title": "サッカークイズ",
@@ -1005,7 +1109,15 @@
   "t_most_ucl": "チャンピオンズリーグ最多優勝クラブは？",
   "q_count": "{n}問",
   "per_q": "1問{n}秒",
-  "next_in": "次のチャレンジまで"
+  "next_in": "次のチャレンジまで",
+  "levels": [
+   "サッカー初心者",
+   "サッカーファン",
+   "サッカー通",
+   "サッカーマスター",
+   "サッカーレジェンド",
+   "サッカーGOAT"
+  ]
  },
  "ko": {
   "title": "축구 퀴즈",
@@ -1077,7 +1189,15 @@
   "t_most_ucl": "챔피언스리그 최다 우승 클럽은?",
   "q_count": "{n}문제",
   "per_q": "문제당 {n}초",
-  "next_in": "새 챌린지까지"
+  "next_in": "새 챌린지까지",
+  "levels": [
+   "축구 입문자",
+   "축구 팬",
+   "축구 전문가",
+   "축구 마스터",
+   "축구 레전드",
+   "축구 GOAT"
+  ]
  },
  "pl": {
   "title": "Quiz piłkarski",
@@ -1149,7 +1269,15 @@
   "t_most_ucl": "Który klub najczęściej wygrywał Ligę Mistrzów?",
   "q_count": "{n} pytań",
   "per_q": "{n} s na pytanie",
-  "next_in": "Nowe wyzwanie za"
+  "next_in": "Nowe wyzwanie za",
+  "levels": [
+   "Piłkarski nowicjusz",
+   "Piłkarski kibic",
+   "Piłkarski ekspert",
+   "Piłkarski mistrz",
+   "Piłkarska legenda",
+   "Piłkarski GOAT"
+  ]
  },
  "sv": {
   "title": "Fotbollsquiz",
@@ -1221,7 +1349,15 @@
   "t_most_ucl": "Vilken klubb har vunnit Champions League flest gånger?",
   "q_count": "{n} frågor",
   "per_q": "{n} s per fråga",
-  "next_in": "Ny utmaning om"
+  "next_in": "Ny utmaning om",
+  "levels": [
+   "Fotbollsnybörjare",
+   "Fotbollsfan",
+   "Fotbollsexpert",
+   "Fotbollsmästare",
+   "Fotbollslegend",
+   "Fotbolls-GOAT"
+  ]
  },
  "vi": {
   "title": "Đố vui bóng đá",
@@ -1293,7 +1429,15 @@
   "t_most_ucl": "CLB nào vô địch Champions League nhiều nhất?",
   "q_count": "{n} câu hỏi",
   "per_q": "{n} giây mỗi câu",
-  "next_in": "Thử thách mới sau"
+  "next_in": "Thử thách mới sau",
+  "levels": [
+   "Tân binh bóng đá",
+   "Fan bóng đá",
+   "Chuyên gia bóng đá",
+   "Bậc thầy bóng đá",
+   "Huyền thoại bóng đá",
+   "GOAT bóng đá"
+  ]
  },
  "th": {
   "title": "ควิซฟุตบอล",
@@ -1365,7 +1509,15 @@
   "t_most_ucl": "สโมสรใดคว้าแชมเปียนส์ลีกมากที่สุด?",
   "q_count": "{n} คำถาม",
   "per_q": "ข้อละ {n} วินาที",
-  "next_in": "ชาเลนจ์ใหม่ใน"
+  "next_in": "ชาเลนจ์ใหม่ใน",
+  "levels": [
+   "มือใหม่ฟุตบอล",
+   "แฟนฟุตบอล",
+   "ผู้เชี่ยวชาญฟุตบอล",
+   "ปรมาจารย์ฟุตบอล",
+   "ตำนานฟุตบอล",
+   "GOAT ฟุตบอล"
+  ]
  },
  "no": {
   "title": "Fotballquiz",
@@ -1437,6 +1589,14 @@
   "t_most_ucl": "Hvilken klubb har vunnet Champions League flest ganger?",
   "q_count": "{n} spørsmål",
   "per_q": "{n} s per spørsmål",
-  "next_in": "Ny utfordring om"
+  "next_in": "Ny utfordring om",
+  "levels": [
+   "Fotballnybegynner",
+   "Fotballfan",
+   "Fotballekspert",
+   "Fotballmester",
+   "Fotballegende",
+   "Fotball-GOAT"
+  ]
  }
 }

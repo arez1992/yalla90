@@ -1552,7 +1552,7 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
             with closing(db()) as c:
                 who=c.execute("SELECT user_id,account_created FROM fan_profile_identity WHERE username=? AND public=1",(payload["username"],)).fetchone()
                 if who:
-                    q=quiz.public_stats(c,who[0],who[1])
+                    q=quiz.public_stats(c,who[0],who[1],lang)
                     if q["xp"]:
                         quiz_line=f'<p>🧠 {escape(quiz.tr(lang,"title"))} · {q["xp"]} XP · {escape(q["level_title"])}</p>'
         except Exception:

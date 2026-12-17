@@ -2480,13 +2480,13 @@ def tg_quiz(lang: str = "en"):
 
 
 @app.get("/api/tg/me")
-def tg_me(authorization: str = Header(None)):
+def tg_me(authorization: str = Header(None), lang: str = "en"):
     """What the app's header and missions need: Premium, quiz XP/streak, today's predictions, quiz done today."""
     import quiz
     u = user_from(authorization)
     day = now_utc().astimezone(ZoneInfo("Asia/Baghdad")).strftime("%Y-%m-%d")
     with closing(db()) as c, c:
-        q = quiz.stats(c, u, now_utc())
+        q = quiz.stats(c, u, now_utc(), lang if lang in seo.LANGUAGES else "en")
         try:
             picks = c.execute("SELECT COUNT(*) FROM fan_picks WHERE user_id=? AND account_created=? AND substr(submitted,1,10)>=?",
                               (u["id"], u["created"], (now_utc() - dt.timedelta(hours=20)).strftime("%Y-%m-%d"))).fetchone()[0]
@@ -3451,7 +3451,7 @@ def quiz_me(authorization: str = Header(None), lang: str = "en"):
     u = user_from(authorization)
     lang = lang if lang in seo.LANGUAGES else "en"
     with closing(db()) as c, c:
-        out = quiz.stats(c, u, now_utc())
+        out = quiz.stats(c, u, now_utc(), lang)
     out["labels"] = {k: quiz.tr(lang, k) for k in ("title", "level", "streak", "rank", "play")}
     return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
 

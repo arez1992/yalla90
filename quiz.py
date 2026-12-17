@@ -319,20 +319,27 @@ def finish(c, user, s, answers, now):
 
 
 # ---------------------------------------------------------------- profile, levels, achievements, leaderboard
-def level(xp):
+def level_title(lang, lv):
+    """The level's name in the visitor's language (English when a pack has none)."""
+    pack = COPY.get("ku" if lang == "ckb" else lang) or COPY["en"]
+    names = pack.get("levels") or [name for _, name in LEVELS]
+    return names[lv - 1] if 0 < lv <= len(names) else LEVELS[lv - 1][1]
+
+
+def level(xp, lang="en"):
     lv = sum(xp >= start for start, _ in LEVELS)
     nxt = LEVELS[lv][0] if lv < len(LEVELS) else None
-    return lv, LEVELS[lv - 1][1], nxt
+    return lv, level_title(lang, lv), nxt
 
 
-def stats(c, user, now):
+def stats(c, user, now, lang="en"):
     migrate(c)
     account, day = _account(user), day_of(now)
     row = c.execute("""SELECT COALESCE(SUM(xp),0), COUNT(*), COALESCE(SUM(correct),0), COALESCE(SUM(total),0), COALESCE(SUM(fast),0),
                        COALESCE(SUM(mode='daily' AND correct=total AND total=10),0)
                        FROM quiz_results WHERE user_id=? AND account_created=? AND flagged=0""", account).fetchone()
     xp, played, correct, total, fast, perfect = row
-    lv, title, nxt = level(xp)
+    lv, title, nxt = level(xp, lang)
     st = streak(c, account, day)
     best = 0
     days = sorted({r[0] for r in c.execute("SELECT day FROM quiz_results WHERE user_id=? AND account_created=? AND mode='daily'", account)})
@@ -386,11 +393,11 @@ def leaderboard(c, period, now, limit=20):
     return out
 
 
-def public_stats(c, user_id, created):
+def public_stats(c, user_id, created, lang="en"):
     migrate(c)
     xp = c.execute("SELECT COALESCE(SUM(xp),0) FROM quiz_results WHERE user_id=? AND account_created=? AND flagged=0",
                    (user_id, created)).fetchone()[0]
-    lv, title, _ = level(xp)
+    lv, title, _ = level(xp, lang)
     return {"xp": xp, "level": lv, "level_title": title}
 
 
@@ -574,7 +581,7 @@ def page(lang, board):
     modes = "".join(mode_btn(*x) for x in MODE_UI)
     lb = "".join(f'<li><i>{["🥇", "🥈", "🥉"][r["rank"] - 1] if r["rank"] <= 3 else r["rank"]}</i>'
                  f'<span><bdi>{escape(r["name"] or tr(lang, "fan") + " #" + r["tag"])}</bdi></span><b>{r["xp"]:,} XP</b></li>' for r in board)
-    levels = "".join(f'<li data-lv="{i}"><span>{escape(name)}</span><b>{start:,} XP</b></li>' for i, (start, name) in enumerate(LEVELS, 1))
+    levels = "".join(f'<li data-lv="{i}"><span>{escape(level_title(lang, i))}</span><b>{start:,} XP</b></li>' for i, (start, name) in enumerate(LEVELS, 1))
     ach = "".join(f'<div data-a="{k}"><i>{ACH_ICON[k]}</i>{escape(tr(lang, k))}</div>' for k in ACH_ICON)
     rules = "".join(f"<li>{escape(tr(lang, k))}</li>" for k in ("r1", "r2", "r3", "r4", "r5"))
     stat = lambda k, label: f'<div><b data-s="{k}">—</b><span>{escape(label)}</span></div>'
@@ -613,7 +620,7 @@ def script(lang, T):
             "const api=(u,b)=>fetch(u,{method:b?'POST':'GET',headers:Object.assign({'Content-Type':'application/json'},tok?{Authorization:'Bearer '+tok}:{}),body:b?JSON.stringify(b):undefined})"
             ".then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.detail||r.status),{status:r.status});return j});"
             "const login=()=>{try{localStorage.setItem('y90_return',location.pathname+location.search)}catch(e){}location.href=P+'/#login'};"
-            "const me=async()=>{if(!tok)return;try{const s=await api('/api/quiz/me');document.querySelector('[data-s=rank]').textContent=s.rank?'#'+fmt(s.rank):'—';"
+            "const me=async()=>{if(!tok)return;try{const s=await api('/api/quiz/me?lang='+L);document.querySelector('[data-s=rank]').textContent=s.rank?'#'+fmt(s.rank):'—';"
             "document.querySelector('[data-s=streak]').textContent=fmt(s.streak);document.querySelector('[data-s=xp]').textContent=fmt(s.xp);"
             "const lv=$('#qzLv');lv.hidden=false;lv.querySelector('span').textContent=T.level+' '+s.level+' · '+s.level_title+(s.next_level?' · '+fmt(s.xp)+' / '+fmt(s.next_level)+' XP':'');"
             "lv.querySelector('i').style.width=(s.next_level?Math.min(100,s.xp*100/s.next_level):100)+'%';const pc=s.next_level?Math.min(100,s.xp*100/s.next_level):100;const rg=$('#qzRing');if(rg)rg.style.setProperty('--p',pc);const ln=$('#qzLvN');if(ln)ln.textContent=s.level;"

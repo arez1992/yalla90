@@ -68,3 +68,12 @@ class OldMatchAndLegalTests(unittest.TestCase):
         copy = legal.COPY["en"]
         links = seo.policy_client("en", pub, copy)["links"]
         self.assertTrue(all("?v=" not in v[0] for v in links.values()))
+
+
+class QuizLevelTitles(unittest.TestCase):
+    def test_every_language_has_six_level_names(self):
+        import quiz
+        for lang, pack in quiz.COPY.items():
+            self.assertEqual(len(pack["levels"]), len(quiz.LEVELS), lang)
+        self.assertEqual(quiz.level(600, "ku")[1], "هاندەری تۆپی پێ")
+        self.assertEqual(quiz.level(0, "en")[1], "Football Rookie")

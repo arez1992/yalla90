@@ -156,7 +156,7 @@ function linkForm(){
     catch(e){$('#er').textContent=e.message==='wrong email or password'?e.message:L.error;$('#go').disabled=false}}}
 async function signedIn(r){TOK=r.token;try{localStorage.setItem('kp_tok',TOK)}catch(e){}
   $('#nav').hidden=false;nav();refreshHand();maybePromo();setInterval(refreshHand,140000);await loadMe();show(TAB)}
-async function loadMe(){try{ME=await api('/api/tg/me')}catch(e){ME=null}chips()}
+async function loadMe(){try{ME=await api('/api/tg/me?lang='+apiLang)}catch(e){ME=null}chips()}
 function chips(){if(!ME){$('#chips').innerHTML='';return}const q=ME.quiz||{};
   $('#chips').innerHTML=(q.streak?'<span class="chip">🔥 '+q.streak+'</span>':'')+'<span class="chip">⚡ '+(q.xp??'—')+' XP</span>'+(ME.premium?'<span class="chip" style="color:var(--gold)">⭐</span>':'')}
 /* ---------- navigation ---------- */
