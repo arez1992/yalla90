@@ -869,7 +869,21 @@ BRIEF21_BODY = {
     "QA": "پشکنین: هیچ ژمارەیەکی ساختە نییە؛ پێشبینیی Premium لە ئەپ و چەناڵ ئاشکرا ناکرێت؛ چوونەژوورەوەی تەلەگرام ڕەزامەندی دەخوازێت.",
     "CTO": "ئەگەر sign-in شکستی هێنا: TELEGRAM_CHANNEL_BOT_TOKEN هەمان بۆتی Mini App ـە؛ Same-Origin Restriction چالاکە.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY))
+BRIEF22 = "لیگی هاوڕێیان + چاککردنەوەی Search Console — ١٧ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF22_BODY = {
+    "ALL": ("لیگی هاوڕێیان (Friends leagues): هەر ئەندامێک دەتوانێت تا ٥ لیگی تایبەت دروست بکات (زۆرترین ٥٠ ئەندام، هەر کەسێک تا ٢٠ لیگ). "
+            "لینکی بانگهێشت: yalla90.app/leagues/CODE و لە تەلەگرام t.me/<bot>?startapp=lg_CODE (ڕاستەوخۆ پەڕەی چوونەناوە دەکاتەوە). "
+            "خاڵەکان تەنها لە fan_points ـی فەرمی دێن، بۆ ئەو یاریانەی دوای دروستکردنی لیگەکە کراون — هیچ ژمارەیەک دروست ناکرێت (ڕێژەی ڕاستی بێ پێشبینی «—»). "
+            "ناو بەپێی تایبەتمەندیی ئەندام: username ـی گشتی یان «Fan #TAG». پەڕەکان noindex ـن. لە Mini App لە بەشی Ranking، لە سایت /leagues و لینکێک لە Leaderboard. ٢٠ زمان. "
+            "هەروەها: ناوی ئاستەکانی کوییز بە ٢٠ زمان؛ Search Console: tactics و یاری کۆن و تیپە دەرچووەکان 301 دەدەن لە جیاتی 404، لینکی یاسایی ?v= 301، "
+            "Validate fix بۆ 404 و 5xx دەستی پێکرد. 5xx لە کاتی deploy (volume) چەند چرکەیەکە: deploy ـەکان کۆ بکەرەوە."),
+    "CMO": "لیگی هاوڕێیان بەهێزترین ڕێگای گەشەی خۆڕسکە: لە پۆستەکانی تەلەگرام بانگەشەی «Create a league with your friends» بکە.",
+    "CPO": "بپشکنە: tg_app league_new → league_share → league_join؛ ژمارەی لیگ و ئەندامی چالاک بە هەفتە.",
+    "QA": "پشکنین: ئەندامی دەرەوە تەنها ناو و ژمارەی ئەندام دەبینێت (نە خشتە)؛ خاوەن بڕوات لیگەکە دەسڕێتەوە؛ ناوی لینکدار ڕەت دەکرێتەوە.",
+    "CTO": "خشتەکان: fan_leagues و fan_league_members. API: /api/leagues. deploy ـەکان کەم بکەرەوە چونکە هەر deploy چەند چرکە 502 دەدات.",
+}
+
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY))
 
 
 def brief(store):

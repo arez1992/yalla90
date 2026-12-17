@@ -1,0 +1,73 @@
+import datetime as dt
+import sqlite3
+import unittest
+
+import friends
+
+NOW = dt.datetime(2026, 12, 17, 12, tzinfo=dt.timezone.utc)
+
+
+def db():
+    c = sqlite3.connect(":memory:")
+    c.executescript("""
+    CREATE TABLE fan_results(fixture TEXT, revision INT, observed TEXT, kickoff TEXT, home INT, away INT, actor INT, rule TEXT);
+    CREATE TABLE fan_points(fixture TEXT, revision INT, user_id INT, account_created TEXT, points INT, delta INT);
+    CREATE TABLE fan_profile_identity(user_id INT, account_created TEXT, username TEXT, public INT, avatar TEXT);
+    """)
+    return c
+
+
+A, B, C = ({"id": i, "created": "2026-01-01"} for i in (1, 2, 3))
+
+
+class FriendsLeagues(unittest.TestCase):
+    def test_create_join_table_and_privacy(self):
+        c = db()
+        code = friends.create(c, A, "  Office   League ", NOW)
+        self.assertRegex(code, r"^[A-Z0-9]{8}$")
+        with self.assertRaises(friends.LeagueError) as e:
+            friends.standings(c, code, B)
+        self.assertEqual(e.exception.status, 403)
+        self.assertEqual(friends.preview(c, code, B)["name"], "Office League")
+        friends.join(c, code, B, NOW)
+        friends.join(c, code, B, NOW)            # joining twice is harmless
+        # one match before the league (not counted) and one after
+        c.execute("INSERT INTO fan_results VALUES('old',1,'x','2026-12-10T10:00:00+00:00',1,0,0,'r')")
+        c.execute("INSERT INTO fan_results VALUES('new',1,'x','2026-12-18T10:00:00+00:00',2,1,0,'r')")
+        c.executemany("INSERT INTO fan_points VALUES(?,?,?,?,?,0)",
+                      [("old", 1, 1, "2026-01-01", 5), ("new", 1, 2, "2026-01-01", 5), ("new", 1, 1, "2026-01-01", 2)])
+        c.execute("INSERT INTO fan_profile_identity VALUES(2,'2026-01-01','bob',1,NULL)")
+        t = friends.standings(c, code, A)
+        self.assertEqual([(r["position"], r["points"], r["name"]) for r in t], [(1, 5, "bob"), (2, 2, None)])
+        self.assertTrue(t[1]["is_me"] and t[1]["owner"] and t[1]["tag"])
+        self.assertEqual(t[0]["accuracy"], 100)
+
+    def test_no_points_shows_dash_not_zero_accuracy(self):
+        c = db()
+        code = friends.create(c, A, "Family", NOW)
+        self.assertIsNone(friends.standings(c, code, A)[0]["accuracy"])
+
+    def test_limits_names_and_owner_leaving(self):
+        c = db()
+        for bad in ("ab", "x" * 31, "join t.me/spam", "visit www.x.com", "   "):
+            with self.assertRaises(friends.LeagueError):
+                friends.create(c, A, bad, NOW)
+        code = friends.create(c, A, "Lads", NOW)
+        friends.join(c, code, B, NOW)
+        self.assertEqual(friends.leave(c, code, B), "left")
+        self.assertEqual(friends.leave(c, code, A), "deleted")
+        with self.assertRaises(friends.LeagueError):
+            friends.preview(c, code)
+        for i in range(friends.MAX_OWNED):
+            friends.create(c, C, f"League {i}", NOW)
+        with self.assertRaises(friends.LeagueError) as e:
+            friends.create(c, C, "One more", NOW)
+        self.assertEqual(e.exception.key, "too_many_owned")
+
+    def test_bad_code(self):
+        with self.assertRaises(friends.LeagueError):
+            friends.valid_code("../x")
+
+
+if __name__ == "__main__":
+    unittest.main()

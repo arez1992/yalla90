@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 T = json.loads((Path(__file__).parent / "langpacks" / "tgapp.json").read_text(encoding="utf-8"))   # 20 languages
+LG = json.loads((Path(__file__).parent / "langpacks" / "leagues.json").read_text(encoding="utf-8"))   # friends leagues
 
 HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
@@ -101,12 +102,12 @@ a{color:var(--acc2)}.big{font-size:24px;font-weight:900;margin:24px 0 6px}
 <div class="sheet" id="sheet"></div>
 <nav class="nav" id="nav" hidden></nav>
 <script>
-const T=__T__;
+const T=__T__;const LGT=__LG__;
 const tg=window.Telegram&&Telegram.WebApp;const O=location.origin;
 const user=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
 let lc=String((user&&user.language_code)||navigator.language||'en').split('-')[0].toLowerCase();if(lc==='ckb')lc='ku';if(lc==='nb'||lc==='nn')lc='no';if(lc==='in')lc='id';
 const L=T[lc]||T.en, lang=T[lc]?lc:'en', apiLang=['en','ar','ku','fa','tr','es','fr','de','pt','id','hi','it','nl','ja','ko','pl','sv','vi','th','no'].includes(lc)?lc:'en';
-if(['ar','ku','fa'].includes(lang))document.documentElement.dir='rtl';document.documentElement.lang=lang==='ku'?'ckb':lang;
+const G=LGT[lang]||LGT.en;if(['ar','ku','fa'].includes(lang))document.documentElement.dir='rtl';document.documentElement.lang=lang==='ku'?'ckb':lang;
 const $=s=>document.querySelector(s);const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f=(s,o)=>String(s).replace(/\\{(\\w+)\\}/g,(_,k)=>o[k]);
 let TOK=null,ME=null,HAND=null,TAB='today',DATA=[];
@@ -155,7 +156,8 @@ function linkForm(){
   $('#go').onclick=async()=>{$('#go').disabled=true;try{signedIn(await api('/api/tg/link',{method:'POST',body:JSON.stringify({initData:tg.initData,email:$('#em').value,password:$('#pw').value})}))}
     catch(e){$('#er').textContent=e.message==='wrong email or password'?e.message:L.error;$('#go').disabled=false}}}
 async function signedIn(r){TOK=r.token;try{localStorage.setItem('kp_tok',TOK)}catch(e){}
-  $('#nav').hidden=false;nav();refreshHand();maybePromo();setInterval(refreshHand,140000);await loadMe();show(TAB)}
+  $('#nav').hidden=false;nav();refreshHand();maybePromo();setInterval(refreshHand,140000);await loadMe();show(TAB);
+  const sp=String((tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'');if(/^lg_[A-Z0-9]{8}$/.test(sp))inviteSheet(sp.slice(3))}
 async function loadMe(){try{ME=await api('/api/tg/me?lang='+apiLang)}catch(e){ME=null}chips()}
 function chips(){if(!ME){$('#chips').innerHTML='';return}const q=ME.quiz||{};
   $('#chips').innerHTML=(q.streak?'<span class="chip">🔥 '+q.streak+'</span>':'')+'<span class="chip">⚡ '+(q.xp??'—')+' XP</span>'+(ME.premium?'<span class="chip" style="color:var(--gold)">⭐</span>':'')}
@@ -276,7 +278,43 @@ async function rank(){const v=$('#view');v.innerHTML='<p class="muted center">'+
   else h+='<p class="muted center" style="margin:18px 0 6px">—</p>';
   h+='</section>';
   if(rest.length)h+='<div class="card">'+rest.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span>'+av(x)+'<span>'+esc(nm(x))+'</span><span class="p">'+x.points+' '+esc(L.pts)+'</span></div>').join('')+'</div>';
-  v.innerHTML=h}
+  v.innerHTML=h+'<div id="lgs"></div>';leaguesBox()}
+/* ---------- friends leagues ---------- */
+const gerr=e=>{const k=String(e&&e.message||'');return G[k.startsWith('too_many')?'too_many':k]||G.error};
+function lgName(x){return x.is_me?G.you:(x.name||(G.fan+' #'+x.tag))}
+async function leaguesBox(){const box=$('#lgs');if(!box)return;let r=null;try{r=await api('/api/leagues')}catch(e){}
+  const rows=(r&&r.leagues)||[];
+  box.innerHTML='<section class="card"><div style="font-weight:900;font-size:17px">👥 '+esc(G.title)+'</div><p class="muted" style="margin:4px 0 10px;font-size:13px">'+esc(G.sub)+'</p>'+
+    (rows.length?rows.map(x=>'<button class="row" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;font:inherit;color:inherit;text-align:start" data-lg="'+esc(x.code)+'"><span class="n">'+(x.position?'#'+x.position:'—')+'</span><span><b>'+esc(x.name)+'</b><br><small class="muted">'+esc(f(G.members,{n:x.members}))+'</small></span><span class="p">'+x.points+' '+esc(G.pts)+'</span></button>').join('')
+      :'<p class="muted center" style="font-size:13px">'+esc(G.empty)+'</p>')+
+    '<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="margin-top:10px"><button class="btn" id="lgc">'+esc(G.create)+'</button><p class="err" id="lge"></p></section>';
+  box.querySelectorAll('[data-lg]').forEach(b=>b.onclick=()=>openLeague(b.dataset.lg));
+  $('#lgc').onclick=async()=>{$('#lgc').disabled=true;$('#lge').textContent='';
+    try{const r=await api('/api/leagues',{method:'POST',body:JSON.stringify({name:$('#lgn').value})});haptic('success');beacon('league_new');openLeague(r.code)}
+    catch(e){$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
+function sheetOpen(html){const s=$('#sheet');s.classList.add('on');document.body.style.overflow='hidden';try{tg.BackButton.show();tg.BackButton.onClick(closeSheet)}catch(e){}s.innerHTML=html;return s}
+async function openLeague(code){const s=sheetOpen('<p class="muted center">'+esc(L.loading)+'</p>');let d=null;
+  try{d=await api('/api/leagues/'+encodeURIComponent(code))}catch(e){s.innerHTML='<p class="err center">'+esc(gerr(e))+'</p><button class="btn g" id="x">'+esc(G.back)+'</button>';$('#x').onclick=closeSheet;return}
+  if(!d.member)return inviteSheet(code,d);
+  const link=(d.links&&(d.links.telegram||d.links.web))||'',text=f(G.invite_text,{name:d.name});
+  s.innerHTML='<div class="big" style="font-size:22px">👥 '+esc(d.name)+'</div><p class="muted" style="margin:2px 0 12px">'+esc(f(G.members,{n:d.members}))+'</p>'+
+    '<div class="card">'+d.table.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span><span>'+esc(lgName(x))+(x.owner?' <small class="muted">· '+esc(G.owner)+'</small>':'')+'</span><span class="p">'+x.points+' '+esc(G.pts)+'</span></div>').join('')+
+    '<p class="muted" style="font-size:12px;margin:10px 0 0">'+esc(G.since)+'</p></div>'+
+    '<button class="btn" id="lsh">📨 '+esc(G.share_tg)+'</button><button class="btn g" id="lcp">'+esc(G.copy)+'</button>'+
+    '<button class="btn g" id="llv" style="color:#c0392b">'+esc(d.owner?G.delete:G.leave)+'</button><button class="btn g" id="x">'+esc(G.back)+'</button>';
+  $('#x').onclick=()=>{closeSheet();if(TAB==='rank')rank()};
+  $('#lsh').onclick=()=>{beacon('league_share');const u='https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(text);try{tg.openTelegramLink(u)}catch(e){location.href=u}};
+  $('#lcp').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#lcp').textContent=G.copied;haptic('success')}catch(e){$('#lcp').textContent=link}};
+  let sure=false;$('#llv').onclick=async()=>{if(!sure){sure=true;$('#llv').textContent=d.owner?G.confirm_delete:G.confirm_leave;return}
+    try{await api('/api/leagues/'+encodeURIComponent(code)+'/leave',{method:'POST',body:'{}'});closeSheet();if(TAB==='rank')rank()}catch(e){$('#llv').textContent=gerr(e)}}}
+async function inviteSheet(code,d){const s=sheetOpen('<p class="muted center">'+esc(L.loading)+'</p>');
+  if(!d){try{d=await api('/api/leagues/'+encodeURIComponent(code))}catch(e){s.innerHTML='<p class="err center">'+esc(gerr(e))+'</p><button class="btn g" id="x">'+esc(G.back)+'</button>';$('#x').onclick=closeSheet;return}}
+  if(d.member)return openLeague(code);
+  s.innerHTML='<div style="padding-top:10vh" class="center"><div style="font-size:44px">👥</div><p class="muted">'+esc(G.invited)+'</p><div class="big" style="font-size:24px">'+esc(d.name)+'</div><p class="muted">'+esc(f(G.members,{n:d.members}))+'</p>'+
+    '<p style="font-size:13.5px">'+esc(G.sub)+'</p>'+(d.full?'<p class="err">'+esc(G.full)+'</p>':'<button class="btn" id="lj">'+esc(G.join)+'</button>')+'<p class="err" id="lje"></p><button class="btn g" id="x">'+esc(G.back)+'</button></div>';
+  $('#x').onclick=closeSheet;
+  if($('#lj'))$('#lj').onclick=async()=>{$('#lj').disabled=true;try{await api('/api/leagues/'+encodeURIComponent(code)+'/join',{method:'POST',body:'{}'});haptic('success');beacon('league_join');openLeague(code)}
+    catch(e){$('#lje').textContent=gerr(e);$('#lj').disabled=false}}}
 /* ---------- profile ---------- */
 function profile(){const v=$('#view');const q=(ME&&ME.quiz)||{};const name=(user&&(user.first_name||user.username))||'YALLA90';
   v.innerHTML='<section class="hero2 center"><span class="av big halo">'+(user&&user.photo_url?'<img src="'+esc(user.photo_url)+'" alt="">':esc(name[0]))+'</span><div class="h2t" style="margin-top:12px">'+esc(name)+'</div>'+
@@ -291,4 +329,4 @@ function profile(){const v=$('#view');const q=(ME&&ME.quiz)||{};const name=(user
   $('#pr').onclick=()=>{beacon('premium');openSite('/#premium')};$('#st').onclick=()=>openSite('/');
   $('#ch').onclick=()=>{beacon('channel');try{tg.openTelegramLink('https://t.me/YALLA90Global')}catch(e){}}}
 start();
-</script></body></html>""".replace("__T__", json.dumps(T, ensure_ascii=False))
+</script></body></html>""".replace("__T__", json.dumps(T, ensure_ascii=False)).replace("__LG__", json.dumps(LG, ensure_ascii=False))

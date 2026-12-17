@@ -2479,6 +2479,81 @@ def tg_quiz(lang: str = "en"):
     return JSONResponse({"html": quiz.page(lang, board)}, headers={"Cache-Control": "no-store"})
 
 
+# ------------------------------------------------------------------ friends leagues
+def _leagues_on():
+    if not community.release_enabled():
+        raise HTTPException(404)
+
+
+def _league_links(code):
+    import telegram_channel
+    try:
+        tg = telegram_channel.app_link("lg_" + code)
+    except Exception:
+        tg = None
+    return {"web": PUBLIC_URL + "/leagues/" + code, "telegram": tg}
+
+
+def _league_call(fn):
+    import friends
+    try:
+        with closing(db()) as c, c:
+            return fn(c)
+    except friends.LeagueError as e:
+        raise HTTPException(e.status, e.key)
+
+
+@app.get("/api/leagues")
+def leagues_mine(authorization: str = Header(None)):
+    _leagues_on()
+    import friends
+    u = user_from(authorization)
+    rows = _league_call(lambda c: friends.mine(c, u))
+    for r in rows:
+        r["links"] = _league_links(r["code"])
+    return JSONResponse({"leagues": rows, "max_owned": friends.MAX_OWNED}, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/leagues")
+def leagues_create(body: dict, authorization: str = Header(None)):
+    _leagues_on()
+    import friends
+    u = user_from(authorization)
+    code = _league_call(lambda c: friends.create(c, u, (body or {}).get("name"), now_utc()))
+    return JSONResponse({"code": code, "links": _league_links(code)}, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/leagues/{code}")
+def leagues_one(code: str, authorization: str = Header(None)):
+    """Members see the table; anyone else sees only the name and member count (the invite preview)."""
+    _leagues_on()
+    import friends
+    u = user_from(authorization) if authorization else None
+    def run(c):
+        p = friends.preview(c, code, u)
+        return friends.detail(c, code, u) if p["member"] else p
+    out = _league_call(run)
+    out["links"] = _league_links(out["code"])
+    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/leagues/{code}/join")
+def leagues_join(code: str, authorization: str = Header(None)):
+    _leagues_on()
+    import friends
+    u = user_from(authorization)
+    code = _league_call(lambda c: friends.join(c, code, u, now_utc()))
+    return JSONResponse({"code": code}, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/leagues/{code}/leave")
+def leagues_leave(code: str, authorization: str = Header(None)):
+    _leagues_on()
+    import friends
+    u = user_from(authorization)
+    return JSONResponse({"status": _league_call(lambda c: friends.leave(c, code, u))}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/api/tg/me")
 def tg_me(authorization: str = Header(None), lang: str = "en"):
     """What the app's header and missions need: Premium, quiz XP/streak, today's predictions, quiz done today."""
@@ -4214,13 +4289,87 @@ def _fan_shell(language, active, title, inner):
                                  tail='<script defer src="/assets/fan.js?v='+ASSET_VERSION+'"></script>')
 
 
+_LEAGUES_JS = r"""(()=>{const G=__G__,P=__P__,CODE=__CODE__,$=s=>document.querySelector(s),root=$('#lg-app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>o[k]??m);
+let tok=null;try{tok=localStorage.getItem('kp_tok')}catch(e){}
+const api=(u,b)=>fetch(u,{method:b?'POST':'GET',headers:Object.assign({'Content-Type':'application/json'},tok?{Authorization:'Bearer '+tok}:{}),body:b?JSON.stringify(b):undefined})
+ .then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.detail||r.status),{status:r.status});return j});
+const gerr=e=>{const k=String(e&&e.message||'');return G[k.startsWith('too_many')?'too_many':k]||G.error};
+const login=()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'};
+const nm=x=>x.is_me?G.you:(x.name||(G.fan+' #'+x.tag));
+const card=h=>'<section class="card" style="padding:18px;margin:12px 0">'+h+'</section>';
+const btn=(id,t,alt)=>'<button type="button" id="'+id+'" class="btn" style="display:block;width:100%;margin-top:10px;padding:12px;border-radius:12px;font-weight:800;cursor:pointer;'+(alt?'background:transparent;border:1px solid var(--line,#8884);color:inherit':'background:var(--acc,#2faf62);border:0;color:#fff')+'">'+esc(t)+'</button>';
+async function list(){if(!tok){root.innerHTML=card('<p>'+esc(G.sub)+'</p>'+btn('li',G.login));$('#li').onclick=login;return}
+ let r=null;try{r=await api('/api/leagues')}catch(e){if(e.status===401){tok=null;return list()}}
+ const rows=(r&&r.leagues)||[];
+ root.innerHTML=card('<p style="margin-top:0">'+esc(G.sub)+'</p>'+(rows.length?'<table style="width:100%;border-collapse:collapse">'+rows.map(x=>'<tr data-lg="'+esc(x.code)+'" style="cursor:pointer;border-top:1px solid var(--line,#8883)"><td style="padding:10px 4px;width:44px;font-weight:800">'+(x.position?'#'+x.position:'—')+'</td><td><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(f(G.members,{n:x.members}))+'</small></td><td style="text-align:end;font-weight:900">'+x.points+' '+esc(G.pts)+'</td></tr>').join('')+'</table>':'<p style="opacity:.75">'+esc(G.empty)+'</p>')
+  +'<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="width:100%;box-sizing:border-box;margin-top:14px;padding:12px;border-radius:12px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit">'+btn('lgc',G.create)+'<p id="lge" style="color:#d33"></p>');
+ root.querySelectorAll('[data-lg]').forEach(t=>t.onclick=()=>{location.href=P+'/leagues/'+t.dataset.lg});
+ $('#lgc').onclick=async()=>{$('#lgc').disabled=true;try{const r=await api('/api/leagues',{name:$('#lgn').value});location.href=P+'/leagues/'+r.code}catch(e){$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
+async function one(){let d=null;try{d=await api('/api/leagues/'+CODE)}catch(e){if(e.status===401&&tok){tok=null;return one()}root.innerHTML=card('<p>'+esc(gerr(e))+'</p>'+btn('bk',G.back,1));$('#bk').onclick=()=>location.href=P+'/leagues';return}
+ if(!d.member){root.innerHTML=card('<div style="text-align:center"><div style="font-size:42px">👥</div><p style="opacity:.75">'+esc(G.invited)+'</p><h2 style="margin:4px 0">'+esc(d.name)+'</h2><p style="opacity:.75">'+esc(f(G.members,{n:d.members}))+'</p><p>'+esc(G.sub)+'</p></div>'
+   +(d.full?'<p style="color:#d33">'+esc(G.full)+'</p>':btn('lj',tok?G.join:G.login))+'<p id="lje" style="color:#d33"></p>');
+  if($('#lj'))$('#lj').onclick=async()=>{if(!tok)return login();$('#lj').disabled=true;try{await api('/api/leagues/'+CODE+'/join',{});one()}catch(e){$('#lje').textContent=gerr(e);$('#lj').disabled=false}};return}
+ const link=(d.links&&d.links.web)||location.href,tl=(d.links&&d.links.telegram)||link,text=f(G.invite_text,{name:d.name});
+ root.innerHTML=card('<h2 style="margin:0">👥 '+esc(d.name)+'</h2><p style="opacity:.75;margin:4px 0 12px">'+esc(f(G.members,{n:d.members}))+'</p><table style="width:100%;border-collapse:collapse"><tr style="opacity:.7;font-size:13px"><th style="text-align:start">#</th><th></th><th>'+esc(G.exact)+'</th><th>'+esc(G.acc)+'</th><th style="text-align:end">'+esc(G.pts)+'</th></tr>'
+   +d.table.map(x=>'<tr style="border-top:1px solid var(--line,#8883)'+(x.is_me?';background:#2faf6218':'')+'"><td style="padding:10px 4px;font-weight:800">'+x.position+'</td><td>'+esc(nm(x))+(x.owner?' <small style="opacity:.6">· '+esc(G.owner)+'</small>':'')+'</td><td style="text-align:center">'+x.exact+'</td><td style="text-align:center">'+(x.accuracy==null?'—':x.accuracy+'%')+'</td><td style="text-align:end;font-weight:900">'+x.points+'</td></tr>').join('')
+   +'</table><p style="opacity:.7;font-size:12.5px">'+esc(G.since)+'</p>')
+  +card('<b>📨 '+esc(G.invite)+'</b>'+btn('lcp',G.copy)+btn('ltg',G.share_tg,1)+(navigator.share?btn('lsh','↗ '+G.invite,1):''))
+  +btn('llv',d.owner?G.delete:G.leave,1)+btn('bk',G.back,1);
+ $('#lcp').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#lcp').textContent=G.copied}catch(e){$('#lcp').textContent=link}};
+ $('#ltg').onclick=()=>window.open('https://t.me/share/url?url='+encodeURIComponent(tl)+'&text='+encodeURIComponent(text),'_blank','noopener');
+ if($('#lsh'))$('#lsh').onclick=()=>navigator.share({title:d.name,text:text,url:link}).catch(()=>{});
+ $('#bk').onclick=()=>location.href=P+'/leagues';
+ let sure=false;$('#llv').onclick=async()=>{if(!sure){sure=true;$('#llv').textContent=d.owner?G.confirm_delete:G.confirm_leave;return}
+  try{await api('/api/leagues/'+CODE+'/leave',{});location.href=P+'/leagues'}catch(e){$('#llv').textContent=gerr(e)}}}
+CODE?one():list()})();"""
+
+
+@app.get("/leagues")
+@app.get("/lang/{language}/leagues")
+@app.get("/leagues/{code}")
+@app.get("/lang/{language}/leagues/{code}")
+def leagues_page(language: str = "en", code: str | None = None):
+    import site_nav
+    if language == "ckb":
+        language = "ku"
+    if language not in seo.LANGUAGES or not community.release_enabled():
+        raise HTTPException(404)
+    if code is not None and not re.fullmatch(r"[A-Za-z0-9]{8}", code):
+        raise HTTPException(404)
+    packs = json.loads((Path(HERE) / "langpacks" / "leagues.json").read_text(encoding="utf-8"))
+    g = packs.get(language) or packs["en"]
+    js = (_LEAGUES_JS.replace("__G__", json.dumps(g, ensure_ascii=False).replace("<", "\\u003c"))
+          .replace("__P__", json.dumps(site_nav.prefix(language))).replace("__CODE__", json.dumps(code.upper() if code else None)))
+    path = site_nav.prefix(language) + "/leagues" + (f"/{code.upper()}" if code else "")
+    html = analysis_release.page(language, g["title"], PUBLIC_URL + path, '<div id="lg-app"><p style="opacity:.6">…</p></div>',
+                                 active="leaderboard", description=g["sub"], tail="<script>" + js + "</script>")
+    # Private, sign-in pages: never indexed (invite codes must not end up in search results)
+    html.headers["Cache-Control"] = "no-store"
+    html.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return html
+
+
 @app.get("/leaderboard")
 @app.get("/lang/{language}/leaderboard")
 def leaderboard_page(language: str = "en"):
     import site_nav
     lang = "ku" if language == "ckb" else language
     return _fan_shell(language, "leaderboard", site_nav.LEADER.get(lang, "Leaderboard"),
-                      '<div id="fan-leaderboard-page"></div>')
+                      '<div id="fan-leaderboard-page"></div>' + _leagues_teaser(lang))
+
+
+def _leagues_teaser(lang):
+    try:
+        packs = json.loads((Path(HERE) / "langpacks" / "leagues.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    import site_nav
+    g = packs.get(lang) or packs["en"]
+    from html import escape as _e
+    return (f'<a class="card" href="{site_nav.prefix(lang)}/leagues" rel="nofollow" style="display:block;max-width:1000px;margin:14px auto;padding:16px 18px;'
+            f'text-decoration:none;color:inherit"><b>👥 {_e(g["title"])}</b><br><span style="opacity:.75">{_e(g["sub"])}</span> →</a>')
 
 
 @app.get("/profile")
