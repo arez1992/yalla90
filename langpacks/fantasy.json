@@ -167,7 +167,8 @@
   "rt5": "Transfers",
   "rt6": "Deadline & prices",
   "rt7": "Monthly prize",
-  "rules_sub": "Simple rules, real football"
+  "rules_sub": "Simple rules, real football",
+  "stats_empty": "These numbers appear once YALLA90 managers pick their teams."
  },
  "ar": {
   "sub_short": "أقوى خمسة دوريات في أوروبا",
@@ -337,7 +338,8 @@
   "rt5": "الانتقالات",
   "rt6": "الموعد النهائي والأسعار",
   "rt7": "جائزة الشهر",
-  "rules_sub": "قواعد بسيطة وكرة حقيقية"
+  "rules_sub": "قواعد بسيطة وكرة حقيقية",
+  "stats_empty": "تظهر هذه الأرقام عندما يختار مدراء YALLA90 فرقهم."
  },
  "ku": {
   "sub_short": "پێنج خولە گەورەکەی ئەوروپا",
@@ -507,7 +509,8 @@
   "rt5": "گواستنەوە",
   "rt6": "Deadline و نرخ",
   "rt7": "خەڵاتی مانگانە",
-  "rules_sub": "یاسای سادە، تۆپی ڕاستەقینە"
+  "rules_sub": "یاسای سادە، تۆپی ڕاستەقینە",
+  "stats_empty": "ئەم ژمارانە دەردەکەون کاتێک بەڕێوەبەرانی YALLA90 تیمەکانیان هەڵدەبژێرن."
  },
  "es": {
   "sub_short": "Las cinco grandes ligas de Europa",
@@ -677,7 +680,8 @@
   "rt5": "Fichajes",
   "rt6": "Cierre y precios",
   "rt7": "Premio mensual",
-  "rules_sub": "Reglas simples, fútbol real"
+  "rules_sub": "Reglas simples, fútbol real",
+  "stats_empty": "Estos datos aparecen cuando los mánagers de YALLA90 eligen sus equipos."
  },
  "pt": {
   "sub_short": "As cinco grandes ligas da Europa",
@@ -847,7 +851,8 @@
   "rt5": "Transferências",
   "rt6": "Prazo e preços",
   "rt7": "Prêmio do mês",
-  "rules_sub": "Regras simples, futebol real"
+  "rules_sub": "Regras simples, futebol real",
+  "stats_empty": "Esses números aparecem quando os técnicos do YALLA90 escolhem seus times."
  },
  "fr": {
   "sub_short": "Les cinq grands championnats d'Europe",
@@ -1017,7 +1022,8 @@
   "rt5": "Transferts",
   "rt6": "Échéance et prix",
   "rt7": "Prix du mois",
-  "rules_sub": "Règles simples, vrai football"
+  "rules_sub": "Règles simples, vrai football",
+  "stats_empty": "Ces chiffres apparaissent quand les managers YALLA90 composent leurs équipes."
  },
  "tr": {
   "sub_short": "Avrupa'nın beş büyük ligi",
@@ -1187,7 +1193,8 @@
   "rt5": "Transferler",
   "rt6": "Son tarih ve fiyatlar",
   "rt7": "Aylık ödül",
-  "rules_sub": "Basit kurallar, gerçek futbol"
+  "rules_sub": "Basit kurallar, gerçek futbol",
+  "stats_empty": "Bu sayılar YALLA90 menajerleri takımlarını seçince görünür."
  },
  "fa": {
   "sub_short": "پنج لیگ بزرگ اروپا",
@@ -1357,7 +1364,8 @@
   "rt5": "نقل‌وانتقال",
   "rt6": "مهلت و قیمت‌ها",
   "rt7": "جایزه ماهانه",
-  "rules_sub": "قوانین ساده، فوتبال واقعی"
+  "rules_sub": "قوانین ساده، فوتبال واقعی",
+  "stats_empty": "این اعداد وقتی مدیران YALLA90 تیم‌هایشان را انتخاب کنند نمایش داده می‌شوند."
  },
  "id": {
   "sub_short": "Lima liga top Eropa",
@@ -1527,7 +1535,8 @@
   "rt5": "Transfer",
   "rt6": "Tenggat & harga",
   "rt7": "Hadiah bulanan",
-  "rules_sub": "Aturan sederhana, sepak bola nyata"
+  "rules_sub": "Aturan sederhana, sepak bola nyata",
+  "stats_empty": "Angka ini muncul setelah manajer YALLA90 memilih tim mereka."
  },
  "hi": {
   "sub_short": "यूरोप की पाँच बड़ी लीग",
@@ -1697,7 +1706,8 @@
   "rt5": "ट्रांसफ़र",
   "rt6": "डेडलाइन और कीमतें",
   "rt7": "मासिक इनाम",
-  "rules_sub": "आसान नियम, असली फ़ुटबॉल"
+  "rules_sub": "आसान नियम, असली फ़ुटबॉल",
+  "stats_empty": "YALLA90 मैनेजर अपनी टीमें चुनेंगे तब ये आँकड़े दिखेंगे।"
  },
  "de": {
   "sub_short": "Europas fünf Top-Ligen",
@@ -1867,7 +1877,8 @@
   "rt5": "Transfers",
   "rt6": "Deadline & Preise",
   "rt7": "Monatspreis",
-  "rules_sub": "Einfache Regeln, echter Fußball"
+  "rules_sub": "Einfache Regeln, echter Fußball",
+  "stats_empty": "Diese Zahlen erscheinen, sobald YALLA90-Manager ihre Teams wählen."
  },
  "it": {
   "sub_short": "I cinque grandi campionati d'Europa",
@@ -2037,7 +2048,8 @@
   "rt5": "Trasferimenti",
   "rt6": "Scadenza e prezzi",
   "rt7": "Premio mensile",
-  "rules_sub": "Regole semplici, calcio vero"
+  "rules_sub": "Regole semplici, calcio vero",
+  "stats_empty": "Questi numeri compaiono quando i manager di YALLA90 scelgono le squadre."
  },
  "nl": {
   "sub_short": "De vijf grootste competities van Europa",
@@ -2207,7 +2219,8 @@
   "rt5": "Transfers",
   "rt6": "Deadline & prijzen",
   "rt7": "Maandprijs",
-  "rules_sub": "Simpele regels, echt voetbal"
+  "rules_sub": "Simpele regels, echt voetbal",
+  "stats_empty": "Deze cijfers verschijnen zodra YALLA90-managers hun teams kiezen."
  },
  "ja": {
   "sub_short": "欧州5大リーグ",
@@ -2377,7 +2390,8 @@
   "rt5": "移籍",
   "rt6": "締切と価格",
   "rt7": "月間賞",
-  "rules_sub": "シンプルなルール、本物のサッカー"
+  "rules_sub": "シンプルなルール、本物のサッカー",
+  "stats_empty": "YALLA90のマネージャーがチームを選ぶと表示されます。"
  },
  "ko": {
   "sub_short": "유럽 5대 리그",
@@ -2547,7 +2561,8 @@
   "rt5": "이적",
   "rt6": "마감과 가격",
   "rt7": "월간 상",
-  "rules_sub": "쉬운 규칙, 실제 축구"
+  "rules_sub": "쉬운 규칙, 실제 축구",
+  "stats_empty": "YALLA90 매니저들이 팀을 고르면 표시됩니다."
  },
  "pl": {
   "sub_short": "Pięć największych lig Europy",
@@ -2717,7 +2732,8 @@
   "rt5": "Transfery",
   "rt6": "Termin i ceny",
   "rt7": "Nagroda miesiąca",
-  "rules_sub": "Proste zasady, prawdziwy futbol"
+  "rules_sub": "Proste zasady, prawdziwy futbol",
+  "stats_empty": "Te liczby pojawią się, gdy menedżerowie YALLA90 wybiorą drużyny."
  },
  "sv": {
   "sub_short": "Europas fem största ligor",
@@ -2887,7 +2903,8 @@
   "rt5": "Byten",
   "rt6": "Deadline & priser",
   "rt7": "Månadspris",
-  "rules_sub": "Enkla regler, riktig fotboll"
+  "rules_sub": "Enkla regler, riktig fotboll",
+  "stats_empty": "Siffrorna visas när YALLA90-managers väljer sina lag."
  },
  "vi": {
   "sub_short": "5 giải hàng đầu châu Âu",
@@ -3057,7 +3074,8 @@
   "rt5": "Chuyển nhượng",
   "rt6": "Hạn chót & giá",
   "rt7": "Giải tháng",
-  "rules_sub": "Luật đơn giản, bóng đá thật"
+  "rules_sub": "Luật đơn giản, bóng đá thật",
+  "stats_empty": "Các số liệu này xuất hiện khi các HLV YALLA90 chọn đội."
  },
  "th": {
   "sub_short": "5 ลีกใหญ่ของยุโรป",
@@ -3227,7 +3245,8 @@
   "rt5": "ซื้อขาย",
   "rt6": "เส้นตายและราคา",
   "rt7": "รางวัลประจำเดือน",
-  "rules_sub": "กติกาง่าย ฟุตบอลจริง"
+  "rules_sub": "กติกาง่าย ฟุตบอลจริง",
+  "stats_empty": "ตัวเลขเหล่านี้จะแสดงเมื่อผู้จัดการ YALLA90 เลือกทีม"
  },
  "no": {
   "sub_short": "Europas fem største ligaer",
@@ -3397,6 +3416,7 @@
   "rt5": "Bytter",
   "rt6": "Frist og priser",
   "rt7": "Månedens premie",
-  "rules_sub": "Enkle regler, ekte fotball"
+  "rules_sub": "Enkle regler, ekte fotball",
+  "stats_empty": "Tallene vises når YALLA90-managere velger lagene sine."
  }
 }

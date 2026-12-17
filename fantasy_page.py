@@ -82,14 +82,40 @@ CSS = """
 .fy-rkh{display:flex;align-items:center;gap:12px}.fy-rkh b{display:block;font-size:18px;font-weight:900}.fy-rkh small{display:block;color:#ffffff99;font-size:12.5px;font-weight:700;margin-top:2px}
 .fy-rkb{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;background:linear-gradient(145deg,#d9ff6b,#8fdc3f);color:#0e1310}.fy-rkb svg{width:24px;height:24px}
 .fy-rkp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 6px}
-.fy-rkp span{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 4px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff17}
-.fy-rkp i{font-style:normal;font-size:15px}.fy-rkp b{color:#c6ff3d;font-size:13px;font-weight:900;white-space:nowrap}
+.fy-rkp span{display:flex;align-items:center;justify-content:center;gap:3px;padding:8px 2px;min-width:0;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff17}
+.fy-rkp i{font-style:normal;font-size:13px}.fy-rkp b{color:#c6ff3d;font-size:12px;letter-spacing:-.02em;font-weight:900;white-space:nowrap}
 .fy-rr{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid #ffffff12}
 .fy-rr .n{width:22px;flex:none;color:#ffffff55;font-weight:900;font-size:13px;padding-top:9px;text-align:center}
 .fy-rr .ic{width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;background:#c6ff3d1a;color:#c6ff3d}.fy-rr .ic svg{width:20px;height:20px}
 .fy-rr .tx{flex:1;min-width:0}.fy-rr .tx b{display:block;font-size:15px;font-weight:900}.fy-rr .tx small{display:block;color:#ffffffb8;font-size:13px;line-height:1.5;margin-top:2px}
 .fy-rules{margin:8px 0 0;padding-inline-start:18px;font-size:13.5px;line-height:1.55;color:var(--mute,#556)}
 .fy-totw .fy-p .vl{background:#ffd76a}
+.fy-pw{padding:10px}.fy-pitch{background:linear-gradient(180deg,#ffffff0d,transparent 30%,transparent 70%,#0000001f),repeating-linear-gradient(180deg,#2f6b3b 0 48px,#2b633a 48px 96px)!important;box-shadow:inset 0 0 40px #0000003d}
+.fy-mk{position:absolute;pointer-events:none;border:2px solid #ffffff38}
+.fy-mk.ml{left:10px;right:10px;top:50%;height:0;border-width:2px 0 0}
+.fy-mk.mc{left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%}
+.fy-mk.mb{left:50%;bottom:10px;width:120px;height:46px;transform:translateX(-50%);border-bottom:0}
+.fy-shirt svg path{filter:none}.fy-p .nm{box-shadow:0 2px 6px #0004}.fy-p .vl{box-shadow:0 2px 6px #0003}
+.fy-ph2{display:flex;align-items:center;gap:10px;padding:4px 4px 12px;color:#fff}
+.fy-ph2 .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#ffe28a,#f2b33d);font-size:20px;flex:none}
+.fy-ph2>span:nth-child(2){flex:1;min-width:0}.fy-ph2 b{display:block;font-size:16px;font-weight:900}.fy-ph2 small{display:block;color:#ffffff99;font-size:12px;font-weight:700}
+.fy-ph2 em{font-style:normal;font-weight:900;font-size:24px;color:#ffd76a;text-align:end;line-height:1}.fy-ph2 em small{color:#ffffff80;font-size:10.5px;text-transform:uppercase}
+.fy-ins{background:var(--sf,#fff);border:1px solid var(--line,#0000001a);border-radius:22px;padding:14px;margin:12px 0;box-shadow:0 4px 18px #0000000a}
+.fy-insh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}.fy-insh b{font-size:17px;font-weight:900}.fy-insh small{color:var(--mute,#667);font-weight:700;font-size:12.5px}
+.fy-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.fy-seg button{padding:9px 6px;border-radius:12px;border:1px solid var(--line,#0000001a);background:var(--sf2,#f4f6f5);color:inherit;font-weight:800;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fy-seg button[aria-pressed=true]{background:#111512;color:#c6ff3d;border-color:#111512}
+.fy-insr{display:flex;align-items:center;gap:10px;width:100%;padding:10px 4px;border:0;border-top:1px solid var(--line,#0000001a);background:none;color:inherit;text-align:start}
+.fy-insr:first-child{border-top:0}.fy-insr .rk{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-weight:900;font-size:12.5px;background:var(--sf2,#eef2ef);flex:none}
+.fy-insr .rk.r1{background:#ffd76a;color:#3b2d05}.fy-insr .rk.r2{background:#e3e7ea}.fy-insr .rk.r3{background:#f0c9a5}
+.fy-insr .t{flex:1;min-width:0}.fy-insr .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fy-insr .t small{color:var(--mute,#667);font-size:12px}
+.fy-insr .v{padding:4px 10px;border-radius:999px;background:#111512;color:#c6ff3d;font-weight:900;font-size:13px}
+.fy-insx{text-align:center;padding:18px 10px 8px}.fy-insx span{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:16px;background:var(--sf2,#eef2ef);font-size:24px}
+.fy-insx p{margin:10px auto 0;max-width:300px;color:var(--mute,#667);font-size:13.5px;line-height:1.5}
+.fy-pl2{display:flex;align-items:center;gap:12px;padding:14px;border-radius:20px;margin:12px 0;background:linear-gradient(135deg,#2a2208,#16130a);color:#fff;border:1px solid #f2c14e55}
+.fy-pl2 .cr{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#ffe28a,#f2b33d);font-size:20px;flex:none}
+.fy-pl2 .tx{flex:1;min-width:0}.fy-pl2 b{display:block;color:#ffd76a;font-size:14.5px}.fy-pl2 small{display:block;color:#ffffffb8;font-size:12px;line-height:1.45;margin-top:2px}
+.fy-pl2 button{flex:none;padding:10px 12px;border-radius:12px;border:0;background:linear-gradient(135deg,#ffd76a,#f2b33d);color:#1a1406;font-weight:900;font-size:12.5px}
 .fy-hist{display:flex;gap:6px;overflow-x:auto;margin-top:10px}.fy-hist div{flex:none;min-width:58px;text-align:center;padding:8px 6px;border-radius:12px;background:#ffffff0d;border:1px solid var(--fy-line)}
 .fy-hist span{display:block;font-size:10.5px;color:var(--fy-mute);font-weight:800}.fy-hist b{color:#fff}
 .fy-share{display:flex;gap:8px;margin-top:12px}.fy-share button{flex:1;margin:0;padding:10px 8px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -179,8 +205,8 @@ function player(p,val,extra){if(!p)return '<button class="fy-p empty" '+(extra||
   return '<button class="fy-p'+(p._cls||'')+'" '+(extra||'')+'><div class="fy-shirt">'+SHIRT(p.pos==='G'?'#ffd76a':'#c6ff3d')+crest(p.team)+'</div>'+(p.captain?'<span class="cap">C</span>':p.vice?'<span class="cap v">V</span>':'')+
     (p.live?'<span class="lv"></span>':'')+'<span class="nm"><bdi>'+esc(short(p.name))+'</bdi></span><span class="vl">'+esc(val)+'</span></button>'}
 function short(n){n=String(n||'');const s=n.split(' ');return s.length>1&&n.length>11?s[s.length-1]:n}
-function pitch(xi,bench,val,attr){const lines=POS.map(k=>xi.filter(p=>p&&p.pos===k));
-  return '<div class="fy-dark" style="padding:10px"><div class="fy-pitch">'+lines.map(l=>'<div class="fy-line">'+l.map(p=>player(p,val(p),attr(p))).join('')+'</div>').join('')+'</div>'+
+function pitch(xi,bench,val,attr,head){const lines=POS.map(k=>xi.filter(p=>p&&p.pos===k));
+  return '<div class="fy-dark fy-pw">'+(head||'')+'<div class="fy-pitch"><i class="fy-mk ml"></i><i class="fy-mk mc"></i><i class="fy-mk mb"></i>'+lines.map(l=>'<div class="fy-line">'+l.map(p=>player(p,val(p),attr(p))).join('')+'</div>').join('')+'</div>'+
    (bench?'<div class="fy-benchh">'+esc(G.subs)+'</div><div class="fy-bench">'+bench.map(p=>player(p,val(p),attr(p))).join('')+'</div>':'')+'<div id="fymoney"></div></div>'}
 function tabPoints(el){const L=VIEW.live;if(!L){el.innerHTML='<div class="fy-card fy-empty">'+esc(VIEW.squad&&VIEW.squad.length?G.points_soon:G.build_first)+'</div>';return}
   const xi=L.picks.filter(p=>p.slot<=11),b=L.picks.filter(p=>p.slot>11);xi.forEach(p=>p._cls=p.played?'':' out');
@@ -237,11 +263,12 @@ function tabTransfers(el){if(!DRAFT)startDraft();const P=pmap(),own={};(VIEW.squ
   const lines=POS.map(k=>all.filter(p=>p.pos===k));
   el.innerHTML='<div class="fy-dark" style="padding:10px"><div class="fy-tiles t3"><div class="fy-tile"><span>'+esc(G.bank)+'</span><b style="'+(M.bank<0?'color:#ff8a80':'')+'">'+m1(M.bank)+'</b></div>'+
    '<div class="fy-tile"><span>'+esc(G.squad)+'</span><b>'+draftIds().length+'/15</b></div><div class="fy-tile"><span>'+esc(G.free_tr)+'</span><b>'+(first?'∞':VIEW.free)+'</b></div></div>'+
-   '<div class="fy-pitch">'+lines.map(l=>'<div class="fy-line">'+l.map(p=>p._empty?player(null,'','data-slot="'+p._slot+'"'):player(p,m1(own[p.id]?own[p.id].sell:p.price),'data-slot="'+p._slot+'"')).join('')+'</div>').join('')+'</div>'+
+   '<div class="fy-pitch"><i class="fy-mk ml"></i><i class="fy-mk mc"></i><i class="fy-mk mb"></i>'+lines.map(l=>'<div class="fy-line">'+l.map(p=>p._empty?player(null,'','data-slot="'+p._slot+'"'):player(p,m1(own[p.id]?own[p.id].sell:p.price),'data-slot="'+p._slot+'"')).join('')+'</div>').join('')+'</div>'+
    '<div class="fy-money"><span>'+esc(G.value)+'</span><b>'+m1(M.value)+'</b></div></div>'+
    '<div class="fy-row2"><button class="fy-btn g" id="fyauto">✨ '+esc(G.autopick)+'</button><button class="fy-btn g" id="fyreset">↺ '+esc(G.reset)+'</button></div>'+
    '<button class="fy-btn" id="fygo" '+(M.full&&M.bank>=0?'':'disabled')+'>'+esc(M.full?G.review:f(G.need,{n:15-draftIds().length}))+'</button><div class="fy-msg" id="fym"></div>'+
-   (XP?'':'<div class="fy-lock">✨ <span>'+esc(G.xp_lock)+'</span></div>');
+   (XP?'':premLock());
+  const pl=el.querySelector('#fypl');if(pl)pl.onclick=()=>{ev('fantasy_premium');o.premium()};
   el.querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>slotTap(b.dataset.slot));
   el.querySelector('#fyauto').onclick=autopick;el.querySelector('#fyreset').onclick=()=>{startDraft();draw()};
   el.querySelector('#fygo').onclick=review}
@@ -300,10 +327,24 @@ async function tabTable(el,period){period=period||'season';let rows=[];try{rows=
   el.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>peek(+b.dataset.tm))}
 async function tabStats(el){let r=null;try{r=await o.api('/api/fantasy/insights/'+VIEW.league)}catch(e){}
   if(!r){el.innerHTML='<div class="fy-card fy-empty">—</div>';return}
-  const list=(t,rows,unit)=>'<div class="fy-card"><div class="fy-h">'+esc(t)+'</div><div class="fy-list">'+(rows&&rows.length?rows.map((p,i)=>'<div class="r" data-info="'+p.id+'" style="cursor:pointer"><b>'+(i+1)+'</b>'+photo(p)+'<span class="t"><b><bdi>'+esc(p.name)+'</bdi></b><span><bdi>'+esc(p.team_name)+'</bdi> · '+m1(p.price)+'</span></span><span class="v">'+esc(p.v)+esc(unit)+'</span></div>').join(''):'<p class="fy-empty">—</p>')+'</div></div>';
-  let h='';if(r.totw&&r.totw.xi&&r.totw.xi.length){const xi=r.totw.xi.map(p=>({...p}));h+='<div class="fy-card" style="padding:12px"><div class="fy-h">⭐ '+esc(G.totw)+' · '+esc(G.gw)+' '+r.totw.gw_no+'</div></div><div class="fy-totw">'+pitch(xi,null,p=>p.pts,p=>'data-info="'+p.id+'"')+'</div>'}
-  h+=list(G.most_own,r.own,'%')+list(G.most_cap,r.captain,'%')+list(G.most_in,r.in,'')+list(G.most_out,r.out,'')+(XP?'':'<div class="fy-lock">✨ <span>'+esc(G.xp_lock)+'</span></div>')+rulesCard();
-  el.innerHTML=h;el.querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>info(+b.dataset.info))}
+  let h='';
+  if(r.totw&&r.totw.xi&&r.totw.xi.length){const xi=r.totw.xi.map(p=>({...p})),tot=xi.reduce((a,p)=>a+p.pts,0);
+    h+='<div class="fy-totw">'+pitch(xi,null,p=>p.pts,p=>'data-info="'+p.id+'"','<div class="fy-ph2"><span class="ic">⭐</span><span><b>'+esc(G.totw)+'</b><small>'+esc(G.gw)+' '+r.totw.gw_no+' · '+esc(VIEW.league_name)+'</small></span><em>'+tot+'<small>'+esc(G.pts)+'</small></em></div>')+'</div>'}
+  const T=[['own',G.most_own,'%','👥'],['captain',G.most_cap,'%','©️'],['in',G.most_in,'','📈'],['out',G.most_out,'','📉']];
+  const any=T.some(t=>(r[t[0]]||[]).length);
+  h+='<div class="fy-ins"><div class="fy-insh"><b>📊 '+esc(G.t_stats)+'</b><small>'+esc(VIEW.league_name)+'</small></div>';
+  if(!any)h+='<div class="fy-insx"><span>📊</span><p>'+esc(G.stats_empty)+'</p></div>';
+  else h+='<div class="fy-seg">'+T.map((t,i)=>'<button data-ins="'+t[0]+'" aria-pressed="'+(i===0)+'">'+t[3]+' '+esc(t[1])+'</button>').join('')+'</div><div id="fyinsl"></div>';
+  h+='</div>'+(XP?'':premLock())+rulesCard();
+  el.innerHTML=h;
+  const show=k=>{const t=T.find(x=>x[0]===k),rows=r[k]||[],box=el.querySelector('#fyinsl');if(!box)return;
+    box.innerHTML=rows.length?rows.map((p,i)=>'<button class="fy-insr" data-info="'+p.id+'"><span class="rk r'+(i+1)+'">'+(i+1)+'</span>'+photo(p)+'<span class="t"><b><bdi>'+esc(p.name)+'</bdi></b><small><bdi>'+esc(p.team_name)+'</bdi> · '+esc(PN[p.pos])+' · '+m1(p.price)+'</small></span><span class="v">'+esc(p.v)+esc(t[2])+'</span></button>').join(''):'<div class="fy-insx"><span>'+t[3]+'</span><p>'+esc(G.stats_empty)+'</p></div>';
+    box.querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>info(+b.dataset.info))};
+  el.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{el.querySelectorAll('[data-ins]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));show(b.dataset.ins)});
+  if(any)show((T.find(t=>(r[t[0]]||[]).length)||T[0])[0]),el.querySelectorAll('[data-ins]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ins===(T.find(t=>(r[t[0]]||[]).length)||T[0])[0])));
+  const pl=el.querySelector('#fypl');if(pl)pl.onclick=()=>{ev('fantasy_premium');o.premium()};
+  el.querySelectorAll('.fy-totw [data-info]').forEach(b=>b.onclick=()=>info(+b.dataset.info))}
+function premLock(){return '<div class="fy-pl2"><span class="cr">👑</span><span class="tx"><b>'+esc(G.s_xp)+' · xP</b><small>'+esc(G.xp_lock)+'</small></span><button id="fypl">'+esc(G.get_premium)+'</button></div>'}
 function info(id){const p=pmap()[id];if(!p)return;const s=p.stats||{};
   sheet('<div class="fy-h">'+photo(p)+' <bdi>'+esc(p.name)+'</bdi></div><p class="fy-note"><bdi>'+esc(p.team_name)+'</bdi> · '+esc(PN[p.pos])+' · '+m1(p.price)+' · '+esc(f(G.selected_by,{n:p.own}))+'</p>'+
    '<div class="fy-list">'+[[G.i_apps,s.apps],[G.i_min,s.min],[G.i_g,s.g],[G.i_a,s.a],[G.i_rating,s.rating!=null?Number(s.rating).toFixed(2):null],[G.s_xp,XP&&XP[id]!=null?XP[id]:null]].map(x=>'<div class="r"><span class="t"><b>'+esc(x[0])+'</b></span><span class="v">'+(x[1]==null?'—':esc(x[1]))+'</span></div>').join('')+'</div>'+

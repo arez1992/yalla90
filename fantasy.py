@@ -787,7 +787,7 @@ def rank_of(c, league, team_id):
 
 def team_of_week(c, league, gw):
     """The best real XI of a finished week: 1 goalkeeper, 3-5 defenders, 2-5 midfielders, 1-3 forwards."""
-    rows = c.execute("""SELECT f.pid, SUM(f.pts), p.pos, p.name, p.photo, p.team_name FROM fantasy_points f
+    rows = c.execute("""SELECT f.pid, SUM(f.pts), p.pos, p.name, p.photo, p.team_name, p.team FROM fantasy_points f
                         JOIN fantasy_players p ON p.league=f.league AND p.pid=f.pid WHERE f.league=? AND f.gw=? AND f.minutes>0
                         GROUP BY f.pid ORDER BY SUM(f.pts) DESC""", (league, gw)).fetchall()
     best = {k: [r for r in rows if r[2] == k] for k in SQUAD}
@@ -801,7 +801,7 @@ def team_of_week(c, league, gw):
         if sum(1 for x in xi if x[2] == r[2]) < MAX_XI[r[2]]:
             xi.append(r)
     order = "GDMF"
-    return [{"id": r[0], "pts": r[1], "pos": r[2], "name": r[3], "photo": r[4], "team_name": r[5]} for r in sorted(xi, key=lambda r: (order.index(r[2]), -r[1]))]
+    return [{"id": r[0], "pts": r[1], "pos": r[2], "name": r[3], "photo": r[4], "team_name": r[5], "team": r[6]} for r in sorted(xi, key=lambda r: (order.index(r[2]), -r[1]))]
 
 
 def insights(c, league):
