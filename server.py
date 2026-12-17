@@ -2522,6 +2522,35 @@ def hl_top(period: str = "week", authorization: str = Header(None)):
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
 
 
+# ------------------------------------------------------------------ Fans' Player of the Week (vote among the published Awards top 5)
+@app.get("/api/potw")
+def potw_get(authorization: str = Header(None)):
+    import potw
+    u = None
+    if authorization:
+        try:
+            u = user_from(authorization)
+        except HTTPException:
+            u = None
+    with closing(db()) as c, c:
+        out = potw.state(c, u)
+    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/potw")
+def potw_vote(body: dict, authorization: str = Header(None)):
+    import potw
+    if not community.release_enabled():
+        raise HTTPException(404)
+    u = user_from(authorization)
+    try:
+        with closing(db()) as c, c:
+            out = potw.vote(c, u, (body or {}).get("player"), now_utc())
+    except potw.VoteError as e:
+        raise HTTPException(e.status, e.key)
+    return JSONResponse(out, headers={"Cache-Control": "private, no-store"})
+
+
 # ------------------------------------------------------------------ friends leagues
 def _leagues_on():
     if not community.release_enabled():
@@ -3915,8 +3944,22 @@ def awards_page(request: Request, language: str = "en", week: str = ""):
     canonical = PUBLIC_URL + awards.path(language, week or None)
     alts = [(l, PUBLIC_URL + awards.path(l, week or None)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + awards.path("en", week or None))]
     title = awards.tr(language, "title") + (f" · {awards.tr(language, 'week', n=int(week[-2:]))} {week[:4]}" if week else "")
-    return analysis_release.page(language, title, canonical, awards.page(language, data, progress), alts, active="home",
-                                 show_title=False, description=awards.tr(language, "sub"))
+    return analysis_release.page(language, title, canonical, (_potw_card(language) if not week else "") + awards.page(language, data, progress),
+                                 alts, active="home", show_title=False, description=awards.tr(language, "sub"))
+
+
+def _potw_card(language):
+    """The fans' vote on the Awards page (the candidates are this page's own top 5)."""
+    import potw, site_nav
+    lang = "ku" if language == "ckb" else language
+    g = potw.strings(lang)
+    boot = ("(()=>{const G=" + json.dumps(g, ensure_ascii=False).replace("<", "\\u003c") + ",P=" + json.dumps(site_nav.prefix(lang)) + ";"
+            "const tok=()=>{try{return localStorage.getItem('kp_tok')}catch(e){return null}};"
+            "const api=(u,b)=>fetch(u,{method:b?'POST':'GET',headers:Object.assign({'Content-Type':'application/json'},tok()?{Authorization:'Bearer '+tok()}:{}),body:b?JSON.stringify(b):undefined})"
+            ".then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.detail||r.status),{status:r.status});return j});"
+            "Y90POTW(document.getElementById('potw'),G,{api,signedIn:()=>!!tok(),login:()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'}})})();")
+    return ('<style>' + potw.CSS + '</style><section class="aw-card" id="potw" hidden style="margin-bottom:16px"></section>'
+            '<script>' + potw.JS + boot + '</script>')
 
 
 @app.get("/api/home/showcase")

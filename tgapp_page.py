@@ -9,6 +9,7 @@ from pathlib import Path
 
 T = json.loads((Path(__file__).parent / "langpacks" / "tgapp.json").read_text(encoding="utf-8"))   # 20 languages
 import hl_page
+import potw
 LG = json.loads((Path(__file__).parent / "langpacks" / "leagues.json").read_text(encoding="utf-8"))   # friends leagues
 
 HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -97,7 +98,7 @@ a{color:var(--acc2)}.big{font-size:24px;font-weight:900;margin:24px 0 6px}
 .promo h3{font-size:30px;line-height:1.15;margin:26px 0 8px;font-weight:900}.promo p{margin:0;opacity:.9;font-size:16px;line-height:1.45}
 .promo .add{margin-top:22px;background:#fff;color:#1f7a4c;font-size:18px;padding:16px;border-radius:18px;font-weight:900;width:100%}
 .promo .later{margin-top:12px;color:#fffc;font-weight:700;padding:10px;width:100%}
-/*__HLCSS__*/
+/*__HLCSS__*//*__PWCSS__*/
 .hlpromo{display:flex;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line)}
 .hlpromo .go{margin-inline-start:auto;width:38px;height:38px;border-radius:50%;background:#2faf62;color:#fff;display:grid;place-items:center;flex:none}
 </style></head><body>
@@ -107,7 +108,7 @@ a{color:var(--acc2)}.big{font-size:24px;font-weight:900;margin:24px 0 6px}
 <nav class="nav" id="nav" hidden></nav>
 <script>/*__HLJS__*/</script>
 <script>
-const T=__T__;const LGT=__LG__;const HLT=__HLT__;
+const T=__T__;const LGT=__LG__;const HLT=__HLT__;const PWT=__PWT__;
 const tg=window.Telegram&&Telegram.WebApp;const O=location.origin;
 const user=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
 let lc=String((user&&user.language_code)||navigator.language||'en').split('-')[0].toLowerCase();if(lc==='ckb')lc='ku';if(lc==='nb'||lc==='nn')lc='no';if(lc==='in')lc='id';
@@ -284,7 +285,8 @@ async function rank(){const v=$('#view');v.innerHTML='<p class="muted center">'+
   else h+='<p class="muted center" style="margin:18px 0 6px">—</p>';
   h+='</section>';
   if(rest.length)h+='<div class="card">'+rest.map(x=>'<div class="row'+(x.is_me?' me':'')+'"><span class="n">'+x.position+'</span>'+av(x)+'<span>'+esc(nm(x))+'</span><span class="p">'+x.points+' '+esc(L.pts)+'</span></div>').join('')+'</div>';
-  v.innerHTML=h+'<div id="lgs"></div>';leaguesBox()}
+  v.innerHTML=h+'<section class="card" id="potw" hidden></section><div id="lgs"></div>';leaguesBox();
+  Y90POTW($('#potw'),PWT[lang]||PWT.en,{api:(u,b)=>api(u,b?{method:'POST',body:JSON.stringify(b)}:{}),signedIn:()=>!!TOK,login:()=>{},awards:()=>openSite(SITEP+'/awards'),onEvent:k=>beacon(k)})}
 /* ---------- live discussion: a peek here, the real conversation on the website ---------- */
 const SITEP=apiLang==='en'?'':'/lang/'+apiLang;
 async function roomPeek(m){const box=$('#room');if(!box)return;let msgs=null,act=null;
@@ -349,4 +351,4 @@ function profile(){const v=$('#view');const q=(ME&&ME.quiz)||{};const name=(user
   $('#pr').onclick=()=>{beacon('premium');openSite('/#premium')};$('#st').onclick=()=>openSite('/');
   $('#ch').onclick=()=>{beacon('channel');try{tg.openTelegramLink('https://t.me/YALLA90Global')}catch(e){}}}
 start();
-</script></body></html>""".replace("__T__", json.dumps(T, ensure_ascii=False)).replace("__LG__", json.dumps(LG, ensure_ascii=False)).replace("__HLT__", json.dumps(hl_page.COPY, ensure_ascii=False)).replace("/*__HLCSS__*/", hl_page.CSS).replace("/*__HLJS__*/", hl_page.JS)
+</script></body></html>""".replace("__T__", json.dumps(T, ensure_ascii=False)).replace("__LG__", json.dumps(LG, ensure_ascii=False)).replace("__HLT__", json.dumps(hl_page.COPY, ensure_ascii=False)).replace("/*__HLCSS__*/", hl_page.CSS).replace("/*__HLJS__*/", hl_page.JS + potw.JS).replace("__PWT__", json.dumps(potw.COPY, ensure_ascii=False)).replace("/*__PWCSS__*/", potw.CSS)

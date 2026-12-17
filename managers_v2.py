@@ -883,7 +883,19 @@ BRIEF22_BODY = {
     "CTO": "خشتەکان: fan_leagues و fan_league_members. API: /api/leagues. deploy ـەکان کەم بکەرەوە چونکە هەر deploy چەند چرکە 502 دەدات.",
 }
 
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY))
+BRIEF23 = "Higher or Lower + یاریزانی هەفتەی هاندەران — ١٧ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF23_BODY = {
+    "ALL": ("Higher or Lower: یاریی «زیاتر یان کەمتر» بە ئاماری ڕاستەقینەی وەرز (گۆڵ، پاسی گۆڵ، یاری) لە API-Football؛ بەهای شاراوە هەرگیز پێش وەڵام نانێردرێت. "
+            "لە سایت /higher-lower (لەگەڵ ڕیزبەندیی هەفتانە و هەموو کات)، لە Mini App لە تابی Quiz. زۆرترین ٦٠ یاری لە ڕۆژێکدا. "
+            "یاریزانی هەفتەی هاندەران: دەنگدان لە نێوان ٥ یاریزانی سەرەوەی دوایین Awards ـی بڵاوکراوە؛ هەر ئەکاونتێک یەک دەنگ لە هەفتەیەکدا؛ "
+            "ڕێژەکان تەنها دوای دەنگدان دەردەکەون. لە سایت لە سەرەوەی لاپەڕەی Awards، لە Mini App لە تابی Ranking. "
+            "لیگی هاوڕێیانیش ئێستا لە لاپەڕەی Profile دەردەکەوێت. هەموو ٢٠ زمان. Mini App: گفتوگۆ تەنها پێشبینینە، نووسین لە سایتە."),
+    "CMO": "پۆستی هەفتانە: «Vote for the Fans' Player of the Week» و «Can you beat a streak of 10 in Higher or Lower?» بە لینکی سایت.",
+    "CPO": "بپشکنە: hl_start ← hl_over، potw_vote، و چەند کەس لە Mini Appـەوە دێنە سایت (room_open، handoff).",
+    "QA": "پشکنین: یاریزانی دەرەوەی ٥ کاندیدەکە ڕەت دەکرێتەوە؛ دەنگی دووەم ڕەت دەکرێتەوە؛ Higher or Lower بەبێ داتا «no_data» دەڵێت، هیچ ژمارەیەک دروست ناکات.",
+}
+
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY))
 
 
 def brief(store):
