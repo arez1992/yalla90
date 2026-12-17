@@ -188,5 +188,23 @@ class FantasyTests(unittest.TestCase):
         self.assertEqual(F.sell_price(60, 58), 58)
 
 
+    def test_price_changes_and_channel_post(self):
+        day0, day1 = self.now.date().isoformat(), "2026-12-16"
+        self.assertEqual(F.price_changes(self.c, day0)["up"], [])          # first prices are not moves
+        lid, pid, price = self.c.execute("SELECT league, pid, price FROM fantasy_players LIMIT 1").fetchone()
+        self.c.execute("INSERT OR REPLACE INTO fantasy_prices VALUES(?,?,?,?)", (lid, pid, day1, price + 1))
+        lid2, pid2, price2 = self.c.execute("SELECT league, pid, price FROM fantasy_players WHERE pid!=? LIMIT 1", (pid,)).fetchone()
+        self.c.execute("INSERT OR REPLACE INTO fantasy_prices VALUES(?,?,?,?)", (lid2, pid2, day1, price2 - 1))
+        ch = F.price_changes(self.c, day1)
+        self.assertEqual([(r["pid"], r["old"], r["new"]) for r in ch["up"]], [(pid, price, price + 1)])
+        self.assertEqual([(r["pid"], r["new"]) for r in ch["down"]], [(pid2, price2 - 1)])
+        import telegram_channel as tc
+        at = dt.datetime(2026, 12, 16, 9, tzinfo=UTC)                     # 12:00 Baghdad
+        post = tc.fantasy_prices(at, "https://yalla90.app", {"prices": ch})
+        self.assertEqual(post["key"], "fyprice:2026-12-16")
+        self.assertIn("FANTASY PRICE CHANGES", post["text"])
+        self.assertIsNone(tc.fantasy_prices(at, "https://yalla90.app", {"prices": dict(ch, up=[], down=[])}))
+        self.assertIsNone(tc.fantasy_prices(at.replace(hour=6), "https://yalla90.app", {"prices": ch}))
+
 if __name__ == "__main__":
     unittest.main()

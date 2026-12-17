@@ -1056,3 +1056,76 @@ def fantasy_promo_card(facts, variant, cache):
     _footer(d, h, "Premier League · La Liga · Serie A · Bundesliga · Ligue 1 · FREE")
     img.save(out, "JPEG", quality=88)
     return out
+
+
+def fantasy_prices_card(ch, cache):
+    """YALLA90 Fantasy price changes of the day (English channel): risers in green, fallers in red, real data only."""
+    up, down = ch.get("up") or [], ch.get("down") or []
+    both = bool(up and down)
+    up, down = up[:3 if both else 6], down[:3 if both else 6]
+    key = f"fypr1|{json_key({'u': up, 'd': down, 'n': [ch.get('n_up'), ch.get('n_down')], 'day': ch.get('day')})}"
+    h = SIZES["post"]
+    out, fresh = _out(cache, key)
+    if fresh:
+        return out
+    accent = GREEN if up and not down else RED if down and not up else LIME
+    img = _bg(h, accent)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _brand(img, d, 46) + 22
+    _pill(d, W / 2, y + 18, "YALLA90 FANTASY", font(28), h=54)
+    d.text((W / 2, y + 100), "PRICE CHANGES", font=font(78), fill=WHITE, anchor="mm")
+    try:
+        sub = datetime.strptime(ch["day"], "%Y-%m-%d").strftime("%A %d %B %Y").upper()
+    except Exception:
+        sub = ""
+    d.text((W / 2, y + 160), sub, font=font(26), fill=MUTE, anchor="mm")
+    prefetch([r.get("photo") for r in up + down] + [TEAM_LOGO % r["team"] for r in up + down if r.get("team")], cache)
+    yy = y + 205
+    row_h = 112 if both else 120
+    names = {"G": "GK", "D": "DEF", "M": "MID", "F": "FWD"}
+
+    def section(rows, rising, total):
+        nonlocal yy
+        col = GREEN if rising else RED
+        d = ImageDraw.Draw(img, "RGBA")
+        label = ("▲  PRICE RISES" if rising else "▼  PRICE FALLS")
+        d.text((80, yy + 22), label, font=font(32), fill=col, anchor="lm")
+        if total > len(rows):
+            more = f"+{total - len(rows)} MORE ON YALLA90.APP"
+            d.text((W - 80, yy + 22), more, font=font(22), fill=MUTE, anchor="rm")
+        yy += 56
+        for r in rows:
+            d = ImageDraw.Draw(img, "RGBA")
+            d.rounded_rectangle([70, yy, W - 70, yy + row_h - 14], radius=26, fill=(255, 255, 255, 16), outline=(255, 255, 255, 34), width=2)
+            d.rounded_rectangle([70, yy + 18, 78, yy + row_h - 32], radius=4, fill=col)
+            cy = yy + (row_h - 14) / 2
+            _photo(img, r.get("photo"), 150, cy, 78, cache, col, TEAM_LOGO % r["team"] if r.get("team") else None)
+            d = ImageDraw.Draw(img, "RGBA")
+            d.text((212, cy - 18), r["name"], font=fit(d, r["name"], 34, 440), fill=WHITE, anchor="lm")
+            meta = f'{r["team_name"]} · {names.get(r["pos"], r["pos"])}'
+            if r.get("owned") is not None:
+                meta += f' · {r["owned"]:g}% owned'
+            d.text((212, cy + 22), meta, font=fit(d, meta, 23, 440, False), fill=MUTE, anchor="lm")
+            old, new = f'{r["old"] / 10:.1f}M', f'{r["new"] / 10:.1f}M'
+            fo = font(26, False)
+            d.text((W - 300, cy), old, font=fo, fill=MUTE, anchor="rm")
+            ow = d.textlength(old, font=fo)
+            d.line([(W - 300 - ow - 2, cy + 1), (W - 298, cy + 1)], fill=MUTE, width=2)
+            fn = font(34)
+            txt = ("▲ " if rising else "▼ ") + new
+            pw = d.textlength(txt, font=fn) + 36
+            d.rounded_rectangle([W - 96 - pw, cy - 30, W - 96, cy + 30], radius=30, fill=col)
+            d.text((W - 96 - pw / 2, cy), txt, font=fn, fill=WHITE, anchor="mm")
+            yy += row_h
+        yy += 14
+
+    if up:
+        section(up, True, ch.get("n_up") or len(up))
+    if down:
+        section(down, False, ch.get("n_down") or len(down))
+    note = "Buy before they rise · sell before they fall"
+    d = ImageDraw.Draw(img, "RGBA")
+    d.text((W / 2, h - 192), note, font=font(28), fill=LIME, anchor="mm")
+    _footer(d, h, "Premier League · La Liga · Serie A · Bundesliga · Ligue 1 · FREE")
+    img.save(out, "JPEG", quality=88)
+    return out

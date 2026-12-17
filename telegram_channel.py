@@ -858,6 +858,34 @@ def stats_post(data, now, origin):
             "card": lambda cache: __import__("sharecards").leaders_card("TOP SCORERS", f"{league} · season", card_rows, cache),
             "button": ("📊 Statistics centre", url(origin, stats_centre.path("en", lid)))}
 
+def fantasy_prices(now, origin, facts):
+    """The day's real YALLA90 Fantasy price moves (risers and fallers), once a day from 11:00 Baghdad, only when
+    prices actually moved."""
+    ch = (facts or {}).get("prices")
+    local = now.astimezone(BAGHDAD)
+    if not ch or not (ch.get("up") or ch.get("down")) or local.hour < 11:
+        return None
+    pos = {"G": "GK", "D": "DEF", "M": "MID", "F": "FWD"}
+
+    def line(r, rising):
+        arrow = "🟢 ▲" if rising else "🔴 ▼"
+        own = f' · {r["owned"]:g}% owned' if r.get("owned") is not None else ""
+        return (f'{arrow} <b>{escape(r["name"])}</b> ({escape(r["team_name"])}, {pos.get(r["pos"], r["pos"])}) '
+                f'{r["old"] / 10:.1f}M → <b>{r["new"] / 10:.1f}M</b>{own}')
+    parts = ["💹 <b>FANTASY PRICE CHANGES</b>"]
+    if ch.get("up"):
+        parts.append("\n📈 <b>Rising</b>\n" + "\n".join(line(r, True) for r in ch["up"]))
+    if ch.get("down"):
+        parts.append("\n📉 <b>Falling</b>\n" + "\n".join(line(r, False) for r in ch["down"]))
+    more = (ch.get("n_up") or 0) + (ch.get("n_down") or 0) - len(ch.get("up") or []) - len(ch.get("down") or [])
+    if more > 0:
+        parts.append(f"\n➕ {more} more price changes in the app")
+    parts.append("\nPrices move with what managers buy and sell. <b>Buy before they rise, sell before they fall.</b>")
+    return {"key": f"fyprice:{ch['day']}", "kind": "fantasy", "text": "\n".join(parts),
+            "card": lambda cache, c=ch: __import__("sharecards").fantasy_prices_card(c, cache),
+            "button": ("💹 Make your transfers", url(origin, "/fantasy"))}
+
+
 
 def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None, fantasy=None):
     local = now.astimezone(BAGHDAD)
@@ -889,10 +917,16 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
     if local.hour == 23 and local.minute >= 30:
         posts.append(results_digest(data, now, origin))
     posts.append(weekly(now, origin))
+    facts = None
     try:
-        posts.append(fantasy_daily(now, origin, fantasy() if fantasy else None))
+        facts = fantasy() if fantasy else None
+        posts.append(fantasy_daily(now, origin, facts))
     except Exception as e:
         print(f"telegram channel: fantasy_daily: {e}", file=sys.stderr)
+    try:
+        posts.append(fantasy_prices(now, origin, facts))
+    except Exception as e:
+        print(f"telegram channel: fantasy_prices: {e}", file=sys.stderr)
     try:
         posts.append(app_intro(origin))
     except Exception as e:

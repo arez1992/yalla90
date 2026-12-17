@@ -751,6 +751,28 @@ def update_prices(c, now):
     return moved
 
 
+def price_changes(c, day, limit=5):
+    """The real price moves of one day (UTC date, as update_prices writes them): risers and fallers with the
+    price before and after and how many managers own them. Players new to the pool that day are not moves."""
+    ensure(c)
+    up, down = [], []
+    for lid, pid, new in c.execute("SELECT league, pid, price FROM fantasy_prices WHERE day=?", (day,)).fetchall():
+        prev = c.execute("SELECT price FROM fantasy_prices WHERE league=? AND pid=? AND day<? ORDER BY day DESC LIMIT 1",
+                         (lid, pid, day)).fetchone()
+        if not prev or prev[0] == new:
+            continue
+        p = c.execute("SELECT name, photo, team, team_name, pos FROM fantasy_players WHERE league=? AND pid=?", (lid, pid)).fetchone()
+        if not p:
+            continue
+        own = ownership(c, lid).get(pid)
+        row = {"pid": pid, "league": LEAGUE_NAMES.get(lid, lid), "name": p[0], "photo": p[1], "team": p[2],
+               "team_name": p[3], "pos": p[4], "old": prev[0], "new": new, "owned": own}
+        (up if new > prev[0] else down).append(row)
+    key = lambda r: -(r["owned"] or 0)
+    return {"day": day, "up": sorted(up, key=key)[:limit], "down": sorted(down, key=key)[:limit],
+            "n_up": len(up), "n_down": len(down)}
+
+
 # ---------------------------------------------------------------- tables, numbers and the week's best
 def ownership(c, league):
     teams = c.execute("SELECT COUNT(DISTINCT s.team_id) FROM fantasy_squad s JOIN fantasy_teams t ON t.id=s.team_id WHERE t.league=?",
@@ -1058,4 +1080,5 @@ def promo_facts(c, now):
             if xi and (best is None or g[0] > best["gw"] or (g[0] == best["gw"] and lid == "39")):
                 best = {"gw": g[0], "gw_no": gw_number(g[0]), "league": LEAGUE_NAMES[lid], "top": sorted(xi, key=lambda r: -r["pts"])[:3]}
     out["totw"] = best
+    out["prices"] = price_changes(c, now.date().isoformat())
     return out
