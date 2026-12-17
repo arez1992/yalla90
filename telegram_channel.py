@@ -112,6 +112,29 @@ def app_link(kind=None):
     return f"https://t.me/{u}?startapp={start}" if u else None
 
 
+def bot_link():
+    """t.me link of the bot itself: its chat has the YALLA90 menu button (works even without a Main Mini App)."""
+    if "username" not in BOT:
+        try:
+            BOT["username"] = _call("getMe", {}).get("username")
+        except Exception:
+            BOT["username"] = None          # not again in this process (the next deploy tries again)
+    return f"https://t.me/{BOT['username']}" if BOT.get("username") else None
+
+
+def app_intro(origin):
+    """One post (once) that presents the Mini App, to be pinned by the channel owner: its button opens the app."""
+    link = app_link("app") or bot_link()
+    if not link:
+        return None
+    return {"key": "app-intro:v1", "kind": "app",
+            "text": ("📱 <b>YALLA90 — the app inside Telegram</b>\n\n"
+                     "🎯 Fan Predictions on every match\n🛡 YALLA90 Fantasy — five big leagues, live points\n"
+                     "🧠 Daily Football Quiz · 🎮 Higher or Lower\n👥 Friends leagues with chat\n⚽ Live scores and match centre\n\n"
+                     "Free. No download. Tap the button below 👇"),
+            "photo": f"{origin}/og-image.png?v=2", "button": ("📱 Open YALLA90", link)}
+
+
 def setup_menu(origin):
     """The bot chat's menu button opens the Mini App (done once per process)."""
     if BOT.get("menu"):
@@ -124,7 +147,7 @@ def send(post):
     """post: {"text", "button": (label, url), "photo": url, "photo_file": path}. Falls back to text when the image fails."""
     chat = os.environ.get("TELEGRAM_CHANNEL_ID", "")
     rows = [[{"text": post["button"][0], "url": post["button"][1]}]] if post.get("button") else []
-    app = app_link(post.get("kind"))
+    app = None if post.get("kind") == "app" else app_link(post.get("kind"))
     if app:
         rows.append([{"text": "🛡 Play Fantasy in Telegram" if post.get("kind") == "fantasy" else "📱 Open the YALLA90 App", "url": app}])
     markup = {"inline_keyboard": rows} if rows else None
@@ -509,7 +532,7 @@ CTA_DEFAULT = "🎯 Fan Predictions · 💬 Live Discussion on every match"
 
 def with_link(post):
     """Every post also carries the community call (Fan Predictions, Live Discussion) and the website link as visible text."""
-    if not post.get("button"):
+    if not post.get("button") or post.get("kind") == "app":
         return post
     post["text"] = post["text"] + "\n\n" + CTA.get(post.get("kind"), CTA_DEFAULT) + "\n" + PRIZE
     if "utm_content=" not in post["button"][1] and post.get("kind"):
@@ -758,6 +781,10 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
     if local.hour == 23 and local.minute >= 30:
         posts.append(results_digest(data, now, origin))
     posts.append(weekly(now, origin))
+    try:
+        posts.append(app_intro(origin))
+    except Exception as e:
+        print(f"telegram channel: app_intro: {e}", file=sys.stderr)
     posts.append(weekly_fans(now, origin, top))
     posts.append(weekly_record(data, now, origin))
     return [with_link(p) for p in posts if p]
