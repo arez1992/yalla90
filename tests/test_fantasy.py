@@ -145,6 +145,29 @@ class FantasyTests(unittest.TestCase):
         total = self.c.execute("SELECT pts FROM fantasy_scores WHERE team_id=?", (tid,)).fetchone()[0]
         self.assertEqual(total, pts * 2)                               # captain doubled
 
+    def test_live_points_then_final(self):
+        tid = F.create(self.c, self.u1, "39", "Arez FC", self.now)
+        body = pick(self.c)
+        F.save(self.c, self.u1, tid, body, self.now)
+        cap = body["captain"]
+        team = self.c.execute("SELECT team FROM fantasy_players WHERE pid=?", (cap,)).fetchone()[0]
+        rec = lambda st, mins: {"fixture": {"id": 9001, "status": {"short": st}}, "goals": {"home": 1, "away": 0},
+                                "teams": {"home": {"id": team}, "away": {"id": 99}}, "events": [],
+                                "players": [{"team": {"id": team}, "players": [{"player": {"id": cap}, "statistics": [
+                                    {"games": {"minutes": mins, "rating": "7.9"}, "goals": {"total": 1}, "cards": {}, "penalty": {}}]}]}]}
+        during = dt.datetime(2026, 12, 19, 15, 50, tzinfo=UTC)
+        state = {"r": rec("2H", 50)}
+        self.assertEqual(F.live_pass(self.c, during, lambda fid: state["r"] if fid == "9001" else None), 1)
+        live, done = self.c.execute("SELECT p.live, f.done FROM fantasy_points p JOIN fantasy_fixtures f USING(fixture) WHERE pid=?", (cap,)).fetchone()
+        self.assertEqual((live, done), (1, 0))
+        v = F.view(self.c, tid, self.u1, during)
+        self.assertTrue(v["live"]["live"])
+        self.assertEqual(v["live"]["pts"], (1 + F.GOAL_PTS[self.c.execute("SELECT pos FROM fantasy_players WHERE pid=?", (cap,)).fetchone()[0]] + 3) * 2)
+        state["r"] = rec("FT", 90)
+        F.live_pass(self.c, during + dt.timedelta(hours=2), lambda fid: state["r"] if fid == "9001" else None)
+        live, done = self.c.execute("SELECT p.live, f.done FROM fantasy_points p JOIN fantasy_fixtures f USING(fixture) WHERE pid=?", (cap,)).fetchone()
+        self.assertEqual((live, done), (0, 1))
+
     def test_unfinished_match_is_not_scored(self):
         rec = {"fixture": {"id": 9001, "status": {"short": "2H"}}, "goals": {"home": 0, "away": 0}, "teams": {}, "players": []}
         self.assertEqual(F.score_fixture(self.c, 9001, rec), 0)

@@ -31,6 +31,7 @@ CHIPS = {"wc": 2, "tc": 1, "bb": 1}          # uses per season
 DEADLINE_BEFORE = dt.timedelta(hours=1)
 NAME_RE = re.compile(r"^[\w .'\-]{2,30}$", re.U)
 FINISHED = ("FT", "AET", "PEN")
+IN_PLAY = ("1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT")
 REWARD_DAYS, REWARD_MIN_AGE_DAYS, REWARD_MIN_GWS = 7, 14, 2
 _POS = {"Goalkeeper": "G", "Defender": "D", "Midfielder": "M", "Attacker": "F"}
 
@@ -81,6 +82,9 @@ class FantasyError(Exception):
 
 def ensure(c):
     c.executescript(SCHEMA)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(fantasy_points)")}
+    if "live" not in cols:             # 1 = provisional points of a match still being played
+        c.execute("ALTER TABLE fantasy_points ADD COLUMN live INT NOT NULL DEFAULT 0")
 
 
 def _iso(t):
@@ -564,10 +568,12 @@ def _bonus(ratings):
     return out
 
 
-def score_fixture(c, fixture, record):
-    """Store every player's points for one finished fixture record. Returns the number of players scored."""
+def score_fixture(c, fixture, record, live=False):
+    """Store every player's points for one fixture record. Finished: final points (the match is closed).
+    live=True: provisional points of a match in play from the same real record (replaced at full time)."""
     fx = c.execute("SELECT league, gw FROM fantasy_fixtures WHERE fixture=?", (str(fixture),)).fetchone()
-    if not fx or ((record.get("fixture") or {}).get("status") or {}).get("short") not in FINISHED:
+    status = ((record.get("fixture") or {}).get("status") or {}).get("short")
+    if not fx or status not in (IN_PLAY if live else FINISHED):
         return 0
     lid, gw = fx
     goals = record.get("goals") or {}
@@ -596,12 +602,34 @@ def score_fixture(c, fixture, record):
             if _num((st.get("games") or {}).get("minutes")) > 0:
                 ratings[pid] = _flt((st.get("games") or {}).get("rating"))
     bonus = _bonus(ratings)
+    c.execute("DELETE FROM fantasy_points WHERE fixture=?", (str(fixture),))
     for pid, tid, st in entries:
         pts, detail = player_points(pos[pid], st, against[tid], own.get(pid, 0), bonus.get(pid, 0))
-        c.execute("INSERT OR REPLACE INTO fantasy_points VALUES(?,?,?,?,?,?,?,?)",
-                  (lid, gw, str(fixture), pid, tid, detail.get("m", 0), pts, json.dumps(detail)))
-    c.execute("UPDATE fantasy_fixtures SET done=1 WHERE fixture=?", (str(fixture),))
+        c.execute("INSERT OR REPLACE INTO fantasy_points(league,gw,fixture,pid,team,minutes,pts,detail,live) VALUES(?,?,?,?,?,?,?,?,?)",
+                  (lid, gw, str(fixture), pid, tid, detail.get("m", 0), pts, json.dumps(detail), int(live)))
+    if not live:
+        c.execute("UPDATE fantasy_fixtures SET done=1 WHERE fixture=?", (str(fixture),))
     return len(entries)
+
+
+def live_pass(c, now, reader=None):
+    """Matches of the last 4 hours: provisional points while in play, final points at full time; team scores follow."""
+    ensure(c)
+    if reader is None:
+        import match_data
+        reader = lambda fid: (match_data.read("fixtures", {"id": fid}) or [None])[0]
+    n = 0
+    for fid, in c.execute("SELECT fixture FROM fantasy_fixtures WHERE done=0 AND kickoff<=? AND kickoff>=?",
+                          (_iso(now), _iso(now - dt.timedelta(hours=4)))).fetchall():
+        rec = reader(fid)
+        if not rec:
+            continue
+        status = ((rec.get("fixture") or {}).get("status") or {}).get("short")
+        n += score_fixture(c, fid, rec, live=status in IN_PLAY)
+    if n:
+        lock_due(c, now)
+        settle(c, now)
+    return n
 
 
 def score_pending(c, now, reader=None):
@@ -925,11 +953,13 @@ def _live_picks(c, team_id, league, gw):
     rows = c.execute("""SELECT k.pid, k.slot, k.captain, k.vice, p.name, p.photo, p.team, p.team_name, p.pos FROM fantasy_picks k
                         JOIN fantasy_players p ON p.league=? AND p.pid=k.pid WHERE k.team_id=? AND k.gw=? ORDER BY k.slot""",
                      (league, team_id, gw)).fetchall()
+    live = {r[0] for r in c.execute("SELECT pid FROM fantasy_points WHERE league=? AND gw=? AND live=1", (league, gw))}
     out = [{"id": r[0], "slot": r[1], "captain": bool(r[2]), "vice": bool(r[3]), "name": r[4], "photo": r[5], "team": r[6],
-            "team_name": r[7], "pos": r[8], "pts": pts.get(r[0], 0), "counted": counted.get(r[0]), "played": mins.get(r[0], 0) > 0}
-           for r in rows]
+            "team_name": r[7], "pos": r[8], "pts": pts.get(r[0], 0), "counted": counted.get(r[0]), "played": mins.get(r[0], 0) > 0,
+            "live": r[0] in live} for r in rows]
     hits = c.execute("SELECT hits, chip FROM fantasy_scores WHERE team_id=? AND gw=?", (team_id, gw)).fetchone() or (0, None)
-    return {"gw": gw, "gw_no": gw_number(gw), "pts": total, "hits": hits[0], "chip": hits[1], "final": final, "picks": out}
+    return {"gw": gw, "gw_no": gw_number(gw), "pts": total, "hits": hits[0], "chip": hits[1], "final": final, "picks": out,
+            "live": bool(live)}
 
 
 def view(c, team_id, viewer, now):

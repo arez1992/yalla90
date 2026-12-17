@@ -53,7 +53,8 @@ CSS = """
 .fy-p.empty .fy-shirt svg{opacity:.35}.fy-p .nm{max-width:72px;padding:2px 5px;border-radius:6px 6px 0 0;background:#0e1310e8;font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
 .fy-p .vl{min-width:46px;padding:1px 5px;border-radius:0 0 6px 6px;background:var(--fy-lime,#c6ff3d);color:var(--fy-ink,#0e1310);font-size:11px;font-weight:900;margin-top:-3px}
 .fy-p .cap{position:absolute;top:-2px;inset-inline-end:8px;width:18px;height:18px;border-radius:50%;background:#fff;color:#0e1310;font-size:10.5px;font-weight:900;display:grid;place-items:center;box-shadow:0 1px 3px #0005}
-.fy-p .cap.v{background:#ffd76a}.fy-p.sel .fy-shirt{outline:3px solid #ffd76a;border-radius:12px}.fy-p.out .fy-shirt{opacity:.45}
+.fy-p .cap.v{background:#ffd76a}.fy-p .lv{position:absolute;top:0;inset-inline-start:10px;width:11px;height:11px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 2px #fff;animation:fylv 1.2s infinite}
+@keyframes fylv{50%{opacity:.35}}.fy-live{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;background:#ff3b30;color:#fff;font-size:11.5px;font-weight:900}.fy-p.sel .fy-shirt{outline:3px solid #ffd76a;border-radius:12px}.fy-p.out .fy-shirt{opacity:.45}
 .fy-bench{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;padding:10px;border-radius:18px;background:var(--fy-dark2)}
 .fy-bench .fy-p .nm{background:#ffffff1a}.fy-benchh{color:#ffffff99;font-size:11.5px;font-weight:800;letter-spacing:.06em;margin:12px 4px 0;text-transform:uppercase}
 .fy-money{display:flex;justify-content:space-between;margin-top:10px;font-size:13.5px;color:#ffffffcc}.fy-money b{color:var(--fy-lime,#c6ff3d);font-size:17px}.fy-money b.neg{color:#ff8a80}
@@ -158,17 +159,18 @@ function draw(){
   ({points:tabPoints,team:tabTeam,transfers:tabTransfers,table:tabTable,stats:tabStats}[TAB]||tabPoints)(body)}
 function player(p,val,extra){if(!p)return '<button class="fy-p empty" '+(extra||'')+'><div class="fy-shirt">'+SHIRT('#ffffff')+'</div><span class="nm">＋</span><span class="vl">&nbsp;</span></button>';
   return '<button class="fy-p'+(p._cls||'')+'" '+(extra||'')+'><div class="fy-shirt">'+SHIRT(p.pos==='G'?'#ffd76a':'#c6ff3d')+crest(p.team)+'</div>'+(p.captain?'<span class="cap">C</span>':p.vice?'<span class="cap v">V</span>':'')+
-    '<span class="nm"><bdi>'+esc(short(p.name))+'</bdi></span><span class="vl">'+esc(val)+'</span></button>'}
+    (p.live?'<span class="lv"></span>':'')+'<span class="nm"><bdi>'+esc(short(p.name))+'</bdi></span><span class="vl">'+esc(val)+'</span></button>'}
 function short(n){n=String(n||'');const s=n.split(' ');return s.length>1&&n.length>11?s[s.length-1]:n}
 function pitch(xi,bench,val,attr){const lines=POS.map(k=>xi.filter(p=>p&&p.pos===k));
   return '<div class="fy-dark" style="padding:10px"><div class="fy-pitch">'+lines.map(l=>'<div class="fy-line">'+l.map(p=>player(p,val(p),attr(p))).join('')+'</div>').join('')+'</div>'+
    (bench?'<div class="fy-benchh">'+esc(G.subs)+'</div><div class="fy-bench">'+bench.map(p=>player(p,val(p),attr(p))).join('')+'</div>':'')+'<div id="fymoney"></div></div>'}
 function tabPoints(el){const L=VIEW.live;if(!L){el.innerHTML='<div class="fy-card fy-empty">'+esc(VIEW.squad&&VIEW.squad.length?G.points_soon:G.build_first)+'</div>';return}
   const xi=L.picks.filter(p=>p.slot<=11),b=L.picks.filter(p=>p.slot>11);xi.forEach(p=>p._cls=p.played?'':' out');
-  el.innerHTML='<div class="fy-card" style="padding:12px"><div class="fy-h">'+esc(G.gw)+' '+L.gw_no+' · '+(L.pts-L.hits)+' '+esc(G.pts)+(L.final?'':' · '+esc(G.live))+'</div>'+
+  el.innerHTML='<div class="fy-card" style="padding:12px"><div class="fy-h">'+esc(G.gw)+' '+L.gw_no+' · '+(L.pts-L.hits)+' '+esc(G.pts)+(L.live?' <span class="fy-live">● LIVE</span>':L.final?'':' · '+esc(G.live))+'</div>'+(L.live?'<p class="fy-note">'+esc(G.live_note)+'</p>':'')+
    (L.hits?'<p class="fy-note">'+esc(f(G.hit_note,{n:L.hits}))+'</p>':'')+(L.chip?'<p class="fy-note">⚡ '+esc(G['c_'+L.chip])+'</p>':'')+'</div>'+
    pitch(xi,b,p=>p.counted!=null?p.counted:p.pts,p=>'data-info="'+p.id+'"');
-  el.querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>info(+b.dataset.info))}
+  el.querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>info(+b.dataset.info));
+  clearTimeout(window.__fylive);if(L.live)window.__fylive=setTimeout(async()=>{if(TAB!=='points'||!document.body.contains(el))return;try{VIEW=await o.api('/api/fantasy/team/'+CUR);draw()}catch(e){}},60000)}
 function lineFromSquad(){const s=VIEW.squad.map(p=>({...p}));return {xi:s.filter(p=>p.slot<=11),bench:s.filter(p=>p.slot>11).sort((a,b)=>a.slot-b.slot),captain:(s.find(p=>p.captain)||{}).id,vice:(s.find(p=>p.vice)||{}).id}}
 function validXI(xi){const c={G:0,D:0,M:0,F:0};xi.forEach(p=>c[p.pos]++);return c.G===1&&c.D>=3&&c.D<=5&&c.M>=2&&c.M<=5&&c.F>=1&&c.F<=3}
 function tabTeam(el){if(!VIEW.squad||VIEW.squad.length<15){el.innerHTML='<div class="fy-card fy-empty">'+esc(G.build_first)+'</div>';return}

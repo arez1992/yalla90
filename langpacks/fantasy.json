@@ -158,7 +158,8 @@
   "share_img": "Share image",
   "share_link": "Share link",
   "f_post": "Post",
-  "f_story": "Story"
+  "f_story": "Story",
+  "live_note": "Points of matches still in play are provisional (updated every 5 minutes); clean sheets and bonus are settled at full time."
  },
  "ar": {
   "sub_short": "أقوى خمسة دوريات في أوروبا",
@@ -319,7 +320,8 @@
   "share_img": "مشاركة الصورة",
   "share_link": "مشاركة الرابط",
   "f_post": "منشور",
-  "f_story": "قصة"
+  "f_story": "قصة",
+  "live_note": "نقاط المباريات الجارية مؤقتة (تُحدَّث كل 5 دقائق)؛ الشباك النظيفة والمكافأة تُحسم بنهاية المباراة."
  },
  "ku": {
   "sub_short": "پێنج خولە گەورەکەی ئەوروپا",
@@ -480,7 +482,8 @@
   "share_img": "شەیری وێنە",
   "share_link": "شەیری لینک",
   "f_post": "پۆست",
-  "f_story": "ستۆری"
+  "f_story": "ستۆری",
+  "live_note": "خاڵی ئەو یاریانەی هێشتا بەردەوامن کاتین (هەر ٥ خولەک نوێ دەبنەوە)؛ Clean Sheet و بۆنەس لە کۆتایی یاری یەکلا دەبنەوە."
  },
  "es": {
   "sub_short": "Las cinco grandes ligas de Europa",
@@ -641,7 +644,8 @@
   "share_img": "Compartir imagen",
   "share_link": "Compartir enlace",
   "f_post": "Post",
-  "f_story": "Historia"
+  "f_story": "Historia",
+  "live_note": "Los puntos de partidos en juego son provisionales (cada 5 minutos); portería a cero y bonus se cierran al final."
  },
  "pt": {
   "sub_short": "As cinco grandes ligas da Europa",
@@ -802,7 +806,8 @@
   "share_img": "Compartilhar imagem",
   "share_link": "Compartilhar link",
   "f_post": "Post",
-  "f_story": "Story"
+  "f_story": "Story",
+  "live_note": "Os pontos de jogos em andamento são provisórios (a cada 5 minutos); jogo sem sofrer gol e bônus fecham no apito final."
  },
  "fr": {
   "sub_short": "Les cinq grands championnats d'Europe",
@@ -963,7 +968,8 @@
   "share_img": "Partager l'image",
   "share_link": "Partager le lien",
   "f_post": "Post",
-  "f_story": "Story"
+  "f_story": "Story",
+  "live_note": "Les points des matchs en cours sont provisoires (toutes les 5 minutes) ; clean sheet et bonus sont fixés à la fin du match."
  },
  "tr": {
   "sub_short": "Avrupa'nın beş büyük ligi",
@@ -1124,7 +1130,8 @@
   "share_img": "Görseli paylaş",
   "share_link": "Bağlantıyı paylaş",
   "f_post": "Gönderi",
-  "f_story": "Hikâye"
+  "f_story": "Hikâye",
+  "live_note": "Süren maçların puanları geçicidir (5 dakikada bir güncellenir); gol yememe ve bonus maç sonunda kesinleşir."
  },
  "fa": {
   "sub_short": "پنج لیگ بزرگ اروپا",
@@ -1285,7 +1292,8 @@
   "share_img": "اشتراک تصویر",
   "share_link": "اشتراک لینک",
   "f_post": "پست",
-  "f_story": "استوری"
+  "f_story": "استوری",
+  "live_note": "امتیاز بازی‌های در جریان موقت است (هر ۵ دقیقه به‌روز می‌شود)؛ کلین‌شیت و بونوس در پایان بازی قطعی می‌شوند."
  },
  "id": {
   "sub_short": "Lima liga top Eropa",
@@ -1446,7 +1454,8 @@
   "share_img": "Bagikan gambar",
   "share_link": "Bagikan tautan",
   "f_post": "Post",
-  "f_story": "Story"
+  "f_story": "Story",
+  "live_note": "Poin laga yang masih berjalan bersifat sementara (diperbarui tiap 5 menit); clean sheet dan bonus ditetapkan di akhir laga."
  },
  "hi": {
   "sub_short": "यूरोप की पाँच बड़ी लीग",
@@ -1607,7 +1616,8 @@
   "share_img": "इमेज शेयर करें",
   "share_link": "लिंक शेयर करें",
   "f_post": "पोस्ट",
-  "f_story": "स्टोरी"
+  "f_story": "स्टोरी",
+  "live_note": "चल रहे मैचों के अंक अस्थायी हैं (हर 5 मिनट में अपडेट); क्लीन शीट और बोनस मैच खत्म होने पर तय होते हैं।"
  },
  "de": {
   "sub_short": "Europas fünf Top-Ligen",
@@ -1768,7 +1778,8 @@
   "share_img": "Bild teilen",
   "share_link": "Link teilen",
   "f_post": "Post",
-  "f_story": "Story"
+  "f_story": "Story",
+  "live_note": "Punkte laufender Spiele sind vorläufig (alle 5 Minuten); Zu-null und Bonus stehen erst nach Abpfiff fest."
  },
  "it": {
   "sub_short": "I cinque grandi campionati d'Europa",
@@ -1929,7 +1940,8 @@
   "share_img": "Condividi immagine",
   "share_link": "Condividi link",
   "f_post": "Post",
-  "f_story": "Storia"
+  "f_story": "Storia",
+  "live_note": "I punti delle partite in corso sono provvisori (ogni 5 minuti); porta inviolata e bonus si decidono a fine gara."
  },
  "nl": {
   "sub_short": "De vijf grootste competities van Europa",
@@ -2090,7 +2102,8 @@
   "share_img": "Afbeelding delen",
   "share_link": "Link delen",
   "f_post": "Post",
-  "f_story": "Story"
+  "f_story": "Story",
+  "live_note": "Punten van lopende wedstrijden zijn voorlopig (elke 5 minuten); clean sheet en bonus staan pas na het eindsignaal vast."
  },
  "ja": {
   "sub_short": "欧州5大リーグ",
@@ -2251,7 +2264,8 @@
   "share_img": "画像をシェア",
   "share_link": "リンクをシェア",
   "f_post": "投稿",
-  "f_story": "ストーリー"
+  "f_story": "ストーリー",
+  "live_note": "試合中のポイントは暫定です（5分ごとに更新）。無失点とボーナスは試合終了時に確定します。"
  },
  "ko": {
   "sub_short": "유럽 5대 리그",
@@ -2412,7 +2426,8 @@
   "share_img": "이미지 공유",
   "share_link": "링크 공유",
   "f_post": "게시물",
-  "f_story": "스토리"
+  "f_story": "스토리",
+  "live_note": "진행 중인 경기 점수는 임시입니다(5분마다 갱신). 무실점과 보너스는 경기 종료 후 확정됩니다."
  },
  "pl": {
   "sub_short": "Pięć największych lig Europy",
@@ -2573,7 +2588,8 @@
   "share_img": "Udostępnij obraz",
   "share_link": "Udostępnij link",
   "f_post": "Post",
-  "f_story": "Relacja"
+  "f_story": "Relacja",
+  "live_note": "Punkty z trwających meczów są tymczasowe (co 5 minut); czyste konto i bonus ustala się po końcowym gwizdku."
  },
  "sv": {
   "sub_short": "Europas fem största ligor",
@@ -2734,7 +2750,8 @@
   "share_img": "Dela bild",
   "share_link": "Dela länk",
   "f_post": "Inlägg",
-  "f_story": "Story"
+  "f_story": "Story",
+  "live_note": "Poäng från pågående matcher är preliminära (var 5:e minut); hållen nolla och bonus avgörs vid slutsignalen."
  },
  "vi": {
   "sub_short": "5 giải hàng đầu châu Âu",
@@ -2895,7 +2912,8 @@
   "share_img": "Chia sẻ ảnh",
   "share_link": "Chia sẻ liên kết",
   "f_post": "Bài đăng",
-  "f_story": "Tin"
+  "f_story": "Tin",
+  "live_note": "Điểm của trận đang diễn ra là tạm tính (cập nhật mỗi 5 phút); giữ sạch lưới và điểm thưởng chốt khi hết trận."
  },
  "th": {
   "sub_short": "5 ลีกใหญ่ของยุโรป",
@@ -3056,7 +3074,8 @@
   "share_img": "แชร์รูป",
   "share_link": "แชร์ลิงก์",
   "f_post": "โพสต์",
-  "f_story": "สตอรี่"
+  "f_story": "สตอรี่",
+  "live_note": "แต้มของแมตช์ที่ยังแข่งอยู่เป็นแต้มชั่วคราว (อัปเดตทุก 5 นาที) คลีนชีตและโบนัสจะสรุปเมื่อจบเกม"
  },
  "no": {
   "sub_short": "Europas fem største ligaer",
@@ -3217,6 +3236,7 @@
   "share_img": "Del bilde",
   "share_link": "Del lenke",
   "f_post": "Innlegg",
-  "f_story": "Story"
+  "f_story": "Story",
+  "live_note": "Poeng fra kamper som pågår er foreløpige (hvert 5. minutt); holdt null og bonus avgjøres etter slutt."
  }
 }

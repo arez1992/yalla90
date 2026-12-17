@@ -506,6 +506,9 @@ def telegram_channel_loop():
         time.sleep(120)
 
 
+_FANTASY_LIVE = [0.0]
+
+
 def match_live_loop():
     """Fast pass for live matches (between the 10-minute scheduler runs): their full records (goal events,
     line-ups, statistics) are refreshed every ~2.5 minutes with one batched API request per 20 matches."""
@@ -520,6 +523,11 @@ def match_live_loop():
                 if not n:
                     print(f"match live pass: {len(rows)} live/near matches, nothing refreshed {match_data.LAST.get('skip') or ''}",
                           file=sys.stderr)
+            if time.time() - _FANTASY_LIVE[0] >= 300:      # YALLA90 Fantasy: provisional points every 5 minutes
+                _FANTASY_LIVE[0] = time.time()
+                import fantasy
+                with closing(db()) as c, c:
+                    fantasy.live_pass(c, now_utc())
         except Exception as e:
             print(f"match live pass: {e}", file=sys.stderr)
         time.sleep(match_data.LIVE_EVERY)
