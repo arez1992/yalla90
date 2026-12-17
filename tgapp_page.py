@@ -22,7 +22,7 @@ HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{padding:0 0 calc(74px + env(safe-area-inset-bottom))}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 16px;background:linear-gradient(var(--bg) 70%,#f1f3f200)}
-.logo{font-weight:900;font-size:20px;letter-spacing:-.5px}.logo b{color:var(--acc2)}.chips{margin-inline-start:auto;display:flex;gap:6px}
+.logo{display:flex;align-items:center}.logo img{height:38px;width:auto;display:block;border-radius:9px;background:#0b0f0c;padding:3px 8px;box-sizing:border-box}.logo b{color:var(--acc2)}.chips{margin-inline-start:auto;display:flex;gap:6px}
 .chip{background:var(--sf);border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:700;white-space:nowrap}
 main{padding:0 14px}.card{background:var(--sf);border:1px solid var(--line);border-radius:18px;padding:14px;margin:0 0 12px}
 h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:18px 4px 8px}
@@ -126,7 +126,7 @@ a{color:var(--acc2)}.big{font-size:24px;font-weight:900;margin:24px 0 6px}
 .hlpromo{display:flex;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line)}
 .hlpromo .go{margin-inline-start:auto;width:38px;height:38px;border-radius:50%;background:#2faf62;color:#fff;display:grid;place-items:center;flex:none}
 </style></head><body>
-<div class="top"><div class="logo">YALLA<b>90</b></div><div class="chips" id="chips"></div></div>
+<div class="top"><div class="logo"><img src="/brand/yalla90-sm.webp" alt="YALLA90" width="124" height="36"></div><div class="chips" id="chips"></div></div>
 <main id="view"><p class="center muted" style="margin-top:40vh" id="boot">…</p></main>
 <div class="sheet" id="sheet"></div>
 <nav class="nav" id="nav" hidden></nav>
