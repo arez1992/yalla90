@@ -65,7 +65,11 @@
   "ranking_hint": "Average points per member this week · public leagues with 3+ members",
   "avg": "avg",
   "del": "Delete",
-  "site_votes": "All fans"
+  "site_votes": "All fans",
+  "premium_join": "Free accounts can be in 2 leagues. Go Premium to join up to 20.",
+  "member_of": "Member of {n} leagues",
+  "rank_empty": "No ranked leagues yet. Create a public league with 3+ friends to enter the ranking!",
+  "open_league": "Open ›"
  },
  "ku": {
   "title": "لیگی هاوڕێیان",
@@ -133,7 +137,11 @@
   "ranking_hint": "تێکڕای خاڵ بۆ هەر ئەندامێک لەم هەفتەیەدا · لیگی گشتی بە ٣+ ئەندام",
   "avg": "تێکڕا",
   "del": "سڕینەوە",
-  "site_votes": "هەموو هاندەران"
+  "site_votes": "هەموو هاندەران",
+  "premium_join": "ئەکاونتی فری دەتوانێت ئەندامی ٢ لیگ بێت. بۆ تا ٢٠ لیگ ببە بە Premium.",
+  "member_of": "ئەندامی {n} لیگە",
+  "rank_empty": "هێشتا هیچ لیگێک ڕیز نەکراوە. لیگێکی گشتی لەگەڵ ٣+ هاوڕێ دروست بکە و بچۆ ناو ڕیزبەندی!",
+  "open_league": "کردنەوە ›"
  },
  "ar": {
   "title": "دوريات الأصدقاء",
@@ -201,7 +209,11 @@
   "ranking_hint": "متوسط النقاط لكل عضو هذا الأسبوع · الدوريات العامة بـ3 أعضاء فأكثر",
   "avg": "متوسط",
   "del": "حذف",
-  "site_votes": "كل المشجعين"
+  "site_votes": "كل المشجعين",
+  "premium_join": "يمكن للحساب المجاني الانضمام إلى دوريين. اشترك في Premium للانضمام حتى 20.",
+  "member_of": "عضو في {n} دوريات",
+  "rank_empty": "لا توجد دوريات مصنفة بعد. أنشئ دوريًا عامًا مع 3+ أصدقاء لتدخل الترتيب!",
+  "open_league": "فتح ›"
  },
  "es": {
   "title": "Ligas de amigos",
@@ -269,7 +281,11 @@
   "ranking_hint": "Media de puntos por miembro esta semana · ligas públicas con 3+ miembros",
   "avg": "media",
   "del": "Eliminar",
-  "site_votes": "Todos los aficionados"
+  "site_votes": "Todos los aficionados",
+  "premium_join": "Las cuentas gratis pueden estar en 2 ligas. Hazte Premium para unirte a hasta 20.",
+  "member_of": "Miembro de {n} ligas",
+  "rank_empty": "Aún no hay ligas clasificadas. ¡Crea una liga pública con 3+ amigos para entrar!",
+  "open_league": "Abrir ›"
  },
  "pt": {
   "title": "Ligas de amigos",
@@ -337,7 +353,11 @@
   "ranking_hint": "Média de pontos por membro nesta semana · ligas públicas com 3+ membros",
   "avg": "média",
   "del": "Excluir",
-  "site_votes": "Todos os torcedores"
+  "site_votes": "Todos os torcedores",
+  "premium_join": "Contas grátis podem estar em 2 ligas. Seja Premium para entrar em até 20.",
+  "member_of": "Membro de {n} ligas",
+  "rank_empty": "Ainda não há ligas no ranking. Crie uma liga pública com 3+ amigos para entrar!",
+  "open_league": "Abrir ›"
  },
  "fr": {
   "title": "Ligues entre amis",
@@ -405,7 +425,11 @@
   "ranking_hint": "Moyenne de points par membre cette semaine · ligues publiques de 3+ membres",
   "avg": "moy.",
   "del": "Supprimer",
-  "site_votes": "Tous les fans"
+  "site_votes": "Tous les fans",
+  "premium_join": "Les comptes gratuits peuvent être dans 2 ligues. Passez Premium pour en rejoindre jusqu’à 20.",
+  "member_of": "Membre de {n} ligues",
+  "rank_empty": "Aucune ligue classée pour l’instant. Créez une ligue publique avec 3+ amis pour entrer au classement !",
+  "open_league": "Ouvrir ›"
  },
  "tr": {
   "title": "Arkadaş ligleri",
@@ -473,7 +497,11 @@
   "ranking_hint": "Bu hafta üye başına ortalama puan · 3+ üyeli herkese açık ligler",
   "avg": "ort.",
   "del": "Sil",
-  "site_votes": "Tüm taraftarlar"
+  "site_votes": "Tüm taraftarlar",
+  "premium_join": "Ücretsiz hesaplar 2 ligde olabilir. 20 lige kadar katılmak için Premium'a geç.",
+  "member_of": "{n} ligin üyesi",
+  "rank_empty": "Henüz sıralamada lig yok. Sıralamaya girmek için 3+ arkadaşınla herkese açık bir lig kur!",
+  "open_league": "Aç ›"
  },
  "fa": {
   "title": "لیگ دوستان",
@@ -541,7 +569,11 @@
   "ranking_hint": "میانگین امتیاز هر عضو در این هفته · لیگ‌های عمومی با ۳+ عضو",
   "avg": "میانگین",
   "del": "حذف",
-  "site_votes": "همه هواداران"
+  "site_votes": "همه هواداران",
+  "premium_join": "حساب رایگان می‌تواند عضو ۲ لیگ باشد. برای عضویت تا ۲۰ لیگ Premium بگیر.",
+  "member_of": "عضو {n} لیگ",
+  "rank_empty": "هنوز لیگی رتبه‌بندی نشده. با ۳+ دوست یک لیگ عمومی بساز و وارد رتبه‌بندی شو!",
+  "open_league": "باز کردن ›"
  },
  "id": {
   "title": "Liga teman",
@@ -609,7 +641,11 @@
   "ranking_hint": "Rata-rata poin per anggota minggu ini · liga publik dengan 3+ anggota",
   "avg": "rata²",
   "del": "Hapus",
-  "site_votes": "Semua penggemar"
+  "site_votes": "Semua penggemar",
+  "premium_join": "Akun gratis bisa ikut 2 liga. Jadi Premium untuk ikut hingga 20.",
+  "member_of": "Anggota {n} liga",
+  "rank_empty": "Belum ada liga di peringkat. Buat liga publik dengan 3+ teman untuk masuk peringkat!",
+  "open_league": "Buka ›"
  },
  "hi": {
   "title": "दोस्तों की लीग",
@@ -677,7 +713,11 @@
   "ranking_hint": "इस हफ़्ते प्रति सदस्य औसत अंक · 3+ सदस्यों वाली सार्वजनिक लीग",
   "avg": "औसत",
   "del": "हटाएँ",
-  "site_votes": "सभी प्रशंसक"
+  "site_votes": "सभी प्रशंसक",
+  "premium_join": "मुफ़्त खाते 2 लीग में रह सकते हैं। 20 तक जुड़ने के लिए Premium लें।",
+  "member_of": "{n} लीग के सदस्य",
+  "rank_empty": "अभी कोई रैंक लीग नहीं। रैंकिंग में आने के लिए 3+ दोस्तों के साथ सार्वजनिक लीग बनाएँ!",
+  "open_league": "खोलें ›"
  },
  "de": {
   "title": "Freundesligen",
@@ -745,7 +785,11 @@
   "ranking_hint": "Ø Punkte pro Mitglied diese Woche · öffentliche Ligen ab 3 Mitgliedern",
   "avg": "Ø",
   "del": "Löschen",
-  "site_votes": "Alle Fans"
+  "site_votes": "Alle Fans",
+  "premium_join": "Kostenlose Konten können in 2 Ligen sein. Mit Premium bis zu 20.",
+  "member_of": "Mitglied in {n} Ligen",
+  "rank_empty": "Noch keine Ligen im Ranking. Erstelle eine öffentliche Liga mit 3+ Freunden!",
+  "open_league": "Öffnen ›"
  },
  "it": {
   "title": "Leghe tra amici",
@@ -813,7 +857,11 @@
   "ranking_hint": "Media punti per membro questa settimana · leghe pubbliche con 3+ membri",
   "avg": "media",
   "del": "Elimina",
-  "site_votes": "Tutti i tifosi"
+  "site_votes": "Tutti i tifosi",
+  "premium_join": "Gli account gratuiti possono stare in 2 leghe. Passa a Premium per entrare in fino a 20.",
+  "member_of": "Membro di {n} leghe",
+  "rank_empty": "Ancora nessuna lega in classifica. Crea una lega pubblica con 3+ amici per entrare!",
+  "open_league": "Apri ›"
  },
  "nl": {
   "title": "Vriendencompetities",
@@ -881,7 +929,11 @@
   "ranking_hint": "Gem. punten per lid deze week · openbare competities met 3+ leden",
   "avg": "gem.",
   "del": "Verwijderen",
-  "site_votes": "Alle fans"
+  "site_votes": "Alle fans",
+  "premium_join": "Gratis accounts kunnen in 2 competities zitten. Neem Premium voor tot 20.",
+  "member_of": "Lid van {n} competities",
+  "rank_empty": "Nog geen competities in de ranglijst. Maak een openbare competitie met 3+ vrienden!",
+  "open_league": "Openen ›"
  },
  "ja": {
   "title": "フレンドリーグ",
@@ -949,7 +1001,11 @@
   "ranking_hint": "今週のメンバー1人あたり平均ポイント・3人以上の公開リーグ",
   "avg": "平均",
   "del": "削除",
-  "site_votes": "全ファン"
+  "site_votes": "全ファン",
+  "premium_join": "無料アカウントは2つのリーグまで参加できます。Premiumなら最大20まで。",
+  "member_of": "{n}リーグに参加中",
+  "rank_empty": "まだランキング対象のリーグはありません。3人以上の友だちと公開リーグを作ろう！",
+  "open_league": "開く ›"
  },
  "ko": {
   "title": "친구 리그",
@@ -1017,7 +1073,11 @@
   "ranking_hint": "이번 주 멤버당 평균 점수 · 멤버 3명 이상 공개 리그",
   "avg": "평균",
   "del": "삭제",
-  "site_votes": "전체 팬"
+  "site_votes": "전체 팬",
+  "premium_join": "무료 계정은 리그 2개까지 참가할 수 있어요. Premium이면 최대 20개.",
+  "member_of": "리그 {n}개 참가 중",
+  "rank_empty": "아직 랭킹에 오른 리그가 없어요. 친구 3명 이상과 공개 리그를 만들어 보세요!",
+  "open_league": "열기 ›"
  },
  "pl": {
   "title": "Ligi znajomych",
@@ -1085,7 +1145,11 @@
   "ranking_hint": "Średnia punktów na członka w tym tygodniu · ligi publiczne z 3+ członkami",
   "avg": "śr.",
   "del": "Usuń",
-  "site_votes": "Wszyscy kibice"
+  "site_votes": "Wszyscy kibice",
+  "premium_join": "Darmowe konta mogą być w 2 ligach. Z Premium dołączysz do 20.",
+  "member_of": "Członek {n} lig",
+  "rank_empty": "Brak lig w rankingu. Utwórz ligę publiczną z 3+ znajomymi!",
+  "open_league": "Otwórz ›"
  },
  "sv": {
   "title": "Kompisligor",
@@ -1153,7 +1217,11 @@
   "ranking_hint": "Snittpoäng per medlem den här veckan · offentliga ligor med 3+ medlemmar",
   "avg": "snitt",
   "del": "Radera",
-  "site_votes": "Alla fans"
+  "site_votes": "Alla fans",
+  "premium_join": "Gratiskonton kan vara med i 2 ligor. Skaffa Premium för upp till 20.",
+  "member_of": "Medlem i {n} ligor",
+  "rank_empty": "Inga rankade ligor än. Skapa en offentlig liga med 3+ vänner!",
+  "open_league": "Öppna ›"
  },
  "vi": {
   "title": "Giải đấu bạn bè",
@@ -1221,7 +1289,11 @@
   "ranking_hint": "Điểm trung bình mỗi thành viên tuần này · giải công khai từ 3 thành viên",
   "avg": "TB",
   "del": "Xóa",
-  "site_votes": "Tất cả người hâm mộ"
+  "site_votes": "Tất cả người hâm mộ",
+  "premium_join": "Tài khoản miễn phí được tham gia 2 giải. Nâng cấp Premium để tham gia tới 20.",
+  "member_of": "Thành viên {n} giải",
+  "rank_empty": "Chưa có giải nào được xếp hạng. Tạo giải công khai với 3+ bạn bè để vào bảng!",
+  "open_league": "Mở ›"
  },
  "th": {
   "title": "ลีกเพื่อน",
@@ -1289,7 +1361,11 @@
   "ranking_hint": "แต้มเฉลี่ยต่อสมาชิกสัปดาห์นี้ · ลีกสาธารณะที่มี 3+ สมาชิก",
   "avg": "เฉลี่ย",
   "del": "ลบ",
-  "site_votes": "แฟนทั้งหมด"
+  "site_votes": "แฟนทั้งหมด",
+  "premium_join": "บัญชีฟรีเข้าร่วมได้ 2 ลีก อัปเกรด Premium เพื่อเข้าร่วมได้ถึง 20",
+  "member_of": "สมาชิก {n} ลีก",
+  "rank_empty": "ยังไม่มีลีกในอันดับ สร้างลีกสาธารณะกับเพื่อน 3+ คนเพื่อเข้าอันดับ!",
+  "open_league": "เปิด ›"
  },
  "no": {
   "title": "Venneligaer",
@@ -1357,6 +1433,10 @@
   "ranking_hint": "Snittpoeng per medlem denne uken · offentlige ligaer med 3+ medlemmer",
   "avg": "snitt",
   "del": "Slett",
-  "site_votes": "Alle fans"
+  "site_votes": "Alle fans",
+  "premium_join": "Gratiskontoer kan være med i 2 ligaer. Ta Premium for opptil 20.",
+  "member_of": "Medlem av {n} ligaer",
+  "rank_empty": "Ingen rangerte ligaer ennå. Opprett en offentlig liga med 3+ venner!",
+  "open_league": "Åpne ›"
  }
 }

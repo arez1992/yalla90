@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS fan_league_members (
 CREATE INDEX IF NOT EXISTS fan_league_members_user ON fan_league_members(user_id, account_created);
 """
 
-FREE_OWNED, MAX_OWNED, MAX_JOINED, MAX_MEMBERS = 1, 5, 20, 50   # one league free; more with Premium
+FREE_OWNED, FREE_JOINED, MAX_OWNED, MAX_JOINED, MAX_MEMBERS = 1, 2, 5, 20, 50   # free: create 1, be in 2; more with Premium
 CODE = re.compile(r"^[A-Z0-9]{8}$")
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O/1/I: easy to read aloud
 _NAME_BAD = re.compile(r"(https?:|www\.|t\.me|@|<|>|\.com|\.net)", re.I)
@@ -67,6 +67,7 @@ def _key(user):
 def create(c, user, name, now, premium=False, public=False):
     ensure(c)
     name = clean_name(name)
+    check_name(c, name)
     owned = c.execute("SELECT COUNT(*) FROM fan_leagues WHERE owner_id=? AND owner_created=?", _key(user)).fetchone()[0]
     if owned >= MAX_OWNED:
         raise LeagueError(409, "too_many_owned")
@@ -74,6 +75,8 @@ def create(c, user, name, now, premium=False, public=False):
         raise LeagueError(402, "premium_required")
     if _joined_count(c, user) >= MAX_JOINED:
         raise LeagueError(409, "too_many_joined")
+    if _joined_count(c, user) >= FREE_JOINED and not premium:
+        raise LeagueError(402, "premium_join")
     code = _new_code(c)
     t = now.isoformat()
     c.execute("INSERT INTO fan_leagues(code,name,owner_id,owner_created,created,public) VALUES(?,?,?,?,?,?)",
@@ -111,7 +114,7 @@ def preview(c, code, user=None):
             "member": bool(user) and is_member(c, code, user), "full": _members(c, code) >= MAX_MEMBERS}
 
 
-def join(c, code, user, now):
+def join(c, code, user, now, premium=False):
     ensure(c)
     code = valid_code(code)
     _league(c, code)
@@ -121,6 +124,8 @@ def join(c, code, user, now):
         raise LeagueError(409, "full")
     if _joined_count(c, user) >= MAX_JOINED:
         raise LeagueError(409, "too_many_joined")
+    if _joined_count(c, user) >= FREE_JOINED and not premium:
+        raise LeagueError(402, "premium_join")
     c.execute("INSERT INTO fan_league_members(code,user_id,account_created,joined) VALUES(?,?,?,?)", (code, *_key(user), now.isoformat()))
     return code
 
@@ -248,14 +253,17 @@ _OWN = _re.compile(r"(?:https?://)?(?:www\.)?yalla90\.app(?:/[^\s<>\"']*)?", _re
 
 def _policy(c):
     import match_discussion as discussion
-    import seo
+    import bad_words
+    base = bad_words.policy()
     for fn in (lambda: discussion.effective_policy(c), discussion.reviewed_policy):
         try:
-            return fn()
+            reviewed = fn()
         except Exception:
             continue
-    # no reviewed word list yet: the link / contact-detail check still applies; owners delete anything else
-    return {"languages": {lang: [] for lang in seo.LANGUAGES}}
+        # the reviewed dictionary plus the built-in base list
+        langs = {l: list(dict.fromkeys(reviewed.get("languages", {}).get(l, []) + base["languages"].get(l, []))) for l in base["languages"]}
+        return {**reviewed, "languages": langs, "transliterations": list(reviewed.get("transliterations", [])) + base["transliterations"]}
+    return base
 
 
 def check_text(c, body):
@@ -386,3 +394,20 @@ def ranking(c, since, user=None, limit=20, min_members=3):
             place, last = i, sig
         r["position"] = place
     return out[:limit]
+
+
+def check_name(c, name):
+    """League names are public in lists and rankings: the same word filter as the chat."""
+    import match_discussion as discussion
+    from fastapi import HTTPException
+    try:
+        _, decision = discussion.moderation_decision(name, _policy(c))
+    except HTTPException:
+        raise LeagueError(400, "bad_name")
+    if decision != "safe":
+        raise LeagueError(400, "bad_name")
+
+
+def count_for(c, user_id, created):
+    ensure(c)
+    return c.execute("SELECT COUNT(*) FROM fan_league_members WHERE user_id=? AND account_created=?", (user_id, created)).fetchone()[0]

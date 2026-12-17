@@ -129,3 +129,30 @@ class InsideALeague(unittest.TestCase):
         r = friends.ranking(self.c, "")
         self.assertEqual([x["name"] for x in r], ["Chatters", "Big"])            # 8/3 beats 5/7 although smaller
         self.assertEqual(r[0]["avg"], 2.7)
+
+
+class FreeLimitsAndWords(unittest.TestCase):
+    def test_free_account_is_in_two_leagues_at_most(self):
+        c = db()
+        l1 = friends.create(c, A, "One", NOW)
+        l2 = friends.create(c, B, "Two", NOW)
+        l3 = friends.create(c, {"id": 9, "created": "q"}, "Three", NOW)
+        friends.join(c, l2, A, NOW)                                   # A: own league + one more = 2
+        with self.assertRaises(friends.LeagueError) as e:
+            friends.join(c, l3, A, NOW)
+        self.assertEqual((e.exception.status, e.exception.key), (402, "premium_join"))
+        friends.join(c, l3, A, NOW, premium=True)                     # Premium may join more
+        self.assertEqual(friends.count_for(c, 1, "2026-01-01"), 3)
+
+    def test_bad_words_blocked_in_names_and_chat(self):
+        c = db()
+        c.execute("CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT)")
+        c.execute("CREATE TABLE users(id INT, created TEXT, premium_until TEXT)")
+        with self.assertRaises(friends.LeagueError) as e:
+            friends.create(c, A, "fuck league", NOW)
+        self.assertEqual(e.exception.key, "bad_name")
+        code = friends.create(c, A, "Scunthorpe Fans", NOW)           # normal words that contain bad ones pass
+        with self.assertRaises(friends.LeagueError) as e:
+            friends.post(c, code, A, "you are a bitch", NOW)
+        self.assertEqual(e.exception.key, "policy")
+        friends.post(c, code, A, "What a technique from Hancock!", NOW)

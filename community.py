@@ -1555,6 +1555,15 @@ def install(app, db, user_from, admin_from, premium, snapshot, clock):
                     q=quiz.public_stats(c,who[0],who[1],lang)
                     if q["xp"]:
                         quiz_line=f'<p>🧠 {escape(quiz.tr(lang,"title"))} · {q["xp"]} XP · {escape(q["level_title"])}</p>'
+                    try:   # how many friends leagues this fan plays in (a count only, never which ones)
+                        import friends, json as _j
+                        from pathlib import Path as _P
+                        n=friends.count_for(c,who[0],who[1])
+                        g=_j.loads((_P(__file__).parent/"langpacks"/"leagues.json").read_text(encoding="utf-8"))
+                        g=g.get("ku" if lang=="ckb" else lang) or g["en"]
+                        quiz_line+=f'<p>👥 {escape(g["member_of"].replace("{n}",str(n)))}</p>'
+                    except Exception:
+                        pass
         except Exception:
             quiz_line=""
         result=analysis_release.page(lang,payload["username"],"/fan-profile/"+payload["username"],

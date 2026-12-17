@@ -2586,8 +2586,12 @@ def leagues_mine(authorization: str = Header(None)):
     until = parse(u["premium_until"])
     premium = bool(until and until > now_utc())
     owned = sum(1 for r in rows if r["owner"])
+    joined = len(rows)
+    can_join = joined < (friends.MAX_JOINED if premium else friends.FREE_JOINED)
     return JSONResponse({"leagues": rows, "max_owned": friends.MAX_OWNED if premium else friends.FREE_OWNED, "premium": premium,
-                         "can_create": owned < (friends.MAX_OWNED if premium else friends.FREE_OWNED)}, headers={"Cache-Control": "private, no-store"})
+                         "can_create": owned < (friends.MAX_OWNED if premium else friends.FREE_OWNED) and can_join,
+                         "can_join": can_join, "max_joined": friends.MAX_JOINED if premium else friends.FREE_JOINED},
+                        headers={"Cache-Control": "private, no-store"})
 
 
 @app.post("/api/leagues")
@@ -2716,7 +2720,8 @@ def leagues_join(code: str, authorization: str = Header(None)):
     _leagues_on()
     import friends
     u = user_from(authorization)
-    code = _league_call(lambda c: friends.join(c, code, u, now_utc()))
+    until = parse(u["premium_until"])
+    code = _league_call(lambda c: friends.join(c, code, u, now_utc(), premium=bool(until and until > now_utc())))
     return JSONResponse({"code": code}, headers={"Cache-Control": "private, no-store"})
 
 
@@ -4465,7 +4470,7 @@ def seo_page(request: Request, language: str = "en", match_id: str | None = None
         page=page.replace('<body', '<body data-fan-enabled="1"',1)
         page=page.replace('</body>', '<script defer src="/assets/fan.js?v='+ASSET_VERSION+'"></script></body>',1)
         if not match_id:   # home: top-3 fans instead of the model accuracy card
-            page=page.replace('<section class="card" id="acc"','<section class="card" id="fan-top3" aria-live="polite"></section>'
+            page=page.replace('<section class="card" id="acc"','<section class="card" id="fan-top3" aria-live="polite"></section>' + _top_leagues_card(language) +
                               '<section class="card" id="acc" style="display:none!important"',1)
         if match_id and match_id.isascii() and match_id.isdecimal() and len(match_id)<=20 and seo.fixtures(data).get(match_id):
             from html import escape as _esc
@@ -4506,8 +4511,8 @@ const btn=(id,t,alt)=>'<button type="button" id="'+id+'" class="btn" style="disp
 async function list(){if(!tok){root.innerHTML=card('<p>'+esc(G.sub)+'</p>'+btn('li',G.login));$('#li').onclick=login;return}
  let r=null;try{r=await api('/api/leagues')}catch(e){if(e.status===401){tok=null;return list()}}
  const rows=(r&&r.leagues)||[];
- root.innerHTML=card('<p style="margin-top:0">'+esc(G.sub)+'</p>'+(rows.length?'<table style="width:100%;border-collapse:collapse">'+rows.map(x=>'<tr data-lg="'+esc(x.code)+'" style="cursor:pointer;border-top:1px solid var(--line,#8883)"><td style="padding:10px 4px;width:44px;font-weight:800">'+(x.position?'#'+x.position:'—')+'</td><td><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(f(G.members,{n:x.members}))+'</small></td><td style="text-align:end;font-weight:900">'+x.points+' '+esc(G.pts)+'</td></tr>').join('')+'</table>':'<p style="opacity:.75">'+esc(G.empty)+'</p>')
-  +(r&&r.can_create===false?'<p style="opacity:.8;margin-top:14px">'+esc(G.premium_required)+'</p><a href="'+P+'/#premium" style="display:block;text-align:center;margin-top:10px;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:#f2c14e;color:#1a1406">'+esc(G.go_premium)+'</a>'
+ root.innerHTML=card('<p style="margin-top:0">'+esc(G.sub)+'</p>'+(rows.length?'<table style="width:100%;border-collapse:collapse">'+rows.map(x=>'<tr data-lg="'+esc(x.code)+'" style="cursor:pointer;border-top:1px solid var(--line,#8883)"><td style="padding:10px 4px;width:44px;font-weight:800">'+(x.position?'#'+x.position:'—')+'</td><td><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(f(G.members,{n:x.members}))+'</small></td><td style="text-align:end;font-weight:900">'+x.points+' '+esc(G.pts)+'<br><small style="color:var(--acc,#2faf62)">'+esc(G.open_league)+'</small></td></tr>').join('')+'</table>':'<p style="opacity:.75">'+esc(G.empty)+'</p>')
+  +(r&&r.can_create===false?'<p style="opacity:.8;margin-top:14px">'+esc(r.can_join===false?G.premium_join:G.premium_required)+'</p><a href="'+P+'/#premium" style="display:block;text-align:center;margin-top:10px;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;background:#f2c14e;color:#1a1406">'+esc(G.go_premium)+'</a>'
    :'<input id="lgn" maxlength="30" placeholder="'+esc(G.name_ph)+'" style="width:100%;box-sizing:border-box;margin-top:14px;padding:12px;border-radius:12px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit">'
     +'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="lgpub"><span><b>'+esc(G.public)+'</b> · '+esc(G.public_hint)+'</span></label>'+btn('lgc',G.create)+'<p id="lge" style="color:#d33"></p>'))
   +card('<b>🔎 '+esc(G.discover)+'</b><div style="display:flex;gap:8px;margin-top:10px"><input id="lgcode" maxlength="8" dir="ltr" placeholder="'+esc(G.code_ph)+'" style="flex:1;min-width:0;text-transform:uppercase;padding:12px;border-radius:12px;border:1px solid var(--line,#8885);background:transparent;color:inherit;font:inherit"><button type="button" id="lgj" class="btn" style="padding:0 16px;border-radius:12px;border:0;background:var(--acc,#2faf62);color:#fff;font-weight:800;cursor:pointer">'+esc(G.join_code)+'</button></div><div id="lgpl" style="margin-top:8px"></div>');
@@ -4517,11 +4522,11 @@ async function list(){if(!tok){root.innerHTML=card('<p>'+esc(G.sub)+'</p>'+btn('
   el.innerHTML=card('<b>🏅 '+esc(G.ranking)+'</b><p style="opacity:.7;font-size:12.5px;margin:4px 0 8px">'+esc(G.ranking_hint)+'</p>'+l.map(x=>'<a href="'+P+'/leagues/'+esc(x.code)+'" style="display:flex;gap:10px;align-items:center;padding:10px 4px;border-top:1px solid var(--line,#8883);color:inherit;text-decoration:none'+(x.member?';background:#2faf6218':'')+'"><b style="width:28px">'+x.position+'</b><span style="flex:1"><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(f(G.members,{n:x.members}))+' · '+x.points+' '+esc(G.pts)+'</small></span><b>'+x.avg+' <small style="opacity:.6">'+esc(G.avg)+'</small></b></a>').join(''));root.append(el)}).catch(()=>{});
  if(!$('#lgc'))return;
  root.querySelectorAll('[data-lg]').forEach(t=>t.onclick=()=>{location.href=P+'/leagues/'+t.dataset.lg});
- $('#lgc').onclick=async()=>{$('#lgc').disabled=true;try{const r=await api('/api/leagues',{name:$('#lgn').value,public:$('#lgpub').checked});location.href=P+'/leagues/'+r.code}catch(e){if(e.message==='premium_required')return list();$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
+ $('#lgc').onclick=async()=>{$('#lgc').disabled=true;try{const r=await api('/api/leagues',{name:$('#lgn').value,public:$('#lgpub').checked});location.href=P+'/leagues/'+r.code}catch(e){if(e.message==='premium_required'||e.message==='premium_join')return list();$('#lge').textContent=gerr(e);$('#lgc').disabled=false}}}
 async function one(){let d=null;try{d=await api('/api/leagues/'+CODE)}catch(e){if(e.status===401&&tok){tok=null;return one()}root.innerHTML=card('<p>'+esc(gerr(e))+'</p>'+btn('bk',G.back,1));$('#bk').onclick=()=>location.href=P+'/leagues';return}
  if(!d.member){root.innerHTML=card('<div style="text-align:center"><div style="font-size:42px">👥</div><p style="opacity:.75">'+esc(G.invited)+'</p><h2 style="margin:4px 0">'+esc(d.name)+'</h2><p style="opacity:.75">'+esc(f(G.members,{n:d.members}))+'</p><p>'+esc(G.sub)+'</p></div>'
    +(d.full?'<p style="color:#d33">'+esc(G.full)+'</p>':btn('lj',tok?G.join:G.login))+'<p id="lje" style="color:#d33"></p>');
-  if($('#lj'))$('#lj').onclick=async()=>{if(!tok)return login();$('#lj').disabled=true;try{await api('/api/leagues/'+CODE+'/join',{});one()}catch(e){$('#lje').textContent=gerr(e);$('#lj').disabled=false}};return}
+  if($('#lj'))$('#lj').onclick=async()=>{if(!tok)return login();$('#lj').disabled=true;try{await api('/api/leagues/'+CODE+'/join',{});one()}catch(e){$('#lje').textContent=gerr(e);$('#lj').disabled=false;if(e.message==='premium_join'){$('#lj').textContent=G.go_premium;$('#lj').style.background='#f2c14e';$('#lj').style.color='#1a1406';$('#lj').onclick=()=>location.href=P+'/#premium'}}};return}
  const link=(d.links&&d.links.web)||location.href,tl=(d.links&&d.links.telegram)||link,text=f(G.invite_text,{name:d.name});
  const T5=[['table','🏆',G.t_table],['chat','💬',G.t_chat],['predict','🎯',G.t_predict],['results','⚽',G.t_results],['vote','⭐',G.t_vote]];
  root.innerHTML='<h2 style="margin:8px 0 0">👥 '+esc(d.name)+'</h2><p style="opacity:.75;margin:4px 0 12px">'+esc(f(G.members,{n:d.members}))+' · '+esc(d.public?G.public:G.private)+'</p>'+
@@ -4628,8 +4633,8 @@ def leaderboard_page(language: str = "en"):
 _LEAGUES_PROFILE_JS = r"""(()=>{const G=__G__,P=__P__,box=document.getElementById('lg-profile');let tok=null;try{tok=localStorage.getItem('kp_tok')}catch(e){}
 if(!box||!tok)return;const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 fetch('/api/leagues',{headers:{Authorization:'Bearer '+tok},cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(r=>{const rows=r.leagues||[];
- box.innerHTML='<section class="fan-card" style="max-width:1000px;margin:14px auto"><h2>👥 '+esc(G.title)+'</h2><p class="fan-lead">'+esc(G.sub)+'</p>'+
-  (rows.length?rows.map(x=>'<a href="'+P+'/leagues/'+esc(x.code)+'" style="display:flex;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--line,#8883);color:inherit;text-decoration:none"><b style="width:40px">'+(x.position?'#'+x.position:'—')+'</b><span style="flex:1"><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(G.members.replace('{n}',x.members))+'</small></span><b>'+x.points+' '+esc(G.pts)+'</b></a>').join(''):'<p style="opacity:.75">'+esc(G.empty)+'</p>')+
+ box.innerHTML='<section class="fan-card" style="max-width:1000px;margin:14px auto"><h2>👥 '+esc(G.title)+'</h2><p class="fan-lead"><b>'+esc(G.member_of.replace('{n}',rows.length))+'</b> · '+esc(G.sub)+'</p>'+
+  (rows.length?rows.map(x=>'<a href="'+P+'/leagues/'+esc(x.code)+'" style="display:flex;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--line,#8883);color:inherit;text-decoration:none"><b style="width:40px">'+(x.position?'#'+x.position:'—')+'</b><span style="flex:1"><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(G.members.replace('{n}',x.members))+'</small></span><b>'+x.points+' '+esc(G.pts)+'<br><small style="color:var(--acc,#2faf62)">'+esc(G.open_league)+'</small></b></a>').join(''):'<p style="opacity:.75">'+esc(G.empty)+'</p>')+
   '<a class="fan-btn" href="'+P+'/leagues" style="display:flex;justify-content:center;max-width:320px;margin:14px auto 0;text-decoration:none">＋ '+esc(G.create)+'</a></section>';box.hidden=false}).catch(()=>{})})();"""
 
 
@@ -4643,6 +4648,29 @@ def _leagues_profile(lang):
     js = (_LEAGUES_PROFILE_JS.replace("__G__", json.dumps(g, ensure_ascii=False).replace("<", "\\u003c"))
           .replace("__P__", json.dumps(site_nav.prefix(lang))))
     return '<div id="lg-profile" hidden></div><script>' + js + '</script>'
+
+
+_TOP_LEAGUES_JS = r"""(()=>{const G=__G__,P=__P__,box=document.getElementById('lg-top');if(!box)return;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+fetch('/api/leagues/ranking').then(r=>r.ok?r.json():Promise.reject()).then(r=>{const l=(r.leagues||[]).slice(0,5);
+ box.innerHTML='<h2 style="margin:0 0 4px">🏅 '+esc(G.ranking)+'</h2><p style="opacity:.75;font-size:13px;margin:0 0 10px">'+esc(G.ranking_hint)+'</p>'+
+  (l.length?l.map(x=>'<a href="'+P+'/leagues/'+esc(x.code)+'" style="display:flex;gap:12px;align-items:center;padding:10px 6px;border-top:1px solid var(--line,#8883);color:inherit;text-decoration:none"><b style="width:28px;font-size:18px">'+(['🥇','🥈','🥉'][x.position-1]||x.position)+'</b><span style="flex:1"><b>'+esc(x.name)+'</b><br><small style="opacity:.7">'+esc(G.members.replace('{n}',x.members))+'</small></span><b>'+x.avg+' <small style="opacity:.6">'+esc(G.avg)+'</small></b></a>').join('')
+   :'<p style="opacity:.8">'+esc(G.rank_empty)+'</p>')+
+  '<a href="'+P+'/leagues" style="display:block;text-align:center;margin-top:12px;padding:12px;border-radius:12px;background:#2faf621f;color:var(--acc,#1f7a4c);font-weight:800;text-decoration:none">👥 '+esc(G.title)+' ›</a>';box.hidden=false}).catch(()=>{})})();"""
+
+
+def _top_leagues_card(language):
+    """Home: the public league ranking right under "Top fans this week"."""
+    import site_nav
+    lang = "ku" if language == "ckb" else language
+    try:
+        packs = json.loads((Path(HERE) / "langpacks" / "leagues.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    g = packs.get(lang) or packs["en"]
+    js = (_TOP_LEAGUES_JS.replace("__G__", json.dumps(g, ensure_ascii=False).replace("<", "\\u003c"))
+          .replace("__P__", json.dumps(site_nav.prefix(lang))))
+    return '<section class="card" id="lg-top" hidden></section><script>' + js + '</script>'
 
 
 def _leagues_teaser(lang):
