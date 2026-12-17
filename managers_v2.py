@@ -821,7 +821,55 @@ BRIEF17_BODY = {
     "QA": "خولێک کە یاریی لەگەڵ خولەکانی تر نییە (ئاسیا، ئەمریکا، ئەفریقا لە داتاکەماندا) تەنها لە ناو خۆیدا ڕیز دەکرێت. ڕیزبەندیی هەڵبژاردە نیشتمانییەکان و Top 500 داتایان بەس نییە.",
     "EDITOR": "هەموو ڕۆژێک نوێ دەبێتەوە؛ وێنەی هەفتانە بۆ جووڵە (▲▼) و ئەرشیف پاشەکەوت دەکرێت. کارتی Power لە پەڕەی یانە و Team Comparison ـیشدایە.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY))
+BRIEF18 = "کارتی شەیر، دیسک و یاریی ڕاستەوخۆ — ١٦–١٧ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF18_BODY = {
+    "ALL": ("کارتی شەیری نوێ بۆ Awards (هەر خولێک بە ناو و هەفتەی ڕاستەقینەی خول، نەک ISO week)، Power Rankings و Wonderkids (post 4:5 و story 9:16، JPEG). "
+            "کارتی یاری هەموو گۆڵکەرەکان پیشان دەدات (گۆڵی سێیەم ون نابێت). کارتی Full Time ی نوێ: ئەنجام، گۆڵکەران و پێشبینیی ئێمە ✓/✗. "
+            "دیسک: کارتەکان دەبوونە هۆی پڕبوونی ٥GB و هەڵەی 500؛ ئێستا storage_guard کارتی کۆن دەسڕێتەوە (سنوور ٣٠٠MB)، WAL checkpoint دەکات، و بۆتی AI/وێنە ڕێگەیان پێ نادرێت کارت دروست بکەن. "
+            "یاریی ڕاستەوخۆ: هەموو ٢.٥ خولەک زانیاریی تەواوی یاریە ڕاستەوخۆکان (گۆڵ، پێکهاتە، ئامار) بە یەک داواکاری بۆ هەر ٢٠ یاری نوێ دەبێتەوە، "
+            "تەنانەت دوای پڕبوونی پاشەکەوتی پێشبینی (تا ٥٠٠ داواکاری دەمێنێت)."),
+    "CTO": "ئەگەر لۆگی «match live pass: … nothing refreshed» دەرکەوت، کۆتای API (quota) بپشکنە. بەکارهێنانی دیسک لە ژێر ٧٠٪ بهێڵە.",
+    "QA": "دوای هەر یارییەکی گەورە پشکنە: ژمارەی گۆڵەکانی بەشی Summary = ئەنجام، و پێکهاتە لە کاتی یاریدا دەردەکەوێت.",
+    "CDO": "کۆتای API: یاریی ڕاستەوخۆ پێش هەموو کارێکی تر؛ squad_jobs بۆ ٩ خولی گەورە (Wonderkids) هەر ٥ ڕۆژ.",
+}
+BRIEF19 = "تۆمارکردن، Google، AdSense و ڕووکار — ١٦ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF19_BODY = {
+    "ALL": ("User Conversion Intelligence لە Company metrics: سەردانکەری ڕاستەقینە، فۆرمی کراوە/نێردراو، هۆکاری هەڵەکان، بەپێی ئامێر/زمان/پەڕە، و ئەکاونتی نوێ بەپێی سەرچاوە "
+            "(telegram، google، facebook، ڕاستەوخۆ — بێ کووکی). Google Sign-in چالاکە (GOOGLE_CLIENT_ID). سەردانکەری نوێ ڕاستەوخۆ فۆرمی تۆمارکردن دەبینێت و دوای چوونەژوورەوە دەگەڕێتەوە پەڕەکەی خۆی. "
+            "AdSense: ڕیکلام بۆ کوردی و فارسی لادرا (زمانی پشتگیرینەکراو لای Google)؛ ئەکاونتەکە لە پشکنیندایە. وێنەی پێشبینینی فەیسبووک (og-image) نوێ کرا. "
+            "پەڕەی About نوێ کرایەوە؛ Leaderboard دیزاینی نوێی هەیە؛ دوگمەی «Join us on Telegram» لە فووتەری هەموو پەڕەکان. "
+            "پۆستی ئۆتۆماتیکی فەیسبووک/ئینستاگرام/تیکتۆک ڕاگیراوە (CORPORATE_SOCIAL_PUBLISH=0) تا خاوەن داوا بکات."),
+    "CPO": "ڕێژەی open→submit و هۆکارەکانی هەڵە هەفتانە بپشکنە؛ ئەگەر pw_short یان consent_missing زۆر بوو، پێشنیاری چاککردن بنووسە.",
+    "CFO": "ڕیکلام تەنها بۆ زمانە پشتگیریکراوەکان؛ دوای پەسەندکردنی AdSense، ID ی یەکەکان لە تابی «زیرەکی داهات» دابنێ.",
+    "CMO": "پۆستی ئۆتۆماتیکی سۆشیال میدیا ڕاگیراوە — تەنها پێشنیار بنووسە، هیچ بڵاو مەکەرەوە.",
+}
+BRIEF20 = "چەناڵی تەلەگرام — ١٦–١٧ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF20_BODY = {
+    "ALL": ("چەناڵی @YALLA90Global بە ئینگلیزی خۆکارانە پۆست دەکات (هەموو پۆستێک کارد + تێکست + لینک + Fan Predictions/Live Discussion + «Top Fan Predictors win free Premium»): "
+            "پێشبینیی بەیانی ١٠:٠٠، شیکردنەوەی فری ١–٤ کاتژمێر پێش یاری، Premium teaser بۆ یاریی گەورە (بێ پێشبینی)، پێکهاتە، دەستپێک، گۆڵ و نیوەی یەکەم (یاریی گەورە)، "
+            "Full Time، ڕاپۆرتی یاری، ئەنجامی هەموو پێشبینییەکان ٢٣:٣٠ (✓ و ✗ پێکەوە)، گواستنەوەی فەرمی، کویزی ڕۆژانە (poll) ١٦:٠٠، مێژوو ١٣:٠٠، بەراوردی یاریزان ١٨:٠٠، "
+            "باشترین گۆڵکەران (چوارشەممە/شەممە)، Awards (دووشەممە)، Power (سێشەممە)، Wonderkids (هەینی)، ڕیکۆردی هەفتانە و ٣ هاندەری یەکەم (یەکشەممە). "
+            "سنوور ٧٠ پۆست/ڕۆژ (گۆڵ ٢٥). هەموو لینکەکان utm_source=telegram&utm_content=<جۆر>. هیچ پۆستێک دووبارە نابێتەوە (tg_posts). "
+            "Telegram Intelligence لە Company metrics: ئەندامان، گەشە، پۆست بەپێی جۆر، کلیک بەپێی جۆر، سەردان و ئەکاونتی نوێ لە تەلەگرامەوە."),
+    "CMO": "هەفتانە «باشترین جۆری پۆست» (کلیک بۆ هەر پۆستێک) بخوێنەوە و پێشنیاری گۆڕینی کات یان ژمارە بکە. ئەگەر ئەندامان کەم بوونەوە، ئاگادار بکەرەوە.",
+    "EDITOR": "پۆستەکان تەنها لە داتای ڕاستەقینە دروست دەبن؛ هەڵەیەک لە کارتێکدا ببینیت، وەک کێشە تۆماری بکە (key ی پۆستەکە بنووسە).",
+    "CTO": "کلیلەکان: TELEGRAM_CHANNEL_BOT_TOKEN (لای خاوەن)، TELEGRAM_CHANNEL_ID، TELEGRAM_CHANNEL_POSTS=1 (کوژاندنەوە = 0)، TELEGRAM_MINIAPP=1.",
+}
+BRIEF21 = "YALLA90 Mini App لە تەلەگرام — ١٧ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF21_BODY = {
+    "ALL": ("Mini App لە /tg (بۆتی YALLA90 Official Bot: دوگمەی مینیو و Open App؛ دوگمەی «🎮 Predict & Quiz in Telegram» لەسەر پۆستەکانی چەناڵ). "
+            "بەشەکان: Today (ئەرکی ڕۆژانە، پێشبینیی فری بە ڕێژە و پێشبینیی YALLA90، یاری ڕاستەوخۆ و داهاتوو)، Explore (Awards، Power، Wonderkids، ڕاپۆرت، گواستنەوە)، "
+            "Quiz (هەمان لاپەڕە و بزوێنەری سایتەکە)، Ranking (سەکۆ)، Profile (Premium، ئاگادارکردنەوە). Fan prediction وەک سایتەکە: 1·X·2 یان ئەنجامی ورد. "
+            "چوونەژوورەوە بە تەلەگرام (initData پشتڕاست دەکرێتەوە) بە ڕەزامەندی و وڵات وەک سایتەکە؛ ئەکاونتی کۆنیش دەبەسترێتەوە. ٢٠ زمان، خۆکار بەپێی زمانی تەلەگرام. "
+            "Premium و پەڕە قووڵەکان لە Safari/Chrome دەکرێنەوە بە کۆدی یەکجاری ٣ خولەکی (بەکارهێنەر چووەتە ژوورەوە) — لە ناو ئەپەکە نە ڕیکلام هەیە نە پارەدان (یاسای Telegram Stars). "
+            "پەڕەی «Add to Home Screen» لە کاتی کردنەوە (٣ ڕۆژ جارێک ئەگەر «ئێستا نا»). ئاگادارکردنەوە بە ڕەزامەندی: ئەنجامی پێشبینی و بیرخستنەوەی Streak (٢٠:٠٠–٢٢:٠٠)، زۆرترین ٤ نامە/ڕۆژ."),
+    "CPO": "ڕێژەکان بپشکنە: open → signup → pick → quiz → premium click → handoff؛ و promo_show → promo_add.",
+    "CMO": "ئەپەکە باشترین ڕێگای هێنانی ئەندامی چالاکە؛ لە پۆستەکاندا بانگهێشتی بۆ Fan Predictions بکە.",
+    "CFO": "داهات لە ئەپەکەوە ناڕاستەوخۆیە: handoff بۆ Premium و پەڕەکانی سایت (AdSense). Telegram Stars بەکار نایەت.",
+    "QA": "پشکنین: هیچ ژمارەیەکی ساختە نییە؛ پێشبینیی Premium لە ئەپ و چەناڵ ئاشکرا ناکرێت؛ چوونەژوورەوەی تەلەگرام ڕەزامەندی دەخوازێت.",
+    "CTO": "ئەگەر sign-in شکستی هێنا: TELEGRAM_CHANNEL_BOT_TOKEN هەمان بۆتی Mini App ـە؛ Same-Origin Restriction چالاکە.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY))
 
 
 def brief(store):
@@ -837,7 +885,9 @@ def brief(store):
         if done:
             continue
         for role in ROLES:
-            learning.remember(store, role, title, body["ALL"] + ("\n" + body[role] if role in body else ""))
+            text = "\n".join(x for x in (body.get("ALL", ""), body.get(role, "")) if x)
+            if text:
+                learning.remember(store, role, title, text)
         wrote = True
     return wrote
 

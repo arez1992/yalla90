@@ -489,6 +489,11 @@ def telegram_channel_loop():
                 with closing(db()) as c:
                     telegram_channel.tick(c, data, now_utc(), PUBLIC_URL, Path(DB_PATH).parent / "share-cards")
                     try:
+                        import tgapp
+                        tgapp.notify_tick(c, data or {}, now_utc(), PUBLIC_URL, telegram_channel._call)
+                    except Exception as e:
+                        print(f"telegram notifications: {e}", file=sys.stderr)
+                    try:
                         telegram_channel.setup_menu(PUBLIC_URL)
                     except Exception as e:
                         print(f"telegram menu button: {e}", file=sys.stderr)
@@ -2435,10 +2440,30 @@ def tg_me(authorization: str = Header(None)):
         quiz_today = c.execute("SELECT 1 FROM quiz_results WHERE user_id=? AND account_created=? AND day=? AND mode='daily'",
                                (u["id"], u["created"], quiz.day_of(now_utc()))).fetchone() is not None
     m = me(u)
-    return JSONResponse({"premium": m["premium"], "until": m["until"] if m["premium"] else None, "legal_renewal": m["legal_renewal"],
+    try:
+        import tgapp
+        with closing(db()) as c, c:
+            notify = tgapp.notify_on(c, u["id"])
+    except Exception:
+        notify = False
+    return JSONResponse({"premium": m["premium"], "until": m["until"] if m["premium"] else None, "legal_renewal": m["legal_renewal"], "notify": notify,
                          "quiz": {k: q.get(k) for k in ("xp", "level", "level_title", "streak", "rank", "xp_today") if k in q},
                          "picks_today": picks, "quiz_today": quiz_today, "day": day},
                         headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/tg/notify")
+async def tg_notify(request: Request, authorization: str = Header(None)):
+    """Opt in/out of bot messages: prediction results and the evening streak reminder."""
+    import tgapp
+    u = user_from(authorization)
+    b = await request.json()
+    with closing(db()) as c, c:
+        n = tgapp.set_notify(c, u["id"], bool(b.get("on")))
+    if not n:
+        raise HTTPException(404, "not_linked")
+    _tg_metric("tg_app", "notify_on" if b.get("on") else "notify_off")
+    return {"notify": bool(b.get("on"))}
 
 
 @app.post("/api/tg/handoff")

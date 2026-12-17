@@ -170,3 +170,113 @@ def explore(c, lang):
     pillars = [{"key": k, "path": pre + p, "img": f"/share/pillar/{k}.png?lang={lang}&f=post"}
                for k, p in (("awards", "/awards"), ("power", "/power-rankings"), ("wonderkids", "/wonderkids"))]
     return {"pillars": pillars, "news": items, "transfers": moves, "news_path": news.path(nl), "transfers_path": transfers.path(lang if lang in news.T else "en")}
+
+
+# ---------------------------------------------------------------- bot notifications (opt-in in the Mini App)
+NOTIFY_SCHEMA = "CREATE TABLE IF NOT EXISTS tg_notified(key TEXT PRIMARY KEY, tg_id INTEGER NOT NULL, sent TEXT NOT NULL)"
+DAILY_MAX = 4
+
+
+def ensure_notify(c):
+    ensure(c)
+    cols = {r[1] for r in c.execute("PRAGMA table_info(tg_accounts)")}
+    if "notify" not in cols:
+        c.execute("ALTER TABLE tg_accounts ADD COLUMN notify INTEGER NOT NULL DEFAULT 0")
+    c.execute(NOTIFY_SCHEMA)
+
+
+def set_notify(c, user_id, on):
+    ensure_notify(c)
+    return c.execute("UPDATE tg_accounts SET notify=? WHERE user_id=?", (1 if on else 0, user_id)).rowcount
+
+
+def notify_on(c, user_id):
+    ensure_notify(c)
+    row = c.execute("SELECT notify FROM tg_accounts WHERE user_id=?", (user_id,)).fetchone()
+    return bool(row and row[0])
+
+
+def _texts(lang):
+    import tgapp_page
+    return tgapp_page.T.get(lang) or tgapp_page.T["en"]
+
+
+def due_notifications(c, data, now):
+    """[(key, tg_id, text, button)] owed now: settled predictions (first result) and the evening streak reminder."""
+    import auto_analysis
+    import quiz
+    ensure_notify(c)
+    out = []
+    since = (now - timedelta(hours=24)).isoformat()
+    try:
+        rows = c.execute("""SELECT a.tg_id, a.lang, p.fixture, p.points, k.home, k.away, k.kind, r.home, r.away
+                            FROM fan_points p JOIN fan_results r ON r.fixture=p.fixture AND r.revision=p.revision
+                            JOIN fan_picks k ON k.fixture=p.fixture AND k.user_id=p.user_id AND k.account_created=p.account_created
+                            JOIN tg_accounts a ON a.user_id=p.user_id
+                            JOIN users u ON u.id=p.user_id AND u.created=p.account_created
+                            WHERE p.revision=1 AND a.notify=1 AND r.observed>=?""", (since,)).fetchall()
+    except Exception:
+        rows = []
+    fixtures = {}
+    for m in (data.get("matches") or []) + (data.get("past") or []):
+        fixtures[str(m.get("id"))] = m
+    for tg_id, lang, fixture, points, ph, pa, kind, rh, ra in rows:
+        t = _texts(lang or "en")
+        m = fixtures.get(str(fixture))
+        h, a = (auto_analysis.team(data, m["hk"])[0], auto_analysis.team(data, m["ak"])[0]) if m else ("", "")
+        if kind == "outcome":
+            o = "1" if ph > pa else "2" if ph < pa else "X"
+            pick = o + " · " + (t["to_win"].replace("{t}", h) if o == "1" else t["to_win"].replace("{t}", a) if o == "2" else t["draw2"])
+        else:
+            pick = f"{ph}–{pa}"
+        icon = "✅" if points > 0 else "❌"
+        text = (f"{icon} <b>{_esc(h)} {rh}–{ra} {_esc(a)}</b>\n{_esc(t['your_pick'])}: {_esc(pick)}\n"
+                f"<b>+{points} {_esc(t['pts'])}</b>")
+        out.append((f"res:{fixture}:{tg_id}", tg_id, text, "🏆 " + t["rank"]))
+    local = now.astimezone(quiz.ZONE)
+    if 20 <= local.hour < 22:
+        day = local.strftime("%Y-%m-%d")
+        for tg_id, lang, uid, created in c.execute("""SELECT a.tg_id,a.lang,u.id,u.created FROM tg_accounts a JOIN users u ON u.id=a.user_id
+                                                      WHERE a.notify=1""").fetchall():
+            account = (uid, created)
+            try:
+                if c.execute("SELECT 1 FROM quiz_results WHERE user_id=? AND account_created=? AND day=? AND mode='daily'", (*account, day)).fetchone():
+                    continue
+                n = quiz.streak(c, account, day)
+            except Exception:
+                continue
+            if n < 1:
+                continue
+            t = _texts(lang or "en")
+            out.append((f"streak:{day}:{tg_id}", tg_id, f"🔥 <b>{n} {_esc(t['streak'])}</b>\n{_esc(t['m_quiz'])} 🧠", "🧠 " + t["quiz"]))
+    return out
+
+
+def _esc(s):
+    from html import escape
+    return escape(str(s or ""), quote=False)
+
+
+def notify_tick(c, data, now, origin, call):
+    """Send what is owed (each once; at most DAILY_MAX a day per person). call(method, payload) is the Bot API."""
+    ensure_notify(c)
+    day = now.strftime("%Y-%m-%d")
+    sent = 0
+    for key, tg_id, text, label in due_notifications(c, data, now):
+        if c.execute("SELECT 1 FROM tg_notified WHERE key=?", (key,)).fetchone():
+            continue
+        if c.execute("SELECT COUNT(*) FROM tg_notified WHERE tg_id=? AND substr(sent,1,10)=?", (tg_id, day)).fetchone()[0] >= DAILY_MAX:
+            continue
+        try:
+            call("sendMessage", {"chat_id": tg_id, "text": text, "parse_mode": "HTML",
+                                 "reply_markup": {"inline_keyboard": [[{"text": label, "web_app": {"url": origin + "/tg"}}]]}})
+        except Exception as e:
+            if "403" in str(e) or "blocked" in str(e).lower() or "deactivated" in str(e).lower():
+                c.execute("UPDATE tg_accounts SET notify=0 WHERE tg_id=?", (tg_id,))
+            c.execute("INSERT OR IGNORE INTO tg_notified(key,tg_id,sent) VALUES(?,?,?)", (key, tg_id, now.isoformat()))
+            c.commit()
+            continue
+        c.execute("INSERT OR IGNORE INTO tg_notified(key,tg_id,sent) VALUES(?,?,?)", (key, tg_id, now.isoformat()))
+        c.commit()
+        sent += 1
+    return sent
