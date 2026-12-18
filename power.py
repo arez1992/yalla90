@@ -35,7 +35,8 @@ CONTINENT = {
     "Portugal": "europe", "Belgium": "europe", "Turkey": "europe", "Scotland": "europe", "Greece": "europe", "Austria": "europe",
     "Switzerland": "europe", "Denmark": "europe", "Saudi-Arabia": "asia", "United-Arab-Emirates": "asia", "Qatar": "asia",
     "Iraq": "asia", "Japan": "asia", "South-Korea": "asia", "Australia": "asia", "Egypt": "africa", "Morocco": "africa",
-    "Brazil": "americas", "Argentina": "americas", "USA": "americas", "Mexico": "americas"}
+    "Brazil": "americas", "Argentina": "americas", "USA": "americas", "Mexico": "americas",
+    "Sweden": "europe", "Norway": "europe", "Poland": "europe", "Colombia": "americas"}
 REGIONS = ("europe", "asia", "americas", "africa")
 LISTS = ("top-100", "europe", "asia", "americas", "africa", "leagues", "risers", "form", "attack", "defense", "home", "away", "history")
 _LOCK = threading.Lock()
