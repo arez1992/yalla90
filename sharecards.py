@@ -1286,3 +1286,61 @@ def premium_proof_card(data, m, league, tip, cache):
     d.text((W / 2, sy + 42), "GET PREMIUM  →", font=font(38), fill=INK, anchor="mm")
     _footer(d, h, "Every pick published before kick-off · yalla90.app/accuracy")
     return _save(img, out)
+
+
+def premium_preview_card(data, m, p, league, cache):
+    """Friday's free Premium preview: the full prediction of one big weekend match, as members see it."""
+    out, fresh = _out(cache, "tgv1|" + repr((m["id"], p)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h, GOLD)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, "FREE PREMIUM PREVIEW", league, accent=GOLD, lid=m.get("league"), cache=cache)
+    cy = y + 120
+    for key, cx in ((m["hk"], 190), (m["ak"], W - 190)):
+        name, logo = _team(data, key)
+        _crest(img, logo, cx, cy, 150, cache)
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((cx, cy + 108), name, font=fit(d, name, 32, 330), fill=WHITE, anchor="mm")
+    when = datetime.fromisoformat(m["kickoff"].replace("Z", "+00:00"))
+    d.text((W / 2, cy - 20), "VS", font=font(60), fill=GOLD, anchor="mm")
+    d.text((W / 2, cy + 40), when.strftime("%a %d %b · %H:%M GMT").upper(), font=font(22), fill=MUTE, anchor="mm")
+    by = cy + 170
+    d.rounded_rectangle([60, by, W - 60, by + 560], radius=30, fill=PANEL, outline=GOLD + (170,), width=3)
+    bw = (W - 200) / 3
+    for i, (lab, v) in enumerate((("HOME", p["pH"]), ("DRAW", p["pD"]), ("AWAY", p["pA"]))):
+        x = 100 + i * bw + bw / 2
+        d.text((x, by + 70), f"{round(v * 100)}%", font=font(58), fill=WHITE, anchor="mm")
+        d.text((x, by + 118), lab, font=font(22), fill=MUTE, anchor="mm")
+    bar_y, x0, tot = by + 150, 100, W - 200
+    for v, col in ((p["pH"], LIME), (p["pD"], (150, 164, 154)), (p["pA"], GOLD)):
+        w = tot * v
+        d.rectangle([x0, bar_y, x0 + w, bar_y + 12], fill=col)
+        x0 += w
+    yy = by + 205
+    if p.get("xh") is not None:
+        t = f"Expected goals   {p['xh']:.1f} – {p['xa']:.1f}"
+        d.text((W / 2, yy), t, font=fit(d, t, 30, W - 220, False), fill=WHITE, anchor="mm")
+        yy += 62
+    if p.get("top"):
+        d.text((W / 2, yy), "MOST LIKELY SCORES", font=font(20), fill=MUTE, anchor="mm")
+        chips = [f"{s}  {round(v * 100)}%" for s, v in p["top"]]
+        f = font(28)
+        ws = [d.textlength(c, font=f) + 40 for c in chips]
+        x = (W - sum(ws) - 14 * (len(ws) - 1)) / 2
+        for c, w in zip(chips, ws):
+            d.rounded_rectangle([x, yy + 22, x + w, yy + 74], radius=26, fill=(255, 255, 255, 16), outline=GOLD + (120,), width=2)
+            d.text((x + w / 2, yy + 48), c, font=f, fill=WHITE, anchor="mm")
+            x += w + 14
+        yy += 112
+    if p.get("o25") is not None:
+        t = f"Over 2.5 goals {round(p['o25'] * 100)}%   ·   Both teams score {round((p.get('btts') or 0) * 100)}%"
+        d.text((W / 2, yy), t, font=fit(d, t, 26, W - 220, False), fill=WHITE, anchor="mm")
+        yy += 56
+    if p.get("tip"):
+        t = f"OUR PICK: {p['tip']}" + (f"  ({round(p['tp'] * 100)}%)" if p.get("tp") else "")
+        d.rounded_rectangle([120, yy, W - 120, yy + 70], radius=35, fill=GOLD)
+        d.text((W / 2, yy + 35), t, font=fit(d, t, 30, W - 300), fill=INK, anchor="mm")
+    _footer(d, h, "Every match like this with YALLA90 Premium")
+    return _save(img, out)

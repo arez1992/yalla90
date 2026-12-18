@@ -98,7 +98,10 @@
   "notif_done": "On ✓",
   "follow": "Follow",
   "following": "Following",
-  "follow_note": "Get kick-off, goals and full time from the bot"
+  "follow_note": "Get kick-off, goals and full time from the bot",
+  "challenge": "⚔️ Challenge a friend",
+  "challenge_text": "I predicted {p} for {m}. Can you beat me? 🎯",
+  "copied2": "Link copied"
  },
  "ar": {
   "today": "اليوم",
@@ -199,7 +202,10 @@
   "notif_done": "مفعّلة ✓",
   "follow": "متابعة",
   "following": "تتابعه",
-  "follow_note": "استلم الانطلاق والأهداف والنهاية من البوت"
+  "follow_note": "استلم الانطلاق والأهداف والنهاية من البوت",
+  "challenge": "⚔️ تحدَّ صديقًا",
+  "challenge_text": "توقعت {p} في مباراة {m}. هل تستطيع التفوق علي؟ 🎯",
+  "copied2": "تم نسخ الرابط"
  },
  "ku": {
   "today": "ئەمڕۆ",
@@ -300,7 +306,10 @@
   "notif_done": "چالاکە ✓",
   "follow": "فۆڵۆ",
   "following": "فۆڵۆت کردووە",
-  "follow_note": "دەستپێک، گۆڵ و کۆتایی یاری لە بۆتەوە وەربگرە"
+  "follow_note": "دەستپێک، گۆڵ و کۆتایی یاری لە بۆتەوە وەربگرە",
+  "challenge": "⚔️ هاوڕێیەک بانگ بکە بۆ ڕکابەری",
+  "challenge_text": "من پێشبینیم کرد {p} بۆ {m}. دەتوانیت لێم ببەیتەوە؟ 🎯",
+  "copied2": "لینکەکە کۆپی کرا"
  },
  "fa": {
   "today": "امروز",
@@ -401,7 +410,10 @@
   "notif_done": "فعال ✓",
   "follow": "دنبال کردن",
   "following": "دنبال می‌کنید",
-  "follow_note": "شروع، گل‌ها و پایان بازی را از ربات بگیرید"
+  "follow_note": "شروع، گل‌ها و پایان بازی را از ربات بگیرید",
+  "challenge": "⚔️ دوستت را به چالش بکش",
+  "challenge_text": "من برای {m} پیش‌بینی کردم {p}. می‌توانی از من بهتر باشی؟ 🎯",
+  "copied2": "لینک کپی شد"
  },
  "tr": {
   "today": "Bugün",
@@ -502,7 +514,10 @@
   "notif_done": "Açık ✓",
   "follow": "Takip et",
   "following": "Takipte",
-  "follow_note": "Başlangıç, goller ve maç sonu bottan gelsin"
+  "follow_note": "Başlangıç, goller ve maç sonu bottan gelsin",
+  "challenge": "⚔️ Bir arkadaşına meydan oku",
+  "challenge_text": "{m} için {p} tahmin ettim. Beni geçebilir misin? 🎯",
+  "copied2": "Bağlantı kopyalandı"
  },
  "es": {
   "today": "Hoy",
@@ -603,7 +618,10 @@
   "notif_done": "Activadas ✓",
   "follow": "Seguir",
   "following": "Siguiendo",
-  "follow_note": "Recibe inicio, goles y final desde el bot"
+  "follow_note": "Recibe inicio, goles y final desde el bot",
+  "challenge": "⚔️ Reta a un amigo",
+  "challenge_text": "Pronostiqué {p} en {m}. ¿Puedes superarme? 🎯",
+  "copied2": "Enlace copiado"
  },
  "fr": {
   "today": "Aujourd'hui",
@@ -704,7 +722,10 @@
   "notif_done": "Activées ✓",
   "follow": "Suivre",
   "following": "Suivi",
-  "follow_note": "Coup d'envoi, buts et fin du match par le bot"
+  "follow_note": "Coup d'envoi, buts et fin du match par le bot",
+  "challenge": "⚔️ Défie un ami",
+  "challenge_text": "J'ai pronostiqué {p} pour {m}. Tu peux faire mieux ? 🎯",
+  "copied2": "Lien copié"
  },
  "de": {
   "today": "Heute",
@@ -805,7 +826,10 @@
   "notif_done": "An ✓",
   "follow": "Folgen",
   "following": "Folgst du",
-  "follow_note": "Anpfiff, Tore und Abpfiff vom Bot erhalten"
+  "follow_note": "Anpfiff, Tore und Abpfiff vom Bot erhalten",
+  "challenge": "⚔️ Fordere einen Freund heraus",
+  "challenge_text": "Ich tippe {p} bei {m}. Kannst du mich schlagen? 🎯",
+  "copied2": "Link kopiert"
  },
  "pt": {
   "today": "Hoje",
@@ -906,7 +930,10 @@
   "notif_done": "Ativadas ✓",
   "follow": "Seguir",
   "following": "Seguindo",
-  "follow_note": "Receba início, gols e fim de jogo pelo bot"
+  "follow_note": "Receba início, gols e fim de jogo pelo bot",
+  "challenge": "⚔️ Desafie um amigo",
+  "challenge_text": "Eu palpitei {p} em {m}. Consegue me superar? 🎯",
+  "copied2": "Link copiado"
  },
  "id": {
   "today": "Hari ini",
@@ -1007,7 +1034,10 @@
   "notif_done": "Aktif ✓",
   "follow": "Ikuti",
   "following": "Diikuti",
-  "follow_note": "Dapatkan kick-off, gol dan akhir laga dari bot"
+  "follow_note": "Dapatkan kick-off, gol dan akhir laga dari bot",
+  "challenge": "⚔️ Tantang teman",
+  "challenge_text": "Aku memprediksi {p} untuk {m}. Bisa mengalahkanku? 🎯",
+  "copied2": "Tautan disalin"
  },
  "hi": {
   "today": "आज",
@@ -1108,7 +1138,10 @@
   "notif_done": "चालू ✓",
   "follow": "फ़ॉलो",
   "following": "फ़ॉलो कर रहे",
-  "follow_note": "बॉट से किक-ऑफ़, गोल और फ़ुल टाइम पाएँ"
+  "follow_note": "बॉट से किक-ऑफ़, गोल और फ़ुल टाइम पाएँ",
+  "challenge": "⚔️ दोस्त को चुनौती दो",
+  "challenge_text": "मैंने {m} के लिए {p} की भविष्यवाणी की। क्या तुम मुझे हरा सकते हो? 🎯",
+  "copied2": "लिंक कॉपी हो गया"
  },
  "it": {
   "today": "Oggi",
@@ -1209,7 +1242,10 @@
   "notif_done": "Attive ✓",
   "follow": "Segui",
   "following": "Segui già",
-  "follow_note": "Ricevi inizio, gol e fine partita dal bot"
+  "follow_note": "Ricevi inizio, gol e fine partita dal bot",
+  "challenge": "⚔️ Sfida un amico",
+  "challenge_text": "Ho pronosticato {p} per {m}. Riesci a battermi? 🎯",
+  "copied2": "Link copiato"
  },
  "nl": {
   "today": "Vandaag",
@@ -1310,7 +1346,10 @@
   "notif_done": "Aan ✓",
   "follow": "Volgen",
   "following": "Volgend",
-  "follow_note": "Ontvang aftrap, goals en eindstand van de bot"
+  "follow_note": "Ontvang aftrap, goals en eindstand van de bot",
+  "challenge": "⚔️ Daag een vriend uit",
+  "challenge_text": "Ik voorspelde {p} voor {m}. Kun jij me verslaan? 🎯",
+  "copied2": "Link gekopieerd"
  },
  "ja": {
   "today": "今日",
@@ -1411,7 +1450,10 @@
   "notif_done": "オン ✓",
   "follow": "フォロー",
   "following": "フォロー中",
-  "follow_note": "キックオフ・ゴール・試合終了をボットで受け取る"
+  "follow_note": "キックオフ・ゴール・試合終了をボットで受け取る",
+  "challenge": "⚔️ 友だちに挑戦",
+  "challenge_text": "{m}で{p}と予想しました。勝てるかな？🎯",
+  "copied2": "リンクをコピーしました"
  },
  "ko": {
   "today": "오늘",
@@ -1512,7 +1554,10 @@
   "notif_done": "켜짐 ✓",
   "follow": "팔로우",
   "following": "팔로잉",
-  "follow_note": "봇으로 킥오프, 골, 경기 종료 알림 받기"
+  "follow_note": "봇으로 킥오프, 골, 경기 종료 알림 받기",
+  "challenge": "⚔️ 친구에게 도전하기",
+  "challenge_text": "{m} 경기를 {p}(으)로 예측했어요. 이길 수 있나요? 🎯",
+  "copied2": "링크를 복사했어요"
  },
  "pl": {
   "today": "Dziś",
@@ -1613,7 +1658,10 @@
   "notif_done": "Włączone ✓",
   "follow": "Obserwuj",
   "following": "Obserwujesz",
-  "follow_note": "Otrzymuj start, gole i koniec meczu od bota"
+  "follow_note": "Otrzymuj start, gole i koniec meczu od bota",
+  "challenge": "⚔️ Wyzwij znajomego",
+  "challenge_text": "Obstawiłem {p} w meczu {m}. Pokonasz mnie? 🎯",
+  "copied2": "Link skopiowany"
  },
  "sv": {
   "today": "Idag",
@@ -1714,7 +1762,10 @@
   "notif_done": "På ✓",
   "follow": "Följ",
   "following": "Följer",
-  "follow_note": "Få avspark, mål och slutsignal från boten"
+  "follow_note": "Få avspark, mål och slutsignal från boten",
+  "challenge": "⚔️ Utmana en vän",
+  "challenge_text": "Jag tippade {p} i {m}. Kan du slå mig? 🎯",
+  "copied2": "Länken kopierad"
  },
  "vi": {
   "today": "Hôm nay",
@@ -1815,7 +1866,10 @@
   "notif_done": "Đã bật ✓",
   "follow": "Theo dõi",
   "following": "Đang theo dõi",
-  "follow_note": "Nhận thông báo bóng lăn, bàn thắng và hết trận từ bot"
+  "follow_note": "Nhận thông báo bóng lăn, bàn thắng và hết trận từ bot",
+  "challenge": "⚔️ Thách đấu bạn bè",
+  "challenge_text": "Mình dự đoán {p} cho trận {m}. Bạn có thắng được mình không? 🎯",
+  "copied2": "Đã sao chép liên kết"
  },
  "th": {
   "today": "วันนี้",
@@ -1916,7 +1970,10 @@
   "notif_done": "เปิดอยู่ ✓",
   "follow": "ติดตาม",
   "following": "กำลังติดตาม",
-  "follow_note": "รับแจ้งเริ่มเกม ประตู และจบเกมจากบอท"
+  "follow_note": "รับแจ้งเริ่มเกม ประตู และจบเกมจากบอท",
+  "challenge": "⚔️ ท้าเพื่อน",
+  "challenge_text": "ฉันทาย {p} ในเกม {m} คุณจะชนะฉันได้ไหม? 🎯",
+  "copied2": "คัดลอกลิงก์แล้ว"
  },
  "no": {
   "today": "I dag",
@@ -2017,6 +2074,9 @@
   "notif_done": "På ✓",
   "follow": "Følg",
   "following": "Følger",
-  "follow_note": "Få avspark, mål og slutt fra boten"
+  "follow_note": "Få avspark, mål og slutt fra boten",
+  "challenge": "⚔️ Utfordre en venn",
+  "challenge_text": "Jeg tippet {p} i {m}. Klarer du å slå meg? 🎯",
+  "copied2": "Lenken er kopiert"
  }
 }

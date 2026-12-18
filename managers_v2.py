@@ -526,9 +526,8 @@ def _language_and_signup(c, data, now):
         except Exception:
             pass
         try:   # owner's content plan: every part of the site has its regular place on the channel
-            plan = {"quiz": ("کوییزی ڕۆژانە", 5), "fantasy": ("Fantasy", 5), "premium_ad": ("ڕیکلامی Premium", 5),
-                    "compare": ("بەراوردی یاریزان و یانە", 6), "digest": ("پێشبینییەکانی ئەمڕۆ", 4), "awards": ("Awards", 1),
-                    "power": ("Global Power Rankings", 1), "wonderkids": ("Wonderkids", 2)}
+            import telegram_channel as _tcp
+            plan = _tcp.CONTENT_PLAN
             since7 = (now - timedelta(days=7)).strftime("%Y-%m-%d")
             got = dict(c.execute("SELECT kind, COUNT(*) FROM tg_posts WHERE substr(sent,1,10)>=? GROUP BY kind", (since7,)).fetchall())
             short = [f"{label} ({got.get(k, 0)}/{need})" for k, (label, need) in plan.items() if got.get(k, 0) < need]

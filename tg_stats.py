@@ -99,7 +99,27 @@ def summary(c, now):
     except Exception:
         langs, acc_countries, notify, premium = [], [], 0, 0
     metric = lambda kind, key, n: _q(c, "SELECT COALESCE(SUM(n),0) FROM metric_counts WHERE kind=? AND key=? AND day>=?", (kind, key, d(n - 1)))
+    # weekly report: every kind of channel post with the visits, accounts and Premium purchases it brought (7 days)
+    def per(kind):
+        return dict(c.execute("SELECT key, SUM(n) FROM metric_counts WHERE kind=? AND day>=? GROUP BY key", (kind, d(6))).fetchall())
+    posts_k = dict(c.execute("SELECT kind, COUNT(*) FROM tg_posts WHERE sent>=? GROUP BY kind", (d(7),)).fetchall()) \
+        if _q(c, "SELECT COUNT(*) FROM sqlite_master WHERE name='tg_posts'") else {}
+    clicks, signups, prem = per("tg_click"), per("tg_signup"), per("tg_premium")
+    kinds = sorted(set(posts_k) | set(clicks) | set(signups) | set(prem),
+                   key=lambda k: (-(prem.get(k) or 0), -(signups.get(k) or 0), -(clicks.get(k) or 0)))
+    report = [{"kind": k, "posts": posts_k.get(k, 0), "visits": clicks.get(k, 0), "signups": signups.get(k, 0),
+               "premium": prem.get(k, 0), "per_post": round(clicks.get(k, 0) / posts_k[k], 2) if posts_k.get(k) else None}
+              for k in kinds]
+    hours = sorted(per("tg_click_hour").items())
+    try:
+        import telegram_channel
+        gaps = [{"kind": k, "label": label, "posts": posts_k.get(k, 0), "need": need}
+                for k, (label, need) in telegram_channel.CONTENT_PLAN.items() if posts_k.get(k, 0) < need]
+    except Exception:
+        gaps = []
     return {
+        "report": {"rows": report, "hours": hours, "gaps": gaps,
+                   "best": max(report, key=lambda r: (r["premium"], r["signups"], r["per_post"] or 0))["kind"] if report else None},
         "channel": {"members": members, "at": ch[0] if ch else None, "week": (members - w[0]) if (ch and w) else None,
                     "month": (members - m[0]) if (ch and m) else None, "series": series_ch, "posts7": posts7, "by_kind": by_kind},
         "app": {"dau": uniq(1), "wau": uniq(7), "mau": uniq(30), "launches7": sum(v for _, v in group("launch", 7)),

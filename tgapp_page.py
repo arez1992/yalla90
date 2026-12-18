@@ -191,7 +191,9 @@ function linkForm(){
     catch(e){$('#er').textContent=e.message==='wrong email or password'?e.message:L.error;$('#go').disabled=false}}}
 async function signedIn(r){TOK=r.token;try{localStorage.setItem('kp_tok',TOK)}catch(e){}
   $('#nav').hidden=false;nav();refreshHand();maybePromo();setInterval(refreshHand,140000);await loadMe();show(TAB);
-  const sp=String((tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'');if(/^lg_[A-Z0-9]{8}$/.test(sp))inviteSheet(sp.slice(3));else if(sp==='fy'){show('rank');fantasyOpen()}}
+  const sp=String((tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'');if(/^lg_[A-Z0-9]{8}$/.test(sp))inviteSheet(sp.slice(3));else if(sp==='fy'){show('rank');fantasyOpen()}
+  else if(/^m_[A-Za-z0-9-]{3,40}$/.test(sp)){const id=sp.slice(2);let mm=(DATA||[]).find(x=>x.id===id);
+    if(!mm){try{DATA=(await api('/api/tg/today?lang='+apiLang)).matches||[]}catch(e){}mm=(DATA||[]).find(x=>x.id===id)}if(mm)openMatch(mm)}}
 async function loadMe(){try{ME=await api('/api/tg/me?lang='+apiLang)}catch(e){ME=null}chips();loadFol()}
 let FOL=new Set();async function loadFol(){try{FOL=new Set((await api('/api/tg/follows')).teams||[])}catch(e){}}
 const flb=id=>id?'<br><button type="button" class="fl" data-fl="'+esc(id)+'" title="'+esc(L.follow_note||'')+'" aria-pressed="'+FOL.has(id)+'">'+(FOL.has(id)?'✓ '+esc(L.following):'☆ '+esc(L.follow))+'</button>':'';
@@ -273,7 +275,7 @@ async function openMatch(m){if(!m)return;beacon('match');const s=$('#sheet');s.c
     h+='<div class="pct">'+(c&&c.total?'<b style="flex:'+Math.max(1,P.home||0)+';background:#3d7bd9"></b><b style="flex:'+Math.max(1,P.draw||0)+';background:#777"></b><b style="flex:'+Math.max(1,P.away||0)+';background:var(--lime)"></b>':'<b style="flex:1;background:var(--sf2)"></b>')+'</div>'+
       '<div class="pl"><span>1 '+r(P.home)+'</span><span>X '+r(P.draw)+'</span><span>2 '+r(P.away)+'</span></div><p class="muted" style="font-size:12.5px;margin:6px 0 0">'+esc(f(L.n_preds,{n:(c&&c.total)||0}))+'</p>';return h};
   const draw=()=>{let h='<div style="font-weight:900;font-size:17px">'+esc(L.fp_title)+'</div>';
-    if(c&&c.mine){const x=c.mine,o=outcomeOf(x);h+='<div class="mine" style="margin-top:10px">✓ '+esc(L.your_pick)+': '+(x.kind==='outcome'?o+' · '+esc(olabel[o]):x.home+' – '+x.away)+'</div>';if(ME&&!ME.notify)h+='<button class="btn g" id="nt2">'+esc(L.notif)+' · '+esc(L.notif_on)+'</button><p class="muted" style="font-size:12.5px;margin:4px 0 0">'+esc(L.notif_sub)+'</p>'}
+    if(c&&c.mine){const x=c.mine,o=outcomeOf(x);h+='<div class="mine" style="margin-top:10px">✓ '+esc(L.your_pick)+': '+(x.kind==='outcome'?o+' · '+esc(olabel[o]):x.home+' – '+x.away)+'</div>';if(c.window==='open')h+='<button class="btn" id="chl">'+esc(L.challenge||'⚔️')+'</button>';if(ME&&!ME.notify)h+='<button class="btn g" id="nt2">'+esc(L.notif)+' · '+esc(L.notif_on)+'</button><p class="muted" style="font-size:12.5px;margin:4px 0 0">'+esc(L.notif_sub)+'</p>'}
     else if(c&&c.window==='open'){h+='<p class="muted" style="margin:6px 0 0;font-size:13.5px">'+esc(L.choose)+'</p><div class="seg"><button data-md="outcome" aria-pressed="'+(mode==='outcome')+'">'+esc(L.res_tab)+'</button><button data-md="score" aria-pressed="'+(mode==='score')+'">'+esc(L.exact_tab)+'</button></div>'+
       (mode==='outcome'?'<div class="oc">'+['1','X','2'].map(k=>'<button data-o="'+k+'" aria-pressed="'+(choice===k)+'"><i>'+k+'</i>'+esc(olabel[k])+'</button>').join('')+'</div>'
         :'<div class="step"><div><small class="muted">'+esc(L.home_score)+'</small><button data-s="h" data-d="1">＋</button><output id="h">0</output><button data-s="h" data-d="-1">－</button></div><span class="colon">:</span><div><small class="muted">'+esc(L.away_score)+'</small><button data-s="a" data-d="1">＋</button><output id="a">0</output><button data-s="a" data-d="-1">－</button></div></div>')+
@@ -285,6 +287,10 @@ async function openMatch(m){if(!m)return;beacon('match');const s=$('#sheet');s.c
     pk.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{choice=b.dataset.o;pk.querySelectorAll('[data-o]').forEach(x=>x.setAttribute('aria-pressed',x===b));try{tg.HapticFeedback.selectionChanged()}catch(e){}ready()});
     pk.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const o=$('#'+b.dataset.s);o.textContent=Math.max(0,Math.min(15,+o.textContent+(+b.dataset.d)));try{tg.HapticFeedback.selectionChanged()}catch(e){}});
     if($('#cf'))$('#cf').onchange=ready;
+    if($('#chl'))$('#chl').onclick=async()=>{const x=c.mine,o=outcomeOf(x),lab=x.kind==='outcome'?olabel[o]:x.home+'–'+x.away;beacon('challenge');
+      let link=null;try{link=(await api('/api/tg/challenge/'+encodeURIComponent(m.id))).link}catch(e){}if(!link)return;
+      const text=f(L.challenge_text||'{p} · {m}',{p:lab,m:m.home+' – '+m.away}),u='https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(text);
+      try{tg.openTelegramLink(u)}catch(e){location.href=u}};
     if($('#nt2'))$('#nt2').onclick=()=>{const save=async ok=>{if(!ok)return;try{await api('/api/tg/notify',{method:'POST',body:JSON.stringify({on:true})});haptic('success');await loadMe();draw()}catch(e){}};try{tg.requestWriteAccess(save)}catch(e){save(true)}};
     if($('#sv'))$('#sv').onclick=async()=>{const body=mode==='outcome'?{kind:'outcome',outcome:choice,confirmed:true}:{kind:'score',home:+$('#h').textContent,away:+$('#a').textContent,confirmed:true};
       $('#sv').disabled=true;try{await api('/api/community/fan/'+encodeURIComponent(m.id),{method:'POST',body:JSON.stringify(body)});haptic('success');beacon('pick');

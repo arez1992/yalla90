@@ -107,3 +107,31 @@ class WeeklyExtrasTests(unittest.TestCase):
         table = [{"id": "1", "name": "A", "rank": 1, "pts": 40, "gd": 20, "p": 17}, {"id": "2", "name": "B", "rank": 2, "pts": 39, "gd": 15, "p": 17}]
         p = tc.team_faceoff(wed, "https://y", lambda: [{"league": lid, "facts": {"table": table}}])
         self.assertIn("Gap: <b>1 point</b>", p["text"])
+
+
+class PreviewAndReportTests(unittest.TestCase):
+    def test_free_preview_on_friday_from_premium_data(self):
+        fri = dt.datetime(2026, 12, 18, 15, 30, tzinfo=UTC)          # 18:30 Baghdad
+        d = {"teams": {"1": ["A", "A"], "2": ["B", "B"]}, "leagues": {"39": {"name": "Premier League"}}, "past": [],
+             "matches": [{"id": "9", "league": "39", "kickoff": "2026-12-19T15:00:00Z", "hk": "1", "ak": "2"}]}
+        full = {"9": {"pH": .5, "pD": .3, "pA": .2, "xh": 1.6, "xa": 1.0, "o25": .55, "btts": .5, "top": [["1-0", .12]], "tip": {"k": "1X", "p": .8}}}
+        with mock.patch("auto_analysis.free_ids", return_value=set()):
+            p = tc.premium_preview(d, fri, "https://y", full)
+            self.assertEqual(p["key"], "preview:2026-W51")
+            self.assertIn("50%", p["text"])
+            self.assertIsNone(tc.premium_preview(d, fri - dt.timedelta(days=1), "https://y", full))
+            self.assertIsNone(tc.premium_preview(d, fri, "https://y", {}))
+
+    def test_weekly_report_attributes_posts(self):
+        import sqlite3, tg_stats, metrics
+        c = sqlite3.connect(":memory:")
+        tg_stats.ensure(c); metrics.ensure(c)
+        c.execute(tc.SCHEMA)
+        now = dt.datetime(2026, 12, 18, 12, tzinfo=UTC)
+        c.execute("INSERT INTO tg_posts VALUES('a','2026-12-17T10:00:00Z','compare',1)")
+        metrics.bump(c, "tg_click", "compare", day="2026-12-17", n=6)
+        metrics.bump(c, "tg_premium", "compare", day="2026-12-17")
+        r = tg_stats.summary(c, now)["report"]
+        self.assertEqual(r["rows"][0], {"kind": "compare", "posts": 1, "visits": 6, "signups": 0, "premium": 1, "per_post": 6.0})
+        self.assertEqual(r["best"], "compare")
+        self.assertTrue(any(g["kind"] == "quiz" for g in r["gaps"]))

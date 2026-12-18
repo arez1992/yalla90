@@ -285,6 +285,14 @@ def credit(c, order):
     start = max(now_utc(), parse(u["premium_until"]) or now_utc())
     c.execute("UPDATE users SET premium_until=?, plan=? WHERE id=?", (iso(start + dt.timedelta(days=plan["days"])), order["plan"], order["user_id"]))
     c.execute("UPDATE payments SET credited=1 WHERE order_id=?", (order["order_id"],))
+    try:     # which Telegram post (if any) this purchase came from
+        c.execute(TG_ORDER)
+        row = c.execute("SELECT kind FROM tg_order WHERE order_id=?", (order["order_id"],)).fetchone()
+        if row:
+            import metrics
+            metrics.bump(c, "tg_premium", row[0])
+    except sqlite3.Error:
+        pass
 
 
 # --------------------------------------------------------------- daily prediction builds
@@ -2060,6 +2068,13 @@ async def pay(request: Request, authorization: str = Header(None)):
             (order_id, u["id"], b["plan"], plan["price"], "created", t, t,
              t, policy["version"], language),
         )
+        try:
+            kind = _tg_kind(c, request)
+            if kind:
+                c.execute(TG_ORDER)
+                c.execute("INSERT OR IGNORE INTO tg_order(order_id,kind) VALUES(?,?)", (order_id, kind))
+        except sqlite3.Error:
+            pass
     try:
         inv = np_create_invoice(order_id, plan["price"], f"Premium {b['plan']} ({plan['days']} days)")
     except urllib.error.HTTPError as e:
@@ -3072,6 +3087,18 @@ async def tg_notify(request: Request, authorization: str = Header(None)):
     return {"notify": bool(b.get("on"))}
 
 
+@app.get("/api/tg/challenge/{fixture}")
+def tg_challenge(fixture: str, authorization: str = Header(None)):
+    """Link for 'Challenge a friend': opens this match in the YALLA90 Mini App (the website match page if the app link is off)."""
+    import telegram_channel
+    user_from(authorization)
+    if not seo.MATCH_ID.fullmatch(fixture):
+        raise HTTPException(404)
+    link = telegram_channel.startapp_link("m_" + fixture) or (PUBLIC_URL + seo.path("en", fixture))
+    _tg_metric("tg_app", "challenge")
+    return JSONResponse({"link": link}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.get("/api/tg/follows")
 def tg_follows(authorization: str = Header(None)):
     import tg_follow
@@ -3466,11 +3493,29 @@ def count_visit(request):
             if src and src != "direct":                      # where today's visitor came from (same daily hash, no cookie)
                 c.execute(VISIT_SOURCE)
                 c.execute("INSERT OR IGNORE INTO visit_source(day,h,src) VALUES(?,?,?)", (day, h, src))
+            if src == "telegram":
+                q = urllib.parse.parse_qs(request.url.query or "")
+                kind = (q.get("utm_content") or [""])[0].lower()
+                kind = kind if re.fullmatch(r"[a-z0-9_]{1,24}", kind) else ("miniapp" if (q.get("utm_medium") or [""])[0] == "miniapp" else "other")
+                c.execute(TG_VISIT)
+                if c.execute("INSERT OR IGNORE INTO tg_visit(day,h,kind) VALUES(?,?,?)", (day, h, kind)).rowcount:
+                    metrics.bump(c, "tg_click", kind)
+                    metrics.bump(c, "tg_click_hour", now_utc().astimezone(ZoneInfo("Asia/Baghdad")).strftime("%H"))
     except sqlite3.Error:
         pass
 
 
 VISIT_SOURCE = "CREATE TABLE IF NOT EXISTS visit_source(day TEXT NOT NULL, h TEXT NOT NULL, src TEXT NOT NULL, PRIMARY KEY(day,h))"
+TG_VISIT = "CREATE TABLE IF NOT EXISTS tg_visit(day TEXT NOT NULL, h TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(day,h))"
+TG_ORDER = "CREATE TABLE IF NOT EXISTS tg_order(order_id TEXT PRIMARY KEY, kind TEXT NOT NULL)"
+
+
+def _tg_kind(c, request):
+    """The kind of Telegram post today's visitor came from (or None): for sign-up and Premium attribution."""
+    day = now_utc().strftime("%Y-%m-%d")
+    c.execute(TG_VISIT)
+    row = c.execute("SELECT kind FROM tg_visit WHERE day=? AND h=?", (day, visitor_hash(request, day))).fetchone()
+    return row[0] if row else None
 
 
 def _signup_source(c, request):
@@ -3481,6 +3526,9 @@ def _signup_source(c, request):
         c.execute(VISIT_SOURCE)
         row = c.execute("SELECT src FROM visit_source WHERE day=? AND h=?", (day, visitor_hash(request, day))).fetchone()
         metrics.bump(c, "signup_source", row[0] if row else "direct")
+        kind = _tg_kind(c, request) if row and row[0] == "telegram" else None
+        if kind:
+            metrics.bump(c, "tg_signup", kind)
     except sqlite3.Error:
         pass
 

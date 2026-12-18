@@ -13,6 +13,7 @@ Turned on only when TELEGRAM_CHANNEL_POSTS=1, TELEGRAM_CHANNEL_BOT_TOKEN and TEL
 """
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -111,6 +112,14 @@ def app_link(kind=None):
     u = BOT.get("username")
     start = {"fantasy": "fy"}.get(kind or "", (kind or "ch")[:20])      # fy opens Fantasy inside the Mini App
     return f"https://t.me/{u}?startapp={start}" if u else None
+
+
+def startapp_link(start):
+    """t.me link that opens the Mini App with a start parameter (A-Z a-z 0-9 _ -, at most 64), or None."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", start or ""):
+        return None
+    base = app_link("x")
+    return base.rsplit("=", 1)[0] + "=" + start if base else None
 
 
 def bot_link():
@@ -222,7 +231,7 @@ def send(post):
     """post: {"text", "button": (label, url), "photo": url, "photo_file": path}. Falls back to text when the image fails."""
     chat = os.environ.get("TELEGRAM_CHANNEL_ID", "")
     rows = [[{"text": post["button"][0], "url": post["button"][1]}]] if post.get("button") else []
-    app = None if post.get("kind") in ("app", "premium_ad") else app_link(post.get("kind"))   # Premium is bought in the browser
+    app = None if post.get("kind") in ("app", "premium_ad", "preview") else app_link(post.get("kind"))   # Premium is bought in the browser
     if app:
         rows.append([{"text": "🛡 Play Fantasy in Telegram" if post.get("kind") == "fantasy" else "📱 Open the YALLA90 App", "url": app}])
     markup = {"inline_keyboard": rows} if rows else None
@@ -738,7 +747,8 @@ CTA = {"free": "🎯 Fan Predictions: predict the exact score before kick-off\n�
        "premium_ad": "📊 Our full public track record: yalla90.app/accuracy",
        "matchday": "🎯 Post your Fan Predictions before kick-off · 💬 Live Discussion on every match",
        "round": "🔮 Predictions for the next round are already on YALLA90",
-       "compare": "⚖️ Compare any two players or clubs — free on YALLA90"}
+       "compare": "⚖️ Compare any two players or clubs — free on YALLA90",
+       "preview": "📊 Our full public track record: yalla90.app/accuracy"}
 CTA_DEFAULT = "🎯 Fan Predictions · 💬 Live Discussion on every match"
 
 
@@ -754,7 +764,7 @@ def with_link(post):
     tags = "#YALLA90 #Football #Predictions"
     post["text"] = f'{post["text"]}\n\n🔗 <a href="{escape(full, quote=True)}">{escape(shown)}</a>\n{tags}'
     try:      # the Mini App button sits under the post: say so in the text too
-        if post.get("kind") != "premium_ad" and app_link(post.get("kind")):
+        if post.get("kind") not in ("premium_ad", "preview") and app_link(post.get("kind")):
             label = "Play Fantasy in Telegram" if post.get("kind") == "fantasy" else "Open the YALLA90 App"
             post["text"] += f"\n\n📱 Predictions, Fantasy & Quiz inside Telegram — tap <b>{label}</b> 👇"
     except Exception:
@@ -1047,6 +1057,11 @@ def premium_daily(now, origin, data, facts):
 
 
 
+CONTENT_PLAN = {"digest": ("پێشبینییەکانی ئەمڕۆ", 4), "quiz": ("کوییزی ڕۆژانە", 5), "fantasy": ("Fantasy", 5),
+                "premium_ad": ("ڕیکلامی Premium", 5), "preview": ("Premium ی بەخۆڕایی هەفتە", 1),
+                "compare": ("بەراوردی یاریزان و یانە", 6), "awards": ("Awards", 1), "power": ("Global Power Rankings", 1),
+                "wonderkids": ("Wonderkids", 2)}       # posts expected every 7 days: nothing on the site is forgotten
+
 WRAP = {"39": "PREMIER LEAGUE", "140": "LA LIGA", "135": "SERIE A", "78": "BUNDESLIGA", "61": "LIGUE 1",
         "2": "CHAMPIONS LEAGUE", "3": "EUROPA LEAGUE", "848": "CONFERENCE LEAGUE"}
 
@@ -1189,6 +1204,55 @@ def wonderkids_top(now, origin, kids=None):
             "button": ("⭐ All young talents", url(origin, wonderkids.path("en")))}
 
 
+
+def premium_preview(data, now, origin, full=None):
+    """Friday 18:00 Baghdad: the complete Premium prediction of the weekend's biggest match, free for everyone —
+    win chances, expected goals, likely scores, goals markets, form and our pick. The real numbers, before kick-off."""
+    import auto_analysis, tiers
+    local = now.astimezone(BAGHDAD)
+    if local.weekday() != 4 or local.hour < 18:
+        return None
+    full = full if full is not None else auto_analysis.premium_loader(os.path.join(os.path.dirname(os.path.abspath(__file__)), "private", "premium.json"))()
+    free = auto_analysis.free_ids(data)
+    lo, hi = _iso(now + timedelta(hours=6)), _iso(now + timedelta(days=3))
+    best = None
+    for m in data.get("matches", []):
+        ident = str(m["id"])
+        p = full.get(ident)
+        if not p or ident in free or not (lo <= m["kickoff"] <= hi) or p.get("pH") is None:
+            continue
+        rank = (0 if _prio(m) else 1, tiers.match(data, m, p.get("det")), m["kickoff"])
+        if best is None or rank < best[0]:
+            best = (rank, m, p)
+    if not best:
+        return None
+    _, m, p = best
+    h, a = _names(data, m)
+    league = _league(data, m)
+    tip = p.get("tip") or {}
+    lines = [f"🎁 <b>FREE PREMIUM PREVIEW</b> · {escape(league)}", f"<b>{escape(h)} vs {escape(a)}</b> · {_time(m['kickoff'])} · {datetime.fromisoformat(m['kickoff'].replace('Z', '+00:00')).strftime('%A')}", "",
+             "This week's full Premium prediction, free for everyone:", "",
+             f"📊 Win chances: {escape(h)} <b>{pct(p['pH'])}</b> · Draw <b>{pct(p['pD'])}</b> · {escape(a)} <b>{pct(p['pA'])}</b>"]
+    if p.get("xh") is not None:
+        lines.append(f"⚽ Expected goals: <b>{p['xh']:.1f} – {p['xa']:.1f}</b>")
+    if p.get("top"):
+        lines.append("🔢 Most likely scores: " + " · ".join(f"<b>{s}</b> {pct(v)}" for s, v in p["top"][:3]))
+    if p.get("o25") is not None:
+        lines.append(f"📈 Over 2.5 goals <b>{pct(p['o25'])}</b> · Both teams score <b>{pct(p.get('btts'))}</b>")
+    form = (p.get("det") or {}).get("form") or []
+    if len(form) == 2 and all(form):
+        lines.append(f"📋 Form: {escape(h)} <b>{escape(form[0])}</b> · {escape(a)} <b>{escape(form[1])}</b>")
+    if tip.get("k"):
+        lines.append(f"🎯 Our pick: <b>{escape(tip_text(tip['k'], h, a) or tip['k'])}</b>" + (f" ({pct(tip.get('p'))})" if tip.get("p") else ""))
+    lines += ["", "Premium members get this for <b>every match, every day</b>. Football predictions are never certain — "
+              "our full public record shows how often we are right 👇"]
+    card = {"pH": p["pH"], "pD": p["pD"], "pA": p["pA"], "xh": p.get("xh"), "xa": p.get("xa"), "top": (p.get("top") or [])[:3],
+            "o25": p.get("o25"), "btts": p.get("btts"), "tip": tip_text(tip.get("k"), h, a) if tip.get("k") else None, "tp": tip.get("p")}
+    return {"key": f"preview:{local.strftime('%G-W%V')}", "kind": "preview", "text": "\n".join(lines),
+            "card": lambda cache, m=m, card=card, lg=league: __import__("sharecards").premium_preview_card(data, m, card, lg, cache),
+            "button": ("⭐ Every match like this: Premium", url(origin, "/", "preview") + "#premium")}
+
+
 def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None, fantasy=None, premium=None, rounds=None, kids=None):
     local = now.astimezone(BAGHDAD)
     posts = []
@@ -1219,7 +1283,7 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
         except Exception as e:
             print(f"telegram channel: {extra.__name__}: {e}", file=sys.stderr)
     posts += final_results(data, now, origin, report)
-    for extra in (lambda: premium_proof(data, now, origin), lambda: team_faceoff(now, origin, rounds),
+    for extra in (lambda: premium_proof(data, now, origin), lambda: premium_preview(data, now, origin), lambda: team_faceoff(now, origin, rounds),
                   lambda: wonderkids_top(now, origin, kids)):
         try:
             posts.append(extra())
@@ -1402,6 +1466,8 @@ def intelligence(c, now, days=7):
     best = [(k, round(clicks.get(k, 0) / n, 2)) for k, n in posts.items() if n]
     best.sort(key=lambda x: -x[1])
     out["best_kinds"] = [{"kind": k, "clicks_per_post": v} for k, v in best[:5] if v]
+    out["signups_by_kind"] = count("tg_signup")
+    out["premium_by_kind"] = count("tg_premium")
     out["app"] = count("tg_app")                  # Mini App: open, signin, signup, link, tab_*, match, pick, quiz, premium, out
     out["app_handoffs"] = count("tg_handoff")     # pages opened in the browser from the Mini App, by section
     try:
@@ -1421,6 +1487,11 @@ def signals(tg):
         out.append({"roles": ["CMO", "CDO"], "level": "normal",
                     "text": f"Telegram: '{b['kind']}' posts bring the most website visits per post ({b['clicks_per_post']}). Post more of them.",
                     "ku": f"تەلەگرام: پۆستی جۆری «{b['kind']}» زۆرترین سەردانی سایت بۆ هەر پۆستێک دەهێنێت ({b['clicks_per_post']}). زیاتر لەم جۆرە بڵاو بکەنەوە."})
+    if tg.get("premium_by_kind"):
+        k, n = next(iter(tg["premium_by_kind"].items()))
+        out.append({"roles": ["CFO", "CMO"], "level": "normal",
+                    "text": f"Telegram: '{k}' posts led to {n} Premium purchase(s) this week. Keep them in the plan.",
+                    "ku": f"تەلەگرام: پۆستی جۆری «{k}» ئەم هەفتەیە {n} کڕینی Premium ی هێناوە. لە پلاندا بیهێڵنەوە و باشتری بکەن."})
     if tg.get("posts") and tg.get("site_visits") == 0:
         out.append({"roles": ["CMO", "CEO"], "level": "high",
                     "text": "Telegram: posts went out this week but no visitor reached the site from the channel yet.",

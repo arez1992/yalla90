@@ -11,7 +11,9 @@ const flag=cc=>/^[A-Z]{2}$/.test(cc)?String.fromCodePoint(...[...cc].map(c=>1273
 const cname=cc=>{if(!/^[A-Z]{2}$/.test(cc))return 'نەزانراو';try{return RN?RN.of(cc):cc}catch(e){return cc}};
 const SRC={bot:['🤖','دوگمەی بۆت (چاتی بۆت)'],channel:['📣','پۆستەکانی کەناڵ'],fantasy:['🛡','لینکی Fantasy'],league_invite:['👥','بانگهێشتی لیگ']};
 const KIND={free:'شیکاری بەخۆڕایی',premium:'Premium teaser',lineups:'پێکهاتە',kickoff:'دەستپێک',result:'ئەنجام',news:'هەواڵ',results:'ئەنجامەکانی ڕۆژ',digest:'پوختەی ڕۆژ',
-  record:'تۆماری هەفتە',fans:'باشترین هاندەران',awards:'Awards',power:'Power Rankings',wonderkids:'Wonderkids',fantasy:'Fantasy',quiz:'کویز',goal:'گۆڵ',halftime:'نیوەی یەکەم',app:'پۆستی ئەپ (pin)'};
+  record:'تۆماری هەفتە',fans:'باشترین هاندەران',awards:'Awards',power:'Power Rankings',wonderkids:'Wonderkids',fantasy:'Fantasy',quiz:'کویز',goal:'گۆڵ',halftime:'نیوەی یەکەم',app:'پۆستی ئەپ (pin)',
+  premium_ad:'ڕیکلامی Premium',premium_proof:'Premium ڕاستدەرچوو',preview:'Premium ی بەخۆڕایی',compare:'بەراورد',round:'کۆتایی گەڕ',matchday:'MATCHDAY',
+  stats:'باشترین گۆڵکاران',history:'مێژوو',transfer:'گواستنەوە',miniapp:'Mini App',other:'تر'};
 const css=`
 #v-tg .tgh{background:radial-gradient(120% 90% at 100% 0,#123a5a 0,#0d1a24 60%);color:#eef5fb;border-radius:20px;padding:22px 20px;margin-bottom:14px}
 #v-tg .tgh small{color:#5ec8ff;font-weight:800;letter-spacing:.08em;font-size:12px}#v-tg .tgh h2{margin:4px 0 6px;font-size:24px;font-weight:900}
@@ -25,7 +27,21 @@ const css=`
 #v-tg .hb .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#v-tg .hb .g{height:8px;border-radius:9px;background:var(--sf2);overflow:hidden}
 #v-tg .hb .g b{display:block;height:100%;background:#2aabee;border-radius:9px}#v-tg .hb .v{font-weight:800;min-width:56px;text-align:end;direction:ltr}
 #v-tg .warn{background:var(--badbg);color:var(--bad);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+#v-tg .rep{width:100%;border-collapse:collapse;font-size:13.5px}#v-tg .rep th,#v-tg .rep td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:center}
+#v-tg .rep th{color:var(--mute);font-size:12px;font-weight:700}#v-tg .rep td:first-child,#v-tg .rep th:first-child{text-align:start}
+#v-tg .rep td b{font-weight:900}#v-tg .rep tr.best td{background:var(--accbg)}#v-tg .gap{display:flex;flex-wrap:wrap;gap:8px}
+#v-tg .gap span{background:var(--badbg);color:var(--bad);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
 `;
+function report(r){if(!r)return '';const rows=r.rows||[];
+  const t=rows.length?`<table class="rep"><thead><tr><th>جۆری پۆست</th><th>پۆست</th><th>سەردانی سایت</th><th>بۆ هەر پۆستێک</th><th>ئەکاونتی نوێ</th><th>👑 Premium</th></tr></thead><tbody>${
+    rows.map(x=>`<tr class="${x.kind===r.best?'best':''}"><td>${esc(KIND[x.kind]||x.kind)}</td><td class="n">${N(x.posts)}</td><td class="n"><b>${N(x.visits)}</b></td><td class="n">${x.per_post==null?'—':x.per_post}</td><td class="n">${N(x.signups)}</td><td class="n"><b>${N(x.premium)}</b></td></tr>`).join('')
+  }</tbody></table>`:'<p class="empty">هێشتا داتا نییە — لە ئێستاوە هەر سەردانێک لە پۆستێکی کەناڵەوە تۆمار دەکرێت</p>';
+  const hs=r.hours||[],mx=Math.max(1,...hs.map(h=>h[1]));
+  const hb=hs.length?`<div class="bars">${Array.from({length:24},(_,i)=>{const k=String(i).padStart(2,'0'),v=(hs.find(h=>h[0]===k)||[0,0])[1];return `<i style="height:${Math.max(2,v*100/mx)}%" data-t="${k}:00 · ${v}"></i>`}).join('')}</div><div class="bx"><span>00:00</span><span>12:00</span><span>23:00</span></div>`:'<p class="empty">هێشتا داتا نییە</p>';
+  const gaps=(r.gaps||[]).length?`<div class="gap">${r.gaps.map(g=>`<span>${esc(g.label)} · ${g.posts}/${g.need}</span>`).join('')}</div>`:'<p class="empty" style="color:var(--acc)">✓ هەموو بەشەکانی سایت لەم هەفتەیەدا پۆست کراون</p>';
+  return `<div class="card"><h2>📈 ڕاپۆرتی هەفتانە — کام پۆست کاری کرد (٧ ڕۆژ)</h2><p class="sub">سەردان، ئەکاونتی نوێ و کڕینی Premium بەپێی جۆری ئەو پۆستەی کەسەکە لێیەوە هات (بێ کووکی، تەنها هاشی ڕۆژانە). بینینی پۆست لە Bot API دا نییە.</p>${t}</div>
+  <div class="cols"><div class="card"><h2>🕒 کاتی کلیککردن (کاتی بەغدا)</h2><p class="sub">ئەو کاتانەی خەڵک زۆرتر لە پۆستەکانەوە دێنە سایت</p>${hb}</div>
+  <div class="card"><h2>🧭 بەشە لەبیرکراوەکان</h2><p class="sub">ئەو بەشانەی لەم هەفتەیەدا کەمتر لە پلان پۆست کراون</p>${gaps}</div></div>`}
 function sec(){let s=$('v-tg');if(!s){s=document.createElement('section');s.id='v-tg';s.hidden=true;document.querySelector('main.w').append(s)}
   if(!$('tgcss')){const st=document.createElement('style');st.id='tgcss';st.textContent=css;document.head.append(st)}return s}
 function bars(series,label){if(!series||!series.length)return '<p class="empty">هێشتا داتا نییە — ژمارەکان لە ئەمڕۆوە کۆ دەکرێنەوە</p>';
@@ -61,6 +77,7 @@ function render(d){const s=sec(),c=d.channel,a=d.app;
    ${kpi('🔗 سەردانی سایت لە تێلێگرامەوە',N(a.site_visits7),'٧ ڕۆژ · '+N(a.site_visits30)+' لە ٣٠ ڕۆژ')}
    ${kpi('↗ لە Mini App ـەوە بۆ سایت',N(a.handoffs7),'٧ ڕۆژ (Premium، شیکاری…)')}
   </div>
+  ${report(d.report)}
   <div class="cols">
    <div class="card"><h2>📣 بەشداربووانی کەناڵ — ٣٠ ڕۆژ</h2>${bars(c.series,'بەشداربوو')}</div>
    <div class="card"><h2>📱 بەکارهێنەری ڕۆژانەی Mini App — ٣٠ ڕۆژ</h2>${bars(a.series,'بەکارهێنەر')}</div>
