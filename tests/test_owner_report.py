@@ -28,7 +28,8 @@ class OwnerReport(unittest.TestCase):
         t = orp.daily_text(c, None, NOW)
         self.assertIn("2026-12-17", t)
         self.assertIn("سەردانکەر: 2 (▲100%)", t)
-        self.assertIn("کڕینی Premium: 1 · داهات: $9.99", t)
+        self.assertIn("Premium دوێنێ: 1 کڕین · $9.99", t)
+        self.assertIn("AdSense: —", t)                   # not connected: never a made-up 0
         self.assertIn("بەشداربووانی چەناڵ: —", t)       # no tg_channel table: never 0
         self.assertIn("پێشنیاری سەرەکی: —", t)
         self.assertNotIn("fan@x.com", t)
@@ -68,6 +69,17 @@ class OwnerReport(unittest.TestCase):
         self.assertEqual(orp.urgent(c, alerts, NOW, "boss@x.com", "https://y", call), orp.URGENT_MAX)
         self.assertEqual(orp.urgent(c, alerts, NOW, "boss@x.com", "https://y", call), 0)
         self.assertTrue(all("🚨" in p["text"] for p in calls))
+
+
+class AdSenseLines(unittest.TestCase):
+    def test_connected_numbers(self):
+        from unittest import mock
+        fake = {"connected": True, "periods": {"yesterday": {"earnings": 3.21, "currency": "USD", "clicks": 7, "rpm": 1.5},
+                                               "month_to_date": {"earnings": 40.0, "currency": "USD"}}}
+        with mock.patch("growth.adsense", return_value=fake):
+            t = "\n".join(orp.adsense_lines(None))
+        self.assertIn("AdSense دوێنێ: $3.21 · کلیک 7 · RPM $1.50", t)
+        self.assertIn("AdSense ئەم مانگە: $40.00", t)
 
 
 if __name__ == "__main__":

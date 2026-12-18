@@ -103,6 +103,38 @@ def managers(store, now):
     return out
 
 
+def adsense(c):
+    """The owner's AdSense numbers (yesterday and this month) from the existing Growth connection, or a reason."""
+    try:
+        import growth
+        a = growth.adsense(c)
+    except Exception:
+        return {"state": "error"}
+    if not a.get("connected"):
+        return {"state": "off"}
+    if a.get("error") or not a.get("periods"):
+        return {"state": "error"}
+    return {"state": "ok", **a["periods"]}
+
+
+def _money(v, cur):
+    if v is None:
+        return DASH
+    return f"${v:,.2f}" if cur in (None, "USD") else f"{v:,.2f} {cur}"
+
+
+def adsense_lines(c):
+    a = adsense(c)
+    if a["state"] == "off":
+        return [f"• AdSense: {DASH} (Google بە ئەدمین ← گەشە نەبەستراوە)"]
+    if a["state"] == "error":
+        return [f"• AdSense: {DASH} (ئێستا وەرنەگیرا لە Google)"]
+    y, m = a.get("yesterday") or {}, a.get("month_to_date") or {}
+    cur = y.get("currency") or m.get("currency")
+    return [f"• AdSense دوێنێ: {_money(y.get('earnings'), cur)} · کلیک {_n(y.get('clicks'))} · RPM {_money(y.get('rpm'), cur)}",
+            f"• AdSense ئەم مانگە: {_money(m.get('earnings'), cur)}"]
+
+
 def daily_text(c, store, now):
     y = (now - timedelta(days=1)).strftime("%Y-%m-%d")
     b = (now - timedelta(days=2)).strftime("%Y-%m-%d")
@@ -115,7 +147,13 @@ def daily_text(c, store, now):
     lines += ["🌐 سایت",
               f"• سەردانکەر: {_n(a['visits'])}{_delta(a['visits'], p['visits'])}",
               f"• خۆتۆمارکردنی نوێ: {_n(a['signups'])}{_delta(a['signups'], p['signups'])}",
-              f"• کڕینی Premium: {_n(a['premium'])} · داهات: {_n(a['revenue'], money=True)}", ""]
+              ""]
+    month = now.strftime("%Y-%m")
+    pm = _one(c, "SELECT COALESCE(SUM(amount),0) FROM payments WHERE credited=1 AND substr(updated,1,7)=?", (month,))
+    lines += ["💰 داهات",
+              f"• Premium دوێنێ: {_n(a['premium'])} کڕین · {_n(a['revenue'], money=True)}",
+              f"• Premium ئەم مانگە: {_n(pm, money=True)}",
+              *adsense_lines(c), ""]
     growth = (a["members"] - p["members"]) if a["members"] is not None and p["members"] is not None else None
     lines += ["✈️ تەلەگرام",
               f"• بەشداربووانی چەناڵ: {_n(a['members'])}" + (f" ({growth:+d})" if growth is not None else ""),
