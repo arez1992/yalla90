@@ -314,6 +314,103 @@ def _big(data, m):
         return False
 
 
+PRIORITY = {"39": "PREMIER LEAGUE", "140": "LA LIGA", "135": "SERIE A", "78": "BUNDESLIGA", "61": "LIGUE 1",
+            "2": "CHAMPIONS LEAGUE"}          # owner's rule: days these play are never ordinary days
+BIG_DAY_CAP = {"goal": 70, "halftime": 24, "kickoff": 24, "lineups": 24, "transfer": 4, "news": 4}
+BIG_DAY_MAX = 130
+
+
+def _prio(m):
+    return str(m.get("league")) in PRIORITY
+
+
+def _cover(data, m):
+    """Live coverage (line-ups, kick-off, goals, half-time): big clubs anywhere, and every match of the big five + UCL."""
+    return _prio(m) or _big(data, m)
+
+
+def _baghdad_day(iso_ko):
+    try:
+        return datetime.fromisoformat(iso_ko.replace("Z", "+00:00")).astimezone(BAGHDAD).date()
+    except Exception:
+        return None
+
+
+def big_day(data, now):
+    """Leagues of the big five / UCL that play on this Baghdad day: {league id: [matches]}."""
+    day = now.astimezone(BAGHDAD).date()
+    out = {}
+    seen = set()
+    for m in (data or {}).get("matches", []) + (data or {}).get("past", []):
+        ident = str(m.get("id"))
+        if ident in seen or not _prio(m) or _baghdad_day(m.get("kickoff", "")) != day:
+            continue
+        seen.add(ident)
+        out.setdefault(str(m["league"]), []).append(m)
+    return out
+
+
+def matchday_previews(data, now, origin):
+    """From 10:00 Baghdad on a big day: one MATCHDAY post per big league with every fixture and kick-off time."""
+    import auto_analysis
+    local = now.astimezone(BAGHDAD)
+    if local.hour < 10:
+        return []
+    free = auto_analysis.free_ids(data)
+    out = []
+    for lid, ms in big_day(data, now).items():
+        ms = sorted((m for m in ms if m.get("hg") is None), key=lambda m: m["kickoff"])
+        if not ms:
+            continue
+        name = PRIORITY[lid]
+        lines = [f"🔥 <b>{name} MATCHDAY</b>", f"{local.strftime('%A %d %B')} · {len(ms)} {'match' if len(ms) == 1 else 'matches'}", ""]
+        for m in ms:
+            h, a = _names(data, m)
+            tag = "🆓" if str(m["id"]) in free else "⭐"
+            lines.append(f"{tag} {_time(m['kickoff'])} · <b>{escape(h)} – {escape(a)}</b>")
+        lines += ["", "🆓 free prediction · ⭐ full prediction with Premium",
+                  "Line-ups, live goals and full-time results for every match here today 👇"]
+        rows = [{"hk": m["hk"], "ak": m["ak"], "mid": _time(m["kickoff"]).replace(" GMT", ""),
+                 "tag": "FREE" if str(m["id"]) in free else "PREMIUM"} for m in ms]
+        sub = f"{local.strftime('%A %d %B')} · kick-off times GMT"
+        out.append({"key": f"md:{lid}:{local.strftime('%Y-%m-%d')}", "kind": "matchday", "text": "\n".join(lines),
+                    "card": lambda cache, name=name, sub=sub, rows=rows: __import__("sharecards").match_list_card(
+                        data, f"{name} MATCHDAY", sub, rows, "Predictions for every match on YALLA90", cache),
+                    "button": ("📊 Today's predictions", url(origin, "/"))})
+    return out
+
+
+def matchday_results(data, now, origin):
+    """When every big-league match of the day has finished: one results post per league, our picks checked ✓/✗."""
+    local = now.astimezone(BAGHDAD)
+    done = {str(m["id"]): m for m in _finished(now)}
+    out = []
+    for lid, ms in big_day(data, now).items():
+        if len(ms) < 2 or any(str(m["id"]) not in done for m in ms):
+            continue
+        ms = sorted((done[str(m["id"])] for m in ms), key=lambda m: m["kickoff"])
+        name = PRIORITY[lid]
+        lines, rows, hits, counted = [f"📋 <b>{name} · ALL RESULTS</b>", local.strftime("%A %d %B"), ""], [], 0, 0
+        for m in ms:
+            h, a = _names(data, m)
+            hit = tip_hit((m.get("tip") or {}).get("k"), m["hg"], m["ag"])
+            mark = "" if hit is None else (" ✅" if hit else " ❌")
+            if hit is not None:
+                counted += 1
+                hits += hit
+            lines.append(f"{escape(h)} <b>{m['hg']}–{m['ag']}</b> {escape(a)}{mark}")
+            rows.append({"hk": m["hk"], "ak": m["ak"], "mid": f"{m['hg']}–{m['ag']}", **({"hit": bool(hit)} if hit is not None else {})})
+        summary = None
+        if counted:
+            lines += ["", f"🎯 <b>YALLA90 picks: {hits}/{counted} correct</b>"]
+            summary = f"PICKS {hits}/{counted} CORRECT"
+        out.append({"key": f"mdres:{lid}:{local.strftime('%Y-%m-%d')}", "kind": "results", "text": "\n".join(lines),
+                    "card": lambda cache, name=name, rows=rows, summary=summary, sub=local.strftime("%A %d %B"): __import__("sharecards").match_list_card(
+                        data, f"{name} RESULTS", sub, rows, "Every pick checked against the official result", cache, summary),
+                    "button": ("✅ Results and table", url(origin, f"/league/{lid}"))})
+    return out
+
+
 def _iso(t):
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -360,7 +457,7 @@ def lineups(data, now, origin, record=None):
     out = []
     for m in data.get("matches", []):
         ident = str(m["id"])
-        if not (lo <= m["kickoff"] <= hi) or not _big(data, m):
+        if not (lo <= m["kickoff"] <= hi) or not _cover(data, m):
             continue
         teams = _lineups(record(ident))
         if len(teams) != 2:
@@ -387,7 +484,7 @@ def kickoffs(data, now, origin, record=None):
     out = []
     for m in data.get("matches", []) + data.get("past", []):
         ident = str(m.get("id", ""))
-        if not (lo <= m.get("kickoff", "") <= hi) or not _big(data, m):
+        if not (lo <= m.get("kickoff", "") <= hi) or not _cover(data, m):
             continue
         h, a = _names(data, m)
         fx = ((record(ident) if record else None) or {}).get("fixture") or {}
@@ -544,7 +641,7 @@ def final_results(data, now, origin, report=None):
     out = []
     for m in _finished(now):
         ident = str(m["id"])
-        if ident not in picked or m["kickoff"] < fresh:
+        if (ident not in picked and not _prio(m)) or m["kickoff"] < fresh:
             continue
         facts = report(ident) if report else None
         late = m["kickoff"] < (now - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -566,7 +663,8 @@ def final_results(data, now, origin, report=None):
         lines += ["", "Scorers, statistics and the match review 👇"]
         out.append({"key": f"ft:{ident}", "kind": "result", "text": "\n".join(lines),
                     "photo": f"{origin}/share/ft/{ident}.png?v=1",
-                    "button": ("📰 Match review", url(origin, f"/analysis/review/{ident}"))})
+                    "button": ("📰 Match review", url(origin, f"/analysis/review/{ident}")) if ident in picked
+                    else ("📊 Match centre", url(origin, f"/match/{ident}"))})
     return out
 
 
@@ -637,7 +735,8 @@ CTA = {"free": "🎯 Fan Predictions: predict the exact score before kick-off\n�
        "halftime": "💬 Second half coming — join the Live Discussion",
        "quiz": "🧠 Play the full quiz on YALLA90 · 🎯 Fan Predictions on every match",
        "fantasy": "🛡 One free team · Premium: all five leagues · ⚡ Live points",
-       "premium_ad": "📊 Our full public track record: yalla90.app/accuracy"}
+       "premium_ad": "📊 Our full public track record: yalla90.app/accuracy",
+       "matchday": "🎯 Post your Fan Predictions before kick-off · 💬 Live Discussion on every match"}
 CTA_DEFAULT = "🎯 Fan Predictions · 💬 Live Discussion on every match"
 
 
@@ -695,7 +794,7 @@ def live_alerts(data, now, origin, record=None, live=None):
     for m in data.get("matches", []) + data.get("past", []):
         ident = str(m.get("id", ""))
         ev = live.get(ident) or {}
-        if m.get("kickoff", "") < recent or m.get("kickoff", "") > _iso(now) or ev.get("st") not in LIVE_ST or not _big(data, m):
+        if m.get("kickoff", "") < recent or m.get("kickoff", "") > _iso(now) or ev.get("st") not in LIVE_ST or not _cover(data, m):
             continue
         hg, ag, el = ev.get("hg"), ev.get("ag"), ev.get("el")
         if hg is None or ag is None:
@@ -934,6 +1033,10 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
         posts.append(app_intro_v2(origin))      # once; first in line so the daily cap never holds it back
     except Exception as e:
         print(f"telegram channel: app_intro_v2: {e}", file=sys.stderr)
+    try:      # big five + UCL days come first: one MATCHDAY post per league
+        posts += matchday_previews(data, now, origin)
+    except Exception as e:
+        print(f"telegram channel: matchday: {e}", file=sys.stderr)
     if local.hour >= 10:
         posts.append(morning_digest(data, now, origin))
     posts += free_analyses(data, now, origin)
@@ -953,6 +1056,10 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
         except Exception as e:
             print(f"telegram channel: {extra.__name__}: {e}", file=sys.stderr)
     posts += final_results(data, now, origin, report)
+    try:
+        posts += matchday_results(data, now, origin)
+    except Exception as e:
+        print(f"telegram channel: matchday results: {e}", file=sys.stderr)
     posts += news_reports(data, now, origin, reports)
     if local.hour == 23 and local.minute >= 30:
         posts.append(results_digest(data, now, origin))
@@ -1037,12 +1144,14 @@ def tick(c, data, now, origin, cache=None):
         except Exception:
             return None
 
+    big = bool(big_day(data, now))          # big five / UCL day: more room for live coverage, less for side stories
+    caps, limit = (BIG_DAY_CAP, BIG_DAY_MAX) if big else (KIND_CAP, MAX_PER_DAY)
     for post in due(data, now, origin, report, record, reports, top, stories, fantasy, premium):
-        if sent_today + n >= MAX_PER_DAY:
+        if sent_today + n >= limit:
             break
         if c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["key"],)).fetchone():
             continue
-        cap = KIND_CAP.get(post.get("kind"))
+        cap = caps.get(post.get("kind"))
         if cap and c.execute("SELECT COUNT(*) FROM tg_posts WHERE kind=? AND substr(sent,1,10)=?", (post["kind"], day)).fetchone()[0] >= cap:
             continue
         if post.get("skip_if") and c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["skip_if"],)).fetchone():

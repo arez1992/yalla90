@@ -508,6 +508,23 @@ def _language_and_signup(c, data, now):
         top = [k for k, _ in tg["countries"] if k != "??"][:5]
         K.append(kpi("CDO", "tg_top_countries", "وڵاتانی سەرەکیی بەکارهێنەرانی Mini App (٣٠ ڕۆژ): " + (", ".join(top) if top else "هێشتا نییە"),
                      len(top), None))
+        try:   # owner's rule: a big five / Champions League day is never an ordinary day on the channel
+            import telegram_channel as _tc
+            from zoneinfo import ZoneInfo as _Z
+            bd = _tc.big_day(data, now)
+            local = now.astimezone(_Z("Asia/Baghdad"))
+            if bd and local.hour >= 12:
+                d = local.strftime("%Y-%m-%d")
+                missing = [_tc.PRIORITY[l] for l, ms in bd.items() if any(m.get("hg") is None for m in ms)
+                           and not _q(c, "SELECT COUNT(*) FROM tg_posts WHERE key=?", (f"md:{l}:{d}",))]
+                K.append(kpi("CMO", "tg_bigday_coverage", "ڕۆژی گەورە: پۆستی MATCHDAY بۆ هەموو خولە گەورەکانی ئەمڕۆ",
+                             len(bd) - len(missing), len(bd)))
+                if missing:
+                    S.append(sig("CMO", "tg_bigday_missing", "bad", "ڕۆژی یاریی گەورە بێ پۆستی MATCHDAY",
+                                 "ئەمڕۆ ئەم خولانە یاریان هەیە بەڵام پۆستی MATCHDAY ـیان لە کەناڵ نییە: " + ", ".join(missing)
+                                 + ". ڕێسای خاوەن: ڕۆژی ٥ خولە گەورەکە و چامپیۆنزلیگ نابێت وەک ڕۆژی ئاسایی بێت."))
+        except Exception:
+            pass
         if tg["channel"]["week"] is not None and tg["channel"]["week"] < 0:
             S.append(sig("CMO", "tg_channel_drop", "warn", "کەمبوونەوەی بەشداربووانی کەناڵ",
                          f"کەناڵ لە ٧ ڕۆژدا {tg['channel']['week']} بەشداربووی گۆڕاوە. جۆری پۆستەکان و ژمارەیان بپشکنە."))
@@ -1016,7 +1033,17 @@ BRIEF29_BODY = {
     "CDO": "KPI: tg_top_countries — بۆ هەڵبژاردنی زمان و کاتی پۆستەکان بەکاری بهێنە.",
 }
 
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY), (BRIEF25, BRIEF25_BODY), (BRIEF26, BRIEF26_BODY), (BRIEF27, BRIEF27_BODY), (BRIEF28, BRIEF28_BODY), (BRIEF29, BRIEF29_BODY))
+BRIEF30 = "ڕێسای خاوەن: ڕۆژی ٥ خولە گەورەکە و چامپیۆنزلیگ — ١٨ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF30_BODY = {
+    "ALL": ("ئەو ڕۆژانەی پریمیەرلیگ، لالیگا، سێریا ئا، بوندسلیگا، لیگ ١ یان چامپیۆنزلیگ یاریان هەیە، نابێت وەک ڕۆژی ئاسایی بن. "
+            "کەناڵی تێلێگرام لەو ڕۆژانەدا: پۆستێکی «MATCHDAY» بۆ هەر خولێک لە ١٠:٠٠ی بەغدا بە هەموو یارییەکان و کاتەکانیان؛ "
+            "لاینئەپ، دەستپێک، گۆڵ، نیوەی یاری و ئەنجامی کۆتایی بۆ هەموو یارییەکانی ئەو خولانە (نەک تەنها یانە گەورەکان)؛ "
+            "کاتێک هەموو یارییەکانی خولێک تەواو دەبن پۆستی «ALL RESULTS» لەگەڵ ✓/✕ ی پێشبینییەکانمان. "
+            "سنووری پۆستی ڕۆژانە لەو ڕۆژانەدا بەرزترە (١٣٠) و هەواڵ و گواستنەوە کەمتر دەبن تا جێ بۆ یارییەکان بمێنێتەوە."),
+    "CMO": "KPI: tg_bigday_coverage — ئەگەر لە ١٢:٠٠ دوای بەغدا پۆستی MATCHDAY ـی خولێک نەبوو، ئاگاداری tg_bigday_missing دەردەچێت.",
+    "EDITOR": "ناوەڕۆکی ئەو ڕۆژانە دەبێت هەمووی دەربارەی یارییەکانی ئەو خولانە بێت؛ پێشنیارەکانت بۆ ئەو ڕۆژانە ئامادە بکە.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY), (BRIEF25, BRIEF25_BODY), (BRIEF26, BRIEF26_BODY), (BRIEF27, BRIEF27_BODY), (BRIEF28, BRIEF28_BODY), (BRIEF29, BRIEF29_BODY), (BRIEF30, BRIEF30_BODY))
 
 
 def brief(store):
