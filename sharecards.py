@@ -1129,3 +1129,58 @@ def fantasy_prices_card(ch, cache):
     _footer(d, h, "Premier League · La Liga · Serie A · Bundesliga · Ligue 1 · FREE")
     img.save(out, "JPEG", quality=88)
     return out
+
+
+def premium_promo_card(facts, variant, data, cache):
+    """Daily YALLA90 Premium ad (English channel): a real 30-day record, today's matches, or the plan value."""
+    import premium_ads
+    t, td = facts.get("track") or {}, facts.get("today") or {}
+    price, plan = premium_ads.per_day(facts["plans"])
+    key = f"prm2|{variant}|{json_key({'t': t, 'n': td.get('n'), 'f': td.get('free'), 'p': price})}"
+    h = SIZES["post"]
+    out, fresh = _out(cache, key)
+    if fresh:
+        return out
+    img = _bg(h, GOLD)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _brand(img, d, 46) + 22
+    _pill(d, W / 2, y + 18, "★  YALLA90 PREMIUM", font(28), fg=INK, bg=GOLD, h=54)
+    cy = y + 150
+    if variant == "proof":
+        d.text((W / 2, cy + 20), "OUR RECORD · LAST 30 DAYS", font=font(32), fill=MUTE, anchor="mm")
+        d.text((W / 2, cy + 190), f"{t['pct']}%", font=font(260), fill=GOLD, anchor="mm")
+        d.text((W / 2, cy + 360), "OF MAIN PREDICTIONS CAME TRUE", font=font(44), fill=WHITE, anchor="mm")
+        sub = f"{t['hits']} of {t['n']} matches · published before kick-off"
+        d.text((W / 2, cy + 420), sub, font=fit(d, sub, 30, W - 160, False), fill=MUTE, anchor="mm")
+        yy = cy + 490
+    elif variant == "today":
+        d.text((W / 2, cy + 20), "TODAY ON YALLA90", font=font(32), fill=MUTE, anchor="mm")
+        d.text((W / 2, cy + 180), str(td["n"]), font=font(240), fill=GOLD, anchor="mm")
+        d.text((W / 2, cy + 340), "MATCHES WITH FULL PREDICTIONS", font=font(44), fill=WHITE, anchor="mm")
+        sub = f"{td['free']} free · all {td['n']} unlocked with Premium"
+        d.text((W / 2, cy + 400), sub, font=fit(d, sub, 30, W - 160, False), fill=MUTE, anchor="mm")
+        yy = cy + 470
+    else:
+        d.text((W / 2, cy + 40), "EVERY MATCH. FULLY ANALYSED.", font=fit(d, "EVERY MATCH. FULLY ANALYSED.", 62, W - 140), fill=WHITE, anchor="mm")
+        d.text((W / 2, cy + 200), price, font=font(200), fill=GOLD, anchor="mm")
+        d.text((W / 2, cy + 330), f"A DAY · {plan.upper()}LY PLAN", font=font(40), fill=WHITE, anchor="mm")
+        yy = cy + 440
+    feats = ["Full predictions", "Match power & xG", "Fantasy · 5 leagues", "No ads"]
+    fp = font(26)
+    rows = [feats[:2], feats[2:]]
+    for i, row in enumerate(rows):
+        ws = [d.textlength(x, font=fp) + 64 for x in row]
+        x = (W - sum(ws) - 16) / 2
+        for txt, w in zip(row, ws):
+            d.rounded_rectangle([x, yy + i * 70, x + w, yy + i * 70 + 54], radius=27, fill=(255, 255, 255, 14), outline=(245, 179, 1, 120), width=2)
+            d.text((x + w / 2, yy + i * 70 + 27), txt, font=fp, fill=WHITE, anchor="mm")
+            x += w + 16
+    by = yy + 190
+    d.rounded_rectangle([170, by, W - 170, by + 96], radius=48, fill=GOLD)
+    d.text((W / 2, by + 48), "GET PREMIUM  →", font=font(42), fill=INK, anchor="mm")
+    pl = facts["plans"]
+    line = "  ·  ".join(f"{k.upper()} ${p['price']:g}" for k, p in sorted(pl.items(), key=lambda x: x[1]["days"]))
+    d.text((W / 2, by + 150), line, font=fit(d, line, 30, W - 160), fill=GOLD, anchor="mm")
+    _footer(d, h, "Paid securely in USDT · yalla90.app/accuracy")
+    img.save(out, "JPEG", quality=88)
+    return out

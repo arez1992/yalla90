@@ -222,7 +222,7 @@ def send(post):
     """post: {"text", "button": (label, url), "photo": url, "photo_file": path}. Falls back to text when the image fails."""
     chat = os.environ.get("TELEGRAM_CHANNEL_ID", "")
     rows = [[{"text": post["button"][0], "url": post["button"][1]}]] if post.get("button") else []
-    app = None if post.get("kind") == "app" else app_link(post.get("kind"))
+    app = None if post.get("kind") in ("app", "premium_ad") else app_link(post.get("kind"))   # Premium is bought in the browser
     if app:
         rows.append([{"text": "🛡 Play Fantasy in Telegram" if post.get("kind") == "fantasy" else "📱 Open the YALLA90 App", "url": app}])
     markup = {"inline_keyboard": rows} if rows else None
@@ -636,7 +636,8 @@ CTA = {"free": "🎯 Fan Predictions: predict the exact score before kick-off\n�
        "goal": "💬 React in the Live Discussion now",
        "halftime": "💬 Second half coming — join the Live Discussion",
        "quiz": "🧠 Play the full quiz on YALLA90 · 🎯 Fan Predictions on every match",
-       "fantasy": "🛡 One free team · Premium: all five leagues · ⚡ Live points"}
+       "fantasy": "🛡 One free team · Premium: all five leagues · ⚡ Live points",
+       "premium_ad": "📊 Our full public track record: yalla90.app/accuracy"}
 CTA_DEFAULT = "🎯 Fan Predictions · 💬 Live Discussion on every match"
 
 
@@ -652,7 +653,7 @@ def with_link(post):
     tags = "#YALLA90 #Football #Predictions"
     post["text"] = f'{post["text"]}\n\n🔗 <a href="{escape(full, quote=True)}">{escape(shown)}</a>\n{tags}'
     try:      # the Mini App button sits under the post: say so in the text too
-        if app_link(post.get("kind")):
+        if post.get("kind") != "premium_ad" and app_link(post.get("kind")):
             label = "Play Fantasy in Telegram" if post.get("kind") == "fantasy" else "Open the YALLA90 App"
             post["text"] += f"\n\n📱 Predictions, Fantasy & Quiz inside Telegram — tap <b>{label}</b> 👇"
     except Exception:
@@ -892,8 +893,41 @@ def fantasy_prices(now, origin, facts):
             "button": ("💹 Make your transfers", url(origin, "/fantasy"))}
 
 
+def premium_daily(now, origin, data, facts):
+    """One Premium ad a day from 17:00 Baghdad: our real 30-day record, today's matches, or what Premium gives."""
+    import premium_ads
+    local = now.astimezone(BAGHDAD)
+    if local.hour < 17 or not facts:
+        return None
+    v = premium_ads.variant(facts, now)
+    price, plan = premium_ads.per_day(facts["plans"])
+    feats = ("🔓 <b>Full predictions for every match</b> — win chances, the pick, expected goals and match power\n"
+             "📊 Deep stats, the full Value Index and team analysis\n"
+             "🛡 Fantasy in all five big leagues, with expected points\n"
+             "🚫 No ads on the whole site")
+    if v == "proof":
+        t = facts["track"]
+        head = (f"✅ <b>{t['pct']}% OF OUR MAIN PREDICTIONS CAME TRUE</b>\n"
+                f"<b>{t['hits']} of {t['n']} matches in the last 30 days</b> — every one published before kick-off and checked "
+                f"against the final score on our public track record.")
+    elif v == "today":
+        n, fr = facts["today"]["n"], facts["today"]["free"]
+        big = [m for m in facts["today"]["matches"] if _big(data, m)][:3]
+        lines = "".join(f"\n⚽ {escape(' vs '.join(_names(data, m)))} · {_time(m['kickoff'])}" for m in big)
+        head = (f"🔒 <b>{n} MATCHES TODAY · {fr} FREE</b>\n"
+                f"<b>Premium unlocks the full prediction for all {n}.</b>{lines}")
+    else:
+        head = (f"⭐ <b>YALLA90 PREMIUM</b>\n<b>From {price} a day</b> with the {plan}ly plan — "
+                "the full YALLA90 football intelligence, for every match.")
+    text = head + "\n\n" + feats + f"\n\n💳 Paid securely in USDT · from <b>{price}/day</b>"
+    key = f"premad:{local.strftime('%Y-%m-%d')}"
+    return {"key": key, "kind": "premium_ad", "text": text,
+            "card": lambda cache, f=facts, v=v, data=data: __import__("sharecards").premium_promo_card(f, v, data, cache),
+            "button": ("⭐ Get Premium", url(origin, "/", "premium_ad") + "#premium")}
 
-def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None, fantasy=None):
+
+
+def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None, fantasy=None, premium=None):
     local = now.astimezone(BAGHDAD)
     posts = []
     try:
@@ -933,6 +967,10 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
         posts.append(fantasy_prices(now, origin, facts))
     except Exception as e:
         print(f"telegram channel: fantasy_prices: {e}", file=sys.stderr)
+    try:
+        posts.append(premium_daily(now, origin, data, premium() if premium else None))
+    except Exception as e:
+        print(f"telegram channel: premium_daily: {e}", file=sys.stderr)
     try:
         posts.append(app_intro(origin))
     except Exception as e:
@@ -992,7 +1030,14 @@ def tick(c, data, now, origin, cache=None):
         except Exception:
             return None
 
-    for post in due(data, now, origin, report, record, reports, top, stories, fantasy):
+    def premium():
+        try:
+            import premium_ads
+            return premium_ads.facts(c, data, now)
+        except Exception:
+            return None
+
+    for post in due(data, now, origin, report, record, reports, top, stories, fantasy, premium):
         if sent_today + n >= MAX_PER_DAY:
             break
         if c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["key"],)).fetchone():
