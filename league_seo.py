@@ -192,7 +192,7 @@ def cache_response(endpoint, **params):
 
 def season_history(lid, meta):
     """Use normalized full-time scores only."""
-    if not lid.isdecimal():
+    if not lid.isdecimal() or not (meta or {}).get("name"):   # a league no longer covered (e.g. removed from config)
         return None, []
     records = cache_response("leagues", id=lid)
     seasons = [s.get("year") for record in records if record.get("league", {}).get("id") == int(lid)
