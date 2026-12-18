@@ -79,6 +79,7 @@ function render(d){const s=sec(),c=d.channel,a=d.app;
   </div>
   <div class="card"><h2>🛑 وەستاندنی خێرای پۆستەکان</h2><p class="sub">${d.stopped?'<b style="color:var(--bad)">پۆستی ئۆتۆماتیکی ئێستا وەستاوە.</b> هیچ پۆستێک ناچێتە کەناڵ تا دەستی پێدەکەیتەوە.':'ئەگەر شتێکی هەڵە بینی، بە یەک کلیک هەموو پۆستە ئۆتۆماتیکییەکانی کەناڵ دەوەستێنرێن — بێ دیپلۆی.'}</p>
    <button type="button" class="btn ${d.stopped?'':'danger'}" id="tgStop" data-stop="${d.stopped?'0':'1'}">${d.stopped?'▶️ دەستپێکردنەوەی پۆستەکان':'🛑 وەستاندنی هەموو پۆستەکان'}</button></div>
+  ${ownerCard(d.owner_report||{})}
   ${report(d.report)}
   <div class="cols">
    <div class="card"><h2>📣 بەشداربووانی کەناڵ — ٣٠ ڕۆژ</h2>${bars(c.series,'بەشداربوو')}</div>
@@ -94,6 +95,12 @@ function render(d){const s=sec(),c=d.channel,a=d.app;
   </div>
   <div class="card"><h2>📰 پۆستەکانی کەناڵ بەپێی جۆر (٣٠ ڕۆژ)</h2>${hbars(c.by_kind,k=>esc(KIND[k]||k))}</div>
   <p class="hint">بینینی پۆستەکان (views) لە Bot API ـی تێلێگرامدا نییە؛ بۆیە لێرە نین. ژمارەی بەشداربووان هەر ٣٠ خولەک دەپشکنرێت و ڕۆژانە پاشەکەوت دەکرێت.</p>`}
+function ownerCard(o){const err={owner_not_linked:'ئەکاونتی ئەدمین هێشتا بە تەلەگرام نەبەستراوە: یەک جار Mini App بکەرەوە و بە ئەکاونتی ئەدمین بچۆ ژوورەوە.',no_bot:'بۆتی تەلەگرام ڕێکنەخراوە.'};
+  return `<div class="card"><h2>📊 ڕاپۆرتی ڕۆژانەی بەڕێوبەرەکان بۆ تەلەگرامی تۆ</h2><p class="sub">هەموو ڕۆژێک کاتژمێر ٩ی بەیانی (بەغدا) بۆتی YALLA90 کورتەی دوێنێ بۆت دەنێرێت، و کێشەی 🔴 گرنگ دەستبەجێ. تەنها ژمارە — هیچ زانیاریی تایبەتی بەکارهێنەران نانێردرێت.</p>
+   <p>${o.linked?'✅ تەلەگرامی تۆ بەستراوە':'⚠️ '+err.owner_not_linked}${o.sent?' · دوایین ناردن: '+esc(o.sent):''}${o.error&&o.error!=='owner_not_linked'?' · <b style="color:var(--bad)">هەڵە: '+esc(err[o.error]||o.error)+'</b>':''}</p>
+   <button type="button" class="btn" id="ownerSend" ${o.linked&&o.bot?'':'disabled'}>📨 ئێستا ناردنی تاقیکردنەوە</button></div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('#ownerSend');if(!b)return;b.disabled=true;
+  try{const r=await api('/api/admin/owner-report/send',{method:'POST',body:'{}'});alert(r.sent?'نێردرا — تەلەگرامەکەت بپشکنە.':'نەنێردرا: '+(r.error||''))}catch(err){alert(err.message)}load()});
 async function load(){const s=sec();if(!s.innerHTML)s.innerHTML='<div class="card"><p class="empty">چاوەڕێ بکە…</p></div>';
   try{render(await api('/api/admin/telegram'))}catch(e){s.innerHTML=`<div class="card"><p class="empty">هەڵە: ${esc(e.message)}</p></div>`}}
 document.addEventListener('click',async e=>{const b=e.target.closest('#tgStop');if(!b)return;const stop=b.dataset.stop==='1';

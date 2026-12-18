@@ -897,8 +897,26 @@ def _v2_tick(data):
             out = managers_v2.run(c, corporate_core.Store(corp), data or {}, ctx)
         if out["opened"] or out["closed"]:
             print(f"managers v2: {out['opened']} new signals, {out['closed']} resolved", file=sys.stderr)
+        _owner_report(corporate_core.Store(corp), out.get("alerts"))
     except Exception:
         logging.getLogger("yalla90").exception("managers v2 failed")
+
+
+def _owner_report(store, alerts=None, force=False):
+    """Managers' daily report (09:00 Baghdad) and urgent critical alerts, to the owner's own Telegram via the bot."""
+    import owner_report, telegram_channel
+    if not os.environ.get("TELEGRAM_CHANNEL_BOT_TOKEN"):
+        return {"error": "no_bot"}
+    try:
+        with closing(db()) as c:
+            owner_report.urgent(c, alerts, now_utc(), ADMIN_EMAIL, PUBLIC_URL, telegram_channel._call)
+            st = owner_report.daily(c, store, now_utc(), ADMIN_EMAIL, PUBLIC_URL, telegram_channel._call, force=force)
+        if st.get("error"):
+            print(f"owner report: {st['error']}", file=sys.stderr)
+        return st
+    except Exception:
+        logging.getLogger("yalla90").exception("owner report failed")
+        return {"error": "failed"}
 
 
 def _news_tick(data):
@@ -3152,6 +3170,16 @@ def admin_tg_stop(body: dict, authorization: str = Header(None)):
         stopped = telegram_channel.stopped(c)
     print(f"telegram channel: emergency stop {'ON' if stopped else 'off'}", file=sys.stderr)
     return {"stopped": stopped}
+
+
+@app.post("/api/admin/owner-report/send")
+def admin_owner_report_send(authorization: str = Header(None)):
+    """Owner: send the managers' daily report to my Telegram now (to check it arrives)."""
+    from corporate import core as corporate_core
+    admin_from(authorization)
+    corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+    st = _owner_report(corporate_core.Store(corp) if corp.exists() else None, force=True)
+    return {"sent": st.get("sent") == f"{now_utc():%Y-%m-%d}" and not st.get("error"), "error": st.get("error")}
 
 
 @app.get("/api/tg/challenge/{fixture}")
@@ -5664,6 +5692,10 @@ def admin_telegram(authorization: str = Header(None)):
         out = tg_stats.summary(c, now_utc())
         import telegram_channel
         out["stopped"] = telegram_channel.stopped(c)
+        import owner_report
+        st = owner_report._state(c)
+        out["owner_report"] = {"linked": bool(owner_report.owner_chat(c, ADMIN_EMAIL)), "sent": st.get("sent"),
+                               "error": st.get("error"), "bot": bool(os.environ.get("TELEGRAM_CHANNEL_BOT_TOKEN"))}
     out["channel_configured"] = bool(os.environ.get("TELEGRAM_CHANNEL_ID"))
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
 
