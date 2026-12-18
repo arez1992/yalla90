@@ -819,15 +819,16 @@ def history_card(comp, year, winner, score, runner, host, note, cache, today=Fal
     return _save(img, out)
 
 
-def compare_card(a, b, league, cache):
-    """a, b: {"name", "photo", "team_logo", "rows": [(label, va, vb)]} — values as shown on the site."""
-    out, fresh = _out(cache, "tgc1|" + repr((a, b, league)))
+def compare_card(a, b, league, cache, title="PLAYER COMPARISON"):
+    """a, b: {"name", "photo", "team_logo", "rows": [(label, va, vb)]} — values as shown on the site.
+    For "Position" the smaller number is the better one."""
+    out, fresh = _out(cache, "tgc2|" + repr((a, b, league, title)))
     if fresh:
         return out
     h = SIZES["post"]
     img = _bg(h)
     d = ImageDraw.Draw(img, "RGBA")
-    y = _tg_head(img, d, "PLAYER COMPARISON", league)
+    y = _tg_head(img, d, title, league)
     prefetch([a.get("photo"), b.get("photo"), a.get("team_logo"), b.get("team_logo")], cache)
     for p, cx in ((a, 260), (b, W - 260)):
         _photo(img, p.get("photo"), cx, y + 140, 220, cache, badge=p.get("team_logo"))
@@ -840,7 +841,7 @@ def compare_card(a, b, league, cache):
     for i, (label, va, vb) in enumerate(rows):
         ry = ty + 68 + i * 96
         nums = [v for v in (va, vb) if isinstance(v, (int, float))]
-        best = max(nums) if len(nums) == 2 and va != vb else None
+        best = (min(nums) if label in ("Position",) else max(nums)) if len(nums) == 2 and va != vb else None
         for v, x, anchor in ((va, 120, "lm"), (vb, W - 120, "rm")):
             txt = "—" if v is None else (f"{v:g}" if isinstance(v, float) else str(v))
             d.text((x, ry), txt, font=font(46), fill=LIME if best is not None and v == best else WHITE, anchor=anchor)
@@ -1244,4 +1245,44 @@ def round_wrap_card(title, sub, lid, table, scorers, assists, cache):
                 d.text((x0 + 30, py + 18), p.get("team") or "", font=fit(d, p.get("team") or "", 18, cw - 130, False), fill=MUTE, anchor="lm")
                 d.text((x0 + cw - 30, py), str(p["value"]), font=font(40), fill=GOLD if i == 0 else WHITE, anchor="rm")
     _footer(d, h, "Full table, statistics and the next round on YALLA90")
+    return _save(img, out)
+
+
+
+def premium_proof_card(data, m, league, tip, cache):
+    """A Premium pick that came true: the final score, and what members saw before kick-off."""
+    out, fresh = _out(cache, "tgp1|" + repr((m["id"], m["hg"], m["ag"], tip)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h, GOLD)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, "★ PREMIUM PICK CAME TRUE", league, accent=GOLD, lid=m.get("league"), cache=cache)
+    cy = y + 150
+    for key, cx in ((m["hk"], 200), (m["ak"], W - 200)):
+        name, logo = _team(data, key)
+        _crest(img, logo, cx, cy, 170, cache)
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((cx, cy + 125), name, font=fit(d, name, 34, 320), fill=WHITE, anchor="mm")
+    d.text((W / 2, cy - 6), f"{m['hg']} – {m['ag']}", font=font(110), fill=WHITE, anchor="mm")
+    d.text((W / 2, cy + 80), "FULL TIME", font=font(24), fill=MUTE, anchor="mm")
+    by = cy + 210
+    d.rounded_rectangle([70, by, W - 70, by + 380], radius=30, fill=PANEL, outline=GOLD + (170,), width=3)
+    d.text((W / 2, by + 44), "WHAT PREMIUM MEMBERS SAW BEFORE KICK-OFF", font=fit(d, "WHAT PREMIUM MEMBERS SAW BEFORE KICK-OFF", 26, W - 200), fill=GOLD, anchor="mm")
+    probs = [("HOME", m["pH"]), ("DRAW", m["pD"]), ("AWAY", m["pA"])]
+    bw = (W - 220) / 3
+    for i, (lab, v) in enumerate(probs):
+        x = 110 + i * bw
+        d.text((x + bw / 2 - 10, by + 120), f"{round(v * 100)}%", font=font(56), fill=WHITE, anchor="mm")
+        d.text((x + bw / 2 - 10, by + 170), lab, font=font(22), fill=MUTE, anchor="mm")
+    if m.get("xh") is not None and m.get("xa") is not None:
+        xg = f"Expected goals  {m['xh']:.1f} – {m['xa']:.1f}"
+        d.text((W / 2, by + 232), xg, font=fit(d, xg, 30, W - 220, False), fill=WHITE, anchor="mm")
+    pk = f"OUR PICK: {tip}  ✓"
+    d.rounded_rectangle([140, by + 278, W - 140, by + 350], radius=36, fill=GREEN)
+    d.text((W / 2, by + 314), pk, font=fit(d, pk, 32, W - 340), fill=WHITE, anchor="mm")
+    sy = by + 420
+    d.rounded_rectangle([200, sy, W - 200, sy + 84], radius=42, fill=GOLD)
+    d.text((W / 2, sy + 42), "GET PREMIUM  →", font=font(38), fill=INK, anchor="mm")
+    _footer(d, h, "Every pick published before kick-off · yalla90.app/accuracy")
     return _save(img, out)

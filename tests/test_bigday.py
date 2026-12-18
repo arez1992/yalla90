@@ -79,3 +79,31 @@ class RoundWrapAndCompareTests(unittest.TestCase):
         with mock.patch.object(tc, "_season_players", return_value=pool), mock.patch("compare.pair_path", return_value="/compare/x"):
             p = tc.comparison_post({"leagues": {lid: {"name": "L"}}}, now, "https://y")
         self.assertIn("P1 vs P3", p["text"])          # P2 plays too little, P4 another position
+
+
+class WeeklyExtrasTests(unittest.TestCase):
+    def test_premium_proof_only_settled_premium_hits(self):
+        now = dt.datetime(2026, 12, 19, 18, tzinfo=UTC)          # Saturday 21:00 Baghdad
+        base = {"league": "39", "kickoff": "2026-12-18T19:00:00Z", "hk": "1", "ak": "2", "pH": .6, "pD": .25, "pA": .15,
+                "xh": 1.8, "xa": .7, "hg": 2, "ag": 0}
+        arch = {"free": dict(base, free=True, tip={"k": "H", "p": .6}), "miss": dict(base, tip={"k": "A", "p": .7}),
+                "hit": dict(base, tip={"k": "1X", "p": .85})}
+        d = {"teams": {"1": ["A", "A"], "2": ["B", "B"]}, "leagues": {"39": {"name": "Premier League"}}, "matches": [], "past": []}
+        with mock.patch("predict.load_archive", return_value=arch), mock.patch("auto_analysis.free_ids", return_value=set()):
+            p = tc.premium_proof(d, now, "https://y")
+            self.assertEqual(p["key"], "proof:2026-12-19")
+            self.assertIn("85%", p["text"])
+            self.assertIsNone(tc.premium_proof(d, dt.datetime(2026, 12, 18, 18, tzinfo=UTC), "https://y"))   # Friday
+
+    def test_wonderkids_top_and_team_faceoff(self):
+        tue = dt.datetime(2026, 12, 22, 19, tzinfo=UTC)
+        kids = [{"id": i, "name": f"K{i}", "age": 19, "team": 1, "team_name": "T", "idx": 90 - i, "official": True} for i in range(6)]
+        p = tc.wonderkids_top(tue, "https://y", lambda: kids)
+        self.assertIn("K0", p["text"])
+        self.assertIsNone(tc.wonderkids_top(tue, "https://y", lambda: kids[:3]))
+        wed = dt.datetime(2026, 12, 23, 17, tzinfo=UTC)
+        local = wed.astimezone(tc.BAGHDAD)
+        lid = tc.ROTATION[(local.toordinal() // 7 + local.weekday()) % len(tc.ROTATION)]
+        table = [{"id": "1", "name": "A", "rank": 1, "pts": 40, "gd": 20, "p": 17}, {"id": "2", "name": "B", "rank": 2, "pts": 39, "gd": 15, "p": 17}]
+        p = tc.team_faceoff(wed, "https://y", lambda: [{"league": lid, "facts": {"table": table}}])
+        self.assertIn("Gap: <b>1 point</b>", p["text"])

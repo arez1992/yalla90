@@ -527,8 +527,8 @@ def _language_and_signup(c, data, now):
             pass
         try:   # owner's content plan: every part of the site has its regular place on the channel
             plan = {"quiz": ("کوییزی ڕۆژانە", 5), "fantasy": ("Fantasy", 5), "premium_ad": ("ڕیکلامی Premium", 5),
-                    "compare": ("بەراوردی یاریزان", 4), "digest": ("پێشبینییەکانی ئەمڕۆ", 4), "awards": ("Awards", 1),
-                    "power": ("Global Power Rankings", 1), "wonderkids": ("Wonderkids", 1)}
+                    "compare": ("بەراوردی یاریزان و یانە", 6), "digest": ("پێشبینییەکانی ئەمڕۆ", 4), "awards": ("Awards", 1),
+                    "power": ("Global Power Rankings", 1), "wonderkids": ("Wonderkids", 2)}
             since7 = (now - timedelta(days=7)).strftime("%Y-%m-%d")
             got = dict(c.execute("SELECT kind, COUNT(*) FROM tg_posts WHERE substr(sent,1,10)>=? GROUP BY kind", (since7,)).fetchall())
             short = [f"{label} ({got.get(k, 0)}/{need})" for k, (label, need) in plan.items() if got.get(k, 0) < need]
@@ -1062,7 +1062,9 @@ BRIEF31_BODY = {
     "ALL": ("کەناڵی تێلێگرام هەموو بەشەکانی YALLA90 بە پرۆفیشناڵی پیشان دەدات تا بەشداربووان سایتەکە بکەنەوە و سوودەکەی بزانن: "
             "ڕۆژانە: پێشبینییەکانی ئەمڕۆ (گرنگی بۆ ئەو خولانەی جەماوەری پێشبینی و گرەوی زۆرە)، کوییز (پرسیاری ڕاستەوخۆ)، Fantasy، Premium، "
             "و بەراوردی دوو یاریزانی هەمان پۆزیشن کە هەردووکیان سەرەکین (پۆزیشن و خول هەموو ڕۆژێک دەگۆڕێن). "
-            "هەفتانە: Awards (دووشەممە)، Global Power Rankings (سێشەممە)، Wonderkids (هەینی). "
+            "هەفتانە: Awards (دووشەممە)، Global Power Rankings (سێشەممە)، Wonderkids (سێشەممە: Top 5، هەینی: پۆستی گشتی)، "
+            "بەراوردی یانە (چوارشەممە و یەکشەممە: دوو یەکەمی خولێک)، و «PREMIUM PICK CAME TRUE» (سێشەممە، پێنجشەممە، شەممە): "
+            "پێشبینییەکی Premium ـی ڕاستدەرچوو بە هەمان ژمارەکانی پێش یاری — هیچ پێشبینییەکی داهاتوو ئاشکرا ناکرێت. "
             "دوای تەواوبوونی هەر گەڕێکی ٥ خولە گەورەکە و قۆناغی لیگی چامپیۆنزلیگ، یۆروپالیگ و کۆنفرانسلیگ: پۆستی «COMPLETE» "
             "بە خشتە، باشترین گۆڵکاران و ئەسیستکاران و لینکی ڕاپۆرتی گەڕەکە، خشتە و ناوەندی ئامار. "
             "هەموو ژمارەکان ڕاستەقینەن؛ ئەگەر ئامار نەبوو، ئەو بەشە پیشان نادرێت."),

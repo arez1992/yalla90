@@ -1100,7 +1100,96 @@ def round_wraps(now, origin, rounds=None):
 POS = {"F": ("STRIKERS", "Attackers"), "M": ("MIDFIELDERS", "Midfielders"), "D": ("DEFENDERS", "Defenders")}
 
 
-def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None, fantasy=None, premium=None, rounds=None):
+
+def premium_proof(data, now, origin):
+    """Tue, Thu and Sat from 20:30 Baghdad: a Premium prediction that came true, shown exactly as members saw it
+    before kick-off (win chances, expected goals, the pick) next to the final score. Only settled, pre-kick-off
+    predictions of big matches that were NOT free; nothing upcoming is given away."""
+    import auto_analysis, predict
+    local = now.astimezone(BAGHDAD)
+    if local.weekday() not in (1, 3, 5) or (local.hour, local.minute) < (20, 30):
+        return None
+    free = auto_analysis.free_ids(data)
+    since = _iso(now - timedelta(days=4))
+    best = None
+    for mid, a in predict.load_archive().items():
+        if a.get("free") or mid in free or a.get("bf") or a.get("hg") is None or a.get("kickoff", "") < since:
+            continue
+        k = (a.get("tip") or {}).get("k")
+        if not k or not tip_hit(k, a["hg"], a["ag"]):
+            continue
+        m = dict(a, id=mid)
+        rank = (0 if _prio(m) else 1, 0 if _big(data, m) else 1, -(a["tip"].get("p") or 0))
+        if best is None or rank < best[0]:
+            best = (rank, m)
+    if not best:
+        return None
+    m = best[1]
+    h, a_ = _names(data, m)
+    k, p = m["tip"]["k"], m["tip"].get("p")
+    league = _league(data, m)
+    lines = [f"⭐ <b>PREMIUM PICK · IT CAME TRUE</b> · {escape(league)}", f"<b>{escape(h)} {m['hg']}–{m['ag']} {escape(a_)}</b>", "",
+             "What Premium members saw <b>before kick-off</b>:",
+             f"📊 Win chances: {escape(h)} <b>{pct(m['pH'])}</b> · Draw <b>{pct(m['pD'])}</b> · {escape(a_)} <b>{pct(m['pA'])}</b>"]
+    if m.get("xh") is not None and m.get("xa") is not None:
+        lines.append(f"⚽ Expected goals: <b>{m['xh']:.1f} – {m['xa']:.1f}</b>")
+    lines.append(f"🎯 Our pick: <b>{escape(tip_text(k, h, a_) or k)}</b>" + (f" ({pct(p)})" if p else "") + " ✅")
+    lines += ["", "Every match gets this before kick-off with Premium. Our full record is public 👇"]
+    return {"key": f"proof:{local.strftime('%Y-%m-%d')}", "kind": "premium_ad", "text": "\n".join(lines),
+            "card": lambda cache, m=m, lg=league, tip=tip_text(k, h, a_) or k: __import__("sharecards").premium_proof_card(data, m, lg, tip, cache),
+            "button": ("⭐ Get Premium", url(origin, "/", "premium_proof") + "#premium")}
+
+
+def team_faceoff(now, origin, rounds=None):
+    """Wed and Sun 19:00 Baghdad: the top two of a big league after its latest round, side by side."""
+    import team_compare
+    local = now.astimezone(BAGHDAD)
+    if local.weekday() not in (2, 6) or local.hour < 19:
+        return None
+    lid = ROTATION[(local.toordinal() // 7 + local.weekday()) % len(ROTATION)]
+    rep = next((r for r in (rounds() if rounds else []) if str(r["league"]) == lid and len(r["facts"].get("table") or []) >= 2), None)
+    if not rep:
+        return None
+    t1, t2 = rep["facts"]["table"][:2]
+    league = WRAP[lid].title()
+    logo = "https://media.api-sports.io/football/teams/%s.png"
+    a = {"name": t1["name"], "photo": logo % t1["id"], "team_logo": None,
+         "rows": [("Position", t1["rank"], t2["rank"]), ("Points", t1["pts"], t2["pts"]), ("Goal difference", t1["gd"], t2["gd"]),
+                  ("Played", t1["p"], t2["p"])]}
+    b = {"name": t2["name"], "photo": logo % t2["id"], "team_logo": None}
+    gap = t1["pts"] - t2["pts"]
+    lines = [f"🆚 <b>TITLE RACE</b> · {escape(league)}", f"<b>{escape(t1['name'])} vs {escape(t2['name'])}</b>", "",
+             f"🥇 {escape(t1['name'])} — <b>{t1['pts']} pts</b> (GD {t1['gd']:+d})",
+             f"🥈 {escape(t2['name'])} — <b>{t2['pts']} pts</b> (GD {t2['gd']:+d})",
+             f"Gap: <b>{gap} {'point' if gap == 1 else 'points'}</b> after {t1['p']} games", "",
+             "Form, goals, xG, home and away, line-ups and head-to-head in the full club comparison 👇"]
+    return {"key": f"tcmp:{local.strftime('%Y-%m-%d')}", "kind": "compare", "text": "\n".join(lines),
+            "card": lambda cache: __import__("sharecards").compare_card(a, b, f"{league} · title race", cache, title="CLUB COMPARISON"),
+            "button": ("🆚 Full club comparison", url(origin, team_compare.team_path("en", {"id": t1["id"], "name": t1["name"]},
+                                                                                   {"id": t2["id"], "name": t2["name"]})))}
+
+
+def wonderkids_top(now, origin, kids=None):
+    """Tuesday 21:00 Baghdad: the five highest-rated young talents (16–23) by the YALLA90 Talent Index."""
+    import wonderkids
+    local = now.astimezone(BAGHDAD)
+    if local.weekday() != 1 or local.hour < 21:
+        return None
+    rows = [r for r in (kids() if kids else []) if r.get("official")][:5]
+    if len(rows) < 5:
+        return None
+    card_rows = [{"name": r["name"], "photo": PHOTO % r["id"], "team": f"{r['team_name']} · {r['age']}",
+                  "team_logo": f"https://media.api-sports.io/football/teams/{r['team']}.png" if r.get("team") else None,
+                  "value": f"{r['idx']:.1f}", "unit": "Talent Index"} for r in rows]
+    lines = ["⭐ <b>TOP 5 WONDERKIDS</b> · this week", ""]
+    lines += [f"{i + 1}. <b>{escape(r['name'])}</b> ({r['age']}) · {escape(r['team_name'])} — {r['idx']:.1f}" for i, r in enumerate(rows)]
+    lines += ["", "Rated from real minutes, goals, assists and match ratings against players of the same age. Follow a talent to get alerts 👇"]
+    return {"key": f"wk5:{local.strftime('%G-W%V')}", "kind": "wonderkids", "text": "\n".join(lines),
+            "card": lambda cache: __import__("sharecards").leaders_card("TOP 5 WONDERKIDS", "YALLA90 Talent Index · ages 16–23", card_rows, cache),
+            "button": ("⭐ All young talents", url(origin, wonderkids.path("en")))}
+
+
+def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None, fantasy=None, premium=None, rounds=None, kids=None):
     local = now.astimezone(BAGHDAD)
     posts = []
     try:
@@ -1130,6 +1219,12 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
         except Exception as e:
             print(f"telegram channel: {extra.__name__}: {e}", file=sys.stderr)
     posts += final_results(data, now, origin, report)
+    for extra in (lambda: premium_proof(data, now, origin), lambda: team_faceoff(now, origin, rounds),
+                  lambda: wonderkids_top(now, origin, kids)):
+        try:
+            posts.append(extra())
+        except Exception as e:
+            print(f"telegram channel: weekly extra: {e}", file=sys.stderr)
     try:
         posts += round_wraps(now, origin, rounds)
     except Exception as e:
@@ -1231,7 +1326,14 @@ def tick(c, data, now, origin, cache=None):
         except Exception:
             return []
 
-    for post in due(data, now, origin, report, record, reports, top, stories, fantasy, premium, rounds):
+    def kids():
+        try:
+            import wonderkids
+            return wonderkids.data(c)
+        except Exception:
+            return []
+
+    for post in due(data, now, origin, report, record, reports, top, stories, fantasy, premium, rounds, kids):
         if sent_today + n >= limit:
             break
         if c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["key"],)).fetchone():
