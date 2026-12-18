@@ -35,6 +35,19 @@ TEXT = {
  "id": ("Kick-off", "GOL!", "Laga selesai", "Analisis baru", "{h} – {a} telah dimulai", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: performa, statistik dan pemain kunci"),
  "hi": ("किक-ऑफ़", "गोल!", "फ़ुल टाइम", "नया विश्लेषण", "{h} – {a} शुरू हो गया", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: फ़ॉर्म, आँकड़े और मुख्य खिलाड़ी"),
 }
+TEXT.update({
+ "de": ("Anpfiff", "TOR!", "Abpfiff", "Neue Analyse", "{h} – {a} hat begonnen", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: Form, Statistiken und Schlüsselspieler"),
+ "it": ("Calcio d'inizio", "GOL!", "Fine partita", "Nuova analisi", "{h} – {a} è iniziata", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: forma, statistiche e giocatori chiave"),
+ "nl": ("Aftrap", "GOAL!", "Einde wedstrijd", "Nieuwe analyse", "{h} – {a} is begonnen", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: vorm, statistieken en sleutelspelers"),
+ "ja": ("キックオフ", "ゴール！", "試合終了", "新しい分析", "{h} – {a} が始まりました", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}：調子、データ、注目選手"),
+ "ko": ("킥오프", "골!", "경기 종료", "새 분석", "{h} – {a} 경기가 시작됐습니다", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: 폼, 통계, 핵심 선수"),
+ "pl": ("Początek meczu", "GOL!", "Koniec meczu", "Nowa analiza", "{h} – {a} się rozpoczął", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: forma, statystyki i kluczowi gracze"),
+ "sv": ("Avspark", "MÅL!", "Slutsignal", "Ny analys", "{h} – {a} har börjat", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: form, statistik och nyckelspelare"),
+ "vi": ("Bóng lăn", "VÀO!", "Hết trận", "Phân tích mới", "{h} – {a} đã bắt đầu", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: phong độ, thống kê và cầu thủ chủ chốt"),
+ "th": ("เริ่มเกม", "ประตู!", "จบเกม", "บทวิเคราะห์ใหม่", "{h} – {a} เริ่มแล้ว", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: ฟอร์ม สถิติ และผู้เล่นคนสำคัญ"),
+ "no": ("Avspark", "MÅL!", "Slutt", "Ny analyse", "{h} – {a} har startet", "{h} {hg}–{ag} {a}", "{h} {hg}–{ag} {a}", "{h} – {a}: form, statistikk og nøkkelspillere"),
+})
+
 KINDS = ("kickoff", "goal", "final", "analysis")
 
 

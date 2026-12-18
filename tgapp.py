@@ -136,7 +136,7 @@ def today(data, live, picked, free, now, lang="en"):
                     "p": (m.get("tip") or {}).get("p")}
         out.append({"id": str(mid), "league": (leagues.get(str(m.get("league"))) or {}).get("name") or "", "pick": pick,
                     "home": auto_analysis.team(data, m["hk"])[0], "away": auto_analysis.team(data, m["ak"])[0],
-                    "hl": logo(m["hk"]), "al": logo(m["ak"]), "kickoff": m["kickoff"], "big": big,
+                    "hl": logo(m["hk"]), "al": logo(m["ak"]), "hk": str(m["hk"]), "ak": str(m["ak"]), "kickoff": m["kickoff"], "big": big,
                     "st": st, "el": ev.get("el"), "hg": ev.get("hg"), "ag": ev.get("ag"),
                     "analysis": str(mid) in picked, "free": str(mid) in free})
     live_now = lambda r: r["st"] not in (None, "NS", "TBD", "FT", "AET", "PEN")

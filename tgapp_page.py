@@ -46,6 +46,8 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute
 .sheet{position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;padding:16px 16px 40px;display:none}.sheet.on{display:block}
 .hero{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:6px;margin:8px 0 14px}
 .hero .cr{width:64px;height:64px;margin:0 auto 6px}.hero b{font-size:15px}.hero .sc{font-size:34px;font-weight:900}
+.hero .fl{display:inline-flex;align-items:center;gap:4px;margin:8px auto 0;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--sf);color:inherit;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.hero .fl[aria-pressed=true]{background:#c6ff3d;border-color:#c6ff3d;color:#0e1310}
 .step{display:flex;justify-content:center;align-items:center;gap:18px;margin:6px 0}.step div{display:grid;gap:6px;justify-items:center}
 .step button{width:46px;height:38px;border-radius:12px;background:var(--sf2);border:1px solid var(--line);font-size:18px;font-weight:900}
 .step output{font-size:40px;font-weight:900;color:var(--acc2);min-width:40px;text-align:center}.colon{font-size:30px;color:var(--mute)}
@@ -190,7 +192,10 @@ function linkForm(){
 async function signedIn(r){TOK=r.token;try{localStorage.setItem('kp_tok',TOK)}catch(e){}
   $('#nav').hidden=false;nav();refreshHand();maybePromo();setInterval(refreshHand,140000);await loadMe();show(TAB);
   const sp=String((tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'');if(/^lg_[A-Z0-9]{8}$/.test(sp))inviteSheet(sp.slice(3));else if(sp==='fy'){show('rank');fantasyOpen()}}
-async function loadMe(){try{ME=await api('/api/tg/me?lang='+apiLang)}catch(e){ME=null}chips()}
+async function loadMe(){try{ME=await api('/api/tg/me?lang='+apiLang)}catch(e){ME=null}chips();loadFol()}
+let FOL=new Set();async function loadFol(){try{FOL=new Set((await api('/api/tg/follows')).teams||[])}catch(e){}}
+const flb=id=>id?'<br><button type="button" class="fl" data-fl="'+esc(id)+'" title="'+esc(L.follow_note||'')+'" aria-pressed="'+FOL.has(id)+'">'+(FOL.has(id)?'✓ '+esc(L.following):'☆ '+esc(L.follow))+'</button>':'';
+function wireFol(root){root.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{const id=b.dataset.fl,on=!FOL.has(id);const save=async ok=>{if(!ok)return;b.disabled=true;try{const r=await api('/api/tg/follow',{method:'POST',body:JSON.stringify({team:id,on})});FOL=new Set(r.teams||[]);haptic('success')}catch(e){}b.disabled=false;root.querySelectorAll('[data-fl="'+id+'"]').forEach(x=>{x.setAttribute('aria-pressed',FOL.has(id));x.textContent=FOL.has(id)?'✓ '+L.following:'☆ '+L.follow})};if(on){try{tg.requestWriteAccess(save)}catch(e){save(true)}}else save(true)})}
 function chips(){if(!ME){$('#chips').innerHTML='';return}const q=ME.quiz||{};
   $('#chips').innerHTML=(q.streak?'<span class="chip">🔥 '+q.streak+'</span>':'')+'<span class="chip">⚡ '+(q.xp??'—')+' XP</span>'+(ME.premium?'<span class="chip" style="color:var(--gold)">⭐</span>':'')}
 /* ---------- navigation ---------- */
@@ -254,13 +259,13 @@ function row(m){return '<button class="m" data-m="'+esc(m.id)+'"><span class="lg
 function closeSheet(){$('#sheet').classList.remove('on');try{tg.BackButton.hide()}catch(e){}document.body.style.overflow=''}
 async function openMatch(m){if(!m)return;beacon('match');const s=$('#sheet');s.classList.add('on');document.body.style.overflow='hidden';
   try{tg.BackButton.show();tg.BackButton.onClick(closeSheet)}catch(e){}
-  s.innerHTML='<p class="muted center" style="font-size:12.5px">'+esc(m.league)+'</p><div class="hero"><div>'+crest(m.hl,m.home)+'<b>'+esc(m.home)+'</b></div><div class="sc">'+
-    (LIVE(m.st)||['FT','AET','PEN'].includes(m.st)?(m.hg??'—')+'–'+(m.ag??'—'):'<span style="font-size:20px">'+hhmm(m.kickoff)+'</span>')+'</div><div>'+crest(m.al,m.away)+'<b>'+esc(m.away)+'</b></div></div>'+
+  s.innerHTML='<p class="muted center" style="font-size:12.5px">'+esc(m.league)+'</p><div class="hero"><div>'+crest(m.hl,m.home)+'<b>'+esc(m.home)+'</b>'+flb(m.hk)+'</div><div class="sc">'+
+    (LIVE(m.st)||['FT','AET','PEN'].includes(m.st)?(m.hg??'—')+'–'+(m.ag??'—'):'<span style="font-size:20px">'+hhmm(m.kickoff)+'</span>')+'</div><div>'+crest(m.al,m.away)+'<b>'+esc(m.away)+'</b>'+flb(m.ak)+'</div></div>'+
     (m.pick?'<div class="card"><div style="font-weight:800">🆓 '+esc(L.our_pick)+'</div>'+bar3(m.pick)+pctl(m)+(m.pick.tip?'<div class="pk">🎯 <b>'+esc(m.pick.tip)+'</b>'+(m.pick.p?' · '+Math.round(m.pick.p*100)+'%':'')+'</div>':'')+'</div>':'')+
     '<div class="card" id="pk"><p class="muted center">'+esc(L.loading)+'</p></div>'+
     (m.analysis?'<button class="btn" id="an">'+esc(L.analysis)+'</button>':'')+'<div class="card" id="room" hidden></div><button class="btn g" id="dc">'+esc(L.discussion)+'</button>'+
     '<button class="btn g" id="x">'+esc(L.back)+'</button>';
-  $('#x').onclick=closeSheet;$('#dc').onclick=()=>{beacon('room_open');openSite(SITEP+'/match/'+m.id+'#fan-matches-discussion')};roomPeek(m);if($('#an'))$('#an').onclick=()=>openSite('/analysis/match/'+m.id);
+  wireFol(s);$('#x').onclick=closeSheet;$('#dc').onclick=()=>{beacon('room_open');openSite(SITEP+'/match/'+m.id+'#fan-matches-discussion')};roomPeek(m);if($('#an'))$('#an').onclick=()=>openSite('/analysis/match/'+m.id);
   let c=null;try{c=await api('/api/community/fan/'+encodeURIComponent(m.id)+'/community')}catch(e){}
   const pk=$('#pk'),win=t=>f(L.to_win,{t});let mode='outcome',choice=null;
   const outcomeOf=x=>x.home>x.away?'1':x.home<x.away?'2':'X',olabel={'1':win(m.home),'X':L.draw2,'2':win(m.away)};

@@ -63,7 +63,7 @@ HOME_SECTIONS = re.compile(r"<!--HOME_ONLY_START-->(.*?)<!--HOME_ONLY_END-->", r
 MATCH_TEMPLATE = isolate(HOME_SECTIONS.sub("", TEMPLATE))
 TEMPLATE = HOME_SECTIONS.sub(r"\1", TEMPLATE)
 
-SLOTS = re.compile(r"<!--SEO-->|<!--CRAWL-->|<!--LEGAL_LINKS-->|/\*__LEGAL__\*/null|/\*__I18N__\*/|/\*__DATA__\*/null")
+SLOTS = re.compile(r"<!--SEO-->|<!--CRAWL-->|<!--LEGAL_LINKS-->|<!--ACC_LINK-->|/\*__LEGAL__\*/null|/\*__I18N__\*/|/\*__DATA__\*/null")
 TRANSLATIONS = (Path(__file__).with_name("i18n.js").read_text(encoding="utf-8")
                 + (Path(__file__).with_name("langpacks") / "i18n-extra.js").read_text(encoding="utf-8")).replace("</", "<\\/")
 XHTML = "http://www.w3.org/1999/xhtml"
@@ -76,6 +76,14 @@ def language_tag(language):
 def path(language, match_id=None):
     prefix = "" if language == "en" else f"/lang/{language}"
     return f"{prefix}/match/{match_id}" if match_id else prefix or "/"
+
+
+def _acc_link(language):
+    import track_record
+    from html import escape as _x
+    pre = "" if language == "en" else f"/lang/{language}"
+    return (f'<a class="more acc" href="{pre}/accuracy" style="display:block;text-align:center;text-decoration:none;margin-top:8px">'
+            f'📊 {_x(track_record.strings(language)["link"])} ›</a>')
 
 
 def alternates(match_id=None, legal_page=None):
@@ -322,6 +330,7 @@ def render(origin, language, data, match_id=None, verification="", published=Non
         "/*__I18N__*/": TRANSLATIONS,
         "/*__DATA__*/null": script_json(data),
         "<!--LEGAL_LINKS-->": legal_links(language),
+        "<!--ACC_LINK-->": _acc_link(language),
         "/*__LEGAL__*/null": script_json(policy_client(language, published, policy_copy)),
     }
     if match:
@@ -410,7 +419,7 @@ def extra_groups(data):
     import logging
     import analysis_release, auto_analysis, community
     same = lambda rest: [(lang, ("" if lang == "en" else f"/lang/{lang}") + rest) for lang in LANGUAGES] + [("x-default", rest)]
-    out = [same("/latest")]
+    out = [same("/latest"), same("/accuracy")]
     if community.release_enabled():
         out.append(same("/leaderboard"))
     if analysis_release.enabled():

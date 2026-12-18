@@ -631,6 +631,18 @@ def _push_match(data, mid):
     return str(m["hk"]), str(m["ak"]), (teams.get(str(m["hk"])) or [m.get("home", "")])[0], (teams.get(str(m["ak"])) or [m.get("away", "")])[0]
 
 
+def _tg_follow_dispatch(items):
+    """The same club events, as YALLA90 bot messages to people who follow the club in the Telegram Mini App."""
+    if not items or not os.environ.get("TELEGRAM_CHANNEL_BOT_TOKEN"):
+        return
+    try:
+        import tg_follow, telegram_channel
+        with closing(db()) as c:
+            tg_follow.dispatch(c, items, PUBLIC_URL, iso(now_utc()), telegram_channel._call)
+    except Exception as e:
+        print(f"tg follows: {type(e).__name__}: {e}", file=sys.stderr)
+
+
 def _push_live(before, fresh):
     """Kick-off / goal / full-time notifications for followed clubs."""
     try:
@@ -649,6 +661,7 @@ def _push_live(before, fresh):
                 lang, kind, home, away, hg, ag, seo.path(lang, mid), icon))(kind, home, away, hg, ag, mid, icon)
             items.append((f"{mid}|{kind}|{hg}-{ag}", (hk, ak), build))
         webpush.dispatch(DB_PATH, items, PUBLIC_URL, iso(now_utc()))
+        _tg_follow_dispatch(items)
     except Exception as e:
         print(f"push: {type(e).__name__}", file=sys.stderr)
 
@@ -669,6 +682,7 @@ def _push_analysis(data):
                 home, away, mid, club_pages.crest_url(hk, data))
             items.append((f"{mid}|analysis", (hk, ak), build))
         webpush.dispatch(DB_PATH, items, PUBLIC_URL, iso(now))
+        _tg_follow_dispatch(items)
     except Exception as e:
         print(f"push analysis: {type(e).__name__}", file=sys.stderr)
 
@@ -826,6 +840,12 @@ def _v2_tick(data):
         _fantasy_tick(data)
     except Exception as e:
         print(f"fantasy tick: {e}", file=sys.stderr)
+    try:   # the permanent track record: newly settled pre-kick-off predictions
+        import predict, track_record
+        with closing(db()) as c:
+            track_record.sync(c, predict.load_archive(), now_utc())
+    except Exception as e:
+        print(f"track record: {e}", file=sys.stderr)
     try:
         import internal_links
         with closing(db()) as c:
@@ -842,7 +862,7 @@ def _v2_tick(data):
         if not corp.exists():
             return
         base = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
-        paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/about", "/sitemap.xml", "/ads.txt",
+        paths = ["/", "/analysis", "/news", "/transfers", "/leaderboard", "/latest", "/accuracy", "/about", "/sitemap.xml", "/ads.txt",
                  "/news-sitemap.xml", "/sitemap-teams.xml", "/manifest.webmanifest", "/sw.js", "/compare", "/compare/teams", "/stats", "/history", "/quiz", "/market", "/analysis/center", "/awards", "/power-rankings", "/wonderkids", "/sitemap-compare.xml"]
         # one club, one player and one round report, so the profile pages are checked too
         try:
@@ -1557,7 +1577,7 @@ async def internal_link_beacon(request: Request):
 
 def _link_seeds(data):
     import club_pages, stats_centre
-    seeds = ["/", "/analysis", "/analysis/center", "/news", "/transfers", "/latest", "/leaderboard", "/compare", "/compare/teams",
+    seeds = ["/", "/analysis", "/analysis/center", "/news", "/transfers", "/latest", "/accuracy", "/leaderboard", "/compare", "/compare/teams",
              "/stats", "/history", "/quiz", "/market", "/about"]
     try:
         seeds += [f"/team/{t}" for t in club_pages.known_teams(data or {})[:20]]
@@ -3049,6 +3069,39 @@ async def tg_notify(request: Request, authorization: str = Header(None)):
         raise HTTPException(404, "not_linked")
     _tg_metric("tg_app", "notify_on" if b.get("on") else "notify_off")
     return {"notify": bool(b.get("on"))}
+
+
+@app.get("/api/tg/follows")
+def tg_follows(authorization: str = Header(None)):
+    import tg_follow
+    u = user_from(authorization)
+    with closing(db()) as c, c:
+        return JSONResponse({"teams": tg_follow.ids(c, u["id"])}, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/tg/follow")
+async def tg_follow_set(request: Request, authorization: str = Header(None)):
+    """Follow / unfollow a club from the Mini App: the bot then sends its kick-off, goals, full time and new analysis."""
+    import tg_follow
+    u = user_from(authorization)
+    if limited("tgf:" + str(u["id"]), 120, 3600):
+        raise HTTPException(429, "too many requests")
+    try:
+        b = await request.json()
+        team = str(b.get("team") or "")
+    except Exception:
+        raise HTTPException(400, "invalid request")
+    if not re.fullmatch(r"[0-9]{1,9}", team):
+        raise HTTPException(400, "invalid team")
+    with closing(db()) as c, c:
+        if not c.execute("SELECT 1 FROM tg_accounts WHERE user_id=?", (u["id"],)).fetchone():
+            raise HTTPException(404, "not_linked")
+        try:
+            teams = tg_follow.set_follow(c, u["id"], team, bool(b.get("on")), iso(now_utc()))
+        except ValueError:
+            raise HTTPException(400, "follow limit reached")
+    _tg_metric("tg_app", "follow_on" if b.get("on") else "follow_off")
+    return {"teams": teams}
 
 
 @app.post("/api/tg/handoff")
@@ -5108,15 +5161,56 @@ def latest_page(request: Request, language: str = "en"):
     from html import escape as _esc
     style = ('<style>body[data-view=latest] .layout{grid-template-columns:minmax(0,1fr);max-width:760px}'
              'body[data-view=latest] main,body[data-view=latest] aside>section:not([aria-labelledby=rH]){display:none!important}'
-             'body[data-view=latest] #rH,body[data-view=latest] #rH+p,body[data-view=latest] nav.strip,body[data-view=latest] #more{display:none!important}</style>')
+             'body[data-view=latest] #rH,body[data-view=latest] #rH+p,body[data-view=latest] nav.strip,body[data-view=latest] #more,body[data-view=latest] .more.acc{display:none!important}</style>')
+    import track_record
+    _trs = track_record.strings(language)
     head = (f'<h1 style="margin:0 0 4px;font-size:24px">{_esc(title)}</h1>'
-            f'<p style="margin:0 0 12px;color:var(--mute)">{_esc(site_nav.LATEST_SUB[language])}</p>')
+            f'<p style="margin:0 0 12px;color:var(--mute)">{_esc(site_nav.LATEST_SUB[language])}</p>'
+            f'<a href="{site_nav.prefix(language)}/accuracy" style="display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;'
+            f'padding:9px 14px;border-radius:999px;background:var(--accbg);color:var(--acc);font-weight:800;font-size:14px;text-decoration:none">'
+            f'📊 {_esc(_trs["link"])} ›</a>')
     style = style.replace("</style>", "body[data-view=latest] #hsTop,body[data-view=latest] #hsDots{display:none!important}"
                           "body[data-view=latest] .hs{height:auto!important;overflow:visible}</style>")
     marker = re.search(r'<section class="card[^"]*" aria-labelledby="rH">', page)
     if marker:
         page = page[:marker.start()] + style + marker.group(0) + head + page[marker.end():]
     return Response(page, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+_TR_CACHE = {}
+
+
+@app.get("/accuracy")
+@app.get("/lang/{language}/accuracy")
+def accuracy_page(language: str = "en", days: int | None = None):
+    """The public track record of every prediction published before kick-off."""
+    import site_nav, track_record
+    if language == "ckb":
+        language = "ku"
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    period = "30" if days == 30 else "all"
+    key = (period,)
+    hit = _TR_CACHE.get(key)
+    if not hit or time.time() - hit[0] > 300:
+        with closing(db()) as c:
+            st = track_record.stats(c, now_utc(), 30 if period == "30" else None)
+        _TR_CACHE[key] = hit = (time.time(), st)
+    st = hit[1]
+    data, _ = public_snapshot()
+    teams, leagues = (data or {}).get("teams") or {}, (data or {}).get("leagues") or {}
+    t = track_record.strings(language)
+    base = site_nav.prefix(language) + "/accuracy"
+    body = track_record.render(language, st, data, base, period,
+                               lambda k, fb: (teams.get(str(k)) or [fb or k])[0],
+                               lambda lid: (leagues.get(str(lid)) or {}).get("name") or str(lid),
+                               lambda mid: seo.path(language, mid))
+    desc = t["desc"]
+    m = st["markets"].get("main")
+    if m and m["pct"] is not None:
+        desc = f'{t["main"]}: {m["pct"]}% ({m["hits"]}/{m["n"]}). ' + desc
+    return analysis_release.page(language, t["title"], PUBLIC_URL + base, "<style>" + track_record.CSS + "</style>" + body,
+                                 active="latest", auto_alternates=True, description=desc)
 
 
 @app.get("/api/match-center/{match_id}/power")
