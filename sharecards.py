@@ -493,7 +493,7 @@ def result_card(data, match, facts, pick, hit, cache):
     import league_seo
     ng = sum(1 for e in (facts or {}).get("events") or [] if e.get("code") in ("goal", "pen", "own"))
     hg, ag = (facts or {}).get("score") or [match.get("hg"), match.get("ag")]
-    out, fresh = _out(cache, f'ft1|{match["id"]}|{hg}|{ag}|{ng}|{pick}|{hit}')
+    out, fresh = _out(cache, f'ft2|{match["id"]}|{hg}|{ag}|{ng}|{pick}|{hit}')
     if fresh:
         return out
     h = SIZES["post"]
@@ -504,7 +504,14 @@ def result_card(data, match, facts, pick, hit, cache):
     league = ((data.get("leagues") or {}).get(str(match["league"])) or {}).get("name", "")
     when = datetime.fromisoformat(match["kickoff"].replace("Z", "+00:00"))
     sub = f"{league}  ·  {when:%d %b %Y}".strip(" ·")
-    d.text((W / 2, y + 122), sub, font=fit(d, sub, 30, W - 160, False), fill=MUTE, anchor="mm")
+    f = fit(d, sub, 30, W - 300, False)
+    tw = d.textlength(sub, font=f)
+    bw, cy0 = tw + 112, y + 124
+    x0 = (W - bw) / 2
+    d.rounded_rectangle([x0, cy0 - 32, x0 + bw, cy0 + 32], radius=32, fill=(255, 255, 255, 20), outline=LIME + (150,), width=2)
+    _crest(img, LEAGUE_LOGO % match["league"], x0 + 36, cy0, 52, cache)
+    d = ImageDraw.Draw(img, "RGBA")
+    d.text((x0 + 74, cy0), sub, font=f, fill=WHITE, anchor="lm")
 
     teams = data.get("teams") or {}
     cy = y + 300
@@ -571,9 +578,20 @@ def _team(data, key):
     return league_seo.names(data, key), (fields[4] if len(fields) > 4 and fields[4] else TEAM_LOGO % key)
 
 
-def _tg_head(img, d, pill, sub, accent=LIME):
+def _tg_head(img, d, pill, sub, accent=LIME, lid=None, cache=None):
     y = _brand(img, d, 50)
     _pill(d, W / 2, y + 52, pill, font(32), bg=accent)
+    if sub and lid and cache and str(lid).isdigit():
+        # competition chip: the league's own logo on a white disc, then the line, in one glass capsule
+        f = fit(d, sub, 32, W - 320)
+        tw = d.textlength(sub, font=f)
+        bw, cy = tw + 132, y + 128
+        x0 = (W - bw) / 2
+        d.rounded_rectangle([x0, cy - 40, x0 + bw, cy + 40], radius=40, fill=(255, 255, 255, 22), outline=accent + (160,), width=2)
+        _crest(img, LEAGUE_LOGO % lid, x0 + 44, cy, 66, cache)
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((x0 + 90, cy), sub, font=f, fill=WHITE, anchor="lm")
+        return y + 180
     if sub:
         d.text((W / 2, y + 112), sub, font=fit(d, sub, 28, W - 160, False), fill=MUTE, anchor="mm")
     return y + 160
@@ -586,16 +604,16 @@ def _save(img, out):
     return out
 
 
-def match_list_card(data, title, sub, rows, footer, cache, summary=None):
+def match_list_card(data, title, sub, rows, footer, cache, summary=None, lid=None):
     """rows: [{"hk", "ak", "mid": "18:00" or "2–1", "tag": "FREE"/"PREMIUM"/None, "hit": True/False/None}]"""
-    key = "tgl1|" + title + sub + repr(rows) + repr(summary)
+    key = "tgl3|" + title + sub + repr(rows) + repr(summary) + repr(lid)
     out, fresh = _out(cache, key)
     if fresh:
         return out
     h = SIZES["post"]
     img = _bg(h)
     d = ImageDraw.Draw(img, "RGBA")
-    y = _tg_head(img, d, title, sub)
+    y = _tg_head(img, d, title, sub, lid=lid, cache=cache)
     rows = rows[:12]
     bottom = h - 170 - (120 if summary else 0)
     rh = min(110, (bottom - y) // max(1, len(rows)))
@@ -627,13 +645,13 @@ def match_list_card(data, title, sub, rows, footer, cache, summary=None):
 
 def lineups_card(data, m, teams, league, cache):
     """teams: [(team id, name, formation, coach, [11 names])] home first."""
-    out, fresh = _out(cache, "tgx1|" + repr((m["id"], teams)))
+    out, fresh = _out(cache, "tgx3|" + repr((m["id"], teams)))
     if fresh:
         return out
     h = SIZES["post"]
     img = _bg(h)
     d = ImageDraw.Draw(img, "RGBA")
-    y = _tg_head(img, d, "CONFIRMED LINE-UPS", league)
+    y = _tg_head(img, d, "CONFIRMED LINE-UPS", league, lid=m.get("league"), cache=cache)
     for i, (tid, name, formation, coach, xi) in enumerate(teams[:2]):
         cx = W // 4 if i == 0 else 3 * W // 4
         _crest(img, _team(data, m["hk"] if i == 0 else m["ak"])[1], cx, y + 70, 120, cache)
@@ -653,13 +671,13 @@ def lineups_card(data, m, teams, league, cache):
 
 
 def kickoff_card(data, m, league, venue, cache):
-    out, fresh = _out(cache, "tgk1|" + repr((m["id"], venue)))
+    out, fresh = _out(cache, "tgk3|" + repr((m["id"], venue)))
     if fresh:
         return out
     h = SIZES["post"]
     img = _bg(h, GREEN)
     d = ImageDraw.Draw(img, "RGBA")
-    y = _tg_head(img, d, "KICK-OFF", league, accent=GREEN)
+    y = _tg_head(img, d, "KICK-OFF", league, accent=GREEN, lid=m.get("league"), cache=cache)
     cy = y + 260
     for key, cx in ((m["hk"], 260), (m["ak"], W - 260)):
         name, logo = _team(data, key)
@@ -726,13 +744,13 @@ def fans_card(rows, sub, cache):
 
 def live_card(data, m, title, hg, ag, minute, scorer, league, cache, accent=LIME):
     """GOAL! / HALF-TIME card: crests, the live score, the minute and the scorer."""
-    out, fresh = _out(cache, "tgg1|" + repr((m["id"], title, hg, ag, minute, scorer)))
+    out, fresh = _out(cache, "tgg3|" + repr((m["id"], title, hg, ag, minute, scorer)))
     if fresh:
         return out
     h = SIZES["post"]
     img = _bg(h, accent)
     d = ImageDraw.Draw(img, "RGBA")
-    y = _tg_head(img, d, title, league, accent=accent)
+    y = _tg_head(img, d, title, league, accent=accent, lid=m.get("league"), cache=cache)
     cy = y + 250
     for key, cx in ((m["hk"], 190), (m["ak"], W - 190)):
         name, logo = _team(data, key)

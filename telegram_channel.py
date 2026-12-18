@@ -374,8 +374,8 @@ def matchday_previews(data, now, origin):
                  "tag": "FREE" if str(m["id"]) in free else "PREMIUM"} for m in ms]
         sub = f"{local.strftime('%A %d %B')} · kick-off times GMT"
         out.append({"key": f"md:{lid}:{local.strftime('%Y-%m-%d')}", "kind": "matchday", "text": "\n".join(lines),
-                    "card": lambda cache, name=name, sub=sub, rows=rows: __import__("sharecards").match_list_card(
-                        data, f"{name} MATCHDAY", sub, rows, "Predictions for every match on YALLA90", cache),
+                    "card": lambda cache, name=name, sub=sub, rows=rows, lid=lid: __import__("sharecards").match_list_card(
+                        data, f"{name} MATCHDAY", sub, rows, "Predictions for every match on YALLA90", cache, lid=lid),
                     "button": ("📊 Today's predictions", url(origin, "/"))})
     return out
 
@@ -405,8 +405,8 @@ def matchday_results(data, now, origin):
             lines += ["", f"🎯 <b>YALLA90 picks: {hits}/{counted} correct</b>"]
             summary = f"PICKS {hits}/{counted} CORRECT"
         out.append({"key": f"mdres:{lid}:{local.strftime('%Y-%m-%d')}", "kind": "results", "text": "\n".join(lines),
-                    "card": lambda cache, name=name, rows=rows, summary=summary, sub=local.strftime("%A %d %B"): __import__("sharecards").match_list_card(
-                        data, f"{name} RESULTS", sub, rows, "Every pick checked against the official result", cache, summary),
+                    "card": lambda cache, name=name, rows=rows, summary=summary, sub=local.strftime("%A %d %B"), lid=lid: __import__("sharecards").match_list_card(
+                        data, f"{name} RESULTS", sub, rows, "Every pick checked against the official result", cache, summary, lid=lid),
                     "button": ("✅ Results and table", url(origin, f"/league/{lid}"))})
     return out
 
