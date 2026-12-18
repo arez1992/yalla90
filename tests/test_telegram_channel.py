@@ -212,8 +212,9 @@ class Phase1(unittest.TestCase):
         self.assertEqual(q["poll"]["options"][q["poll"]["correct"]] in q["poll"]["options"], True)
         self.assertGreaterEqual(len(q["poll"]["options"]), 2)
         self.assertIn("card", tc.history_post(self.now, "https://x"))
-        players = [({"id": i, "name": f"P{i}", "photo": None}, {"league_id": 39, "g": 20 - i, "a": i, "min": 1000, "rating": 7.1,
-                                                                  "team": 1, "team_name": "T"}) for i in range(6)]
+        pos = ("F", "M", "D")[(self.now.astimezone(tc.BAGHDAD).toordinal() // len(tc.ROTATION)) % 3]   # same position only
+        players = [({"id": i, "name": f"P{i}", "photo": None}, {"league_id": 39, "g": 20 - i, "a": i, "min": 1000, "rating": 7.1 - i / 10,
+                                                                  "team": 1, "team_name": "T", "pos": pos}) for i in range(6)]
         with patch.object(tc, "_season_players", return_value=players):
             c = tc.comparison_post({"leagues": {}}, self.now, "https://x")
             self.assertIn("P0 vs P1", c["text"])
