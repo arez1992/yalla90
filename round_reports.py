@@ -191,12 +191,15 @@ def run(c, data, now=None):
     c.execute("""DELETE FROM round_reports WHERE facts NOT LIKE '%"v": 2%'""")
     made = 0
     for lid, meta in (data.get("leagues") or {}).items():
-        if meta.get("kind") != "league" or not str(lid).isdecimal():
+        uefa = str(lid) in ("2", "3", "848")      # UEFA club competitions: their league phase rounds only
+        if (meta.get("kind") != "league" and not uefa) or not str(lid).isdecimal():
             continue
         season, _ = league_seo.season_history(str(lid), meta)
         if not season:
             continue
         for rnd, season, facts in build(lid, meta, league_seo.cache_response("fixtures", league=lid, season=season), now):
+            if uefa and not re.search(r"league (stage|phase)", rnd, re.I):
+                continue
             key = f"{lid}-{season}-{news.slug(rnd)}"
             if c.execute("SELECT 1 FROM round_reports WHERE key=?", (key,)).fetchone():
                 continue

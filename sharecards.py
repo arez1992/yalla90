@@ -1202,3 +1202,46 @@ def premium_promo_card(facts, variant, data, cache):
     _footer(d, h, "Paid securely in USDT · yalla90.app/accuracy")
     img.save(out, "JPEG", quality=88)
     return out
+
+
+def round_wrap_card(title, sub, lid, table, scorers, assists, cache):
+    """After a completed round: the top of the table, plus the season's top scorers and assist makers when known.
+    table: [{"id","name","rank","pts","move"}]; scorers/assists: [{"name","team","value"}]."""
+    out, fresh = _out(cache, "tgw1|" + repr((title, sub, lid, table, scorers, assists)))
+    if fresh:
+        return out
+    h = SIZES["post"]
+    img = _bg(h)
+    d = ImageDraw.Draw(img, "RGBA")
+    y = _tg_head(img, d, title, sub, lid=lid, cache=cache) + 10
+    rows = table[:6]
+    prefetch([TEAM_LOGO % r["id"] for r in rows], cache)
+    d.rounded_rectangle([60, y, W - 60, y + 40 + len(rows) * 70], radius=24, fill=PANEL)
+    d.text((96, y + 30), "TABLE", font=font(22), fill=MUTE, anchor="lm")
+    d.text((W - 96, y + 30), "PTS", font=font(22), fill=MUTE, anchor="rm")
+    for i, r in enumerate(rows):
+        ry = y + 78 + i * 70
+        col = GOLD if r["rank"] == 1 else WHITE
+        d.text((110, ry), str(r["rank"]), font=font(32), fill=col, anchor="mm")
+        _crest(img, TEAM_LOGO % r["id"], 175, ry, 50, cache)
+        d = ImageDraw.Draw(img, "RGBA")
+        d.text((218, ry), r["name"], font=fit(d, r["name"], 30, 560), fill=WHITE, anchor="lm")
+        mv = r.get("move") or 0
+        if mv:
+            d.text((W - 210, ry), ("▲" if mv > 0 else "▼") + str(abs(mv)), font=font(22), fill=GREEN if mv > 0 else RED, anchor="rm")
+        d.text((W - 96, ry), str(r["pts"]), font=font(34), fill=col, anchor="rm")
+    y += 40 + len(rows) * 70 + 24
+    cols = [(t, lst) for t, lst in (("TOP SCORERS", scorers), ("TOP ASSISTS", assists)) if lst]
+    if cols:
+        cw = (W - 120 - 20 * (len(cols) - 1)) / len(cols)
+        for j, (t, lst) in enumerate(cols):
+            x0 = 60 + j * (cw + 20)
+            d.rounded_rectangle([x0, y, x0 + cw, y + 60 + len(lst[:3]) * 64], radius=24, fill=PANEL)
+            d.text((x0 + 30, y + 32), t, font=font(22), fill=LIME, anchor="lm")
+            for i, p in enumerate(lst[:3]):
+                py = y + 88 + i * 64
+                d.text((x0 + 30, py - 10), p["name"], font=fit(d, p["name"], 26, cw - 130), fill=WHITE, anchor="lm")
+                d.text((x0 + 30, py + 18), p.get("team") or "", font=fit(d, p.get("team") or "", 18, cw - 130, False), fill=MUTE, anchor="lm")
+                d.text((x0 + cw - 30, py), str(p["value"]), font=font(40), fill=GOLD if i == 0 else WHITE, anchor="rm")
+    _footer(d, h, "Full table, statistics and the next round on YALLA90")
+    return _save(img, out)

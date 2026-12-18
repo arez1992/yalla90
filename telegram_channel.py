@@ -736,7 +736,9 @@ CTA = {"free": "🎯 Fan Predictions: predict the exact score before kick-off\n�
        "quiz": "🧠 Play the full quiz on YALLA90 · 🎯 Fan Predictions on every match",
        "fantasy": "🛡 One free team · Premium: all five leagues · ⚡ Live points",
        "premium_ad": "📊 Our full public track record: yalla90.app/accuracy",
-       "matchday": "🎯 Post your Fan Predictions before kick-off · 💬 Live Discussion on every match"}
+       "matchday": "🎯 Post your Fan Predictions before kick-off · 💬 Live Discussion on every match",
+       "round": "🔮 Predictions for the next round are already on YALLA90",
+       "compare": "⚖️ Compare any two players or clubs — free on YALLA90"}
 CTA_DEFAULT = "🎯 Fan Predictions · 💬 Live Discussion on every match"
 
 
@@ -913,29 +915,47 @@ def _season_players(lid):
 
 
 def comparison_post(data, now, origin):
-    """18:00 Baghdad: the two top scorers of a big league, side by side (season totals from API-Football)."""
+    """18:00 Baghdad: two players of the same position in one big league, both regulars this season, side by side
+    (season totals from API-Football). The position and the league rotate every day."""
     local = now.astimezone(BAGHDAD)
     if local.hour < 18:
         return None
     import compare
     lid = ROTATION[local.toordinal() % len(ROTATION)]
-    rows = sorted(_season_players(lid), key=lambda x: (-(x[1].get("g") or 0), -(x[1].get("a") or 0)))[:2]
-    if len(rows) < 2:
+    pos = ("F", "M", "D")[(local.toordinal() // len(ROTATION)) % 3]
+    score = {"F": lambda st: ((st.get("g") or 0) + (st.get("a") or 0) * .7, st.get("rating") or 0),
+             "M": lambda st: ((st.get("g") or 0) + (st.get("a") or 0), st.get("rating") or 0),
+             "D": lambda st: (st.get("rating") or 0, (st.get("g") or 0) + (st.get("a") or 0))}[pos]
+    pool = [(p, st) for p, st in _season_players(lid) if (st.get("pos") or p.get("pos")) == pos and (st.get("min") or 0) >= 450]
+    pool.sort(key=lambda x: score(x[1]), reverse=True)
+    if len(pool) < 2:
         return None
+    first = pool[0]
+    second = next((x for x in pool[1:] if (x[1].get("min") or 0) >= .6 * (first[1].get("min") or 0)), None)
+    if not second:
+        return None
+    rows = [first, second]
     league = ((data.get("leagues") or {}).get(lid) or {}).get("name") or rows[0][1].get("league") or ""
     def side(p, st):
         return {"name": p["name"], "photo": p.get("photo") or PHOTO % p["id"], "team_logo": f"https://media.api-sports.io/football/teams/{st.get('team')}.png" if st.get("team") else None,
                 "rows": []}
     (pa, sa), (pb, sb) = rows
     a, b = side(pa, sa), side(pb, sb)
-    stat = lambda st, k: st.get(k)
-    a["rows"] = [("Goals", sa.get("g"), sb.get("g")), ("Assists", sa.get("a"), sb.get("a")),
-                 ("Rating", round(sa["rating"], 2) if sa.get("rating") else None, round(sb["rating"], 2) if sb.get("rating") else None),
-                 ("Minutes", int(sa.get("min") or 0), int(sb.get("min") or 0))]
-    text = (f"⚖️ <b>PLAYER COMPARISON</b> · {escape(league)}\n<b>{escape(pa['name'])} vs {escape(pb['name'])}</b>\n"
-            f"⚽ {sa.get('g')} – {sb.get('g')} goals · 🅰️ {sa.get('a')} – {sb.get('a')} assists\n\nWho is better this season? Full comparison 👇")
-    return {"key": f"cmp:{local.strftime('%Y-%m-%d')}", "kind": "compare", "text": text,
-            "card": lambda cache: __import__("sharecards").compare_card(a, b, f"{league} · season", cache),
+    rating = lambda st: round(st["rating"], 2) if st.get("rating") else None
+    stat = [("Goals", sa.get("g"), sb.get("g")), ("Assists", sa.get("a"), sb.get("a")),
+            ("Rating", rating(sa), rating(sb)), ("Minutes", int(sa.get("min") or 0), int(sb.get("min") or 0))]
+    if pos == "D":
+        stat = [stat[2], stat[0], stat[1], stat[3]]
+    a["rows"] = stat
+    title, plural = POS[pos]
+    lines = [f"⚖️ <b>{title} FACE-OFF</b> · {escape(league)}", f"<b>{escape(pa['name'])} vs {escape(pb['name'])}</b>", ""]
+    for label, va, vb in stat:
+        show = lambda v: "—" if v is None else (f"{v:g}" if isinstance(v, float) else str(v))
+        lines.append(f"{label}: <b>{show(va)}</b> – <b>{show(vb)}</b>")
+    lines += ["", f"Two of the season's best {plural.lower()} in {escape(league)}. Who would you pick?",
+              "Compare any two players or clubs on YALLA90 👇"]
+    return {"key": f"cmp:{local.strftime('%Y-%m-%d')}", "kind": "compare", "text": "\n".join(lines),
+            "card": lambda cache: __import__("sharecards").compare_card(a, b, f"{league} · {plural} · season", cache),
             "button": ("⚖️ Full comparison", url(origin, compare.pair_path("en", pa, pb)))}
 
 
@@ -1026,7 +1046,61 @@ def premium_daily(now, origin, data, facts):
 
 
 
-def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None, fantasy=None, premium=None):
+
+WRAP = {"39": "PREMIER LEAGUE", "140": "LA LIGA", "135": "SERIE A", "78": "BUNDESLIGA", "61": "LIGUE 1",
+        "2": "CHAMPIONS LEAGUE", "3": "EUROPA LEAGUE", "848": "CONFERENCE LEAGUE"}
+
+
+def round_wraps(now, origin, rounds=None):
+    """A round of the big five or a UEFA league phase is complete: the table after it, the season's top scorers and
+    assist makers (when the statistics are there), with links to the round report, the table and the stats centre."""
+    import round_reports, stats_centre
+    local = now.astimezone(BAGHDAD)
+    if not (10 <= local.hour < 23):
+        return []
+    out = []
+    since = (now - timedelta(hours=36)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for r in (rounds() if rounds else []):
+        lid = str(r["league"])
+        if lid not in WRAP or r["published"] < since:
+            continue
+        f = r["facts"]
+        rnd = round_reports.round_name(r["round"], "en")
+        name = WRAP[lid]
+        table = f.get("table") or []
+        players = _season_players(lid)
+        top = lambda key: [{"name": p["name"], "team": st.get("team_name") or "", "value": int(st.get(key) or 0)}
+                           for p, st in sorted(players, key=lambda x: (-(x[1].get(key) or 0), x[1].get("min") or 0))[:3]
+                           if st.get(key)]
+        scorers, assists = top("g"), top("a")
+        lines = [f"🏁 <b>{name} · {escape(rnd.upper())} COMPLETE</b>", ""]
+        st = f.get("stats") or {}
+        if st.get("goals") is not None:
+            lines.append(f"⚽ {st['goals']} goals · {st.get('gpm')} per match · {st.get('hw')} home wins · {st.get('d')} draws · {st.get('aw')} away wins")
+        if table:
+            lines += ["", "📊 <b>Table after the round</b>"]
+            for t in table[:5]:
+                mv = t.get("move") or 0
+                arrow = f" ▲{mv}" if mv > 0 else f" ▼{-mv}" if mv < 0 else ""
+                lines.append(f"{t['rank']}. {escape(t['name'])} — <b>{t['pts']} pts</b>{arrow}")
+        if scorers:
+            lines += ["", "🥇 <b>Top scorers:</b> " + " · ".join(f"{escape(p['name'])} {p['value']}" for p in scorers)]
+        if assists:
+            lines.append("🅰️ <b>Top assists:</b> " + " · ".join(f"{escape(p['name'])} {p['value']}" for p in assists))
+        rep = url(origin, round_reports.path("en", r), "round")
+        lines += ["", f'📰 <a href="{escape(rep, quote=True)}">Every result and the next round</a>',
+                  f'📈 <a href="{escape(url(origin, stats_centre.path("en", lid), "round"), quote=True)}">Goals, assists and player stats</a>']
+        out.append({"key": f"wrap:{r['key']}", "kind": "round", "text": "\n".join(lines),
+                    "card": lambda cache, name=name, rnd=rnd, lid=lid, table=table, sc=scorers, asg=assists: __import__("sharecards").round_wrap_card(
+                        f"{name}", f"{rnd} complete", lid, table, sc, asg, cache),
+                    "button": ("📊 Full table and results", url(origin, f"/league/{lid}", "round"))})
+    return out
+
+
+POS = {"F": ("STRIKERS", "Attackers"), "M": ("MIDFIELDERS", "Midfielders"), "D": ("DEFENDERS", "Defenders")}
+
+
+def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None, fantasy=None, premium=None, rounds=None):
     local = now.astimezone(BAGHDAD)
     posts = []
     try:
@@ -1056,6 +1130,10 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
         except Exception as e:
             print(f"telegram channel: {extra.__name__}: {e}", file=sys.stderr)
     posts += final_results(data, now, origin, report)
+    try:
+        posts += round_wraps(now, origin, rounds)
+    except Exception as e:
+        print(f"telegram channel: round wraps: {e}", file=sys.stderr)
     try:
         posts += matchday_results(data, now, origin)
     except Exception as e:
@@ -1146,7 +1224,14 @@ def tick(c, data, now, origin, cache=None):
 
     big = bool(big_day(data, now))          # big five / UCL day: more room for live coverage, less for side stories
     caps, limit = (BIG_DAY_CAP, BIG_DAY_MAX) if big else (KIND_CAP, MAX_PER_DAY)
-    for post in due(data, now, origin, report, record, reports, top, stories, fantasy, premium):
+    def rounds():
+        try:
+            import round_reports
+            return round_reports.recent(c, 20)
+        except Exception:
+            return []
+
+    for post in due(data, now, origin, report, record, reports, top, stories, fantasy, premium, rounds):
         if sent_today + n >= limit:
             break
         if c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["key"],)).fetchone():

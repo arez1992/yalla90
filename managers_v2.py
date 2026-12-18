@@ -525,6 +525,20 @@ def _language_and_signup(c, data, now):
                                  + ". ڕێسای خاوەن: ڕۆژی ٥ خولە گەورەکە و چامپیۆنزلیگ نابێت وەک ڕۆژی ئاسایی بێت."))
         except Exception:
             pass
+        try:   # owner's content plan: every part of the site has its regular place on the channel
+            plan = {"quiz": ("کوییزی ڕۆژانە", 5), "fantasy": ("Fantasy", 5), "premium_ad": ("ڕیکلامی Premium", 5),
+                    "compare": ("بەراوردی یاریزان", 4), "digest": ("پێشبینییەکانی ئەمڕۆ", 4), "awards": ("Awards", 1),
+                    "power": ("Global Power Rankings", 1), "wonderkids": ("Wonderkids", 1)}
+            since7 = (now - timedelta(days=7)).strftime("%Y-%m-%d")
+            got = dict(c.execute("SELECT kind, COUNT(*) FROM tg_posts WHERE substr(sent,1,10)>=? GROUP BY kind", (since7,)).fetchall())
+            short = [f"{label} ({got.get(k, 0)}/{need})" for k, (label, need) in plan.items() if got.get(k, 0) < need]
+            K.append(kpi("CMO", "tg_content_plan", "پلانی ناوەڕۆکی کەناڵ (٧ ڕۆژ): بەشە جێبەجێکراوەکان", len(plan) - len(short), len(plan)))
+            if short and got:
+                S.append(sig("CMO", "tg_content_gap", "warn", "بەشێکی سایت لە کەناڵدا لەبیرکراوە",
+                             "لە ٧ ڕۆژی ڕابردوودا ئەمانە کەمتر لە پلان پۆست کراون: " + "، ".join(short)
+                             + ". ڕێسای خاوەن: هیچ بەشێکی سایت نابێت لەبیر بکرێت."))
+        except Exception:
+            pass
         if tg["channel"]["week"] is not None and tg["channel"]["week"] < 0:
             S.append(sig("CMO", "tg_channel_drop", "warn", "کەمبوونەوەی بەشداربووانی کەناڵ",
                          f"کەناڵ لە ٧ ڕۆژدا {tg['channel']['week']} بەشداربووی گۆڕاوە. جۆری پۆستەکان و ژمارەیان بپشکنە."))
@@ -1043,7 +1057,19 @@ BRIEF30_BODY = {
     "CMO": "KPI: tg_bigday_coverage — ئەگەر لە ١٢:٠٠ دوای بەغدا پۆستی MATCHDAY ـی خولێک نەبوو، ئاگاداری tg_bigday_missing دەردەچێت.",
     "EDITOR": "ناوەڕۆکی ئەو ڕۆژانە دەبێت هەمووی دەربارەی یارییەکانی ئەو خولانە بێت؛ پێشنیارەکانت بۆ ئەو ڕۆژانە ئامادە بکە.",
 }
-BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY), (BRIEF25, BRIEF25_BODY), (BRIEF26, BRIEF26_BODY), (BRIEF27, BRIEF27_BODY), (BRIEF28, BRIEF28_BODY), (BRIEF29, BRIEF29_BODY), (BRIEF30, BRIEF30_BODY))
+BRIEF31 = "ڕێسای خاوەن: پلانی ناوەڕۆکی کەناڵ — هیچ بەشێکی سایت لەبیر ناکرێت — ١٨ی کانوونی یەکەمی ٢٠٢٦"
+BRIEF31_BODY = {
+    "ALL": ("کەناڵی تێلێگرام هەموو بەشەکانی YALLA90 بە پرۆفیشناڵی پیشان دەدات تا بەشداربووان سایتەکە بکەنەوە و سوودەکەی بزانن: "
+            "ڕۆژانە: پێشبینییەکانی ئەمڕۆ (گرنگی بۆ ئەو خولانەی جەماوەری پێشبینی و گرەوی زۆرە)، کوییز (پرسیاری ڕاستەوخۆ)، Fantasy، Premium، "
+            "و بەراوردی دوو یاریزانی هەمان پۆزیشن کە هەردووکیان سەرەکین (پۆزیشن و خول هەموو ڕۆژێک دەگۆڕێن). "
+            "هەفتانە: Awards (دووشەممە)، Global Power Rankings (سێشەممە)، Wonderkids (هەینی). "
+            "دوای تەواوبوونی هەر گەڕێکی ٥ خولە گەورەکە و قۆناغی لیگی چامپیۆنزلیگ، یۆروپالیگ و کۆنفرانسلیگ: پۆستی «COMPLETE» "
+            "بە خشتە، باشترین گۆڵکاران و ئەسیستکاران و لینکی ڕاپۆرتی گەڕەکە، خشتە و ناوەندی ئامار. "
+            "هەموو ژمارەکان ڕاستەقینەن؛ ئەگەر ئامار نەبوو، ئەو بەشە پیشان نادرێت."),
+    "CMO": "KPI: tg_content_plan — ئەگەر بەشێک لە ٧ ڕۆژدا کەمتر لە پلان پۆست کرابوو، ئاگاداری tg_content_gap دەردەچێت.",
+    "EDITOR": "پێشنیار بکە بۆ باشترکردنی دەق و کاتی ئەم پۆستانە؛ بڕیاری کۆتایی لای خاوەنە.",
+}
+BRIEFS = ((BRIEF, BRIEF_BODY), (BRIEF2, BRIEF2_BODY), (BRIEF3, BRIEF3_BODY), (BRIEF4, BRIEF4_BODY), (BRIEF5, BRIEF5_BODY), (BRIEF6, BRIEF6_BODY), (BRIEF7, BRIEF7_BODY), (BRIEF8, BRIEF8_BODY), (BRIEF9, BRIEF9_BODY), (BRIEF10, BRIEF10_BODY), (BRIEF11, BRIEF11_BODY), (BRIEF12, BRIEF12_BODY), (BRIEF13, BRIEF13_BODY), (BRIEF14, BRIEF14_BODY), (BRIEF15, BRIEF15_BODY), (BRIEF16, BRIEF16_BODY), (BRIEF17, BRIEF17_BODY), (BRIEF18, BRIEF18_BODY), (BRIEF19, BRIEF19_BODY), (BRIEF20, BRIEF20_BODY), (BRIEF21, BRIEF21_BODY), (BRIEF22, BRIEF22_BODY), (BRIEF23, BRIEF23_BODY), (BRIEF24, BRIEF24_BODY), (BRIEF25, BRIEF25_BODY), (BRIEF26, BRIEF26_BODY), (BRIEF27, BRIEF27_BODY), (BRIEF28, BRIEF28_BODY), (BRIEF29, BRIEF29_BODY), (BRIEF30, BRIEF30_BODY), (BRIEF31, BRIEF31_BODY))
 
 
 def brief(store):

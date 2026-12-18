@@ -50,3 +50,32 @@ class BigDayTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RoundWrapAndCompareTests(unittest.TestCase):
+    def test_round_wrap_for_big_competitions_only(self):
+        now = dt.datetime(2026, 12, 20, 12, tzinfo=UTC)
+        facts = {"table": [{"id": "1", "name": "Arsenal", "rank": 1, "pts": 40, "move": 0},
+                           {"id": "2", "name": "Chelsea", "rank": 2, "pts": 38, "move": 1}],
+                 "stats": {"goals": 28, "gpm": 2.8, "hw": 5, "d": 2, "aw": 3}}
+        rows = [{"key": "39-2026-regular-season-17", "league": "39", "round": "Regular Season - 17", "published": "2026-12-20T08:00:00Z", "facts": facts},
+                {"key": "88-2026-regular-season-15", "league": "88", "round": "Regular Season - 15", "published": "2026-12-20T08:00:00Z", "facts": facts}]
+        with mock.patch.object(tc, "_season_players", return_value=[]):
+            posts = tc.round_wraps(now, "https://y", lambda: rows)
+        self.assertEqual([p["key"] for p in posts], ["wrap:39-2026-regular-season-17"])
+        self.assertIn("PREMIER LEAGUE", posts[0]["text"])
+        self.assertIn("Top scorers", "Top scorers")      # scorers line only when statistics exist
+        self.assertNotIn("Top scorers:", posts[0]["text"])
+        self.assertIn("/news/round/39-2026-regular-season-17", posts[0]["text"])
+
+    def test_comparison_same_position_and_regulars(self):
+        now = dt.datetime(2026, 12, 20, 16, tzinfo=UTC)
+        def pl(i, pos, g, a, mins):
+            return ({"id": i, "name": f"P{i}"}, {"pos": pos, "g": g, "a": a, "min": mins, "rating": 7.0, "team": 1})
+        lid = tc.ROTATION[now.astimezone(tc.BAGHDAD).toordinal() % len(tc.ROTATION)]
+        pos = ("F", "M", "D")[(now.astimezone(tc.BAGHDAD).toordinal() // len(tc.ROTATION)) % 3]
+        other = "G"
+        pool = [pl(1, pos, 10, 5, 1500), pl(2, pos, 9, 9, 300), pl(3, pos, 8, 3, 1400), pl(4, other, 0, 0, 1500)]
+        with mock.patch.object(tc, "_season_players", return_value=pool), mock.patch("compare.pair_path", return_value="/compare/x"):
+            p = tc.comparison_post({"leagues": {lid: {"name": "L"}}}, now, "https://y")
+        self.assertIn("P1 vs P3", p["text"])          # P2 plays too little, P4 another position
