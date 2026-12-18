@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tok=()=>{try{return localStorage.getItem('kp_admin')}catch(e){return null}};
-async function api(p){const r=await fetch(p,{headers:{Authorization:'Bearer '+tok()}});let j=null;try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j?.detail||r.status);return j}
+async function api(p,o={}){const r=await fetch(p,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()}});let j=null;try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j?.detail||r.status);return j}
 const N=v=>v==null?'—':new Intl.NumberFormat('en-US').format(v);
 const sign=v=>v==null?'—':(v>0?'+':'')+N(v);
 let RN=null;try{RN=new Intl.DisplayNames(['ckb','en'],{type:'region'})}catch(e){try{RN=new Intl.DisplayNames(['en'],{type:'region'})}catch(_){}}
@@ -77,6 +77,8 @@ function render(d){const s=sec(),c=d.channel,a=d.app;
    ${kpi('🔗 سەردانی سایت لە تێلێگرامەوە',N(a.site_visits7),'٧ ڕۆژ · '+N(a.site_visits30)+' لە ٣٠ ڕۆژ')}
    ${kpi('↗ لە Mini App ـەوە بۆ سایت',N(a.handoffs7),'٧ ڕۆژ (Premium، شیکاری…)')}
   </div>
+  <div class="card"><h2>🛑 وەستاندنی خێرای پۆستەکان</h2><p class="sub">${d.stopped?'<b style="color:var(--bad)">پۆستی ئۆتۆماتیکی ئێستا وەستاوە.</b> هیچ پۆستێک ناچێتە کەناڵ تا دەستی پێدەکەیتەوە.':'ئەگەر شتێکی هەڵە بینی، بە یەک کلیک هەموو پۆستە ئۆتۆماتیکییەکانی کەناڵ دەوەستێنرێن — بێ دیپلۆی.'}</p>
+   <button type="button" class="btn ${d.stopped?'':'danger'}" id="tgStop" data-stop="${d.stopped?'0':'1'}">${d.stopped?'▶️ دەستپێکردنەوەی پۆستەکان':'🛑 وەستاندنی هەموو پۆستەکان'}</button></div>
   ${report(d.report)}
   <div class="cols">
    <div class="card"><h2>📣 بەشداربووانی کەناڵ — ٣٠ ڕۆژ</h2>${bars(c.series,'بەشداربوو')}</div>
@@ -94,5 +96,8 @@ function render(d){const s=sec(),c=d.channel,a=d.app;
   <p class="hint">بینینی پۆستەکان (views) لە Bot API ـی تێلێگرامدا نییە؛ بۆیە لێرە نین. ژمارەی بەشداربووان هەر ٣٠ خولەک دەپشکنرێت و ڕۆژانە پاشەکەوت دەکرێت.</p>`}
 async function load(){const s=sec();if(!s.innerHTML)s.innerHTML='<div class="card"><p class="empty">چاوەڕێ بکە…</p></div>';
   try{render(await api('/api/admin/telegram'))}catch(e){s.innerHTML=`<div class="card"><p class="empty">هەڵە: ${esc(e.message)}</p></div>`}}
+document.addEventListener('click',async e=>{const b=e.target.closest('#tgStop');if(!b)return;const stop=b.dataset.stop==='1';
+  if(stop&&!confirm('هەموو پۆستە ئۆتۆماتیکییەکانی کەناڵ بوەستێنرێن؟'))return;b.disabled=true;
+  try{await api('/api/admin/telegram/stop',{method:'POST',body:JSON.stringify({stop})})}catch(err){alert(err.message)}load()});
 window.loadTelegram=load;
 })();

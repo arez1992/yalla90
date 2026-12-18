@@ -30,6 +30,15 @@ TIPS = {"H": "{h} to win", "D": "Draw", "A": "{a} to win", "1X": "{h} or draw", 
 DONE_ST = {"FT", "AET", "PEN"}
 
 
+def stopped(c):
+    """Emergency stop from the admin (Telegram tab): no automatic post leaves while it is on. Instant, no redeploy."""
+    try:
+        row = c.execute("SELECT value FROM settings WHERE key='tg_channel_stop'").fetchone()
+        return bool(row and row[0] == "1")
+    except Exception:
+        return False
+
+
 def enabled():
     return (os.environ.get("TELEGRAM_CHANNEL_POSTS") == "1" and bool(os.environ.get("TELEGRAM_CHANNEL_BOT_TOKEN"))
             and bool(os.environ.get("TELEGRAM_CHANNEL_ID")))
@@ -1326,7 +1335,7 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
 
 def tick(c, data, now, origin, cache=None):
     """Send what is due and not sent yet (at most MAX_PER_DAY a day). Returns the number sent."""
-    if not enabled() or not data:
+    if not enabled() or not data or stopped(c):
         return 0
     c.execute(SCHEMA)
     day = now.strftime("%Y-%m-%d")

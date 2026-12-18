@@ -281,10 +281,12 @@ def credit(c, order):
     plan = plans().get(order["plan"]) or config.PLANS.get(order["plan"])
     if not plan or order["credited"]:
         return
+    # claim the order first: two IPNs arriving together (confirmed + finished) can never add the days twice
+    if not c.execute("UPDATE payments SET credited=1 WHERE order_id=? AND credited=0", (order["order_id"],)).rowcount:
+        return
     u = c.execute("SELECT premium_until FROM users WHERE id=?", (order["user_id"],)).fetchone()
     start = max(now_utc(), parse(u["premium_until"]) or now_utc())
     c.execute("UPDATE users SET premium_until=?, plan=? WHERE id=?", (iso(start + dt.timedelta(days=plan["days"])), order["plan"], order["user_id"]))
-    c.execute("UPDATE payments SET credited=1 WHERE order_id=?", (order["order_id"],))
     try:     # which Telegram post (if any) this purchase came from
         c.execute(TG_ORDER)
         row = c.execute("SELECT kind FROM tg_order WHERE order_id=?", (order["order_id"],)).fetchone()
@@ -848,6 +850,7 @@ def _v2_tick(data):
         _fantasy_tick(data)
     except Exception as e:
         print(f"fantasy tick: {e}", file=sys.stderr)
+    _security_flush()
     try:   # the permanent track record: newly settled pre-kick-off predictions
         import predict, track_record
         with closing(db()) as c:
@@ -1042,12 +1045,48 @@ EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 _attempts = {}
 
 
+_attempts_swept = [0.0]
+
+
 def limited(key, n=10, per=600):
     t = time.time()
-    hits = [x for x in _attempts.get(key, []) if t - x < per]
+    if t - _attempts_swept[0] > 300 or len(_attempts) > 200_000:   # keep memory bounded against key-flooding
+        _attempts_swept[0] = t
+        for k in [k for k, v in list(_attempts.items()) if not v or t - v[-1] > 3600]:
+            _attempts.pop(k, None)
+    hits = [x for x in _attempts.get(key, []) if t - x < per][-(n + 5):]
     hits.append(t)
     _attempts[key] = hits
+    if len(hits) == n + 1:
+        _security_event("rate_limit", key.split(":", 1)[0])
     return len(hits) > n
+
+
+_sec_pending = {}
+_sec_lock = threading.Lock()
+
+
+def _security_event(kind, key=""):
+    """Counted in memory (never blocks a request, never personal data) and written by the background tick;
+    the managers' security monitor reads the totals."""
+    with _sec_lock:
+        k = ("sec_" + kind, str(key)[:24])
+        _sec_pending[k] = _sec_pending.get(k, 0) + 1
+
+
+def _security_flush():
+    with _sec_lock:
+        items = list(_sec_pending.items())
+        _sec_pending.clear()
+    if not items:
+        return
+    try:
+        import metrics
+        with closing(db()) as c, c:
+            for (kind, key), n in items:
+                metrics.bump(c, kind, key, n=n)
+    except Exception as e:
+        print(f"security flush: {type(e).__name__}", file=sys.stderr)
 
 
 def user_from(auth):
@@ -1078,6 +1117,16 @@ async def headers(request: Request, call_next):
     r = await call_next(request)
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    path = request.url.path
+    # who may frame us: Telegram (web/desktop) for the Mini App, nobody else (clickjacking of the admin and account pages)
+    if "content-security-policy" not in r.headers:
+        r.headers["Content-Security-Policy"] = ("frame-ancestors https://web.telegram.org https://*.telegram.org"
+                                                 if path == "/tg" or path.startswith("/tg/") else "frame-ancestors 'self'")
+    if path != "/tg" and not path.startswith("/tg/"):
+        r.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    if request.headers.get("x-forwarded-proto", request.url.scheme) == "https":
+        r.headers["Strict-Transport-Security"] = "max-age=15552000"
+    r.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
     if request.url.path.startswith("/api/"):
         r.headers["Cache-Control"] = "no-store"
     if os.environ.get("SEO_NOINDEX") == "1":
@@ -1172,7 +1221,7 @@ async def register(request: Request):
 
 
 async def _register(request: Request):
-    if limited("reg:" + request.client.host, 5, 3600):
+    if limited("reg:" + client_ip(request), 5, 3600):
         raise HTTPException(429, "too many attempts")
     b = await request.json()
     if not isinstance(b, dict):
@@ -1199,7 +1248,7 @@ async def _register(request: Request):
             uid = cur.lastrowid
             try:
                 import referral
-                referral.attach(c, uid, t, b.get("ref"), request.client.host if request.client else "", now_utc())
+                referral.attach(c, uid, t, b.get("ref"), client_ip(request), now_utc())
             except Exception:
                 pass
             _signup_source(c, request)
@@ -1256,7 +1305,7 @@ async def _google_signin(request: Request):
             uid = cur.lastrowid
             try:
                 import referral
-                referral.attach(c, uid, t, b.get("ref"), request.client.host if request.client else "", now_utc())
+                referral.attach(c, uid, t, b.get("ref"), client_ip(request), now_utc())
             except Exception:
                 pass
             try:
@@ -1288,11 +1337,12 @@ async def login(request: Request):
 async def _login(request: Request):
     b = await request.json()
     email, pw = str(b.get("email", "")).strip().lower(), str(b.get("password", ""))
-    if limited("login:" + request.client.host) or limited("login:" + email):
+    if limited("login:" + client_ip(request)) or limited("login:" + email):
         raise HTTPException(429, "too many attempts")
     with closing(db()) as c:
         u = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
     if not u or not check_pw(pw, u["pw"]):
+        _security_event("login_fail")
         raise HTTPException(401, "wrong email or password")
     return {"token": make_token(u["id"]), "me": me(u)}
 
@@ -2096,6 +2146,7 @@ async def ipn(request: Request):
     raw = (await request.body()).decode("utf-8", "replace")
     if not verify_ipn(raw, request.headers.get("x-nowpayments-sig", "")):
         print("IPN rejected: bad signature (check the IPN Secret on the admin page)", file=sys.stderr)
+        _security_event("ipn_bad_sig")
         raise HTTPException(400, "bad signature")
     p = json.loads(raw)
     print(f"IPN {p.get('order_id')}: {p.get('payment_status')} paid={p.get('actually_paid')} {p.get('pay_currency')}", file=sys.stderr)
@@ -2112,6 +2163,7 @@ async def ipn(request: Request):
             credit(c, order)            # premium starts as soon as the payment is confirmed on the blockchain
         elif status in ("confirmed", "sending", "finished"):
             print(f"IPN amount mismatch for {order_id}: {p.get('price_amount')} {p.get('price_currency')}", file=sys.stderr)
+            _security_event("ipn_amount")
     return {"ok": True}
 
 
@@ -2168,7 +2220,7 @@ def _messages(c, cid, after):
 
 @app.post("/api/chat/start")
 async def chat_start(request: Request, authorization: str = Header(None)):
-    if limited("chat:" + (request.client.host if request.client else "?"), 5, 3600):
+    if limited("chat:" + (client_ip(request) or "?"), 5, 3600):
         raise HTTPException(429, "too many attempts")
     b = await request.json()
     uid, email, name = None, str(b.get("email", "")).strip().lower()[:200], str(b.get("name", "")).strip()[:80]
@@ -2217,6 +2269,7 @@ async def chat_send(cid: str, request: Request):
 def admin_from(auth):
     u = user_from(auth)
     if not u["is_admin"]:
+        _security_event("admin_denied")
         raise HTTPException(403, "admin only")
     return u
 
@@ -2430,6 +2483,7 @@ def _tg_user(b):
     import tgapp
     user = tgapp.check_init_data(str((b or {}).get("initData") or ""), tgapp.token())
     if not user:
+        _security_event("tg_auth_fail")
         raise HTTPException(401, "telegram_auth_failed")
     return user
 
@@ -3087,6 +3141,19 @@ async def tg_notify(request: Request, authorization: str = Header(None)):
     return {"notify": bool(b.get("on"))}
 
 
+@app.post("/api/admin/telegram/stop")
+def admin_tg_stop(body: dict, authorization: str = Header(None)):
+    """Emergency stop / resume for automatic channel posts (owner only)."""
+    import telegram_channel
+    admin_from(authorization)
+    on = bool((body or {}).get("stop"))
+    with closing(db()) as c, c:
+        c.execute("INSERT INTO settings VALUES('tg_channel_stop',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", ("1" if on else "0",))
+        stopped = telegram_channel.stopped(c)
+    print(f"telegram channel: emergency stop {'ON' if stopped else 'off'}", file=sys.stderr)
+    return {"stopped": stopped}
+
+
 @app.get("/api/tg/challenge/{fixture}")
 def tg_challenge(fixture: str, authorization: str = Header(None)):
     """Link for 'Challenge a friend': opens this match in the YALLA90 Mini App (the website match page if the app link is off)."""
@@ -3436,7 +3503,17 @@ os.makedirs(DOCS, exist_ok=True)
 
 
 def client_ip(request):
-    return request.headers.get("x-forwarded-for", request.client.host if request.client else "").split(",")[0].strip()
+    """The visitor's IP as Railway's edge saw it. X-Real-IP is set by the edge; the left-most X-Forwarded-For entry is
+    whatever the client typed, so it is never trusted (it let anyone dodge the per-IP limits)."""
+    import ipaddress
+    for raw in (request.headers.get("x-real-ip", ""),
+                (request.headers.get("x-forwarded-for", "").split(",") or [""])[-1]):
+        raw = raw.strip()
+        try:
+            return str(ipaddress.ip_address(raw))
+        except ValueError:
+            continue
+    return request.client.host if request.client else ""
 
 
 def client_country(request):
@@ -5585,6 +5662,8 @@ def admin_telegram(authorization: str = Header(None)):
         except Exception:
             pass
         out = tg_stats.summary(c, now_utc())
+        import telegram_channel
+        out["stopped"] = telegram_channel.stopped(c)
     out["channel_configured"] = bool(os.environ.get("TELEGRAM_CHANNEL_ID"))
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
 

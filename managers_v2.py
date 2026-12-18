@@ -356,6 +356,31 @@ def _site_sections(c, data, ctx, now):
             S.append(sig("CTO", "backup", "critical" if not chk.get("ok") else "warn",
                          "Backup نەتوانرا بگەڕێنرێتەوە" if not chk.get("ok") else "Backup ی ڕۆژانە کۆنە",
                          f'فایل {chk.get("file")} · integrity {chk.get("integrity")} · {chk.get("error", "")} · {round(age_h)} کاتژمێر لەمەوبەر'))
+    # CTO / CRO / CFO — security monitor (counts only, from the server's security events of the last 24 h)
+    try:
+        since = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+        sec = dict(c.execute("SELECT kind, SUM(n) FROM metric_counts WHERE kind LIKE 'sec_%' AND day>=? GROUP BY kind", (since,)).fetchall())
+        if sec or _q(c, "SELECT COUNT(*) FROM sqlite_master WHERE name='metric_counts'"):
+            K.append(kpi("CTO", "sec_events", "ڕووداوی ئاسایش (٢٤ کاتژمێر): داواکاری ڕاگیراو، چوونەژوورەوەی هەڵە، …", sum(sec.values()), None, "down"))
+        rules = (("sec_ipn_bad_sig", 1, "critical", ("CFO", "CTO"), "پارەدانی ساختە: IPN بە واژووی هەڵە",
+                  "داواکارییەک وەک NOWPayments هات بەڵام واژووەکەی هەڵە بوو و ڕەتکرایەوە. ئەگەر دووبارە بوو، IPN Secret بپشکنە."),
+                 ("sec_ipn_amount", 1, "critical", ("CFO",), "پارەدان بە بڕی هەڵە",
+                  "پارەدانێک بڕەکەی لەگەڵ پلانەکە نەگونجا و Premium نەدرا. لە بەشی پارەدانەکان بیپشکنە."),
+                 ("sec_login_fail", 60, "warn", ("CTO", "CRO"), "چوونەژوورەوەی هەڵەی زۆر",
+                  "ژمارەیەکی زۆر هەوڵی چوونەژوورەوەی هەڵە (هەوڵی تاقیکردنەوەی وشەی نهێنی). سنووری هەوڵ چالاکە."),
+                 ("sec_admin_denied", 5, "warn", ("CTO", "CRO"), "هەوڵی چوونە ناو ئەدمین بێ مۆڵەت",
+                  "ئەکاونتی ئاسایی چەند جار داوای بەشی ئەدمینی کرد و ڕەتکرایەوە."),
+                 ("sec_tg_auth_fail", 40, "warn", ("CTO",), "چوونەژوورەوەی ساختە لە Mini App",
+                  "داتای Telegram ی واژوونەکراو یان بەسەرچوو زۆر هات و ڕەتکرایەوە."),
+                 ("sec_rate_limit", 200, "warn", ("CTO",), "داواکاری زۆر لە کەمترین کاتدا",
+                  "سنووری داواکاری زۆر جار گەیشت (بۆت یان هێرش). سایتەکە بە سنوورەکان پارێزراوە."))
+        for kind, limit, level, roles, title, detail in rules:
+            n = sec.get(kind, 0)
+            if n >= limit:
+                for role in roles:
+                    S.append(sig(role, kind, level, title, f"{detail} ({n} جار لە ٢٤ کاتژمێردا)"))
+    except Exception:
+        pass
     # CPO — follows and push notifications (retention)
     subs = _q(c, "SELECT COUNT(*) FROM push_subs")
     K.append(kpi("CPO", "push", "بەشداربووی ئاگادارکردنەوە (Push)", subs, None))

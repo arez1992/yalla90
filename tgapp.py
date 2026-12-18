@@ -19,7 +19,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS tg_accounts(tg_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE, linked TEXT NOT NULL, lang TEXT);
 CREATE TABLE IF NOT EXISTS tg_handoff(code TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
 """
-MAX_AGE = 24 * 3600
+MAX_AGE = 12 * 3600          # a stolen launch string is useless after 12 h; Telegram gives a fresh one each launch
+FUTURE_SKEW = 300
 HANDOFF_SECONDS = 180
 
 
@@ -48,7 +49,8 @@ def check_init_data(raw, bot_token, now=None, max_age=MAX_AGE):
         user = json.loads(fields.get("user") or "{}")
     except ValueError:
         return None
-    if (now or time.time()) - auth > max_age or not isinstance(user.get("id"), int):
+    t = now or time.time()
+    if t - auth > max_age or auth - t > FUTURE_SKEW or not isinstance(user.get("id"), int):
         return None
     return user
 
