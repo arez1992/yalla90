@@ -833,9 +833,10 @@ async function loadAccountCountries(){
     if(data.enabled){accountCountries=data.codes;accountCountryNames=data.names;suggestedCountry=data.suggested||'';if($('em')||mode==='account')renderModal()}
   }catch(_){}
 }
-loadAccountCountries();
+let ccAsked=false;   // the 100 KB country list loads when the sign-up / account window first opens, not on every page
 function afterAuth(){try{const r=localStorage.getItem('y90_return');if(r){localStorage.removeItem('y90_return');if(/^\/(?!\/)[^\s]*$/.test(r)){location.href=r;return true}}}catch(e){}return false}
 function renderModal(msg,okMsg){
+  if(!ccAsked){ccAsked=true;loadAccountCountries()}
   const P=(API&&API.plans)||D.plans||{};
   const auth=mode==='login'||mode==='signup',acct=mode==='account'&&ME;
   $('mdH').textContent=auth?(mode==='login'?L.login:L.signup):acct?L.account:L.unlock;

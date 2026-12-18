@@ -1111,9 +1111,10 @@ async def renew_legal(request: Request, authorization: str = Header(None)):
 @app.get("/api/account/countries")
 def account_countries(request: Request):
     cc = client_country(request) if country_selection_enabled() else None
-    return {"enabled":country_selection_enabled(), "suggested": cc if cc in ACCOUNT_COUNTRIES else None,
+    return JSONResponse({"enabled":country_selection_enabled(), "suggested": cc if cc in ACCOUNT_COUNTRIES else None,
             "codes":sorted(ACCOUNT_COUNTRIES) if country_selection_enabled() else [],
-            "names":json.loads(Path(HERE,"country-names.json").read_text()) if country_selection_enabled() else {}}
+            "names":json.loads(Path(HERE,"country-names.json").read_text()) if country_selection_enabled() else {}},
+            headers={"Cache-Control": "private, max-age=3600"})
 
 
 @app.put("/api/account/country")
