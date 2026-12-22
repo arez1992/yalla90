@@ -233,6 +233,40 @@ ${found.slice(0, 3).map((f) => cell(f.url, `NEW: ${f.taken?.slice(0, 7) ?? "date
     await writeFile("samples/breakdown.json", JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report, null, 2));
   },
+  // The database is 1 GB at most. Library images are re-saved small (see platform/shrink.ts) and the files table is
+  // rebuilt, which gives the space of every deleted file back. Every row is kept (posts' images unchanged), with its date.
+  // A row that cannot be written back is dropped from the image library list, so it is simply fetched again when needed.
+  "compact-media": async () => {
+    const { shrinkImage, LIBRARY } = await import("./platform/shrink");
+    const size = async () => (await env.DB.prepare("SELECT pg_total_relation_size('files')::bigint AS t, pg_database_size(current_database())::bigint AS d").first<{ t: string; d: string }>())!;
+    const before = await size();
+    const rows = (await env.DB.sql`SELECT key, type, data, created_at FROM files ORDER BY key`) as unknown as { key: string; type: string; data: Buffer; created_at: Date }[];
+    let from = 0, to = 0;
+    const out: typeof rows = [];
+    for (const r of rows) {
+      from += r.data.length;
+      const s = LIBRARY.test(r.key) ? await shrinkImage(r.data, r.type) : { data: r.data, type: r.type };
+      to += s.data.length;
+      out.push({ ...r, data: s.data, type: s.type });
+    }
+    if (out.length !== rows.length || out.some((r) => !r.data.length)) throw new Error("rows do not add up: nothing changed");
+    await env.DB.sql`TRUNCATE files`;
+    let put = 0;
+    for (const r of out) {
+      try {
+        await env.DB.sql`INSERT INTO files (key, type, data, created_at) VALUES (${r.key}, ${r.type}, ${r.data}, ${r.created_at})`;
+        put++;
+      } catch (e) {
+        console.warn(`${r.key}: not written back (${String(e).slice(0, 120)})`);
+      }
+    }
+    await env.DB.sql`DELETE FROM assets WHERE r2_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM files f WHERE f.key = assets.r2_key)`;
+    const after = await size();
+    const mb = (b: number | string) => `${(Number(b) / 1048576).toFixed(0)} MB`;
+    const text = `## Media compacted\n\n| | Before | After |\n|---|---|---|\n| Files | ${rows.length} | ${put} |\n| Image bytes | ${mb(from)} | ${mb(to)} |\n| files table | ${mb(before.t)} | ${mb(after.t)} |\n| Database | ${mb(before.d)} | ${mb(after.d)} |\n`;
+    console.log(text);
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, text + "\n");
+  },
   "buffer-channels": async () => {
     const text = JSON.stringify(await bufferChannels(env), null, 2);
     console.log(text);
