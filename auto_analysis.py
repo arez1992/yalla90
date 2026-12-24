@@ -13,7 +13,7 @@ import os
 import re
 
 from fastapi import Header, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 FREE_PER_DAY = 3
 LANGS = ("en", "ar", "ku", "es", "pt", "fr", "tr", "fa", "id", "hi", "de", "it", "nl", "ja", "ko", "pl", "sv", "vi", "th", "no")
@@ -584,6 +584,10 @@ def install(app, page, prefix, snapshot, premium_matches, is_premium, origin, en
         data = snapshot()[0] or {}
         m = next((x for x in data.get("past", []) if str(x["id"]).lstrip("p") == ident and x.get("hg") is not None), None)
         if not m:
+            # An analysis that dropped out of the data window: the match address knows where the match lives now
+            # (its report, or 404 when nothing is left), so readers and Google land on the match, not on a dead page.
+            if ident.isdecimal():
+                return RedirectResponse(seo.path(language, ident), status_code=301)
             raise HTTPException(404)
         h, _, _ = team(data, m["hk"])
         a, _, _ = team(data, m["ak"])
