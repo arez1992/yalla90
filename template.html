@@ -410,6 +410,7 @@ html[dir=rtl] .md h2{margin:0 0 6px 36px}
 .fld input{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--sf2);color:var(--ink);padding:0 14px;font:16px inherit;font-family:inherit}
 .net{display:grid;gap:4px;margin:10px 0 12px;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:color-mix(in srgb,var(--gold) 10%,transparent);font-size:14px}.net small{opacity:.8;font-size:12px;line-height:1.4}
 .go{width:100%;min-height:48px;border-radius:12px;background:var(--gold);color:light-dark(#fff,#1a1406);font-weight:800;font-size:16px}
+.go.pp{margin-top:10px;background:#ffc439;color:#111827}
 .go:disabled{opacity:.5;cursor:default}
 .sw{display:block;margin:12px auto 0;color:var(--acc);font-weight:600;font-size:14px;min-height:36px}
 .msg{font-size:13px;margin:10px 0 0;color:var(--bad)}
@@ -875,7 +876,7 @@ function renderModal(msg,okMsg){
     h+=renewalControl();
   }else{
     h+=`${policies?`<p class="refundNotice">${esc(policies.notice)} ${policyLink('refunds')}</p>`:''}
-      ${consentControl('purchase')}<button class="go" type="button" id="payB" ${API.payments&&(!policies||policies.version)?'':'disabled'}>${esc(L.pay)}</button>`;
+      ${consentControl('purchase')}${API.payments||!API.paypal?`<button class="go" type="button" id="payB" ${API.payments&&(!policies||policies.version)?'':'disabled'}>${esc(L.pay)}</button>`:''}${API.paypal?`<button class="go pp" type="button" id="payPP" ${!policies||policies.version?'':'disabled'}>PayPal</button>`:''}`;
   }
   if(msg)h+=`<p class="msg ${okMsg?'ok':''}">${esc(msg)}</p>`;
   h+=`<p class="fine">${esc(L.payNote)}</p>`;
@@ -911,11 +912,11 @@ $('mdB').addEventListener('click',async e=>{
     catch(err){renderModal(policyError(err)||L.err)}
     return;
   }
-  if(e.target.id==='payB'){
+  if(e.target.id==='payB'||e.target.id==='payPP'){
     const consent=acceptedPolicy('purchase');if(policies&&!consent)return;
     e.target.disabled=true;
     try{
-      const r=await api('/api/pay',{method:'POST',body:JSON.stringify({plan,consent})});
+      const r=await api(e.target.id==='payPP'?'/api/pay/paypal':'/api/pay',{method:'POST',body:JSON.stringify({plan,consent})});
       if(r.invoice_url)location.href=r.invoice_url;else throw 0;
     }catch(err){
       const min=/below minimum ([\d.]+)/.exec(err?.message||'');
@@ -1097,6 +1098,7 @@ setLang(route?.[1]==='ku'?'ckb':route?.[1]||'en');
 if(matchPage)document.querySelector('.intel-crumb a')?.addEventListener('click',()=>{
   try{localStorage.setItem('kp_lang',lang)}catch(e){}
 });
+if(h==='payfail'){$('toast').hidden=false;$('toastT').textContent=L.err;setTimeout(()=>{$('toast').hidden=true},9000)}
 if(h==='paid'){$('toast').hidden=false;$('toastT').textContent=L.paid;let n=0;const t=setInterval(async()=>{n++;try{ME=await api('/api/me');if(ME.premium){clearInterval(t);await loadPremium();$('toast').hidden=true;renderAll()}}catch(e){}if(n>40)clearInterval(t)},15000)}
 // ---- live scores (from our own server, no API cost per visitor)
 let liveT=null;

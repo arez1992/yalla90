@@ -126,6 +126,9 @@ def init_db():
             for column in ("consent_at", "consent_version", "consent_language"):
                 if column not in columns:
                     c.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+        if "provider" not in {row["name"] for row in c.execute("PRAGMA table_info(payments)")}:
+            c.execute("ALTER TABLE payments ADD COLUMN provider TEXT")      # NULL = NOWPayments (USDT), 'paypal'
+
 
 
 # --------------------------------------------------------------- settings (admin page values override .env)
@@ -140,8 +143,22 @@ ENV_DEFAULTS = {
     "live_every_min": lambda: str(config.LIVE_EVERY_MIN),
     "tg_token": lambda: os.environ.get("TELEGRAM_BOT_TOKEN", ""),
     "tg_chat": lambda: os.environ.get("TELEGRAM_CHAT_ID", ""),
+    "paypal_client_id": lambda: os.environ.get("PAYPAL_CLIENT_ID", ""),
+    "paypal_secret": lambda: os.environ.get("PAYPAL_CLIENT_SECRET", ""),
+    "paypal_webhook_id": lambda: os.environ.get("PAYPAL_WEBHOOK_ID", ""),
+    "paypal_mode": lambda: os.environ.get("PAYPAL_MODE", "live"),
 }
-SECRET_SETTINGS = {"api_football_key", "np_api_key", "np_ipn_secret", "tg_token"}
+SECRET_SETTINGS = {"api_football_key", "np_api_key", "np_ipn_secret", "tg_token", "paypal_client_id", "paypal_secret", "paypal_webhook_id"}
+
+
+def paypal_cfg():
+    """PayPal keys from the admin page, or None while PayPal is not set up."""
+    cid, sec = setting("paypal_client_id"), setting("paypal_secret")
+    if not cid or not sec:
+        return None
+    mode = setting("paypal_mode")
+    return {"client_id": cid, "secret": sec, "webhook_id": setting("paypal_webhook_id"),
+            "mode": mode if mode in ("live", "sandbox") else "live"}
 
 
 def setting(key):
@@ -1157,7 +1174,7 @@ def get_plans():
     nets = {"usdtbsc": "BNB Smart Chain (BEP20)", "usdttrc20": "TRON (TRC20)", "usdterc20": "Ethereum (ERC20)",
             "usdtsol": "Solana", "usdtmatic": "Polygon"}
     return {"google": __import__("google_auth").client_id(), "plans": plans(), "currency": "USDT", "network": nets.get(setting("pay_currency"), ""),
-            "payments": bool(setting("np_api_key"))}
+            "payments": bool(setting("np_api_key")), "paypal": bool(paypal_cfg())}
 
 
 def require_policy(conn, body):
@@ -2183,6 +2200,132 @@ async def ipn(request: Request):
             print(f"IPN amount mismatch for {order_id}: {p.get('price_amount')} {p.get('price_currency')}", file=sys.stderr)
             _security_event("ipn_amount")
     return {"ok": True}
+
+
+# --------------------------------------------------------------- PayPal (Premium)
+def _paypal_settle(c, order, pp_order, cfg):
+    """Capture (or read back) a PayPal order and add Premium only when PayPal says the exact money arrived."""
+    import paypal
+    result = paypal.capture(cfg, pp_order)
+    ok, info = paypal.paid(result, order["order_id"], order["amount"])
+    c.execute("UPDATE payments SET status=?, payment_id=?, updated=? WHERE order_id=?",
+              ("finished" if ok else str(result.get("status") or "failed").lower(), info if ok else order["payment_id"],
+               iso(now_utc()), order["order_id"]))
+    if ok:
+        credit(c, order)
+    elif info in ("order_mismatch", "amount_mismatch"):
+        print(f"PayPal {info} for {order['order_id']}", file=sys.stderr)
+        _security_event("ipn_amount")
+    return ok
+
+
+@app.post("/api/pay/paypal")
+async def pay_paypal(request: Request, authorization: str = Header(None)):
+    """Premium with PayPal: create the order and send the buyer to paypal.com to approve it."""
+    import paypal
+    u = user_from(authorization)
+    b = await request.json()
+    cfg = paypal_cfg()
+    if not cfg:
+        raise HTTPException(503, "payments not configured")
+    plan = plans().get(b.get("plan"))
+    if not plan:
+        raise HTTPException(400, "unknown plan")
+    order_id = f"{u['id']}-{b['plan']}-{secrets.token_hex(6)}"
+    t = iso(now_utc())
+    with closing(db()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        policy, language = require_policy(c, b)
+        if legal.needs_renewal(c, u, policy):
+            raise HTTPException(409, "legal_renewal_required")
+        c.execute(
+            "INSERT INTO payments(order_id,user_id,plan,amount,status,created,updated,"
+            "consent_at,consent_version,consent_language,provider) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (order_id, u["id"], b["plan"], plan["price"], "created", t, t, t, policy["version"], language, "paypal"),
+        )
+        try:
+            kind = _tg_kind(c, request)
+            if kind:
+                c.execute(TG_ORDER)
+                c.execute("INSERT OR IGNORE INTO tg_order(order_id,kind) VALUES(?,?)", (order_id, kind))
+        except sqlite3.Error:
+            pass
+    try:
+        pp_id, approve = paypal.create_order(cfg, order_id, plan["price"], f"YALLA90 Premium {b['plan']} ({plan['days']} days)",
+                                             f"{PUBLIC_URL}/pay/paypal/return", f"{PUBLIC_URL}/pay/paypal/cancel")
+    except Exception as e:
+        print(f"PayPal order error: {type(e).__name__} {str(e)[:120]}", file=sys.stderr)
+        raise HTTPException(502, "payment provider error")
+    with closing(db()) as c, c:
+        c.execute("UPDATE payments SET invoice_id=?, status='waiting', updated=? WHERE order_id=?", (pp_id, iso(now_utc()), order_id))
+    return {"invoice_url": approve, "order_id": order_id}
+
+
+@app.get("/pay/paypal/return", include_in_schema=False)
+def paypal_return(token: str = ""):
+    """The buyer comes back from PayPal: capture now, then show the site (Premium is on if the money arrived)."""
+    cfg = paypal_cfg()
+    if not cfg or not re.fullmatch(r"[A-Z0-9]{5,40}", token or ""):
+        return RedirectResponse(f"{PUBLIC_URL}/", status_code=303)
+    with closing(db()) as c, c:
+        order = c.execute("SELECT * FROM payments WHERE invoice_id=? AND provider='paypal'", (token,)).fetchone()
+        if not order:
+            return RedirectResponse(f"{PUBLIC_URL}/", status_code=303)
+        try:
+            ok = bool(order["credited"]) or _paypal_settle(c, order, token, cfg)
+        except Exception as e:
+            print(f"PayPal capture error for {order['order_id']}: {type(e).__name__} {str(e)[:120]}", file=sys.stderr)
+            ok = False
+    return RedirectResponse(f"{PUBLIC_URL}/#paid" if ok else f"{PUBLIC_URL}/#payfail", status_code=303)
+
+
+@app.get("/pay/paypal/cancel", include_in_schema=False)
+def paypal_cancel():
+    return RedirectResponse(f"{PUBLIC_URL}/", status_code=303)
+
+
+@app.post("/api/paypal/webhook", include_in_schema=False)
+async def paypal_webhook(request: Request):
+    """Backup for buyers who close the tab after approving: verified by PayPal, then the same capture checks."""
+    import paypal
+    cfg = paypal_cfg()
+    raw = await request.body()
+    try:
+        event = json.loads(raw)
+    except ValueError:
+        raise HTTPException(400, "bad json")
+    if not cfg or not paypal.verify_webhook(cfg, {k.lower(): v for k, v in request.headers.items()}, event):
+        _security_event("ipn_bad_sig")
+        raise HTTPException(400, "bad signature")
+    kind, res = event.get("event_type"), event.get("resource") or {}
+    pp_order = res.get("id") if kind == "CHECKOUT.ORDER.APPROVED" else \
+        ((res.get("supplementary_data") or {}).get("related_ids") or {}).get("order_id") if kind == "PAYMENT.CAPTURE.COMPLETED" else None
+    if pp_order:
+        with closing(db()) as c, c:
+            order = c.execute("SELECT * FROM payments WHERE invoice_id=? AND provider='paypal'", (pp_order,)).fetchone()
+            if order and not order["credited"]:
+                try:
+                    _paypal_settle(c, order, pp_order, cfg)
+                except Exception as e:
+                    print(f"PayPal webhook settle error: {type(e).__name__} {str(e)[:120]}", file=sys.stderr)
+                    raise HTTPException(500, "retry")      # PayPal retries the webhook later
+    return {"ok": True}
+
+
+@app.api_route("/api/admin/test/paypal", methods=["GET", "POST"])
+async def admin_test_paypal(request: Request, authorization: str = Header(None)):
+    import paypal
+    admin_from(authorization)
+    t = await _typed(request)
+    cid, sec = t.get("client_id") or setting("paypal_client_id"), t.get("secret") or setting("paypal_secret")
+    mode = t.get("mode") if t.get("mode") in ("live", "sandbox") else setting("paypal_mode")
+    if not cid or not sec:
+        return {"ok": False, "error": "no key"}
+    try:
+        paypal.token(cid, sec, mode)
+        return {"ok": True, "mode": mode, "webhook": bool(t.get("webhook_id") or setting("paypal_webhook_id"))}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:200]}
 
 
 @app.get("/api/live")
@@ -3386,6 +3529,8 @@ async def admin_save_settings(request: Request, authorization: str = Header(None
         rows.append(("tg_chat", re.sub(r"[^0-9\-@A-Za-z_]", "", str(b["tg_chat"]))[:64]))
     if b.get("pay_currency") in ("usdttrc20", "usdterc20", "usdtbsc", "usdtsol", "usdtmatic"):
         rows.append(("pay_currency", b["pay_currency"]))
+    if b.get("paypal_mode") in ("live", "sandbox"):
+        rows.append(("paypal_mode", b["paypal_mode"]))
     if isinstance(b.get("plans"), dict):
         p = {}
         for k in ("week", "month", "year"):

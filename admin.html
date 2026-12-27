@@ -223,6 +223,20 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:600}
       <div class="acts" style="margin-top:10px"><button class="btn ghost sm" type="button" id="tNP">تاقیکردنەوەی پەیوەندی</button></div>
       <div id="rNP"></div>
     </div>
+    <div class="card"><h2>PayPal (پارەدان بە PayPal)</h2><p class="sub">پێویستی بە ئەکاونتی <b>PayPal Business</b> هەیە. لە developer.paypal.com ← Apps &amp; Credentials ← (Live) ئەپێک دروست بکە و Client ID و Secret ـەکەی لێرە دابنێ. دوگمەی PayPal تەنها کاتێک لە سایت دەردەکەوێت کە هەردووکیان دانرابن.</p>
+      <div class="grid2">
+        <label class="f">Client ID<input type="password" id="sPI" autocomplete="off" spellcheck="false"></label>
+        <label class="f">Secret<input type="password" id="sPS" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <label class="f">Webhook ID<input type="password" id="sPW" autocomplete="off" spellcheck="false"></label>
+        <label class="f">دۆخ<select id="sPM"><option value="live">Live — پارەی ڕاستەقینە</option><option value="sandbox">Sandbox — تاقیکردنەوە</option></select></label>
+      </div>
+      <div class="copy"><span>ناونیشانی Webhook:</span><code id="ppU"></code><button class="btn ghost sm" type="button" id="cpP">کۆپی</button></div>
+      <p class="hint">لە ئەپەکەی PayPal ← Webhooks ← Add Webhook، ئەم ناونیشانە دابنێ و <b>Checkout order approved</b> و <b>Payment capture completed</b> هەڵبژێرە، پاشان Webhook ID ـەکە لێرە دابنێ. ئەمە دڵنیایی دەدات Premium چالاک بێت ئەگەر کڕیار پەڕەکەی داخست پێش گەڕانەوە.</p>
+      <div class="acts" style="margin-top:10px"><button class="btn ghost sm" type="button" id="tPP">تاقیکردنەوەی پەیوەندی</button></div>
+      <div id="rPP"></div>
+    </div>
     <div class="card"><h2>ئاگادارکردنەوەی تێلیگرام</h2><p class="sub">کاتێک کەسێک نامەیەک لە بەشی پشتگیری دەنێرێت، لە تێلیگرام ئاگادار دەکرێیتەوە.</p>
       <ol class="hint" style="margin:0 0 10px;padding-inline-start:18px;line-height:1.8"><li>لە تێلیگرام بچۆ <b>@BotFather</b>، بنووسە <code>/newbot</code> و تۆکنەکە کۆپی بکە.</li><li>نامەیەک بۆ بۆتەکەت بنێرە، ئینجا بچۆ <b>@userinfobot</b> بۆ وەرگرتنی Chat ID ـەکەت.</li></ol>
       <div class="grid2"><label class="f">Bot Token<input type="password" id="sTg" autocomplete="off" spellcheck="false"></label><label class="f">Chat ID<input type="text" id="sTc" autocomplete="off" dir="ltr"></label></div>
@@ -691,13 +705,16 @@ async function loadSet(){const s=await api('/api/admin/settings');
   $('sAF').value='';$('sAF').placeholder=s.set.api_football_key?s.api_football_key+' (دانراوە)':'هێشتا دانەنراوە';
   $('sNK').value='';$('sNK').placeholder=s.set.np_api_key?s.np_api_key+' (دانراوە)':'هێشتا دانەنراوە';
   $('sNS').value='';$('sNS').placeholder=s.set.np_ipn_secret?s.np_ipn_secret+' (دانراوە)':'هێشتا دانەنراوە';
+  for(const [id,k] of [['sPI','paypal_client_id'],['sPS','paypal_secret'],['sPW','paypal_webhook_id']]){$(id).value='';$(id).placeholder=s.set[k]?s[k]+' (دانراوە)':'هێشتا دانەنراوە'}
+  $('sPM').value=s.paypal_mode||'live';$('ppU').textContent=location.origin+'/api/paypal/webhook';
   $('sTg').value='';$('sTg').placeholder=s.set.tg_token?s.tg_token+' (دانراوە)':'هێشتا دانەنراوە';$('sTc').value=s.tg_chat||'';
   $('sCur').value=s.pay_currency;$('sLive').value=s.live_every_min;$('sFree').value=s.free_per_day;$('sHrs').value=Math.round(+s.build_every_hours);
   $('planF').innerHTML=Object.keys(PL).map(k=>`<div class="grid3" style="align-items:end"><b style="padding-bottom:10px">${PL[k]}</b><label class="f">نرخ ($)<input type="number" step="0.01" min="0.5" id="pp-${k}" value="${s.plans[k]?.price??''}"></label><label class="f">ژمارەی ڕۆژ<input type="number" min="1" id="pd-${k}" value="${s.plans[k]?.days??''}"></label></div>`).join('');
   $('ipnU').textContent=location.origin+'/api/ipn';}
+$('cpP').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ppU').textContent);$('cpP').textContent='کۆپی کرا'}catch(e){}});
 $('cpI').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ipnU').textContent);$('cpI').textContent='کۆپی کرا'}catch(e){}});
 $('setF').addEventListener('submit',async e=>{e.preventDefault();$('sMsg').className='okm';$('sMsg').textContent='';
-  const body={tg_token:$('sTg').value,tg_chat:$('sTc').value,api_football_key:$('sAF').value,np_api_key:$('sNK').value,np_ipn_secret:$('sNS').value,pay_currency:$('sCur').value,
+  const body={tg_token:$('sTg').value,tg_chat:$('sTc').value,api_football_key:$('sAF').value,np_api_key:$('sNK').value,np_ipn_secret:$('sNS').value,pay_currency:$('sCur').value,paypal_client_id:$('sPI').value,paypal_secret:$('sPS').value,paypal_webhook_id:$('sPW').value,paypal_mode:$('sPM').value,
     free_per_day:+$('sFree').value,live_every_min:+$('sLive').value,build_every_hours:+$('sHrs').value,plans:Object.fromEntries(Object.keys(PL).map(k=>[k,{price:+$('pp-'+k).value,days:+$('pd-'+k).value}]))};
   try{const r=await api('/api/admin/settings',{method:'POST',body:JSON.stringify(body)});$('sMsg').textContent='پاشەکەوت کرا.';
     if(body.api_football_key){await api('/api/admin/rebuild',{method:'POST'});$('sMsg').textContent='پاشەکەوت کرا. پێشبینییەکان بە کلیلە نوێیەکە نوێ دەکرێنەوە.'}
@@ -713,6 +730,7 @@ async function test(btn,url,out,fmt,body){$(btn).disabled=true;$(out).className=
   try{const r=await api(url,{method:'POST',body:JSON.stringify(body||{})});$(out).className='res '+(r.ok?'ok':'bad');$(out).textContent=r.ok?fmt(r):'کار ناکات: '+why(r.error)}catch(e){$(out).className='res bad';$(out).textContent='هەڵە: '+e.message}$(btn).disabled=false}
 $('tAF').addEventListener('click',()=>test('tAF','/api/admin/test/api-football','rAF',r=>`کار دەکات ✓ پلان: ${r.plan||'?'} · ئەمڕۆ ${num(r.used)} لە ${num(r.limit)} داواکاری بەکار هاتووە${r.end?` · بەسەرچوون: ${dd(r.end)}`:''}${$('sAF').value?' · ئێستا «پاشەکەوتکردن» دابگرە.':''}`,{key:$('sAF').value}));
 $('tTG').addEventListener('click',()=>test('tTG','/api/admin/test/telegram','rTG',r=>'نامەکە نێردرا ✓ تێلیگرامەکەت بپشکنە.',{token:$('sTg').value,chat:$('sTc').value}));
+$('tPP').addEventListener('click',()=>test('tPP','/api/admin/test/paypal','rPP',r=>`کار دەکات ✓ دۆخ: ${r.mode==='live'?'Live':'Sandbox'} · Webhook: ${r.webhook?'دانراوە':'دانەنراوە — باشترە دایبنێیت'}`,{client_id:$('sPI').value,secret:$('sPS').value,mode:$('sPM').value,webhook_id:$('sPW').value}));
 $('tNP').addEventListener('click',()=>test('tNP','/api/admin/test/nowpayments','rNP',r=>`کار دەکات ✓ API: ${r.api} · ${r.currency}${r.currency_enabled===false?' (ئەم دراوە لە هەژمارەکەتدا چالاک نییە!)':''} · IPN Secret: ${r.ipn_secret?'دانراوە':'دانەنراوە!'}${r.min_usd!=null?` · کەمترین پارەدان: $${r.min_usd}`+(r.cheapest!=null&&r.cheapest<r.min_usd?` — ⚠️ هەرزانترین پلانت ($${r.cheapest}) لەمە کەمترە، نرخەکەی بەرز بکەرەوە`:' ✓'):''}`,{key:$('sNK').value,secret:$('sNS').value}));
 
 // ---- status
