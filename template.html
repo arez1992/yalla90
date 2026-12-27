@@ -411,7 +411,7 @@ html[dir=rtl] .md h2{margin:0 0 6px 36px}
 .net{display:grid;gap:4px;margin:10px 0 12px;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:color-mix(in srgb,var(--gold) 10%,transparent);font-size:14px}.net small{opacity:.8;font-size:12px;line-height:1.4}
 .go{width:100%;min-height:48px;border-radius:12px;background:var(--gold);color:light-dark(#fff,#1a1406);font-weight:800;font-size:16px}
 .go.pp{margin-top:10px;background:#ffc439;color:#111827}
-.ppn{display:flex;gap:8px;justify-content:center;margin:10px 0 4px;font-size:13px;font-weight:700}.ppn span{padding:5px 12px;border-radius:999px;background:light-dark(#f3f4f6,#1f2937)}.ppn .pp{background:#ffc439;color:#111827}
+#auth.hl{outline:2px solid #ffc439;outline-offset:6px;border-radius:12px;transition:outline-color .3s}
 .go:disabled{opacity:.5;cursor:default}
 .sw{display:block;margin:12px auto 0;color:var(--acc);font-weight:600;font-size:14px;min-height:36px}
 .msg{font-size:13px;margin:10px 0 0;color:var(--bad)}
@@ -867,10 +867,10 @@ function renderModal(msg,okMsg){
   h=`<div class="pmh"><span class="cr">👑</span><h3>YALLA90 <b>Premium</b></h3><ul id="pmL"></ul></div>`+h;
   h+=`<div class="pl" role="radiogroup" aria-label="${esc(L.plansH)}">${keys.map(k=>`<label><input type="radio" name="plan" value="${esc(k)}" ${k===plan?'checked':''}><b>${esc(L.plan[k]||k)}${k===bestK?`<em>${esc(L.best)}</em>`:''}<small dir="ltr">${money(P[k].price/P[k].days)} / 24h</small></b><span class="n">${money(P[k].price)}</span></label>`).join('')}</div>`;
   if(API?.network)h+=`<div class="net"><span><b>USDT</b> · ${esc(L.netL||'Network')}: <b>${esc(API.network)}</b></span><small>${esc((L.netNote||'').replace('{n}',API.network))}</small></div>`;
-  if(API?.paypal)h+=`<div class="ppn" dir="ltr"><span>🔒 USDT</span><span class="pp">PayPal</span></div>`;
   if(!API){h+=`<p class="msg">${esc(L.offline)}</p>`}
   else if(!ME){
     const su=mode!=='plans-login';
+    if(API.paypal)h+=`<button class="go pp" type="button" id="ppGuest" style="margin:4px 0 14px">PayPal</button>`;
     h+=gSlot();
     h+=`<form id="auth" novalidate><div class="fld"><input type="email" id="em" autocomplete="email" placeholder="${esc(L.email)}" aria-label="${esc(L.email)}" required><input type="password" id="pw" autocomplete="${su?'new-password':'current-password'}" placeholder="${esc(L.pw)}" aria-label="${esc(L.pw)}" required minlength="8"></div>
       ${su?countryControl()+consentControl('register'):''}<button class="go" type="submit" ${su&&policies&&!policies.version?'disabled':''}>${esc(su?L.signup:L.login)}</button></form><button class="sw" type="button" id="swap">${esc(su?L.toLogin:L.toSignup)}</button>`;
@@ -899,6 +899,8 @@ $('mdB').addEventListener('change',e=>{
 $('mdB').addEventListener('click',async e=>{
   if(e.target.id==='ctyChange'){$('ctyMore').hidden=false;e.target.closest('div').hidden=true;$('accountCountrySearch').focus();return}
   if(e.target.id==='swap'){mode=mode==='login'?'signup':mode==='signup'?'login':(mode==='plans-login'?'plans':'plans-login');renderModal();return}
+  if(e.target.id==='ppGuest'){   // PayPal needs an account first (Premium is added to it): straight to sign-up / sign-in
+    const f=$('auth');if(f){f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('hl');setTimeout(()=>f.classList.remove('hl'),1600);$('em')?.focus()}return}
   if(e.target.id==='toPlans'){mode='plans';renderModal();return}
   if(e.target.id==='out'){tok=null;ME=null;try{localStorage.removeItem('kp_tok')}catch(_){}location.reload();return}
   if(e.target.id==='saveCountry'){
