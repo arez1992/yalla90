@@ -411,6 +411,7 @@ html[dir=rtl] .md h2{margin:0 0 6px 36px}
 .net{display:grid;gap:4px;margin:10px 0 12px;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:color-mix(in srgb,var(--gold) 10%,transparent);font-size:14px}.net small{opacity:.8;font-size:12px;line-height:1.4}
 .go{width:100%;min-height:48px;border-radius:12px;background:var(--gold);color:light-dark(#fff,#1a1406);font-weight:800;font-size:16px}
 .go.pp{margin-top:10px;background:#ffc439;color:#111827}
+.ppn{display:flex;gap:8px;justify-content:center;margin:10px 0 4px;font-size:13px;font-weight:700}.ppn span{padding:5px 12px;border-radius:999px;background:light-dark(#f3f4f6,#1f2937)}.ppn .pp{background:#ffc439;color:#111827}
 .go:disabled{opacity:.5;cursor:default}
 .sw{display:block;margin:12px auto 0;color:var(--acc);font-weight:600;font-size:14px;min-height:36px}
 .msg{font-size:13px;margin:10px 0 0;color:var(--bad)}
@@ -866,6 +867,7 @@ function renderModal(msg,okMsg){
   h=`<div class="pmh"><span class="cr">👑</span><h3>YALLA90 <b>Premium</b></h3><ul id="pmL"></ul></div>`+h;
   h+=`<div class="pl" role="radiogroup" aria-label="${esc(L.plansH)}">${keys.map(k=>`<label><input type="radio" name="plan" value="${esc(k)}" ${k===plan?'checked':''}><b>${esc(L.plan[k]||k)}${k===bestK?`<em>${esc(L.best)}</em>`:''}<small dir="ltr">${money(P[k].price/P[k].days)} / 24h</small></b><span class="n">${money(P[k].price)}</span></label>`).join('')}</div>`;
   if(API?.network)h+=`<div class="net"><span><b>USDT</b> · ${esc(L.netL||'Network')}: <b>${esc(API.network)}</b></span><small>${esc((L.netNote||'').replace('{n}',API.network))}</small></div>`;
+  if(API?.paypal)h+=`<div class="ppn" dir="ltr"><span>🔒 USDT</span><span class="pp">PayPal</span></div>`;
   if(!API){h+=`<p class="msg">${esc(L.offline)}</p>`}
   else if(!ME){
     const su=mode!=='plans-login';
