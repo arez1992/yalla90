@@ -472,12 +472,12 @@ def script(lang):
             "document.querySelectorAll('[data-st-tab]').forEach(x=>x.setAttribute('aria-pressed',x===b));"
             "document.querySelectorAll('[data-st-view]').forEach(v=>v.hidden=v.dataset.stView!==b.dataset.stTab)});"
             "const F=document.getElementById('stFull');if(!F)return;let t=null;try{t=localStorage.getItem('kp_tok')}catch(e){}"
-            "const lock=F.querySelector('.st-lock');F.querySelector('[data-login]').addEventListener('click',()=>{"
+            "const lock=F.querySelector('.st-lock');F.querySelector('[data-login]')?.addEventListener('click',()=>{"
             "try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});"
-            "if(!t)return;lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=st-load>…</div>');"
+            "if(!t)return;lock&&(lock.hidden=true);F.insertAdjacentHTML('beforeend','<div class=st-load>…</div>');"
             "fetch('/api/stats/full?'+new URLSearchParams({league:F.dataset.league,lang:F.dataset.l}),{headers:{Authorization:'Bearer '+t}})"
             ".then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{F.innerHTML=j.html;tabs()})"
-            ".catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.st-load');if(l)l.remove();lock.hidden=false})})()</script>")
+            ".catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.st-load');if(l)l.remove();lock&&(lock.hidden=false)})})()</script>")
 
 
 def page(lang, site, lid=None):

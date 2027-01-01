@@ -29,7 +29,9 @@ ICONS = {
     "news": '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7 9h7M7 13h7M7 17h4"/>',
     "transfers": '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
     "latest": '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+    "blog": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
 }
+BLOG_LANGS = set()      # languages with at least one published article (set by server.py)
 
 STYLE = ("<style>.top .brand img{width:103px;height:30px;object-fit:contain;background:#081310;border-radius:5px;display:block}"
          ".top .w{display:flex;align-items:center;min-height:60px}"
@@ -78,6 +80,9 @@ def nav(language, active="", analysis_label=None):
     items.append(("latest", latest_path(language), LATEST.get(language, LATEST["en"])))
     items.append(("leaderboard", leaderboard_path(language), LEADER.get(language, LEADER["en"])))
     items.append(("fantasy", prefix(language) + "/fantasy", "Fantasy"))
+    if language in BLOG_LANGS:
+        import blog
+        items.insert(2, ("blog", blog.path(language), blog.t(language, 0)))
     current = ' aria-current="page"'
     links = "".join(
         f'<a href="{href}"{current if key == active else ""}>'

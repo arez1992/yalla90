@@ -50,7 +50,7 @@ class StatsCentre(ClubPwaRoutes):
         self.assertEqual(r.status_code, 200)
         self.assertIn(stats_centre.tr("ku", "title"), r.text)
         self.assertIn('id="stFull"', r.text)
-        self.assertNotIn(stats_centre.tr("ku", "l_cmp"), r.text)    # rankings need an account
+        self.assertIn(stats_centre.tr("ku", "l_cmp"), r.text)    # rankings need an account   # Explore sections are open to everyone now
         self.assertEqual(self.client.get("/stats/999999").status_code, 404)
 
     def test_full_stats_need_login(self):

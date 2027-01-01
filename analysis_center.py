@@ -756,11 +756,11 @@ def page(lang, kind, ident, art, site=None):
               "try{if(navigator.share){await navigator.share({title:document.title,url:u});return}await navigator.clipboard.writeText(u);b.lastChild.textContent=b.dataset.ok}catch(e){}});"
               "const G=document.getElementById('acFull');if(!G)return;let t=null;"
               "try{t=localStorage.getItem('kp_tok')}catch(e){}const lock=G.querySelector('.ac-lock');"
-              "G.querySelector('[data-login]').addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});"
-              "if(!t)return;lock.hidden=true;G.insertAdjacentHTML('beforeend','<div class=ac-load>…</div>');"
+              "G.querySelector('[data-login]')?.addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});"
+              "if(!t)return;lock&&(lock.hidden=true);G.insertAdjacentHTML('beforeend','<div class=ac-load>…</div>');"
               "fetch('/api/analysis-center/full?'+new URLSearchParams({k:G.dataset.k,i:G.dataset.i,lang:G.dataset.l}),{headers:{Authorization:'Bearer '+t}})"
               ".then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{const pi=document.getElementById('acPubIns');if(pi)pi.remove();G.innerHTML=j.html})"
-              ".catch(s=>{if(window.y90fail)return y90fail(G,lock,s);const l=G.querySelector('.ac-load');if(l)l.remove();lock.hidden=false})})()</script>")
+              ".catch(s=>{if(window.y90fail)return y90fail(G,lock,s);const l=G.querySelector('.ac-load');if(l)l.remove();lock&&(lock.hidden=false)})})()</script>")
     extra = ""
     try:
         extra = related(lang, kind, ident, site or {})

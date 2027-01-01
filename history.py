@@ -411,12 +411,12 @@ def script(lang, with_search=True, slug=""):
             + json.dumps(f'<a>{escape(tr(lang, "none"))}</a>') + ";r.hidden=false});"
             "document.addEventListener('click',e=>{if(!e.target.closest('.hs-search'))r.hidden=true})}"
             "const F=document.getElementById('hsFull');if(!F)return;let t=null;try{t=localStorage.getItem('kp_tok')}catch(e){}"
-            "const lock=F.querySelector('.hs-lock');F.querySelector('[data-login]').addEventListener('click',()=>{"
+            "const lock=F.querySelector('.hs-lock');F.querySelector('[data-login]')?.addEventListener('click',()=>{"
             "try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});"
-            "if(!t)return;lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=hs-load>…</div>');"
+            "if(!t)return;lock&&(lock.hidden=true);F.insertAdjacentHTML('beforeend','<div class=hs-load>…</div>');"
             "fetch('/api/history/full?'+new URLSearchParams({c:F.dataset.c,lang:F.dataset.l}),{headers:{Authorization:'Bearer '+t}})"
             ".then(x=>x.ok?x.json():Promise.reject(x.status)).then(j=>{F.innerHTML=j.html})"
-            ".catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.hs-load');if(l)l.remove();lock.hidden=false})})()</script>")
+            ".catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.hs-load');if(l)l.remove();lock&&(lock.hidden=false)})})()</script>")
 
 
 def hub(lang, now=None):

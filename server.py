@@ -11,7 +11,7 @@ CLI:        python server.py create-admin someone@example.com
 Environment (see .env.example): SECRET_KEY, PUBLIC_URL, ADMIN_EMAIL. API keys and prices can be set in .env
 or later on the admin page (admin page values win).
 """
-import base64, logging, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import asyncio, base64, logging, datetime as dt, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from contextlib import closing
 from pathlib import Path
 
@@ -147,8 +147,17 @@ ENV_DEFAULTS = {
     "paypal_secret": lambda: os.environ.get("PAYPAL_CLIENT_SECRET", ""),
     "paypal_webhook_id": lambda: os.environ.get("PAYPAL_WEBHOOK_ID", ""),
     "paypal_mode": lambda: os.environ.get("PAYPAL_MODE", "live"),
+    "free_mode": lambda: os.environ.get("FREE_MODE", "0"),          # production: FREE_MODE=1 (Railway variable)
+    "blog_author": lambda: os.environ.get("BLOG_AUTHOR", ""),
+    "blog_author_bio": lambda: os.environ.get("BLOG_AUTHOR_BIO", ""),
 }
 SECRET_SETTINGS = {"api_football_key", "np_api_key", "np_ipn_secret", "tg_token", "paypal_client_id", "paypal_secret", "paypal_webhook_id"}
+
+
+def free_mode():
+    """The whole site is free (AdSense pays for it): every prediction and Explore section for everyone, no account
+    needed, no payment screens. Premium code stays in place; the admin switch brings it back."""
+    return setting("free_mode") != "0"
 
 
 def paypal_cfg():
@@ -514,6 +523,7 @@ def telegram_channel_loop():
             try:
                 data, _ = public_snapshot()
                 with closing(db()) as c:
+                    telegram_channel.FREE = free_mode()
                     telegram_channel.tick(c, data, now_utc(), PUBLIC_URL, Path(DB_PATH).parent / "share-cards")
                     try:
                         import tgapp
@@ -830,31 +840,6 @@ def _fantasy_tick(data):
 _DIAG = [False]
 
 
-def _diag_log():
-    """Once per start: what is behind the managers' open warnings (task titles, link paths, counts; no personal data)."""
-    try:
-        from corporate import core as corporate_core
-        store = corporate_core.Store(Path(DB_PATH).parent / "corporate-v1.sqlite")
-        since = iso(now_utc() - dt.timedelta(hours=72))
-        with store.open() as d:
-            for r in d.execute("SELECT role,title,COUNT(*),MAX(updated),substr(COALESCE(result,''),1,160) FROM tasks "
-                               "WHERE state='failed' AND updated>=? GROUP BY role,title ORDER BY 3 DESC LIMIT 15", (since,)):
-                print("diag failed:", tuple(r), file=sys.stderr)
-            for r in d.execute("SELECT role,title,state,COUNT(*),MIN(updated) FROM tasks WHERE state IN ('running','queued') "
-                               "AND updated<? GROUP BY role,title,state ORDER BY 4 DESC LIMIT 15", (iso(now_utc() - dt.timedelta(hours=48)),)):
-                print("diag stuck:", tuple(r), file=sys.stderr)
-            for r in d.execute("SELECT role,key,level,title,substr(detail,1,300) FROM mgr_signals WHERE resolved IS NULL"):
-                print("diag signal:", tuple(r), file=sys.stderr)
-        import internal_links
-        with closing(db()) as c:
-            au = internal_links.load(c) or {}
-            print("diag links:", au.get("at"), au.get("broken_n"), json.dumps(au.get("broken", [])[:25])[:3000], file=sys.stderr)
-            print("diag users/day:", c.execute("SELECT substr(created,1,10) d, COUNT(*) FROM users GROUP BY d ORDER BY d DESC LIMIT 14").fetchall(), file=sys.stderr)
-            print("diag channel:", c.execute("SELECT day, members FROM tg_channel ORDER BY day DESC LIMIT 10").fetchall(), file=sys.stderr)
-    except Exception as e:
-        print(f"diag error: {type(e).__name__} {e}", file=sys.stderr)
-
-
 def _v2_tick(data):
     """Managers V2: every 30 minutes each manager checks its part of YALLA90 from real data."""
     import managers_v2
@@ -864,7 +849,7 @@ def _v2_tick(data):
     _storage_guard()
     if not _DIAG[0]:
         _DIAG[0] = True
-        _diag_log()
+        _blog_nav()
     try:
         _remember_teams(data)
     except Exception as e:
@@ -1204,7 +1189,58 @@ async def headers(request: Request, call_next):
         r.headers["Cache-Control"] = "no-store"
     if os.environ.get("SEO_NOINDEX") == "1":
         r.headers["X-Robots-Tag"] = "noindex"
+    elif request.method == "GET" and r.status_code == 200:
+        ctype = r.headers.get("content-type", "")
+        if ctype.startswith("text/html"):
+            m = re.match(r"^/lang/([a-z]{2,3})(?:/|$)", path)
+            if m and m.group(1) not in SEO_CORE_LANGS:
+                r.headers["X-Robots-Tag"] = "noindex, follow"
+            elif _THIN_PATHS.match(re.sub(r"^/lang/[a-z]{2,3}", "", path)):
+                body = b"".join([chunk async for chunk in r.body_iterator])
+                if _visible_words(_plain(body, r.headers)) < THIN_WORDS:
+                    r.headers["X-Robots-Tag"] = "noindex, follow"
+                r = Response(content=body, status_code=r.status_code, headers=dict(r.headers), media_type=ctype)
+        elif "xml" in ctype and "sitemap" in path:
+            body = _plain(b"".join([chunk async for chunk in r.body_iterator]), r.headers)
+            r = Response(content=_sitemap_core(body), status_code=r.status_code,
+                         headers={k: v for k, v in r.headers.items() if k.lower() not in ("content-length", "content-encoding")},
+                         media_type=ctype)
     return r
+
+
+def _plain(body, headers):
+    """The response body as sent before compression (GZip runs inside this middleware)."""
+    if (headers.get("content-encoding") or "").lower() == "gzip":
+        import gzip
+        try:
+            return gzip.decompress(body)
+        except OSError:
+            return body
+    return body
+
+
+# ---- what Google indexes (AdSense "low-value content"): the main languages, and no near-empty pages
+SEO_CORE_LANGS = set((os.environ.get("SEO_CORE_LANGS") or "ar,ku,es,pt,fr").split(","))   # English is the root
+THIN_WORDS = 180
+_THIN_PATHS = re.compile(r"^/player/[^/]+")   # server-rendered; match/team pages fill in with JS, so words are not counted there
+_TAGS = re.compile(rb"<(script|style|noscript|svg)\b.*?</\1>|<[^>]+>", re.S | re.I)
+
+
+def _visible_words(body):
+    return len(_TAGS.sub(b" ", body).split())
+
+
+def _sitemap_core(body):
+    """Sitemaps list only the languages Google should index (the others stay on the site for readers)."""
+    other = "|".join(sorted(set(seo.LANGUAGES) - SEO_CORE_LANGS - {"en"}))
+    if not other:
+        return body
+    t = body.decode("utf-8", "replace")
+    lang = r'/lang/(?:' + other + r')(?:/[^<]*)?</loc>'
+    t = re.sub(r'<url>\s*<loc>[^<]*' + lang + r'.*?</url>', "", t, flags=re.S)
+    t = re.sub(r'<sitemap>\s*<loc>[^<]*' + lang + r'.*?</sitemap>', "", t, flags=re.S)
+    t = re.sub(r'<xhtml:link rel="alternate" hreflang="(?:' + other + r')" href="[^"]*"\s*/>', "", t)
+    return t.encode()
 
 
 @app.get("/api/plans")
@@ -1212,7 +1248,8 @@ def get_plans():
     nets = {"usdtbsc": "BNB Smart Chain (BEP20)", "usdttrc20": "TRON (TRC20)", "usdterc20": "Ethereum (ERC20)",
             "usdtsol": "Solana", "usdtmatic": "Polygon"}
     return {"google": __import__("google_auth").client_id(), "plans": plans(), "currency": "USDT", "network": nets.get(setting("pay_currency"), ""),
-            "payments": bool(setting("np_api_key")), "paypal": bool(paypal_cfg())}
+            "payments": bool(setting("np_api_key")) and not free_mode(), "paypal": bool(paypal_cfg()) and not free_mode(),
+            "free": free_mode()}
 
 
 def require_policy(conn, body):
@@ -1262,7 +1299,7 @@ async def update_account_country(request: Request, authorization: str = Header(N
 def _fx(request, step, mode="", reason=""):
     """Registration funnel counter from the server side (aggregate only; see conversion.py)."""
     ua = request.headers.get("user-agent", "")
-    if not ua or BOT.search(ua):
+    if is_bot(ua):
         return
     try:
         import conversion
@@ -1431,7 +1468,7 @@ async def metric_event(request: Request):
         body, kind = {}, ""
     ua = request.headers.get("user-agent", "")
     if kind == "fx" and isinstance(body, dict):              # registration funnel step (see conversion.py)
-        if ua and not BOT.search(ua) and not limited("fx:" + client_ip(request), 120, 3600):
+        if not is_bot(ua) and not limited("fx:" + client_ip(request), 120, 3600):
             try:
                 import conversion
                 with closing(db()) as c, c:
@@ -1442,14 +1479,14 @@ async def metric_event(request: Request):
         return Response(status_code=204)
     if kind == "tg_app" and isinstance(body, dict):          # Telegram Mini App events (aggregate counts only)
         step = str(body.get("s", ""))[:20]
-        if re.fullmatch(r"[a-z_]{2,20}", step) and ua and not BOT.search(ua) and not limited("tga:" + client_ip(request), 300, 3600):
+        if re.fullmatch(r"[a-z_]{2,20}", step) and not is_bot(ua) and not limited("tga:" + client_ip(request), 300, 3600):
             try:
                 with closing(db()) as c, c:
                     metrics.bump(c, "tg_app", step)
             except sqlite3.Error:
                 pass
         return Response(status_code=204)
-    if kind in metrics.CLIENT_KINDS and ua and not BOT.search(ua) and not limited("m:" + client_ip(request) + kind, 20, 3600):
+    if kind in metrics.CLIENT_KINDS and not is_bot(ua) and not limited("m:" + client_ip(request) + kind, 20, 3600):
         try:
             with closing(db()) as c, c:
                 metrics.bump(c, kind)
@@ -1695,7 +1732,7 @@ async def internal_link_beacon(request: Request):
     """Internal-link views and clicks (anonymous counters only; no user id, no IP stored)."""
     import internal_links
     ua = request.headers.get("user-agent", "")
-    if not ua or BOT.search(ua) or limited("ln:" + client_ip(request), 120, 3600):
+    if is_bot(ua) or limited("ln:" + client_ip(request), 120, 3600):
         return Response(status_code=204)
     try:
         body = await request.json()
@@ -1894,7 +1931,7 @@ async def analysis_counter(request: Request, call_next):
         import metrics
         ua = request.headers.get("user-agent", "")
         if (request.method == "GET" and response.status_code == 200 and metrics.ANALYSIS.match(request.url.path)
-                and ua and not BOT.search(ua)):
+                and not is_bot(ua)):
             with closing(db()) as c, c:
                 metrics.page(c, request.url.path, request.headers.get("referer", ""), request.url.query,
                              urllib.parse.urlsplit(PUBLIC_URL).hostname or "", now_utc().strftime("%Y-%m-%d"))
@@ -2135,8 +2172,8 @@ def get_me(authorization: str = Header(None)):
 
 
 def _premium_user(u):
-    """Premium members and the site's admins see the deep parts of Explore sections."""
-    return bool(u["is_admin"]) or me(u)["premium"]
+    """Premium members and the site's admins see the deep parts of Explore sections (everyone, while the site is free)."""
+    return free_mode() or bool(u["is_admin"]) or me(u)["premium"]
 
 
 @app.get("/api/premium/card")
@@ -2153,9 +2190,10 @@ def premium_card(lang: str = "en", authorization: str = Header(None)):
 
 @app.get("/api/premium")
 def premium(authorization: str = Header(None)):
-    u = user_from(authorization)
-    if not me(u)["premium"]:
-        raise HTTPException(402, "premium required")
+    if not free_mode():
+        u = user_from(authorization)
+        if not me(u)["premium"]:
+            raise HTTPException(402, "premium required")
     if not os.path.exists(PREMIUM_FILE):
         raise HTTPException(503, "predictions not built yet")
     return FileResponse(PREMIUM_FILE, media_type="application/json")
@@ -2163,6 +2201,8 @@ def premium(authorization: str = Header(None)):
 
 @app.post("/api/pay")
 async def pay(request: Request, authorization: str = Header(None)):
+    if free_mode():
+        raise HTTPException(410, "the site is free")
     u = user_from(authorization)
     b = await request.json()
     with closing(db()) as c:
@@ -2261,6 +2301,8 @@ def _paypal_settle(c, order, pp_order, cfg):
 async def pay_paypal(request: Request, authorization: str = Header(None)):
     """Premium with PayPal: create the order and send the buyer to paypal.com to approve it."""
     import paypal
+    if free_mode():
+        raise HTTPException(410, "the site is free")
     u = user_from(authorization)
     b = await request.json()
     cfg = paypal_cfg()
@@ -2490,7 +2532,9 @@ def admin_overview(authorization: str = Header(None)):
         su = dict(c.execute("SELECT substr(created,1,10) d, COUNT(*) FROM users WHERE created>=? GROUP BY d", (since,)).fetchall())
         rv = dict(c.execute("SELECT substr(updated,1,10) d, SUM(amount) FROM payments WHERE credited=1 AND updated>=? GROUP BY d", (since,)).fetchall())
         langs = c.execute("SELECT lang, COUNT(*) n FROM visits WHERE day>=? GROUP BY lang ORDER BY n DESC LIMIT 8", (since,)).fetchall()
+        real = dict(c.execute("SELECT day, COUNT(*) FROM visit_quality WHERE day>=? AND js=1 GROUP BY day", (since,)).fetchall())
         out = {
+            "real_today": real.get(days[-1], 0), "real_yday": real.get(days[-2], 0), "real_30": sum(real.values()),
             "users": q("SELECT COUNT(*) FROM users"),
             "premium": q("SELECT COUNT(*) FROM users WHERE premium_until>?", iso(now)),
             "signups_today": su.get(days[-1], 0),
@@ -2518,15 +2562,17 @@ def admin_countries(days: int = 30, authorization: str = Header(None)):
     since = since_day + "T00:00:00Z"
     with closing(db()) as c:
         vis = dict(c.execute("SELECT COALESCE(country,'?'), COUNT(*) FROM visits WHERE day>=? GROUP BY 1", (since_day,)).fetchall())
+        real = dict(c.execute("SELECT COALESCE(v.country,'?'), COUNT(*) FROM visits v JOIN visit_quality q ON q.day=v.day AND q.h=v.h "
+                              "WHERE v.day>=? AND q.js=1 GROUP BY 1", (since_day,)).fetchall())
         sig = dict(c.execute("SELECT COALESCE(country,'?'), COUNT(*) FROM users WHERE created>=? GROUP BY 1", (since,)).fetchall())
         prem = dict(c.execute("SELECT COALESCE(country,'?'), COUNT(*) FROM users WHERE premium_until>? GROUP BY 1", (iso(now),)).fetchall())
         rev = dict(c.execute("""SELECT COALESCE(u.country,'?'), SUM(p.amount) FROM payments p JOIN users u ON u.id=p.user_id
                                 WHERE p.credited=1 AND p.updated>=? GROUP BY 1""", (since,)).fetchall())
     keys = set(vis) | set(sig) | set(prem) | set(rev)
-    rows = sorted(({"cc": k, "visitors": vis.get(k, 0), "signups": sig.get(k, 0), "premium": prem.get(k, 0),
+    rows = sorted(({"cc": k, "visitors": vis.get(k, 0), "real": real.get(k, 0), "signups": sig.get(k, 0), "premium": prem.get(k, 0),
                     "revenue": round(rev.get(k, 0) or 0, 2)} for k in keys),
                   key=lambda r: (-r["visitors"], -r["revenue"], -r["signups"]))
-    return {"days": days, "total": sum(vis.values()), "countries": rows, "geo_ready": geo._reader is not None}
+    return {"days": days, "total": sum(vis.values()), "real_total": sum(real.values()), "countries": rows, "geo_ready": geo._reader is not None}
 
 
 @app.get("/api/admin/users")
@@ -3079,7 +3125,7 @@ def leagues_create(body: dict, authorization: str = Header(None)):
     import friends
     u = user_from(authorization)
     until = parse(u["premium_until"])
-    code = _league_call(lambda c: friends.create(c, u, (body or {}).get("name"), now_utc(), premium=bool(until and until > now_utc()),
+    code = _league_call(lambda c: friends.create(c, u, (body or {}).get("name"), now_utc(), premium=free_mode() or bool(until and until > now_utc()),
                                                  public=(body or {}).get("public") is True))
     return JSONResponse({"code": code, "links": _league_links(code)}, headers={"Cache-Control": "private, no-store"})
 
@@ -3271,7 +3317,7 @@ def leagues_join(code: str, authorization: str = Header(None)):
     import friends
     u = user_from(authorization)
     until = parse(u["premium_until"])
-    code = _league_call(lambda c: friends.join(c, code, u, now_utc(), premium=bool(until and until > now_utc())))
+    code = _league_call(lambda c: friends.join(c, code, u, now_utc(), premium=free_mode() or bool(until and until > now_utc())))
     return JSONResponse({"code": code}, headers={"Cache-Control": "private, no-store"})
 
 
@@ -3442,7 +3488,8 @@ def tg_go(code: str, to: str = "/"):
 def tg_page():
     import tgapp_page
     _tg_metric("tg_app", "open")
-    return HTMLResponse(tgapp_page.HTML, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
+    html = tgapp_page.HTML.replace("<head>", "<head><script>window.Y90_FREE=1</script>", 1) if free_mode() else tgapp_page.HTML
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
 
 
 @app.get("/api/admin/telegram-channel")
@@ -3569,6 +3616,11 @@ async def admin_save_settings(request: Request, authorization: str = Header(None
         rows.append(("pay_currency", b["pay_currency"]))
     if b.get("paypal_mode") in ("live", "sandbox"):
         rows.append(("paypal_mode", b["paypal_mode"]))
+    if b.get("free_mode") in ("0", "1"):
+        rows.append(("free_mode", b["free_mode"]))
+    for k, n in (("blog_author", 80), ("blog_author_bio", 300)):
+        if isinstance(b.get(k), str):
+            rows.append((k, b[k].strip()[:n]))
     if isinstance(b.get("plans"), dict):
         p = {}
         for k in ("week", "month", "year"):
@@ -3733,7 +3785,18 @@ def client_country(request):
     return geo.from_language(request.headers.get("accept-language", ""))   # rough guess until the database is ready
 
 
-BOT = re.compile(r"bot|crawl|spider|slurp|preview|monitor|curl|wget|python|headless|yalla90-qa|lighthouse|pagespeed", re.I)
+BOT = re.compile(r"bot|crawl|spider|slurp|preview|monitor|curl|wget|python|headless|yalla90-qa|lighthouse|pagespeed|"
+                 r"externalagent|webindexer|externalhit|indexer|scrap|fetcher|httpclient|okhttp|go-http|java/|axios", re.I)
+_CHROME = re.compile(r"(?:Chrome|Chromium)/(\d+)\.")
+OLD_CHROME = 140          # Jan 2027: Chrome is at 159; scrapers rotate cloud IPs (e.g. Alibaba Singapore) with 132/133
+
+
+def is_bot(ua):
+    """Crawlers and scrapers: named bots, plus browsers so old that real people no longer run them."""
+    if not ua or BOT.search(ua):
+        return True
+    m = _CHROME.search(ua)
+    return bool(m and int(m.group(1)) < OLD_CHROME)
 CARD_CRAWLERS = ("ClaudeBot", "anthropic-ai", "GPTBot", "CCBot", "Googlebot-Image", "Bytespider", "Amazonbot", "PerplexityBot",
                  "meta-externalagent", "Applebot", "bingbot", "AhrefsBot", "SemrushBot", "DotBot", "MJ12bot", "PetalBot", "YandexBot")
 SOCIAL_PREVIEW = re.compile(r"facebookexternalhit|facebookcatalog|Twitterbot|WhatsApp|TelegramBot|Slackbot|Discordbot|LinkedInBot|"
@@ -3761,7 +3824,7 @@ def visitor_hash(request, day):
 def count_visit(request):
     """Privacy-friendly counting: no cookies, IP is only used inside a daily hash that cannot be reversed."""
     ua = request.headers.get("user-agent", "")
-    if not ua or BOT.search(ua):
+    if is_bot(ua):
         return
     day = now_utc().strftime("%Y-%m-%d")
     ip = client_ip(request)
@@ -4144,7 +4207,7 @@ def compare_teams_pair(ident: str, request: Request, language: str = "en", seaso
     alts = [(l, PUBLIC_URL + team_compare.team_path(l, first, second)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + team_compare.team_path("en", first, second))]
     head = "" if (team_compare.indexable(a["id"], b["id"], data or {}, views) and not season) else '<meta name="robots" content="noindex,follow">'
     ua = request.headers.get("user-agent", "")
-    if ua and not BOT.search(ua) and not limited("tcmp:" + client_ip(request) + ident, 3, 3600):
+    if not is_bot(ua) and not limited("tcmp:" + client_ip(request) + ident, 3, 3600):
         try:
             import metrics
             with closing(db()) as c, c:
@@ -4161,6 +4224,83 @@ def compare_teams_pair(ident: str, request: Request, language: str = "en", seaso
 def compare_teams_search(q: str = ""):
     import team_compare
     return JSONResponse(team_compare.search(q[:60], public_snapshot()[0] or {}), headers={"Cache-Control": "public, max-age=600"})
+
+
+# ------------------------------------------------ Explore sections open to everyone (AdSense / Google can read them)
+_EXPLORE_BOX = re.compile(r'<div id="(stFull|hsFull|pwFull|wkFull|mkFull|awFull|acFull|pcFull)"([^>]*)>'
+                          r'(<section class="[a-z]+-card [a-z]+-lock">.*?</section>)', re.S)
+_EXPLORE_CACHE = {}
+import html as html_lib
+
+
+def _explore_full(fid, a, lang):
+    """The same full content the signed-in view loads, rendered without an account (free level, never Premium)."""
+    site = public_snapshot()[0] or {}
+    if fid == "stFull":
+        import stats_centre
+        return stats_centre.body(lang, site, a.get("league") or None, free_mode())
+    if fid == "hsFull":
+        import history
+        return history.body(lang, a["c"], history.link_map(site)) if a.get("c") in history.SLUGS else None
+    if fid == "pwFull":
+        import power
+        d, l = _power_data(), a.get("list") or "hub"
+        if not d:
+            return None
+        hist = None
+        if l == "history":
+            with closing(db()) as c, c:
+                hist = power.history(c)
+        return power.full(lang, d, l, hist)
+    if fid == "wkFull":
+        import wonderkids
+        with closing(db()) as c, c:
+            rows = wonderkids.data(c)
+        return wonderkids.full(lang, rows, a.get("list") or "hub")
+    if fid == "awFull":
+        import awards
+        with closing(db()) as c, c:
+            data, archive = awards.load(c, a.get("w", "")), awards.weeks(c)
+        return awards.full(lang, data, archive) if data else None
+    if fid == "mkFull":
+        import market
+        with closing(db()) as c, c:
+            return market.body(lang, c, site, now_utc(), free_mode())
+    if fid == "acFull":
+        return (_ac_article(a.get("k", ""), a.get("i", ""), lang) or {}).get("full")
+    if fid == "pcFull":
+        import compare, team_compare
+        x, y = int(a.get("a") or 0), int(a.get("b") or 0)
+        if a.get("k") == "player":
+            pa, pb = compare.player(x, site), compare.player(y, site)
+            return compare.body(lang, pa, pb) if pa and pb else None
+        season = int(a["s"]) if (a.get("s") or "").isdigit() else None
+        ta, tb = team_compare.team(x, site, season), team_compare.team(y, site, season)
+        return team_compare.body(lang, ta, tb, site, free_mode()) if ta and tb else None
+    return None
+
+
+def _open_explore(content, lang):
+    def fill(m):
+        attrs = dict(re.findall(r'data-([a-z]+)="([^"]*)"', m.group(2)))
+        key = (m.group(1), tuple(sorted(attrs.items())), lang)
+        hit = _EXPLORE_CACHE.get(key)
+        if hit and time.time() - hit[0] < 600:
+            html = hit[1]
+        else:
+            try:
+                html = _explore_full(m.group(1), {k: html_lib.unescape(v) for k, v in attrs.items()}, lang)
+            except HTTPException:
+                html = None
+            if len(_EXPLORE_CACHE) > 600:
+                _EXPLORE_CACHE.clear()
+            _EXPLORE_CACHE[key] = (time.time(), html)
+        return m.group(0) if not html else f'<div id="{m.group(1)}"{m.group(2)}>{html}'
+    return _EXPLORE_BOX.sub(fill, content, count=1)
+
+
+import analysis_release as _ar
+_ar.OPEN = _open_explore
 
 
 @app.get("/api/compare/full")
@@ -4208,7 +4348,7 @@ def compare_pair(ident: str, request: Request, language: str = "en"):
     alts = [(l, PUBLIC_URL + compare.pair_path(l, first, second)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + compare.pair_path("en", first, second))]
     head = "" if compare.indexable(a["id"], b["id"], indexed) else '<meta name="robots" content="noindex,follow">'
     ua = request.headers.get("user-agent", "")
-    if ua and not BOT.search(ua) and not limited("cmp:" + client_ip(request) + ident, 3, 3600):
+    if not is_bot(ua) and not limited("cmp:" + client_ip(request) + ident, 3, 3600):
         try:
             import metrics
             with closing(db()) as c, c:
@@ -4243,7 +4383,7 @@ def stats_page(request: Request, language: str = "en", lid: int | None = None):
     canonical = PUBLIC_URL + stats_centre.path(language, lid)
     alts = [(l, PUBLIC_URL + stats_centre.path(l, lid)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + stats_centre.path("en", lid))]
     ua = request.headers.get("user-agent", "")
-    if ua and not BOT.search(ua) and not limited("stv:" + client_ip(request) + str(lid), 3, 3600):
+    if not is_bot(ua) and not limited("stv:" + client_ip(request) + str(lid), 3, 3600):
         try:
             import metrics
             with closing(db()) as c, c:
@@ -4267,7 +4407,7 @@ def history_page(request: Request, language: str = "en", slug: str = ""):
     canonical = PUBLIC_URL + history.path(language, slug or None)
     alts = [(l, PUBLIC_URL + history.path(l, slug or None)) for l in seo.LANGUAGES] + [("x-default", PUBLIC_URL + history.path("en", slug or None))]
     ua = request.headers.get("user-agent", "")
-    if ua and not BOT.search(ua) and not limited("hst:" + client_ip(request) + slug, 3, 3600):
+    if not is_bot(ua) and not limited("hst:" + client_ip(request) + slug, 3, 3600):
         try:
             import metrics
             with closing(db()) as c, c:
@@ -4292,7 +4432,7 @@ def quiz_page(request: Request, language: str = "en"):
     with closing(db()) as c, c:
         board = quiz.leaderboard(c, "week", now_utc(), 10)
     ua = request.headers.get("user-agent", "")
-    if ua and not BOT.search(ua) and not limited("qzv:" + client_ip(request), 3, 3600):
+    if not is_bot(ua) and not limited("qzv:" + client_ip(request), 3, 3600):
         try:
             import metrics
             with closing(db()) as c, c:
@@ -4387,7 +4527,7 @@ def quiz_leaderboard(p: str = "week"):
 
 def _ac_bump(request, kind):
     ua = request.headers.get("user-agent", "")
-    if ua and not BOT.search(ua) and not limited("acv:" + client_ip(request) + kind, 6, 3600):
+    if not is_bot(ua) and not limited("acv:" + client_ip(request) + kind, 6, 3600):
         try:
             import metrics
             with closing(db()) as c, c:
@@ -4549,7 +4689,7 @@ def power_page(request: Request, language: str = "en", key: str = ""):
         title = power.tr(language, "title")
         content = power.hub(language, d)
     ua = request.headers.get("user-agent", "")
-    if ua and not BOT.search(ua) and not limited("pwv:" + client_ip(request), 3, 3600):
+    if not is_bot(ua) and not limited("pwv:" + client_ip(request), 3, 3600):
         try:
             import metrics
             with closing(db()) as c, c:
@@ -4667,7 +4807,7 @@ def wonderkids_page(request: Request, language: str = "en", key: str = ""):
         young = ((week or {}).get("scopes") or {}).get("global", {}).get("young")
         content = wonderkids.hub(language, rows, wonderkids.by_id(rows, young["id"]) if young else None)
     ua = request.headers.get("user-agent", "")
-    if ua and not BOT.search(ua) and not limited("wkv:" + client_ip(request), 3, 3600):
+    if not is_bot(ua) and not limited("wkv:" + client_ip(request), 3, 3600):
         try:
             import metrics
             with closing(db()) as c, c:
@@ -4708,7 +4848,7 @@ def awards_page(request: Request, language: str = "en", week: str = ""):
     if week and not data:
         raise HTTPException(404)
     ua = request.headers.get("user-agent", "")
-    if ua and not BOT.search(ua) and not limited("awv:" + client_ip(request), 3, 3600):
+    if not is_bot(ua) and not limited("awv:" + client_ip(request), 3, 3600):
         try:
             import metrics
             with closing(db()) as c, c:
@@ -4773,7 +4913,7 @@ def market_page(request: Request, language: str = "en"):
     with closing(db()) as c, c:
         content = market.page(language, c, data or {}, now_utc())
     ua = request.headers.get("user-agent", "")
-    if ua and not BOT.search(ua) and not limited("mkv:" + client_ip(request), 3, 3600):
+    if not is_bot(ua) and not limited("mkv:" + client_ip(request), 3, 3600):
         try:
             import metrics
             with closing(db()) as c, c:
@@ -4888,7 +5028,7 @@ PWA_EVENTS = ("installed", "launch", "prompt", "accepted", "dismissed")
 async def pwa_event(request: Request):
     """Home-screen app counters. No id, no cookie: each device reports its first launch once and at most one launch a day."""
     ua = request.headers.get("user-agent", "")
-    if not ua or BOT.search(ua) or limited("pwa:" + client_ip(request), 20, 3600):
+    if is_bot(ua) or limited("pwa:" + client_ip(request), 20, 3600):
         return Response(status_code=204)
     try:
         b = await request.json()
@@ -4964,7 +5104,7 @@ async def site_search_log(request: Request):
     """What people searched for (normalised text only) — demand and content gaps for the managers."""
     import site_search
     ua = request.headers.get("user-agent", "")
-    if not ua or BOT.search(ua) or limited("srchl:" + client_ip(request), 60, 3600):
+    if is_bot(ua) or limited("srchl:" + client_ip(request), 60, 3600):
         return Response(status_code=204)
     try:
         b = await request.json()
@@ -4980,7 +5120,7 @@ def visit_seen(request: Request):
     """A real browser showed the page for a few seconds (sent by pwa.js). Scripts and most bots never send this,
     so 'real visitors' = visitors confirmed by this signal. No cookie, no data stored beyond the daily hash."""
     ua = request.headers.get("user-agent", "")
-    if not ua or BOT.search(ua):
+    if is_bot(ua):
         return Response(status_code=204)
     day = now_utc().strftime("%Y-%m-%d")
     h = visitor_hash(request, day)
@@ -5058,6 +5198,157 @@ def _round_groups(c):
             for r in round_reports.recent(c, 300)]
 
 
+# ------------------------------------------------------------------ articles (blog)
+def _blog_nav():
+    """Show «Articles» in the menu of each language that has a published article."""
+    import blog
+    try:
+        with closing(db()) as c, c:
+            _site_nav_mod.BLOG_LANGS = {p["lang"] for p in blog.listing(c, None, True, 1000)}
+    except Exception:
+        pass
+
+
+import site_nav as _site_nav_mod
+
+
+def _blog_author():
+    return setting("blog_author") or "YALLA90", setting("blog_author_bio")
+
+
+@app.get("/blog")
+@app.get("/lang/{language}/blog")
+def blog_index(language: str = "en"):
+    import blog
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    with closing(db()) as c, c:
+        posts = blog.listing(c, language)
+    author, bio = _blog_author()
+    canonical = PUBLIC_URL + blog.path(language)
+    page = analysis_release.page(language, blog.t(language, 0) + " · YALLA90", canonical, blog.index_page(language, posts, author, bio),
+                                 [(language, canonical)], active="home", show_title=False, description=blog.t(language, 1),
+                                 head="" if posts else '<meta name="robots" content="noindex,follow">')
+    return page
+
+
+@app.get("/blog/{slug}")
+@app.get("/lang/{language}/blog/{slug}")
+def blog_article(slug: str, language: str = "en"):
+    import ads, blog
+    if language not in seo.LANGUAGES:
+        raise HTTPException(404)
+    with closing(db()) as c, c:
+        p = blog.get(c, slug)
+        more = blog.listing(c, p["lang"], True, 7) if p else []
+    if not p:
+        raise HTTPException(404)
+    if p["lang"] != language:
+        return RedirectResponse(blog.path(p["lang"], slug), status_code=301)
+    author, bio = _blog_author()
+    canonical = PUBLIC_URL + blog.path(language, slug)
+    head = f'<script type="application/ld+json">{seo.script_json(blog.schema(p, PUBLIC_URL, bio))}</script>'
+    return analysis_release.page(language, p["title"], canonical, blog.article_page(language, p, bio, more, ads.unit("news_article", language)),
+                                 [(language, canonical)], active="home", show_title=False, description=p["summary"] or p["title"],
+                                 head=head)
+
+
+@app.get("/sitemap-blog.xml", include_in_schema=False)
+def blog_sitemap():
+    import blog
+    with closing(db()) as c, c:
+        urls = blog.sitemap_urls(c, PUBLIC_URL)
+    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                    + "".join(urls) + "</urlset>", media_type="application/xml", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/admin/blog")
+def admin_blog_list(authorization: str = Header(None)):
+    import blog
+    admin_from(authorization)
+    with closing(db()) as c, c:
+        posts = blog.listing(c, None, False, 200)
+    author, bio = _blog_author()
+    return {"posts": posts, "author": setting("blog_author"), "bio": bio, "langs": blog.LANG_NAMES}
+
+
+@app.post("/api/admin/blog")
+async def admin_blog_save(request: Request, authorization: str = Header(None)):
+    import blog
+    admin_from(authorization)
+    b = await request.json()
+    author, _ = _blog_author()
+    try:
+        with closing(db()) as c, c:
+            p = blog.save(c, b, iso(now_utc()), author)
+        _blog_nav()
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except LookupError:
+        raise HTTPException(404)
+    return {"post": p, "url": PUBLIC_URL + blog.path(p["lang"], p["slug"])}
+
+
+@app.delete("/api/admin/blog/{ident}")
+def admin_blog_delete(ident: int, authorization: str = Header(None)):
+    import blog
+    admin_from(authorization)
+    with closing(db()) as c, c:
+        blog.ensure(c)
+        c.execute("DELETE FROM blog_posts WHERE id=?", (ident,))
+    _blog_nav()
+    return {"ok": True}
+
+
+def _blog_facts():
+    """Real upcoming matches with the site's own probabilities, for the writing assistant (no personal data)."""
+    data, _ = public_snapshot()
+    d = data or {}
+    teams, out = d.get("teams") or {}, []
+    leagues = d.get("leagues") or {}
+    for m in (d.get("matches") or [])[:400]:
+        lid = str(m.get("league") or "")
+        if lid not in ("39", "140", "135", "78", "61", "2", "3"):
+            continue
+        name = lambda k: (teams.get(str(m.get(k))) or [str(m.get(k))])[0]
+        lg = leagues.get(lid)
+        row = {"competition": (lg.get("name") if isinstance(lg, dict) else None) or lid, "kickoff": m.get("kickoff"),
+               "home": name("hk"), "away": name("ak")}
+        if m.get("pH") is not None:
+            row.update(yalla90_home_win=m.get("pH"), yalla90_draw=m.get("pD"), yalla90_away_win=m.get("pA"))
+        out.append(row)
+        if len(out) >= 12:
+            break
+    return json.dumps(out, ensure_ascii=False) if out else ""
+
+
+@app.post("/api/admin/blog/ai")
+async def admin_blog_ai(request: Request, authorization: str = Header(None)):
+    """Writing help inside the owner's AI budget: a draft, an edit, a summary or headlines. The owner edits and publishes."""
+    import blog, transfers
+    from corporate import core as corporate_core
+    admin_from(authorization)
+    b = await request.json()
+    mode = b.get("mode") if b.get("mode") in blog.AI_MODES else "draft"
+    lang = b.get("lang") if b.get("lang") in blog.T else "en"
+    topic, text = str(b.get("topic") or "")[:600], str(b.get("text") or "")[:20000]
+    if mode == "draft" and len(topic.strip()) < 5:
+        raise HTTPException(400, "topic")
+    if mode != "draft" and len(text.strip()) < 40 and not topic:
+        raise HTTPException(400, "text")
+    author, _ = _blog_author()
+    prompt = blog.ai_prompt(mode, lang, topic, text, author, _blog_facts() if mode == "draft" else "")
+    corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
+    try:
+        answer = await asyncio.to_thread(transfers.ai_call, corporate_core.Store(corp), prompt, now_utc(), role="EDITOR",
+                                         title="Blog · writing help", objective="Owner article: " + mode,
+                                         output=6000 if mode in ("draft", "improve") else 800, thinking=1500, occurrence="blog:ai:")
+    except RuntimeError as e:
+        msg = str(e)
+        raise HTTPException(409, "ai_off" if "paid AI is off" in msg else "budget" if "budget" in msg else "ai_failed")
+    return {"text": str(answer).strip()}
+
+
 @app.get("/ads.txt", include_in_schema=False)
 def ads_txt():
     """Authorised digital sellers (Google AdSense publisher ID of the owner)."""
@@ -5072,7 +5363,7 @@ def seo_robots():
     # Share-card images are for social previews; AI and image crawlers fetching every card in every language filled the disk.
     rules += "".join(f"\nUser-agent: {ua}\n" for ua in CARD_CRAWLERS) + base + "Disallow: /share/\n\n"
     if os.environ.get("SEO_NOINDEX") != "1":
-        rules += f"Sitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\nSitemap: {PUBLIC_URL}/sitemap-transfers.xml\nSitemap: {PUBLIC_URL}/sitemap-teams.xml\nSitemap: {PUBLIC_URL}/sitemap-players.xml\nSitemap: {PUBLIC_URL}/sitemap-compare.xml\nSitemap: {PUBLIC_URL}/news-sitemap.xml\n"
+        rules += f"Sitemap: {PUBLIC_URL}/sitemap-blog.xml\nSitemap: {PUBLIC_URL}/sitemap.xml\nSitemap: {PUBLIC_URL}/sitemap-analysis.xml\nSitemap: {PUBLIC_URL}/sitemap-news.xml\nSitemap: {PUBLIC_URL}/sitemap-transfers.xml\nSitemap: {PUBLIC_URL}/sitemap-teams.xml\nSitemap: {PUBLIC_URL}/sitemap-players.xml\nSitemap: {PUBLIC_URL}/sitemap-compare.xml\nSitemap: {PUBLIC_URL}/news-sitemap.xml\n"
     return Response(rules, media_type="text/plain")
 
 
@@ -5570,7 +5861,7 @@ def accuracy_page(language: str = "en", days: int | None = None):
 def match_power(match_id: str, language: str = "en", authorization: str = Header(None)):
     import match_center
 
-    if not me(user_from(authorization))["premium"]:
+    if not free_mode() and not me(user_from(authorization))["premium"]:
         raise HTTPException(402, "premium required")
     if language not in seo.LANGUAGES:
         raise HTTPException(404)
@@ -5669,7 +5960,7 @@ _pwa.install(app, lambda: DB_PATH, PUBLIC_URL, seo.LANGUAGES)
 
 def _analysis_premium(authorization):
     try:
-        return bool(authorization) and me(user_from(authorization))["premium"]
+        return free_mode() or (bool(authorization) and me(user_from(authorization))["premium"])
     except HTTPException:
         return False
 
@@ -5744,7 +6035,7 @@ auto_analysis.TRANSFERS = _transfer_items
 analysis_release.AUTO_INDEX = auto_analysis.install(
     app, analysis_release.page, _site_nav.prefix, public_snapshot, auto_analysis.premium_loader(PREMIUM_FILE),
     _analysis_premium, lambda: PUBLIC_URL, analysis_release.enabled, now_utc)
-community.install(app, db, user_from, admin_from, lambda user: me(user)["premium"], public_snapshot, now_utc)
+community.install(app, db, user_from, admin_from, lambda user: free_mode() or me(user)["premium"], public_snapshot, now_utc)
 import hashlib as _hashlib
 import lang_pack as _lang_pack
 _lang_pack.install()                     # German and Italian for every page
@@ -5902,6 +6193,11 @@ def admin_telegram(authorization: str = Header(None)):
 @app.get("/assets/telegram-admin.js", include_in_schema=False)
 def telegram_admin_asset():
     return FileResponse(Path(HERE)/"telegram_admin.js", media_type="text/javascript")
+
+
+@app.get("/assets/blog-admin.js", include_in_schema=False)
+def blog_admin_asset():
+    return FileResponse(Path(HERE)/"blog_admin.js", media_type="text/javascript")
 
 
 @app.get("/assets/links-admin.js", include_in_schema=False)

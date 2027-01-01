@@ -737,9 +737,9 @@ SCRIPT = """<script>(()=>{const P=__P__;const tabs=()=>document.querySelectorAll
 document.querySelectorAll('[data-aw]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('[data-awv]').forEach(v=>v.hidden=v.dataset.awv!==b.dataset.aw);
 const F2=document.getElementById('awFull');if(window.y90card&&F2){const k=b.dataset.aw,g=k==='global';y90card('/share/pillar/awards.png?'+new URLSearchParams({lang:F2.dataset.l,w:F2.dataset.w}).toString()+(g?'':'&s='+encodeURIComponent(k)),'yalla90-team-of-the-week-'+F2.dataset.w+(g?'':'-'+k),g?'':b.textContent.trim())}});
 const F=document.getElementById('awFull');if(F){let t=null;try{t=localStorage.getItem('kp_tok')}catch(e){}const lock=F.querySelector('.aw-lock');
-F.querySelector('[data-login]').addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});
-if(t){lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=aw-load>…</div>');fetch('/api/awards/full?'+new URLSearchParams({w:F.dataset.w,lang:F.dataset.l}),{headers:{Authorization:'Bearer '+t}})
-.then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{F.innerHTML=j.html;document.querySelectorAll('[data-awpub]').forEach(x=>x.remove());tabs()}).catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.aw-load');if(l)l.remove();lock.hidden=false})}}
+F.querySelector('[data-login]')?.addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});
+if(t){lock&&(lock.hidden=true);F.insertAdjacentHTML('beforeend','<div class=aw-load>…</div>');fetch('/api/awards/full?'+new URLSearchParams({w:F.dataset.w,lang:F.dataset.l}),{headers:{Authorization:'Bearer '+t}})
+.then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{F.innerHTML=j.html;document.querySelectorAll('[data-awpub]').forEach(x=>x.remove());tabs()}).catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.aw-load');if(l)l.remove();lock&&(lock.hidden=false)})}}
 const sh=document.getElementById('awShare');if(sh)sh.onclick=async()=>{try{if(navigator.share){await navigator.share({title:document.title,url:location.href});return}await navigator.clipboard.writeText(location.href);sh.textContent=sh.dataset.done}catch(e){}}})()</script>"""
 
 

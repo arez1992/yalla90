@@ -36,7 +36,7 @@ class History(ClubPwaRoutes):
         self.assertIn("/lang/ku/history/world-cup", r.text)
         page = self.client.get("/history/champions-league").text
         self.assertIn('id="hsFull"', page)
-        self.assertNotIn("Steaua", page)                                    # full list needs an account
+        self.assertIn("Steaua", page)                                    # full list needs an account   # Explore sections are open to everyone now
         self.assertEqual(self.client.get("/history/nope").status_code, 404)
         self.assertEqual(self.client.get("/api/history/full?c=champions-league").status_code, 401)
         full = self.client.get("/api/history/full?c=champions-league&lang=en", headers=self.auth)

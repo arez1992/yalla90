@@ -403,10 +403,10 @@ if(q){q.addEventListener('input',()=>{const v=nm(q.value.trim());if(v.length<2){
 r.innerHTML=m.length?m.map(x=>`<a href="${HREF[x[3]]||'#'}"><span><b>${esc(x[0])}</b><br><small>${esc(x[1])}</small></span><b>${x[2].toFixed(1)}</b></a>`).join(''):'<a>—</a>';r.hidden=false});
 document.addEventListener('click',e=>{if(!e.target.closest('.wk-search'))r.hidden=true})}
 const F=document.getElementById('wkFull');if(!F)return;let t=null;try{t=localStorage.getItem('kp_tok')}catch(e){}const lock=F.querySelector('.wk-lock');
-F.querySelector('[data-login]').addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});
-if(!t)return;lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=wk-load>…</div>');
+F.querySelector('[data-login]')?.addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});
+if(!t)return;lock&&(lock.hidden=true);F.insertAdjacentHTML('beforeend','<div class=wk-load>…</div>');
 fetch('/api/wonderkids/full?'+new URLSearchParams({l:F.dataset.list,lang:F.dataset.l}),{headers:{Authorization:'Bearer '+t}}).then(x=>x.ok?x.json():Promise.reject(x.status))
-.then(j=>{F.innerHTML=j.html;if(window.wkfPaint)wkfPaint()}).catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.wk-load');if(l)l.remove();lock.hidden=false})})()</script>"""
+.then(j=>{F.innerHTML=j.html;if(window.wkfPaint)wkfPaint()}).catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.wk-load');if(l)l.remove();lock&&(lock.hidden=false)})})()</script>"""
 
 
 def _script(lang, rows):

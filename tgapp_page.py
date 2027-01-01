@@ -441,13 +441,13 @@ function profile(){const v=$('#view');const q=(ME&&ME.quiz)||{};const name=(user
     (q.level_title?'<div class="muted" style="font-size:13px">'+esc(L.level)+' '+(q.level??'')+' · '+esc(q.level_title)+'</div>':'')+
     '<button class="muted" id="pflg" style="font-size:13px;background:none;border:0;color:inherit;font:inherit;cursor:pointer" hidden></button>'+
     '<div class="kv" style="margin-top:14px"><div><b>'+(q.xp??'—')+'</b><small>'+esc(L.xp)+'</small></div><div><b>🔥 '+(q.streak??0)+'</b><small>'+esc(L.streak)+'</small></div><div><b>'+(q.rank?'#'+q.rank:'—')+'</b><small>'+esc(L.rank_q)+'</small></div></div></section>'+
-    '<section class="prem"><div style="font-weight:900;font-size:18px">⭐ Premium</div><p style="margin:4px 0 0;opacity:.85">'+esc(ME&&ME.premium?f(L.premium_on,{d:String(ME.until||'').slice(0,10)}):L.premium_off)+'</p><button class="btn" id="pr" style="background:#0a0d0b;color:var(--gold)">'+esc(L.premium)+'</button></section>'+
+    (window.Y90_FREE?'':'<section class="prem"><div style="font-weight:900;font-size:18px">⭐ Premium</div><p style="margin:4px 0 0;opacity:.85">'+esc(ME&&ME.premium?f(L.premium_on,{d:String(ME.until||'').slice(0,10)}):L.premium_off)+'</p><button class="btn" id="pr" style="background:#0a0d0b;color:var(--gold)">'+esc(L.premium)+'</button></section>')+
     '<div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b>'+esc(L.notif)+'</b><div class="muted" style="font-size:13px">'+esc(L.notif_sub)+'</div></div>'+
     '<button class="btn'+(ME&&ME.notify?' g':'')+'" id="nt" style="width:auto;margin:0;padding:10px 14px;font-size:14px">'+esc(ME&&ME.notify?L.notif_done:L.notif_on)+'</button></div>'+
     '<button class="btn g" id="st">'+esc(L.site)+'</button><button class="btn g" id="ch">'+esc(L.channel)+'</button>';
   $('#nt').onclick=()=>{const on=!(ME&&ME.notify);const save=async ok=>{if(!ok)return;try{await api('/api/tg/notify',{method:'POST',body:JSON.stringify({on})});haptic('success');await loadMe();profile()}catch(e){haptic('error')}};
     if(on){try{tg.requestWriteAccess(save)}catch(e){save(true)}}else save(true)};
-  $('#pr').onclick=()=>{beacon('premium');openSite('/#premium')};$('#st').onclick=()=>openSite('/');
+  if($('#pr'))$('#pr').onclick=()=>{beacon('premium');openSite('/#premium')};$('#st').onclick=()=>openSite('/');
   api('/api/leagues').then(r=>{const n=((r&&r.leagues)||[]).length,b=$('#pflg');if(!b)return;b.textContent='👥 '+f(G.member_of,{n:n});b.hidden=false;b.onclick=()=>show('rank')}).catch(()=>{});
   $('#ch').onclick=()=>{beacon('channel');try{tg.openTelegramLink('https://t.me/YALLA90Global')}catch(e){}}}
 start();

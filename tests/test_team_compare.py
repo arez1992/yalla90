@@ -61,7 +61,7 @@ class TeamCompare(ClubPwaRoutes):
         self.assertIn("Etihad Stadium", html)              # public team profile
         self.assertIn("1880", html)
         self.assertIn('id="pcFull"', html)                 # numbers behind the free account
-        self.assertNotIn(compare.tr("en", "t_stats"), html)
+        self.assertIn(compare.tr("en", "t_stats"), html)   # Explore sections are open to everyone now
         self.assertIn("noindex", html)                      # not a famous pair
         self.assertTrue(any(v[0] == "teams" and v[1] == {"id": "40"} for v in team_compare.DEMAND.values()))
 
@@ -88,7 +88,7 @@ class TeamCompare(ClubPwaRoutes):
     def test_player_comparison_is_gated_too(self):
         html = self.client.get("/compare/7-erling-haaland-vs-8-kylian-mbappe").text
         self.assertIn('id="pcFull"', html)
-        self.assertNotIn('class="pc-radar"', html)
+        self.assertIn('class="pc-radar"', html)   # Explore sections are open to everyone now
         self.assertIn("195 cm", html)                       # profile stays public
         self.assertEqual(self.client.get("/api/compare/full?k=player&a=7&b=8").status_code, 401)
         body = self.client.get("/api/compare/full?k=player&a=7&b=8&lang=de", headers=self.auth).json()["html"]

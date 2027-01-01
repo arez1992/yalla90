@@ -1262,6 +1262,9 @@ def premium_preview(data, now, origin, full=None):
             "button": ("⭐ Every match like this: Premium", url(origin, "/", "preview") + "#premium")}
 
 
+FREE = False      # set by server.py from the admin's "free site" switch
+
+
 def due(data, now, origin, report=None, record=None, reports=None, top=None, stories=None, fantasy=None, premium=None, rounds=None, kids=None):
     local = now.astimezone(BAGHDAD)
     posts = []
@@ -1292,8 +1295,8 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
         except Exception as e:
             print(f"telegram channel: {extra.__name__}: {e}", file=sys.stderr)
     posts += final_results(data, now, origin, report)
-    for extra in (lambda: premium_proof(data, now, origin), lambda: premium_preview(data, now, origin), lambda: team_faceoff(now, origin, rounds),
-                  lambda: wonderkids_top(now, origin, kids)):
+    for extra in ((() if FREE else (lambda: premium_proof(data, now, origin), lambda: premium_preview(data, now, origin)))
+                  + (lambda: team_faceoff(now, origin, rounds), lambda: wonderkids_top(now, origin, kids))):
         try:
             posts.append(extra())
         except Exception as e:
@@ -1321,7 +1324,8 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
     except Exception as e:
         print(f"telegram channel: fantasy_prices: {e}", file=sys.stderr)
     try:
-        posts.append(premium_daily(now, origin, data, premium() if premium else None))
+        if not FREE:                     # free site: no Premium ads in the channel
+            posts.append(premium_daily(now, origin, data, premium() if premium else None))
     except Exception as e:
         print(f"telegram channel: premium_daily: {e}", file=sys.stderr)
     try:

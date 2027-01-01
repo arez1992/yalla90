@@ -570,7 +570,8 @@ let bootDone;const BOOTED=new Promise(r=>bootDone=r);
 async function boot(){
   try{renderAll()}catch(e){}
   try{API=await api('/api/plans')}catch(e){API=null}
-  if(API&&tok){try{ME=await api('/api/me');try{localStorage.setItem('kp_prem',ME.premium?'1':'0')}catch(_){}if(ME.premium)await loadPremium()}catch(e){if(e.status===401){tok=null;try{localStorage.removeItem('kp_tok')}catch(_){}}}}
+  if(API&&tok){try{ME=await api('/api/me');try{localStorage.setItem('kp_prem',ME.premium?'1':'0')}catch(_){}if(ME.premium&&!API.free)await loadPremium()}catch(e){if(e.status===401){tok=null;try{localStorage.removeItem('kp_tok')}catch(_){}}}}
+  if(API?.free)await loadPremium();     // free site: every prediction for everyone, no account needed
   try{renderAll()}finally{bootDone()}
 }
 async function loadPremium(){
@@ -583,7 +584,7 @@ function renderLang(){$('lang').innerHTML=LANG_MENU.concat(ORDER.filter(k=>!LANG
 function renderStatic(){
   document.documentElement.lang=lang;document.documentElement.dir=L.dir;
   document.querySelectorAll('[data-t]').forEach(el=>{const k=el.dataset.t;if(/^n\d$/.test(k))el.textContent=nu(k[1]);else if(typeof L[k]==='string')el.textContent=nu(L[k])});
-  $('premBtn').className='prem';$('premBtn').hidden=!!ME?.premium;
+  $('premBtn').className='prem';$('premBtn').hidden=!!ME?.premium||!!API?.free;
   $('premBtn').innerHTML=star+`<span>${esc(L.premium||'Premium')}</span>`;$('premBtn').setAttribute('aria-label',L.premium||'Premium');
   const user='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="7" r="3.5"/><path d="M3 18c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5"/></svg>';
   $('accBtn').className='acc'+(ME?.premium?' pm':'');
@@ -630,7 +631,7 @@ function feat(Ls){
 </section>`;
 }
 function renderCta(){
-  $('cta').innerHTML=ME?.premium||!dayMatches().some(m=>!m.done&&!has(m))?'':`<div class="cta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor"/></svg><div><b>${esc(L.unlock)}</b><span>${esc(L.unlockSub)}</span></div><button type="button" data-open="1">${esc(L.unlock)}</button></div>`;
+  $('cta').innerHTML=ME?.premium||API?.free||!dayMatches().some(m=>!m.done&&!has(m))?'':`<div class="cta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor"/></svg><div><b>${esc(L.unlock)}</b><span>${esc(L.unlockSub)}</span></div><button type="button" data-open="1">${esc(L.unlock)}</button></div>`;
 }
 const fm5=s=>`<span class="fm5">${[...(s||'')].map(c=>`<i class="${c}">${esc(L.WDL[{W:0,D:1,L:2}[c]])}</i>`).join('')||'<span class="none">—</span>'}</span>`;
 function teamCard(m,side){
@@ -851,7 +852,7 @@ function renderModal(msg,okMsg){
     if(document.body.dataset.fanEnabled)h+='<div id="fan-account"></div>';
     h+=countryControl(true);
     if(ME.legal_renewal&&policies?.version)h+=renewalControl();
-    if(!ME.premium)h+=`<button class="go" type="button" id="toPlans" style="background:var(--gold);color:light-dark(#fff,#1a1406)">★ ${esc(L.unlock)}</button>`;
+    if(!ME.premium&&!API?.free)h+=`<button class="go" type="button" id="toPlans" style="background:var(--gold);color:light-dark(#fff,#1a1406)">★ ${esc(L.unlock)}</button>`;
     h+=`<button class="go" type="button" id="out" style="background:var(--sf2);color:var(--ink);border:1px solid var(--line);margin-top:10px">⎋ ${esc(L.logout)}</button>`;
     if(msg)h+=`<p class="msg ${okMsg?'ok':''}">${esc(msg)}</p>`;
     $('mdB').innerHTML=h;return;
@@ -1036,7 +1037,7 @@ async function gCred(resp){
   }catch(_){}
 })();
 $('premBtn').addEventListener('click',()=>openModal('plans'));
-if(location.hash==='#premium')BOOTED.then(()=>openModal('plans'));
+if(location.hash==='#premium')BOOTED.then(()=>{if(!API?.free)openModal('plans')});
 function profileHref(){const a=document.querySelector('.site-nav a');const h=a?a.getAttribute('href'):'/';return (h==='/'?'':h)+'/profile'}
 $('accBtn').addEventListener('click',()=>{if(ME&&document.body.dataset.fanEnabled){location.href=profileHref();return}openModal(ME?'account':authMode())});
 if(location.hash==='#login'||location.hash==='#signup')BOOTED.then(()=>{if(!ME)openModal(location.hash==='#signup'?'signup':authMode());else if(document.body.dataset.fanEnabled)location.href=profileHref()});
@@ -1074,7 +1075,7 @@ document.addEventListener('click',e=>{
   if(!trigger||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   // Match links navigate until the visitor is on that match's detail page.
   if(trigger.matches('a[data-i]')&&!isCurrentMatchCard(trigger))return;
-  e.preventDefault();openModal('plans');
+  e.preventDefault();if(!API?.free)openModal('plans');
 });
 $('list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b||!isCurrentMatchCard(b)||b.dataset.open||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   e.preventDefault();const i=b.dataset.i;open=open===i?null:i;const y=b.getBoundingClientRect().top;renderList();const nb=$('list').querySelector(`[data-i="${CSS.escape(i)}"]`);if(nb){window.scrollBy(0,nb.getBoundingClientRect().top-y);nb.focus({preventScroll:true})}});

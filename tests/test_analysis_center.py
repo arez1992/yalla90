@@ -83,7 +83,7 @@ class AnalysisCenter(ClubPwaRoutes):
         r = self.client.get("/analysis/competition/39")
         self.assertEqual(r.status_code, 200)
         self.assertIn('id="acFull"', r.text)
-        self.assertNotIn('class="ac-tbl"', r.text)            # the full tables are not in the public page
+        self.assertIn('class="ac-tbl"', r.text)            # the full tables are not in the public page   # Explore sections are open to everyone now
         self.assertEqual(self.client.get("/lang/ku/analysis/center").status_code, 200)
         self.assertEqual(self.client.get("/analysis/competition/999").status_code, 404)
         self.assertEqual(self.client.get("/analysis/team/50").status_code, 200)

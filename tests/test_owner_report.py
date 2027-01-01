@@ -10,6 +10,8 @@ def site():
     CREATE TABLE tg_accounts(tg_id INTEGER PRIMARY KEY, user_id INTEGER, linked TEXT, lang TEXT);
     CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE visits(day TEXT, h TEXT, lang TEXT);
+    CREATE TABLE visit_quality(day TEXT, h TEXT, pages INTEGER, js INTEGER);
+    INSERT INTO visit_quality VALUES('2026-12-17','a',1,1),('2026-12-17','b',1,1),('2026-12-16','c',1,1);
     CREATE TABLE payments(order_id TEXT, amount REAL, credited INTEGER, updated TEXT);
     INSERT INTO users VALUES(1,'boss@x.com',1,'2026-01-01T00:00:00Z');
     INSERT INTO users VALUES(2,'fan@x.com',0,'2026-12-17T10:00:00Z');
@@ -27,7 +29,7 @@ class OwnerReport(unittest.TestCase):
         c = site()
         t = orp.daily_text(c, None, NOW)
         self.assertIn("2026-12-17", t)
-        self.assertIn("سەردانکەر: 2 (▲100%)", t)
+        self.assertIn("سەردانکەری ڕاستەقینە: 2 (▲100%) · لەگەڵ ڕۆبۆت: 2", t)
         self.assertIn("Premium دوێنێ: 1 کڕین · $9.99", t)
         self.assertIn("AdSense: —", t)                   # not connected: never a made-up 0
         self.assertIn("بەشداربووانی چەناڵ: —", t)       # no tg_channel table: never 0

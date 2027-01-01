@@ -85,7 +85,7 @@ class Market(ClubPwaRoutes):
         self.assertEqual(r.status_code, 200)
         self.assertIn(market.tr("ku", "title"), r.text)
         self.assertIn('id="mkFull"', r.text)
-        self.assertNotIn(market.tr("ku", "idx_note"), r.text)          # the full index needs an account
+        self.assertIn(market.tr("ku", "idx_note"), r.text)          # the full index needs an account   # Explore sections are open to everyone now
         self.assertEqual(self.client.get("/api/market/full").status_code, 401)
         full = self.client.get("/api/market/full?lang=en", headers=self.auth)
         self.assertEqual(full.status_code, 200)

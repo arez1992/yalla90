@@ -57,7 +57,8 @@ def numbers(c, day):
     """The site's numbers for one UTC day (YYYY-MM-DD)."""
     paid = _one(c, "SELECT COUNT(*) FROM payments WHERE credited=1 AND substr(updated,1,10)=?", (day,))
     return {
-        "visits": _one(c, "SELECT COUNT(*) FROM visits WHERE day=?", (day,)),
+        "visits": _one(c, "SELECT COUNT(*) FROM visit_quality WHERE day=? AND js=1", (day,)),
+        "raw": _one(c, "SELECT COUNT(*) FROM visits WHERE day=?", (day,)),
         "signups": _one(c, "SELECT COUNT(*) FROM users WHERE substr(created,1,10)=?", (day,)),
         "premium": paid,
         "revenue": _one(c, "SELECT COALESCE(SUM(amount),0) FROM payments WHERE credited=1 AND substr(updated,1,10)=?", (day,))
@@ -145,7 +146,7 @@ def daily_text(c, store, now):
     warn = [s for s in m["signals"] if s["level"] == "warn"]
     lines = [f"📊 ڕاپۆرتی ڕۆژانەی بەڕێوبەرەکان · {y}", ""]
     lines += ["🌐 سایت",
-              f"• سەردانکەر: {_n(a['visits'])}{_delta(a['visits'], p['visits'])}",
+              f"• سەردانکەری ڕاستەقینە: {_n(a['visits'])}{_delta(a['visits'], p['visits'])} · لەگەڵ ڕۆبۆت: {_n(a['raw'])}",
               f"• خۆتۆمارکردنی نوێ: {_n(a['signups'])}{_delta(a['signups'], p['signups'])}",
               ""]
     month = y[:7]                       # the month of the day reported (on the 1st: last month, not an empty new one)

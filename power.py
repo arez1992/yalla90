@@ -561,10 +561,10 @@ def method(lang, data):
 
 
 SCRIPT = """<script>(()=>{const P=__P__;const F=document.getElementById('pwFull');if(!F)return;let t=null;try{t=localStorage.getItem('kp_tok')}catch(e){}
-const lock=F.querySelector('.pw-lock');F.querySelector('[data-login]').addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});
-if(!t)return;lock.hidden=true;F.insertAdjacentHTML('beforeend','<div class=pw-load>…</div>');
+const lock=F.querySelector('.pw-lock');F.querySelector('[data-login]')?.addEventListener('click',()=>{try{localStorage.setItem('y90_return',location.pathname)}catch(e){}location.href=P+'/#login'});
+if(!t)return;lock&&(lock.hidden=true);F.insertAdjacentHTML('beforeend','<div class=pw-load>…</div>');
 fetch('/api/power/full?'+new URLSearchParams({l:F.dataset.list,lang:F.dataset.l}),{headers:{Authorization:'Bearer '+t}}).then(x=>x.ok?x.json():Promise.reject(x.status))
-.then(j=>{F.innerHTML=j.html;document.querySelectorAll('[data-pwpub]').forEach(x=>x.remove())}).catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.pw-load');if(l)l.remove();lock.hidden=false})})()</script>"""
+.then(j=>{F.innerHTML=j.html;document.querySelectorAll('[data-pwpub]').forEach(x=>x.remove())}).catch(s=>{if(window.y90fail)return y90fail(F,lock,s);const l=F.querySelector('.pw-load');if(l)l.remove();lock&&(lock.hidden=false)})})()</script>"""
 
 
 def gate(lang, key):

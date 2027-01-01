@@ -239,7 +239,7 @@ GATE_HEAD = ("<style>.y90-in .mk-lock,.y90-in .ac-lock,.y90-in .pc-lock,.y90-in 
              "background:var(--sf2);color:var(--ink);font-size:22px;font-weight:800;cursor:pointer}</style>"
              "<script>try{if(localStorage.getItem('kp_tok'))document.documentElement.classList.add('y90-in')}catch(e){}"
              "window.y90fail=function(box,lock,s){var l=box.querySelector('.mk-load,.ac-load,.pc-load,.st-load,.hs-load,.aw-load,.wk-load,.pw-load');if(l)l.remove();"
-             "if(s===401){try{localStorage.removeItem('kp_tok')}catch(e){}document.documentElement.classList.remove('y90-in');lock.hidden=false;return}"
+             "if(s===401){try{localStorage.removeItem('kp_tok')}catch(e){}document.documentElement.classList.remove('y90-in');lock&&(lock.hidden=false);return}"
              "if(!box.querySelector('.y90-retry'))box.insertAdjacentHTML('beforeend','<div class=\"y90-retry\"><button type=\"button\" aria-label=\"Retry\" onclick=\"location.reload()\">\u21bb</button></div>')};"
              # registration funnel: a signed-out visitor saw a locked section / pressed its button (aggregate counters only)
              "(function(){var m=location.pathname.match(/^(?:\\/lang\\/([a-z]{2,3}))?\\/([a-z-]*)/)||[],l=m[1]||'en',p={'':'home','power-rankings':'power'}[m[2]]!=null?{'':'home','power-rankings':'power'}[m[2]]:(m[2]||'home');"
@@ -249,9 +249,17 @@ GATE_HEAD = ("<style>.y90-in .mk-lock,.y90-in .ac-lock,.y90-in .pc-lock,.y90-in 
              "document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-login]'))fx('click')},true)})})()</script>")
 
 
+OPEN=None   # set by server.py: fills the Explore sections' locked boxes with the full content (open to everyone)
+
+
 def page(language, title, canonical, content, alternates=(), active="analysis", body_attrs="", tail="", show_title=True,
          description="", head="", image="", auto_alternates=False):
     """Render inside the website shell: same fonts, colours, light/dark theme, header logo and legal footer."""
+    if OPEN:
+        try:
+            content=OPEN(content,language)
+        except Exception:
+            pass
     rtl=language in ("ar","ku","fa")
     if auto_alternates and not alternates:
         alternates=same_page_alternates(canonical)
