@@ -941,6 +941,13 @@ def _v2_tick(data):
         pages = managers_v2.check_pages(base, paths)
         ctx = {"pages": pages, "ticks": {"News": (_NEWS_LAST[0], 300), "Transfers": (_TRANSFERS_LAST[0], 600),
                                          "Round reports": (_ROUNDS_LAST[0], 3600)}}
+        try:
+            from corporate import social as corporate_social
+            gone, closed = corporate_social.expire_stale(corporate_core.Store(corp))
+            if gone or closed:
+                print(f"social housekeeping: {gone} expired posts cancelled, {closed} finished tasks closed", file=sys.stderr)
+        except Exception as e:
+            print(f"social housekeeping: {type(e).__name__} {e}", file=sys.stderr)
         with closing(db()) as c:
             out = managers_v2.run(c, corporate_core.Store(corp), data or {}, ctx)
         if out["opened"] or out["closed"]:
@@ -4408,6 +4415,18 @@ def analysis_center_hub(request: Request, language: str = "en"):
                                  description=analysis_center.tr(language, "hub_sub"))
 
 
+def _ac_sitemap():
+    """Analysis-centre URLs for the sitemap: a league's transfers page only when it has moves (no redirects listed)."""
+    import analysis_center
+    site = public_snapshot()[0] or {}
+    try:
+        with closing(db()) as c:
+            has = lambda lid: bool(analysis_center.build("transfers", "en", site, lid, c, now_utc()))
+            return analysis_center.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), site, has_transfers=has)
+    except Exception:
+        return analysis_center.sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), site)
+
+
 def _ac_article(kind, ident, language):
     import analysis_center
     if language not in seo.LANGUAGES or kind not in analysis_center.KINDS or not re.fullmatch(r"[\w-]{1,40}", ident or ""):
@@ -4427,6 +4446,10 @@ def _ac_article(kind, ident, language):
             row = ((data or {}).get("teams") or {}).get(ident) or (_registered_team(ident) or [None])[0]
             if row:
                 raise _Moved(club_pages.team_path(language, ident, row[0]))
+        # A league with no transfer moves in the current window, or one no longer in the data: send readers (and the
+        # managers' link check) to the nearest real page instead of a dead link.
+        if kind in ("transfers", "stats") and analysis_center.build("competition", language, data or {}, ident):
+            raise _Moved(analysis_center.path(language, "competition", ident))
         raise HTTPException(404)
     return art
 
@@ -4840,7 +4863,7 @@ def compare_sitemap():
                       + "".join(_awards_sitemap())
                       + "".join(_wonderkids_sitemap())
                       + "".join(_power_sitemap())
-                      + "".join(__import__("analysis_center").sitemap_urls(PUBLIC_URL, list(seo.LANGUAGES), public_snapshot()[0] or {})) + "</urlset>")
+                      + "".join(_ac_sitemap()) + "</urlset>")
     return Response(xml,
                     media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
 

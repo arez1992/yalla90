@@ -137,6 +137,22 @@ class SocialTests(unittest.TestCase):
             self.assertNotIn(".9917",serialized)
             self.assertNotIn("data omitted",serialized)
 
+    def test_housekeeping_cancels_stale_schedule_and_closes_old_reviews(self):
+        self.connect("facebook")
+        ident=self.prepare("facebook")
+        self.assertEqual(social.expire_stale(self.store)[0],0)          # still timely: left alone
+        with self.store.open() as db:
+            self.assertEqual(db.execute("SELECT state FROM social_posts WHERE id=?",(ident,)).fetchone()[0],"scheduled")
+        old=core.stamp(core.clock()-timedelta(hours=60))
+        with self.store.open() as db,core.atomic(db):
+            db.execute("UPDATE social_posts SET due=? WHERE id=?",(old,ident))
+        self.assertEqual(social.expire_stale(self.store)[0],1)
+        with self.store.open() as db:
+            row=db.execute("SELECT state,task FROM social_posts WHERE id=?",(ident,)).fetchone()
+            self.assertEqual(row["state"],"cancelled")
+            self.assertEqual(db.execute("SELECT state FROM tasks WHERE id=?",(row["task"],)).fetchone()[0],"cancelled")
+        self.assertEqual(social.expire_stale(self.store)[0],0)          # idempotent
+
     def test_instagram_container_persisted_before_publish(self):
         self.connect("instagram")
         ident=self.prepare("instagram")

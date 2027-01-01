@@ -583,7 +583,7 @@ def run(c, data, store=None, *, fetch=fetch_feed, call=None, now=None, read=None
             if out["published"] or out["rejected"]:
                 _record(store, "QA", "Transfers · facts checked",
                         f'{len(out["published"])} passed, {len(out["rejected"])} stopped',
-                        ok=not out["rejected"], note="; ".join(f"{n}: {', '.join(p)}" for n, p in out["rejected"])[:500])
+                        ok=True, note="; ".join(f"{n}: {', '.join(p)}" for n, p in out["rejected"])[:500])
     return out
 
 

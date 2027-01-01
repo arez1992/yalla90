@@ -710,7 +710,7 @@ def nav(lang, kind, ident, site):
     elif kind in ("team", "tactics"):
         rows.append('<div class="ac-seg">' + "".join(
             f'<a data-ln="nav" href="{escape(path(lang, k, ident), quote=True)}"{" aria-current=page" if k == kind else ""}>{icon(k, 15)}{escape(tr(lang, "t_" + k))}</a>'
-            for k in (("team", "tactics") if kind == "tactics" or has_tactics(site, ident) else ("team",))) + (f'<a data-ln="nav" href="{escape(path(lang, "competition", lid), quote=True)}">{icon("competition", 15)}{escape(tr(lang, "t_competition"))}</a>' if lid else "") + "</div>")
+            for k in (("team", "tactics") if kind == "tactics" or has_tactics(site, ident) else ("team",))) + (f'<a data-ln="nav" href="{escape(path(lang, "competition", lid), quote=True)}">{icon("competition", 15)}{escape(tr(lang, "t_competition"))}</a>' if lid and lid in leagues else "") + "</div>")
     return f'<nav class="ac-nav" aria-label="{escape(tr(lang, "hub_title"))}">{"".join(rows)}</nav>' if rows else ""
 
 
@@ -891,11 +891,12 @@ def _cluster(lang, title, items):
             f"<div class='ac-next'>{cards}</div></section>{internal_links.BEACON}")
 
 
-def sitemap_urls(origin, langs, site):
+def sitemap_urls(origin, langs, site, has_transfers=None):
     import stats_centre
     leagues = [l for l in stats_centre.leagues(site)]
     out = []
-    urls = [("center", None)] + [(k, l) for l in leagues for k in ("competition", "stats", "transfers")]
+    urls = [("center", None)] + [(k, l) for l in leagues for k in ("competition", "stats", "transfers")
+                                 if k != "transfers" or has_transfers is None or has_transfers(l)]
     for kind, ident in urls:
         alts = "".join(f'<xhtml:link rel="alternate" hreflang="{"ckb" if l == "ku" else l}" href="{escape(origin + path(l, None if kind == "center" else kind, ident))}"/>'
                        for l in langs)

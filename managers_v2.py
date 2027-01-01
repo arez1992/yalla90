@@ -225,12 +225,16 @@ def monitors(c, db, data, ctx, now):
 
     # CPO — conversion and retention
     regs = _q(c, "SELECT COUNT(*) FROM users WHERE created>=?", (since,))
-    vis7 = sum(visits[:7])
+    # Real people only: visitors whose browser ran the page (js=1). Crawlers that pass the user-agent filter are
+    # most of the raw count and made the rate look like 0 %.
+    days7 = [day(n) for n in range(1, 8)]
+    human7 = sum(_q(c, "SELECT COUNT(*) FROM visit_quality WHERE day=? AND js=1", (d,)) for d in days7)
+    vis7 = human7 or sum(visits[:7])
     conv = round(regs * 100 / vis7, 2) if vis7 else 0
     K.append(kpi("CPO", "conversion", "سەردانیکەر → ئەندام ٪ (٧ ڕۆژ)", conv, 2))
     K.append(kpi("CPO", "registrations", "ئەندامی نوێ لە ٧ ڕۆژدا", regs, None))
     if vis7 >= 300 and conv < .5:
-        S.append(sig("CPO", "conversion", "warn", "کەم سەردانیکەر دەبێتە ئەندام", f"{regs} ئەندامی نوێ لە {vis7} سەردانیکەر ({conv}٪)."))
+        S.append(sig("CPO", "conversion", "warn", "کەم سەردانیکەر دەبێتە ئەندام", f"{regs} ئەندامی نوێ لە {vis7} سەردانیکەری ڕاستەقینە ({conv}٪)."))
 
     # CCO — legal pages and copyright posture
     published = _q(c, "SELECT COUNT(*) FROM legal_publications")
@@ -563,7 +567,8 @@ def _language_and_signup(c, data, now):
                              + ". ڕێسای خاوەن: هیچ بەشێکی سایت نابێت لەبیر بکرێت."))
         except Exception:
             pass
-        if tg["channel"]["week"] is not None and tg["channel"]["week"] < 0:
+        wk, mem = tg["channel"]["week"], tg["channel"].get("members") or 0
+        if wk is not None and wk < 0 and (-wk >= 3 or (mem and -wk * 100 / mem >= 5)):
             S.append(sig("CMO", "tg_channel_drop", "warn", "کەمبوونەوەی بەشداربووانی کەناڵ",
                          f"کەناڵ لە ٧ ڕۆژدا {tg['channel']['week']} بەشداربووی گۆڕاوە. جۆری پۆستەکان و ژمارەیان بپشکنە."))
     except Exception:

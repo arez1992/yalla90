@@ -842,6 +842,32 @@ def reconcile(store,p,actor,*,backend=social_provider,known_only=False):
     return {"state":phase}
 
 
+def expire_stale(store, hours=48):
+    """Housekeeping for the managers' queue (COO 'stuck work'):
+    * a post still 'scheduled' 48 h after its time is no longer timely (match news): it is cancelled, never sent late;
+    * the CDO review step after a provider-confirmed publication is closed once it is 48 h old (nothing is left to do).
+    Returns (cancelled_posts, closed_reviews)."""
+    cutoff=core.stamp(core.clock()-timedelta(hours=hours))
+    with store.open() as db,core.atomic(db):
+        rows=db.execute("SELECT id,task FROM social_posts WHERE state='scheduled' AND due<?",(cutoff,)).fetchall()
+        for r in rows:
+            db.execute("UPDATE social_posts SET state='cancelled',error='Expired: not published within 48 h of its time',updated=? WHERE id=?",
+                       (core.stamp(),r["id"]))
+            if r["task"]:
+                db.execute("UPDATE tasks SET state='cancelled',validation='expired: post no longer timely',updated=? "
+                           "WHERE id=? AND state IN ('queued','pending')",(core.stamp(),r["task"]))
+            core.audit(db,"social housekeeping","social-expired",r["id"])
+        closed=db.execute("UPDATE tasks SET state='completed',validation='provider-confirmed publication; review closed after 48 h',"
+                          "updated=? WHERE title='Social · publication-verified' AND state='queued' AND updated<?",
+                          (core.stamp(),cutoff)).rowcount
+        # tasks of posts that were already cancelled or drafted elsewhere but stayed queued
+        orphan=db.execute("UPDATE tasks SET state='cancelled',validation='post no longer scheduled',updated=? "
+                          "WHERE title='Social · scheduled' AND state='queued' AND updated<? AND id NOT IN "
+                          "(SELECT task FROM social_posts WHERE state IN ('scheduled','retry','container') AND task IS NOT NULL)",
+                          (core.stamp(),cutoff)).rowcount
+    return len(rows), closed+orphan
+
+
 def scheduler_tick(store,root,docs,origin):
     if os.environ.get("CORPORATE_SOCIAL_PUBLISH")!="1":
         return
