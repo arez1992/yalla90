@@ -254,7 +254,7 @@ def sitemap_urls(c, origin):
     return out
 
 
-AI_MODES = ("draft", "improve", "summary", "titles")
+AI_MODES = ("full", "draft", "improve", "summary", "titles")
 
 
 def ai_prompt(mode, lang, topic, text, author, facts=""):
@@ -267,6 +267,20 @@ def ai_prompt(mode, lang, topic, text, author, facts=""):
              "No betting or gambling advice, no odds, no guarantees. Plain Markdown: ## headings, short paragraphs, - lists. ")
     if facts:
         rules += "\nVerified data from the YALLA90 site you may use (JSON): " + facts[:6000]
+    if mode == "full":
+        return (f"Write in {name} only. You are writing for YALLA90, a football analysis site; the article is published "
+                f"under the name {author or 'YALLA90'} after they review it. Rules: accurate and original; use ONLY the "
+                "verified YALLA90 data below for any specific number, score, probability or date, and general, widely "
+                "known football knowledge otherwise; never invent statistics, quotes, injuries, line-ups or transfer fees; "
+                "no placeholders; no betting or gambling advice, no odds, no guarantees. "
+                + ("\nVerified YALLA90 data (JSON): " + facts[:7000] if facts else "")
+                + ("\nTopic chosen by the author: " + topic[:600] if topic.strip() else
+                   "\nChoose yourself the most interesting topic for football fans this week from the data above "
+                   "(for example a big upcoming match, a title race or a team in form).")
+                + "\nReturn ONLY a JSON object, no other text: {\"title\": headline max 80 characters, \"summary\": one "
+                  "sentence max 180 characters, \"tags\": 2-4 short tags separated by commas, \"body\": the article in "
+                  "Markdown (## headings, short paragraphs, - lists), 750-1100 words, with an introduction, 3-5 sections "
+                  "and a short conclusion}")
     if mode == "draft":
         return rules + f"\nTask: write a complete article draft (700–1100 words) on this topic, with a clear angle, " \
                        f"an introduction, 3–5 sections with headings and a short conclusion.\nTopic: {topic[:600]}"
@@ -278,3 +292,19 @@ def ai_prompt(mode, lang, topic, text, author, facts=""):
                        "results. Return only the sentence.\n\n" + text[:12000]
     return rules + "\nTask: suggest 5 strong, honest headlines (max 80 characters each) for this article, one per " \
                    "line, no numbering.\n\n" + (text[:8000] or topic[:600])
+
+
+def parse_full(text):
+    """The assistant's JSON article -> dict(title, summary, tags, body), tolerant of code fences."""
+    t = (text or "").strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t)
+    m = re.search(r"\{.*\}", t, re.S)
+    try:
+        d = json.loads(m.group(0) if m else t)
+    except (ValueError, AttributeError):
+        raise ValueError("ai_format")
+    out = {k: str(d.get(k) or "").strip() for k in ("title", "summary", "tags", "body")}
+    if len(out["title"]) < 5 or words(out["body"]) < 250:
+        raise ValueError("ai_format")
+    out["title"], out["summary"], out["tags"] = out["title"][:160], out["summary"][:300], out["tags"][:200]
+    return out

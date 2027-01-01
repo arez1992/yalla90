@@ -5319,7 +5319,19 @@ def _blog_facts():
         out.append(row)
         if len(out) >= 12:
             break
-    return json.dumps(out, ensure_ascii=False) if out else ""
+    res = []
+    for m in sorted((d.get("past") or []), key=lambda x: x.get("kickoff") or "", reverse=True):
+        lid = str(m.get("league") or "")
+        if lid in ("39", "140", "135", "78", "61", "2", "3") and m.get("hg") is not None:
+            name = lambda k: (teams.get(str(m.get(k))) or [str(m.get(k))])[0]
+            lg = leagues.get(lid)
+            res.append({"competition": (lg.get("name") if isinstance(lg, dict) else None) or lid, "date": (m.get("kickoff") or "")[:10],
+                        "result": f"{name('hk')} {m.get('hg')}-{m.get('ag')} {name('ak')}"})
+            if len(res) >= 15:
+                break
+    if not out and not res:
+        return ""
+    return json.dumps({"upcoming_matches": out, "recent_results": res}, ensure_ascii=False)
 
 
 @app.post("/api/admin/blog/ai")
@@ -5334,18 +5346,23 @@ async def admin_blog_ai(request: Request, authorization: str = Header(None)):
     topic, text = str(b.get("topic") or "")[:600], str(b.get("text") or "")[:20000]
     if mode == "draft" and len(topic.strip()) < 5:
         raise HTTPException(400, "topic")
-    if mode != "draft" and len(text.strip()) < 40 and not topic:
+    if mode in ("improve", "summary") and len(text.strip()) < 40:
         raise HTTPException(400, "text")
     author, _ = _blog_author()
-    prompt = blog.ai_prompt(mode, lang, topic, text, author, _blog_facts() if mode == "draft" else "")
+    prompt = blog.ai_prompt(mode, lang, topic, text, author, _blog_facts() if mode in ("draft", "full") else "")
     corp = Path(DB_PATH).parent / "corporate-v1.sqlite"
     try:
         answer = await asyncio.to_thread(transfers.ai_call, corporate_core.Store(corp), prompt, now_utc(), role="EDITOR",
                                          title="Blog · writing help", objective="Owner article: " + mode,
-                                         output=6000 if mode in ("draft", "improve") else 800, thinking=1500, occurrence="blog:ai:")
+                                         output=7000 if mode in ("draft", "improve", "full") else 800, thinking=1500, occurrence="blog:ai:")
     except RuntimeError as e:
         msg = str(e)
         raise HTTPException(409, "ai_off" if "paid AI is off" in msg else "budget" if "budget" in msg else "ai_failed")
+    if mode == "full":
+        try:
+            return {"article": blog.parse_full(str(answer))}
+        except ValueError:
+            raise HTTPException(502, "ai_format")
     return {"text": str(answer).strip()}
 
 

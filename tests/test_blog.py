@@ -54,6 +54,19 @@ class Blog(unittest.TestCase):
         r = self.client.post("/api/admin/blog", headers=self.admin, json={"title": "Secret draft", "lang": "en", "body": "x"})
         self.assertEqual(self.client.get("/blog/" + r.json()["post"]["slug"]).status_code, 404)
 
+    def test_one_click_full_article(self):
+        import transfers, json as j
+        art = {"title": "Who wins the title?", "summary": "A look at the race.", "tags": "Premier League",
+               "body": "## Intro\n\n" + "The race is tight this season. " * 80}
+        with patch.object(transfers, "ai_call", return_value="```json\n" + j.dumps(art) + "\n```") as call:
+            r = self.client.post("/api/admin/blog/ai", headers=self.admin, json={"mode": "full", "lang": "en", "topic": ""})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["article"]["title"], "Who wins the title?")
+        self.assertIn("Choose yourself", call.call_args[0][1])                # no topic: AI picks one from site data
+        with patch.object(transfers, "ai_call", return_value="not json"):
+            self.assertEqual(self.client.post("/api/admin/blog/ai", headers=self.admin, json={"mode": "full"}).status_code, 502)
+        self.assertEqual(self.client.post("/api/admin/blog/ai", headers=self.fan, json={"mode": "full"}).status_code, 403)
+
     def test_ai_prompt_rules(self):
         p = blog.ai_prompt("draft", "ku", "Arsenal", "", "Arez")
         self.assertIn("کوردی", p); self.assertIn("never invent", p); self.assertIn("[ADD:", p); self.assertIn("No betting", p)
