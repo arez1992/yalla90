@@ -5226,7 +5226,7 @@ def blog_index(language: str = "en"):
         posts = blog.listing(c, language)
     author, bio = _blog_author()
     canonical = PUBLIC_URL + blog.path(language)
-    page = analysis_release.page(language, blog.t(language, 0) + " · YALLA90", canonical, blog.index_page(language, posts, author, bio),
+    page = analysis_release.page(language, blog.t(language, 0), canonical, blog.index_page(language, posts, author, bio),
                                  [(language, canonical)], active="home", show_title=False, description=blog.t(language, 1),
                                  head="" if posts else '<meta name="robots" content="noindex,follow">')
     return page
