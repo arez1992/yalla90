@@ -40,7 +40,8 @@ class Channel(unittest.TestCase):
         finished = [{"id": "900", "league": "140", "kickoff": (self.now - timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ"),
                      "hk": "1", "ak": "2", "hg": 2, "ag": 0, "tip": {"k": "H", "p": 0.5}}]
         c = sqlite3.connect(":memory:")
-        with patch.object(tc, "_finished", return_value=finished), patch.object(tc, "send", return_value={"message_id": 1}) as send:
+        with patch.object(tc, "_finished", return_value=finished), patch.object(tc, "send", return_value={"message_id": 1}) as send, \
+                patch.object(tc, "HOURLY_EXTRA", 99):
             n = tc.tick(c, _data(self.now), self.now, "https://yalla90.app")
             kinds = [call.args[0]["kind"] for call in send.call_args_list]
             self.assertIn("digest", kinds)
@@ -264,3 +265,30 @@ class CardsMatchTheirMatch(unittest.TestCase):
             for p in tc.live_alerts(data, now, "https://x", live=live):
                 p["card"]("/tmp")
         self.assertEqual(seen, ["Copa del Rey", "Coppa Italia"])
+
+
+class Calm(unittest.TestCase):
+    """Owner: big competitions only, no bursts, silent live updates, a daily 'free + home screen' post."""
+    def test_only_big_competitions(self):
+        d = {"matches": [{"id": "1", "league": "39"}, {"id": "2", "league": "307"}, {"id": "3", "league": "848"}],
+             "past": [{"id": "4", "league": "71"}]}
+        out = tc.only_big(d)
+        self.assertEqual([m["id"] for m in out["matches"]], ["1", "3"]); self.assertEqual(out["past"], [])
+
+    def test_free_home_post(self):
+        now = datetime(2027, 1, 2, 10, 0, tzinfo=timezone.utc)        # 13:00 Baghdad
+        p = tc.free_home(now, "https://yalla90.app")
+        self.assertIn("Add to Home Screen", p["text"]); self.assertIn("free", p["text"].lower())
+        self.assertIsNone(tc.free_home(datetime(2027, 1, 2, 6, 0, tzinfo=timezone.utc), "https://yalla90.app"))
+
+    def test_no_bursts_and_silent_live(self):
+        import sqlite3
+        now = datetime(2027, 1, 2, 12, 0, tzinfo=timezone.utc)
+        posts = [{"key": f"k{i}", "kind": "digest", "text": "x"} for i in range(6)] + [{"key": "g1", "kind": "goal", "text": "g"}]
+        c = sqlite3.connect(":memory:")
+        with patch.object(tc, "enabled", return_value=True), patch.object(tc, "due", return_value=posts), \
+                patch.object(tc, "big_day", return_value=False), patch.object(tc, "send", return_value={"message_id": 1}) as send:
+            tc.tick(c, {"matches": []}, now, "https://yalla90.app")
+        sent = [a.args[0] for a in send.call_args_list]
+        self.assertEqual(sum(1 for p in sent if p["kind"] == "digest"), tc.HOURLY_EXTRA)
+        self.assertTrue(next(p for p in sent if p["kind"] == "goal")["silent"])

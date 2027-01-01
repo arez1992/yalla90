@@ -22,8 +22,11 @@ from html import escape
 from zoneinfo import ZoneInfo
 
 BAGHDAD = ZoneInfo("Asia/Baghdad")
-MAX_PER_DAY = 70
-KIND_CAP = {"goal": 25, "halftime": 8, "kickoff": 8, "lineups": 8, "transfer": 6, "news": 6}   # per day, so live posts never crowd out the rest
+MAX_PER_DAY = 28          # owner: informative, never tiring — the channel follows only the big competitions
+KIND_CAP = {"goal": 12, "halftime": 4, "kickoff": 4, "lineups": 4, "transfer": 3, "news": 4}   # per day, so live posts never crowd out the rest
+BIG = {"39", "140", "135", "78", "61", "2", "3", "848"}   # Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UCL, UEL, UECL
+HOURLY_EXTRA = 3          # non-live posts per hour at most (no bursts)
+SILENT_KINDS = {"goal", "halftime", "kickoff", "lineups"}   # delivered without a notification sound
 UTM = "utm_source=telegram&utm_medium=channel"
 SCHEMA = "CREATE TABLE IF NOT EXISTS tg_posts(key TEXT PRIMARY KEY, sent TEXT NOT NULL, kind TEXT, message_id INTEGER)"
 TIPS = {"H": "{h} to win", "D": "Draw", "A": "{a} to win", "1X": "{h} or draw", "X2": "{a} or draw", "BTTS": "Both teams to score"}
@@ -245,6 +248,8 @@ def send(post):
         rows.append([{"text": "🛡 Play Fantasy in Telegram" if post.get("kind") == "fantasy" else "📱 Open the YALLA90 App", "url": app}])
     markup = {"inline_keyboard": rows} if rows else None
     base = {"chat_id": chat, "parse_mode": "HTML"}
+    if post.get("silent"):
+        base["disable_notification"] = True
     if markup:
         base["reply_markup"] = markup
     if post.get("poll"):
@@ -334,8 +339,8 @@ def _big(data, m):
 
 PRIORITY = {"39": "PREMIER LEAGUE", "140": "LA LIGA", "135": "SERIE A", "78": "BUNDESLIGA", "61": "LIGUE 1",
             "2": "CHAMPIONS LEAGUE"}          # owner's rule: days these play are never ordinary days
-BIG_DAY_CAP = {"goal": 70, "halftime": 24, "kickoff": 24, "lineups": 24, "transfer": 4, "news": 4}
-BIG_DAY_MAX = 130
+BIG_DAY_CAP = {"goal": 30, "halftime": 10, "kickoff": 10, "lineups": 10, "transfer": 2, "news": 3}
+BIG_DAY_MAX = 60
 
 
 def _prio(m):
@@ -1313,6 +1318,11 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
     if local.hour == 23 and local.minute >= 30:
         posts.append(results_digest(data, now, origin))
     posts.append(weekly(now, origin))
+    if FREE:
+        try:
+            posts.append(free_home(now, origin))
+        except Exception as e:
+            print(f"telegram channel: free_home: {e}", file=sys.stderr)
     facts = None
     try:
         facts = fantasy() if fantasy else None
@@ -1337,10 +1347,46 @@ def due(data, now, origin, report=None, record=None, reports=None, top=None, sto
     return [with_link(p) for p in posts if p]
 
 
+def only_big(data):
+    """The channel's data: matches and results of the big five leagues and the three UEFA club competitions only."""
+    out = dict(data or {})
+    for k in ("matches", "past", "live"):
+        if isinstance(out.get(k), list):
+            out[k] = [m for m in out[k] if not isinstance(m, dict) or "league" not in m or str(m.get("league")) in BIG]
+    return out
+
+
+FREE_HOME = (
+    "🆓 <b>YALLA90 is 100% free</b>\n\nEvery prediction, every analysis, live scores, statistics, Fantasy and quizzes — "
+    "no subscription, no payment, no account needed.\n\n📲 <b>Add it to your home screen</b> and open it like an app:\n"
+    "• <b>iPhone:</b> open yalla90.app in Safari → Share ⬆️ → <b>Add to Home Screen</b>\n"
+    "• <b>Android:</b> open yalla90.app in Chrome → menu ⋮ → <b>Add to Home screen</b> / <b>Install app</b>",
+    "📲 <b>Your football app, one tap away</b>\n\nYALLA90 is completely free. Save it on your phone in 10 seconds:\n"
+    "• <b>iPhone (Safari):</b> Share ⬆️ → <b>Add to Home Screen</b>\n• <b>Android (Chrome):</b> ⋮ → <b>Install app</b>\n\n"
+    "Predictions for the big leagues and the Champions League, live scores and analysis — always free.",
+    "⚽ <b>Big match today?</b> Everything is free on YALLA90: predictions, likely scores, line-ups, live stats and analysis.\n\n"
+    "💡 Tip: add yalla90.app to your home screen (iPhone: Share → Add to Home Screen · Android: ⋮ → Install app) — "
+    "it opens instantly, like an app. No download, no account.",
+    "🔓 <b>No paywall. No subscription.</b>\n\nYALLA90 is free for everyone — the whole site and the Mini App here in Telegram.\n\n"
+    "📲 Keep it on your phone: <b>iPhone</b> Safari → Share → <b>Add to Home Screen</b> · <b>Android</b> Chrome → ⋮ → <b>Install app</b>.",
+)
+
+
+def free_home(now, origin):
+    """Once a day (12:00 Baghdad): the site is free, and how to add it to the home screen. Four wordings in rotation."""
+    local = now.astimezone(BAGHDAD)
+    if local.hour < 12:
+        return None
+    text = FREE_HOME[local.toordinal() % len(FREE_HOME)] + f'\n\n🔗 <a href="{escape(url(origin, "/", "free"), quote=True)}">yalla90.app</a>'
+    return {"key": f"free-site:{local:%Y-%m-%d}", "kind": "free_site", "text": text,
+            "preview": f"{origin}/og-image.png?v=2", "button": ("🌐 Open yalla90.app — free", url(origin, "/", "free"))}
+
+
 def tick(c, data, now, origin, cache=None):
     """Send what is due and not sent yet (at most MAX_PER_DAY a day). Returns the number sent."""
     if not enabled() or not data or stopped(c):
         return 0
+    data = only_big(data)
     c.execute(SCHEMA)
     day = now.strftime("%Y-%m-%d")
     sent_today = c.execute("SELECT COUNT(*) FROM tg_posts WHERE substr(sent,1,10)=?", (day,)).fetchone()[0]
@@ -1362,7 +1408,7 @@ def tick(c, data, now, origin, cache=None):
     def reports():
         try:
             import news
-            return news.reports(c, limit=40)
+            return [r for r in news.reports(c, limit=60) if str(r.get("league") or "") in BIG][:40]
         except Exception:
             return []
 
@@ -1415,6 +1461,12 @@ def tick(c, data, now, origin, cache=None):
             break
         if c.execute("SELECT 1 FROM tg_posts WHERE key=?", (post["key"],)).fetchone():
             continue
+        if post.get("kind") not in SILENT_KINDS and c.execute(
+                "SELECT COUNT(*) FROM tg_posts WHERE sent>=? AND COALESCE(kind,'') NOT IN ('goal','halftime','kickoff','lineups')",
+                ((now - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),)).fetchone()[0] >= HOURLY_EXTRA:
+            continue                              # spread the rest over the day: no bursts
+        local_h = now.astimezone(BAGHDAD).hour
+        post["silent"] = post.get("kind") in SILENT_KINDS or local_h < 9    # no buzzing for live updates or at night
         cap = caps.get(post.get("kind"))
         if cap and c.execute("SELECT COUNT(*) FROM tg_posts WHERE kind=? AND substr(sent,1,10)=?", (post["kind"], day)).fetchone()[0] >= cap:
             continue
