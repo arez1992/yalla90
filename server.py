@@ -835,13 +835,13 @@ def _diag_log():
     try:
         from corporate import core as corporate_core
         store = corporate_core.Store(Path(DB_PATH).parent / "corporate-v1.sqlite")
-        since = iso(now_utc() - timedelta(hours=72))
+        since = iso(now_utc() - dt.timedelta(hours=72))
         with store.open() as d:
             for r in d.execute("SELECT role,title,COUNT(*),MAX(updated),substr(COALESCE(result,''),1,160) FROM tasks "
                                "WHERE state='failed' AND updated>=? GROUP BY role,title ORDER BY 3 DESC LIMIT 15", (since,)):
                 print("diag failed:", tuple(r), file=sys.stderr)
             for r in d.execute("SELECT role,title,state,COUNT(*),MIN(updated) FROM tasks WHERE state IN ('running','queued') "
-                               "AND updated<? GROUP BY role,title,state ORDER BY 4 DESC LIMIT 15", (iso(now_utc() - timedelta(hours=48)),)):
+                               "AND updated<? GROUP BY role,title,state ORDER BY 4 DESC LIMIT 15", (iso(now_utc() - dt.timedelta(hours=48)),)):
                 print("diag stuck:", tuple(r), file=sys.stderr)
             for r in d.execute("SELECT role,key,level,title,substr(detail,1,300) FROM mgr_signals WHERE resolved IS NULL"):
                 print("diag signal:", tuple(r), file=sys.stderr)
