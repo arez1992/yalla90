@@ -129,10 +129,10 @@ def adsense_lines(c):
         return [f"• AdSense: {DASH} (Google بە ئەدمین ← گەشە نەبەستراوە)"]
     if a["state"] == "error":
         return [f"• AdSense: {DASH} (ئێستا وەرنەگیرا لە Google)"]
-    y, m = a.get("yesterday") or {}, a.get("month_to_date") or {}
+    y, m = a.get("yesterday") or {}, a.get("last_30_days") or {}
     cur = y.get("currency") or m.get("currency")
     return [f"• AdSense دوێنێ: {_money(y.get('earnings'), cur)} · کلیک {_n(y.get('clicks'))} · RPM {_money(y.get('rpm'), cur)}",
-            f"• AdSense ئەم مانگە: {_money(m.get('earnings'), cur)}"]
+            f"• AdSense ٣٠ ڕۆژی ڕابردوو: {_money(m.get('earnings'), cur)}"]
 
 
 def daily_text(c, store, now):
@@ -148,11 +148,11 @@ def daily_text(c, store, now):
               f"• سەردانکەر: {_n(a['visits'])}{_delta(a['visits'], p['visits'])}",
               f"• خۆتۆمارکردنی نوێ: {_n(a['signups'])}{_delta(a['signups'], p['signups'])}",
               ""]
-    month = now.strftime("%Y-%m")
+    month = y[:7]                       # the month of the day reported (on the 1st: last month, not an empty new one)
     pm = _one(c, "SELECT COALESCE(SUM(amount),0) FROM payments WHERE credited=1 AND substr(updated,1,7)=?", (month,))
     lines += ["💰 داهات",
               f"• Premium دوێنێ: {_n(a['premium'])} کڕین · {_n(a['revenue'], money=True)}",
-              f"• Premium ئەم مانگە: {_n(pm, money=True)}",
+              f"• Premium ئەم مانگە ({month}): {_n(pm, money=True)}",
               *adsense_lines(c), ""]
     growth = (a["members"] - p["members"]) if a["members"] is not None and p["members"] is not None else None
     lines += ["✈️ تەلەگرام",

@@ -75,11 +75,11 @@ class AdSenseLines(unittest.TestCase):
     def test_connected_numbers(self):
         from unittest import mock
         fake = {"connected": True, "periods": {"yesterday": {"earnings": 3.21, "currency": "USD", "clicks": 7, "rpm": 1.5},
-                                               "month_to_date": {"earnings": 40.0, "currency": "USD"}}}
+                                               "last_30_days": {"earnings": 40.0, "currency": "USD"}}}
         with mock.patch("growth.adsense", return_value=fake):
             t = "\n".join(orp.adsense_lines(None))
         self.assertIn("AdSense دوێنێ: $3.21 · کلیک 7 · RPM $1.50", t)
-        self.assertIn("AdSense ئەم مانگە: $40.00", t)
+        self.assertIn("AdSense ٣٠ ڕۆژی ڕابردوو: $40.00", t)
 
 
 if __name__ == "__main__":

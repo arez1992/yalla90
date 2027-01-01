@@ -827,6 +827,34 @@ def _fantasy_tick(data):
         print(f"[fantasy] {out}", flush=True)
 
 
+_DIAG = [False]
+
+
+def _diag_log():
+    """Once per start: what is behind the managers' open warnings (task titles, link paths, counts; no personal data)."""
+    try:
+        from corporate import core as corporate_core
+        store = corporate_core.Store(Path(DB_PATH).parent / "corporate-v1.sqlite")
+        since = iso(now_utc() - timedelta(hours=72))
+        with store.open() as d:
+            for r in d.execute("SELECT role,title,COUNT(*),MAX(updated),substr(COALESCE(result,''),1,160) FROM tasks "
+                               "WHERE state='failed' AND updated>=? GROUP BY role,title ORDER BY 3 DESC LIMIT 15", (since,)):
+                print("diag failed:", tuple(r), file=sys.stderr)
+            for r in d.execute("SELECT role,title,state,COUNT(*),MIN(updated) FROM tasks WHERE state IN ('running','queued') "
+                               "AND updated<? GROUP BY role,title,state ORDER BY 4 DESC LIMIT 15", (iso(now_utc() - timedelta(hours=48)),)):
+                print("diag stuck:", tuple(r), file=sys.stderr)
+            for r in d.execute("SELECT role,key,level,title,substr(detail,1,300) FROM mgr_signals WHERE resolved IS NULL"):
+                print("diag signal:", tuple(r), file=sys.stderr)
+        import internal_links
+        with closing(db()) as c:
+            au = internal_links.load(c) or {}
+            print("diag links:", au.get("at"), au.get("broken_n"), json.dumps(au.get("broken", [])[:25])[:3000], file=sys.stderr)
+            print("diag users/day:", c.execute("SELECT substr(created,1,10) d, COUNT(*) FROM users GROUP BY d ORDER BY d DESC LIMIT 14").fetchall(), file=sys.stderr)
+            print("diag channel:", c.execute("SELECT day, members FROM tg_channel ORDER BY day DESC LIMIT 10").fetchall(), file=sys.stderr)
+    except Exception as e:
+        print(f"diag error: {type(e).__name__} {e}", file=sys.stderr)
+
+
 def _v2_tick(data):
     """Managers V2: every 30 minutes each manager checks its part of YALLA90 from real data."""
     import managers_v2
@@ -834,6 +862,9 @@ def _v2_tick(data):
         return
     _V2_LAST[0] = time.time()
     _storage_guard()
+    if not _DIAG[0]:
+        _DIAG[0] = True
+        _diag_log()
     try:
         _remember_teams(data)
     except Exception as e:
